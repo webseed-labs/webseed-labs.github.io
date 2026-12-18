@@ -1,0 +1,20 @@
+{
+  "id": "tcp-attacks",
+  "title": "TCP/IP Attack Lab",
+  "category": "network",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/TCP_Attacks/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    { "label": "seed@VM" },
+    { "label": "victim", "host": "victim" },
+    { "label": "user1", "host": "user1" },
+    { "label": "user2", "host": "user2" }
+  ],
+  "tasks": [
+    { "id": "01", "title": "SYN flooding attack", "check": true },
+    { "id": "02", "title": "TCP RST attacks on telnet connections", "check": false },
+    { "id": "03", "title": "TCP session hijacking", "check": false },
+    { "id": "04", "title": "Creating a reverse shell with TCP session hijacking", "check": true }
+  ]
+}
