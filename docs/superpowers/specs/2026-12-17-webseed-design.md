@@ -1,0 +1,485 @@
+# WebSeed: SEED labs in the browser on unkernel
+
+Status: draft for review. Written 2026-12-17, revised 2026-12-18 (independent website, everything inside unkernel, lightweight and fast as requirements).
+
+## 1. Goal
+
+WebSeed is an independent website where students do SEED Security Labs with nothing to install. Each lab page boots a Linux machine inside the student's browser with [unkernel](https://github.com/pithings/unkernel). The lab's tools and services are ready, next to the lab's instructions. Students can check their progress task by task and export their work for submission.
+
+The site is served as static files by GitHub Pages from its own GitHub organization, at `https://ORG.github.io/`. `ORG` is the organization's name, chosen when it is created; `webseed-labs` is the suggestion. The professor's personal site links to it from its Teaching page.
+
+### Requirements
+
+- **R1. Everything runs inside unkernel.** Every program a lab uses runs in the unkernel guest: services, attack tools, compilers, the lab's web browser, setup, checks and export packaging. The web page only hosts unkernel and shows its terminals and windows.
+- **R2. Nobody installs anything.**
+  - Students install nothing: no software, browser extensions or local tools. Inside the guest they never run `apt`, `pip` or `npm`. The guest has no network, and every dependency is already on the disk.
+  - Maintainers install nothing either. GitHub Actions builds the disk and deploys the site, and the disk's provisioning and packing run inside unkernel. Changing a lab means editing files in the repo.
+- **R3. Lightweight.** Build no mechanism the labs do not need. That rules out containers, a container runner, a UI framework, a server, web fonts, analytics and machine snapshots. A lab that cannot meet R1 to R4 with plain processes, plus bare network namespaces where it needs separate network stacks, is dropped.
+- **R4. Fast.** The page meets the budgets in section 10, measured in CI and on a reference laptop.
+- **R5. Self-contained.** The site requests nothing from any host but its own origin.
+
+### Non-goals
+
+- Grading that cannot be faked. Everything runs on the student's machine, so checks give feedback, not proof. Lab reports stay the assessed artefact, as in SEED.
+- LMS integration (LTI, grade passback).
+- Labs that need x86, a vulnerable kernel, real CPU side channels or an Internet-scale topology (section 9 lists them).
+
+## 2. Decisions
+
+| Decision | Choice | Why |
+|---|---|---|
+| Lab scope | Crypto, software, network and web categories | The course needs all four |
+| Overall approach | One plain Linux per lab, everything as ordinary processes | R3. Docker and a namespace container runner were rejected. |
+| Several hosts | Bare network namespaces (`ip netns`), only in labs that need separate network stacks | A namespace costs a few KB and no boot time. One network stack has one ARP cache and one routing table, so ARP, ICMP redirect and similar labs cannot work without them. |
+| Operating system | unkernel's stock Debian 13 disk, with SEED's tools added | Lightest to maintain: reuses the disk unkernel ships and tests. Costs some fidelity against SEED's Ubuntu 22.04 (section 5.4). |
+| Website | Independent site from its own GitHub organization at `ORG.github.io`, linked from the personal site's Teaching page | Its own origin and identity. It is separate from the personal site's storage and service workers, and its URL does not depend on a personal account. |
+| Assessment | Per-task Check buttons, plus Export of the student's files, shell history and check results | Instant feedback, plus something to attach to a lab report |
+| Student devices | Students' own laptops, 8 GB RAM or more, current Chrome, Edge, Firefox or Safari | Sets the memory budget |
+| Page technology | Static HTML generated at build time, one small TypeScript client bundle, system fonts | R3, R4, and instructions that read without JavaScript |
+
+## 3. Constraints
+
+From unkernel (checked in its source, 2026-12-17):
+
+- User programs are aarch64 (arm64). x86 programs run only through box64 or qemu-user, which is too fragile for exploit labs.
+- The kernel has network namespaces, veth, bridges, dummy interfaces, `AF_PACKET`, netfilter with iptables and nftables, and TUN. It has no loadable modules and no IPv6.
+- The emulated CPU enforces non-executable pages (`src/emu/kwemu.zig`, the `.exec` case of the page walk). ASLR is the normal `kernel.randomize_va_space` sysctl, set to 0 at boot.
+- The root file system is an overlay: one read-only distro disk (label `kwroot`) under the changes kept on a data disk (label `kwdata`, `/data/distros/<name>/upper`).
+- In the browser, the guest reaches the Internet only through a Wisp proxy. With `net` left out, the guest has no outside network at all.
+- In worker mode, each disk is given to the SDK as a single URL (`{ kind: "http", url }`). Custom block devices cannot cross to the worker.
+- A persistent data disk is the caller's to guard: two tabs must not open it at once.
+- Firefox on unkernel's Debian needs 2 GiB of guest memory. Its first window took 45 to 65 s with a new profile, and 24 s for a second start (`.agents/web.md`, measured 2026-11-22).
+- The page loads about 10 MB before the kernel starts, and the kernel reaches `/init` about 70 ms after starting (README, measured 2026-11-14).
+
+From GitHub Pages:
+
+- Pages serves HTTP range requests (checked: `206` with `content-range`, 2026-12-17). unkernel's `ignoreValidator` option exists for a Pages ETag quirk.
+- The 100 MB per-file limit applies to git pushes only. Deploying with `upload-pages-artifact` and `deploy-pages` has no per-file limit ([tested with a 110 MB file](https://github.com/DataDog/datadog-api-client-go/pull/4699)). The supported total site size is 1 GB.
+- Bandwidth has a soft limit of 100 GB a month.
+- No custom HTTP headers, so the COOP and COEP headers come from a service worker.
+- Pages on a free organization needs a public repository.
+
+From the personal site (`PRODUCT.md`, `README.md`, `scripts/check-build.ts`):
+
+- Content lives in typed data files.
+- First person, plain Australian English, no inflated claims.
+- The link to WebSeed is an absolute URL to another origin. The build check ignores absolute URLs, and a link is not a request, so the site's "no third-party requests" rule holds.
+
+From SEED:
+
+- SEED's ARM64 port status ([Lab_Testing.md](https://github.com/seed-labs/seed-labs/blob/master/lab-setup/apple-arm/Lab_Testing.md)) is the starting filter for which labs work on arm64.
+- Lab materials are under CC BY-NC-SA 4.0.
+
+## 4. Architecture
+
+```
+https://ORG.github.io/            repo ORG/ORG.github.io, deployed by GitHub Actions
+├── index.html                    home: what WebSeed is, requirements, lab catalogue
+├── labs/<id>/index.html          one page per lab: instructions | workspace
+├── labs/<id>/bundle.json         the lab package, mounted into the guest
+├── disk/seed-<hash>.erofs        the one disk every lab boots
+├── sdk/…                         unkernel SDK, kernel wasm, renderers
+├── licenses.html                 licences and attribution
+└── sw.js                         service worker: COOP/COEP only
+
+thepatrickstar.github.io/teaching/   one link to https://ORG.github.io/
+```
+
+What happens when a student opens a lab:
+
+1. The page arrives with the instructions already in the HTML.
+2. The client registers `sw.js`. On the first visit, the page reloads once so it is cross-origin isolated.
+3. `checkSupport()` runs. If it fails, a banner names what is missing, and the instructions stay usable.
+4. The page takes a Web Lock named `webseed:<lab-id>`. If another tab holds it, the page says the lab is open elsewhere and stops.
+5. It calls `createKernel` with these options:
+   - `worker: true`, with `cpus` and `memoryMiB` taken from `lab.json`
+   - `distro`: the disk URL
+   - `disks: [{ kind: "data", template: "bundled", backend: "opfs", name: "seed-<lab-id>" }]`
+   - `mounts: { "/opt/seed/lab": <the lab bundle, read-only> }`
+   - no `net`
+6. The page runs `/opt/seed/lab/setup.sh` as root in the guest and shows its output in the first terminal.
+7. It opens the terminals listed in `lab.json`. Web labs also start Firefox in the guest and show its window in a Browser pane.
+8. Check and Export run programs in the guest through `vm.exec()` (section 8).
+
+### Repository layout
+
+```
+ORG.github.io/
+├── disk/
+│   ├── packages.txt          Debian packages
+│   ├── provision.sh          runs as root inside unkernel's Debian at build time
+│   ├── pack.sh               runs inside the guest: packs Debian + changes into seed.erofs
+│   ├── build.ts              drives unkernel under Node in CI: boot, provision, pack
+│   ├── sources/              pinned source hashes for what provision.sh builds
+│   └── rootfs/               files copied into the disk (seedsh, seedhosts, seed net helpers)
+├── labs/<id>/                one lab package each (section 6)
+├── site/
+│   ├── build.ts              renders the home page, lab pages and licences to static HTML
+│   ├── client/               boot.ts, terminals.ts, browser.ts, tasks.ts, export.ts
+│   ├── sw.ts
+│   └── style.css             one small stylesheet, system fonts
+├── test/
+└── .github/workflows/        disk.yml, deploy.yml
+```
+
+Each client module has one job:
+
+| Module | Does | Uses |
+|---|---|---|
+| `boot.ts` | Support check, isolation, tab lock, `createKernel`, progress, `setup.sh` | SDK |
+| `terminals.ts` | Terminal tabs, one `vm.spawn()` session each | SDK, `@wterm/dom` |
+| `browser.ts` | Shows the guest Firefox's window for web labs. Loaded only by web labs. | SDK, `wland` |
+| `tasks.ts` | Check buttons and stored results | `vm.exec()` |
+| `export.ts` | Asks the guest to build the export archive and offers it as a download | `vm.exec()` |
+
+## 5. The disk
+
+### 5.1 Contents
+
+A single disk, `seed.erofs`, shared by every lab. It holds unkernel's stock Debian 13 with these additions:
+
+- Packages from `disk/packages.txt`:
+  - build-essential, gdb, python3-pycryptodome, python3-scapy
+  - openssl, zsh, tcpdump, netcat-openbsd, iproute2, iptables
+  - bind9, dnsutils, an inetd with telnetd
+  - apache2 with mod_ssl, php, mariadb-server
+  - firefox-esr
+- User `seed`, password `dees` as in SEED, with passwordless sudo. Lab paths in SEED's handouts (`/home/seed/...`) therefore stay the same. unkernel's own `user` account stays.
+- Programs that `provision.sh` builds inside the guest from pinned sources:
+  - a Shellshock-vulnerable bash, installed as `/bin/bash_shellshock` as in SEED
+  - `md5collgen`
+- SEED's lab data that SEED keeps inside Docker images: the Elgg site, the SQL Injection app and its database, and BIND zone files. `provision.sh` downloads the image layers inside the guest with `curl` from the registry, with no Docker. The image tags are recorded in `disk.json`.
+- Small helpers in `/usr/local` (section 7): `seedsh`, `seedhosts`, and the shell library `/usr/local/lib/seed/lab.sh` that every `setup.sh` sources.
+- Shell defaults for `seed` and `root`: history appended after every command (`PROMPT_COMMAND='history -a'`), so Export always has it.
+- No services enabled. unkernel's Debian has no systemd, so nothing runs at boot unless a lab's `setup.sh` starts it.
+- Firefox's profile created in advance, so its first start skips profile creation.
+
+### 5.2 Build
+
+The whole build runs inside unkernel (R1, R2). Node is only the host that runs unkernel, on a GitHub Actions runner.
+
+1. `build.ts` boots unkernel's Debian image under Node, with a scratch data disk and `net: directBackend()`. This is the only time a guest has a network.
+2. It mounts `disk/` read-only at `/opt/build` and runs `provision.sh` as root in the guest. That script installs packages, creates the user, builds the pinned sources and fetches SEED's lab data.
+3. It boots the same disks again with `kw.root=initramfs`, so the changes on the data disk are not in use, and runs `pack.sh` in the guest. The script drops the build's run-time state from the changes (apt lists and caches, machine id, `resolv.conf`), mounts a read-only overlay of the changes and the Debian image, without unkernel's own runtime layer, and runs `mkfs.erofs` (compressed, label `kwroot`, `/usr/lib/kw-distro` = `seed`, `/usr/lib/kw-image` = build id), writing to a host mount.
+4. `pack.sh` also lists the installed package versions (`dpkg-query`). `build.ts` writes `disk.json`: size, sha256, unkernel version, Debian snapshot date, build id, and SEED image tags.
+
+Pins that make rebuilds repeatable:
+- The unkernel npm version. The SDK on the page and the Debian disk used for the build come from the same release.
+- apt sources point at `snapshot.debian.org` for a fixed date: the date of unkernel's Debian image, read from the image's own `debian.sources`.
+- Hashes for every downloaded source.
+
+`disk.yml` runs the build when `disk/` or the unkernel version changes. It stores the result as a release asset of the repo, and `deploy.yml` copies it into the Pages artifact. A maintainer can run `node disk/build.ts` locally but never needs to.
+
+### 5.3 Size
+
+Estimated at 250 to 350 MB compressed, mostly Firefox, the compiler and MariaDB. S1 measures the real figure. Guest reads are lazy, so a lab downloads only the files it touches. A crypto lab never fetches Firefox. The whole Pages artifact must stay under 1 GB.
+
+File names carry a content hash (`seed-<hash>.erofs`). Caches can never mix two builds, and `ignoreValidator` is safe.
+
+### 5.4 Fidelity costs of Debian 13
+
+These differences from SEED's Ubuntu 22.04 are handled per lab, and noted in the lab's "Differs from SEED" box when students can see them:
+
+- GCC 14 makes implicit function declarations and int-conversion errors fatal by default. SEED's C files are fixed in `files/`, not by passing flags that hide the problem.
+- MariaDB stands in for MySQL in the web labs.
+- Newer glibc and OpenSSL 3.5. Exploit details in the software labs are re-checked by each lab's reference solution (section 13).
+- Python 3.13.
+
+## 6. Lab packages
+
+Each lab is a directory `labs/<id>/`. `site/build.ts` turns it into `bundle.json` (a plain file tree for unkernel's host mounts) and the lab's HTML page. The bundle holds `lab.json`, `setup.sh`, `checks/`, `lib/`, `files/` and `prebuilt/`; `intro.md` and the task files become HTML, and `service/` and `build.sh` stay out of it. Editing a lab never requires a disk rebuild.
+
+| File | Contract |
+|---|---|
+| `lab.json` | Metadata (below). Validated by tests. |
+| `intro.md` | The lab's overview: what students do, where their files are, the hosts, and a lab-wide "Differs from SEED" box |
+| `setup.sh` | Runs as root at every boot. It must be idempotent and meet the setup budget (section 10). Exit 0 means ready. Non-zero leaves its output in the first terminal and shows a banner offering Reset. It copies `files/` into `/home/seed/lab` only if that directory does not exist yet. |
+| `files/` | Student files from SEED's `Labsetup/`, with arm64 and GCC 14 fixes |
+| `lib/` | Optional. Shell scripts shared by the lab's checks, at `/opt/seed/lab/lib/` in the guest |
+| `service/` | Optional. Source of the lab's servers (SEED's server code), never shown to students as lab files |
+| `build.sh` | Optional. Compiles `service/` into prebuilt binaries. It runs as root in a build guest booted from the disk, at site build time, with the lab directory at `/opt/seed/lab-src` and its output directory as its first argument. The output goes into the bundle under `prebuilt/`, so first boot never compiles: compiling under emulation would blow the setup budget. |
+| `tasks/NN-slug.md` | Task instructions adapted from SEED's handout, attributed. The file holds the task's body; the page shows the title from `lab.json`. Where the setup differs from SEED, a "Differs from SEED" box says how. |
+| `checks/NN.sh` | Optional. Runs as root with a 30 s timeout. Exit 0 means passed. Any other exit means not yet, and the first 20 lines of output are shown as the hint. A check tests outcomes (a file changed, a server logged a root shell), never the method, so reading it does not give the answer away. |
+
+`lab.json`:
+
+```json
+{
+  "id": "buffer-overflow-arm64",
+  "title": "Buffer Overflow Attack Lab (ARM64)",
+  "category": "software",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Software/Buffer_Overflow_Server_ARM64/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    { "label": "seed@VM" },
+    { "label": "seed@VM (2)" }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Get familiar with the shellcode", "check": false },
+    { "id": "02", "title": "Level 1 attack", "check": true }
+  ]
+}
+```
+
+- `category`: `crypto`, `software`, `network` or `web`.
+- `status`: `faithful` (same tasks as SEED) or `adapted` (tasks changed or removed; the page says which).
+- `vm.memoryMiB`: the smallest amount that meets the budgets, from section 10's table.
+- `terminals[].host`: optional, names a network namespace. That tab opens `seedsh <host>`.
+- `vm.browser: true` adds the Firefox pane and needs `memoryMiB` of at least 2048.
+- Task files are found by id (`tasks/<id>-*.md`) and checks by id (`checks/<id>.sh`).
+
+## 7. Hosts inside one Linux
+
+SEED's handouts name machines by IP address (`10.9.0.5`). WebSeed keeps the addresses with two mechanisms, chosen per lab.
+
+**Address only (most labs).** A service needs its handout address but not its own network stack. `setup.sh` adds the address to a dummy interface `seed0` in the main namespace (`seed_addr 10.9.0.80/24`) and starts the service. Examples: the Secret-Key encryption oracle, the Format String server, the web labs' sites. `/etc/hosts` maps SEED's names (`www.seed-server.com`) to these addresses.
+
+**Network namespace.** A lab needs a separate network stack, such as its own ARP cache, routing table, sysctls or MAC address, or its servers use a port the student's own tools use too (the Buffer Overflow servers listen on 9090, where the student's reverse-shell listener listens). `setup.sh` calls helpers from `/usr/local/lib/seed/lab.sh`:
+
+```sh
+. /usr/local/lib/seed/lab.sh
+seed_lan  seednet 10.9.0.1/24                     # bridge in the main namespace
+seed_host hostA   seednet 10.9.0.5/24 10.9.0.1    # netns + veth on the bridge, default route
+seed_host hostB   seednet 10.9.0.6/24 10.9.0.1
+```
+
+- The main namespace plays SEED's attacker, which SEED runs with `network_mode: host`. It owns the bridge, and sniffing on the bridge sees every frame the bridge forwards, as SEED's attacker does. No hub mode is needed.
+- `seed_daemon NAME HOST DIR COMMAND...` starts a daemon once per boot, in a host's namespace or in the main one (`-`), with its output in `/var/log/seed/NAME.log`. `seed_wait_tcp HOST PORT` waits until it listens, so `setup.sh` exits 0 only when the lab is ready.
+- `seed_lab_files` copies the lab's `files/` to `/home/seed/lab` the first time, making files that start with `#!` executable.
+- Labs where SEED's attacker is a separate machine (ARP's `M`) make it another namespace.
+- `seedsh <host>` opens a root shell in that namespace with the prompt `root@<host>`, the equivalent of SEED's `docksh`.
+- `seedhosts` lists the hosts and their addresses, the equivalent of `dockps`.
+- Daemons for a host run inside it (`ip netns exec hostA <daemon>`). Per-host resolver settings use `/etc/netns/<host>/resolv.conf`.
+- Namespaces share one file system and one process list. Labs that would rely on per-host files use per-host paths, such as `/srv/<host>/`. Where students can see this, the "Differs from SEED" box says so.
+
+These helpers are about 100 lines of shell in total. They do not read Compose files, use images or manage lifecycles.
+
+## 8. The website
+
+### 8.1 Home page
+
+- What WebSeed is, and that everything runs in the student's browser with nothing installed and nothing sent anywhere.
+- Requirements: browser versions (JSPI: Chrome and Edge 137+, Firefox 153+, Safari 27+), an 8 GB laptop for web labs, and roughly how much a lab downloads, with the date measured.
+- The lab catalogue by category, each with its status (`faithful` or `adapted`).
+- Credit to SEED (Wenliang Du) and unkernel, with links.
+
+### 8.2 Lab page layout
+
+- **Left: instructions.** The lab's introduction and tasks, prerendered. Each task with a check has a Check button and its last result (passed, or the hint with a time).
+- **Right: workspace.** Terminal tabs from `lab.json`, plus a `+` for another `seed@VM` shell. Web labs add a Browser tab with the guest Firefox's window.
+- **Top bar:** lab title, machine state (downloading, booting, setting up, ready, stopped), Reset lab, Export.
+- **Without JavaScript or without support:** the left pane is complete, and the right pane says what is needed.
+
+WebSeed has its own small design: one stylesheet, system fonts, light and dark schemes, WCAG 2.1 AA contrast.
+
+### 8.3 Terminals
+
+Terminals use `@wterm/dom` (Apache-2.0), the terminal unkernel's own page uses.
+- Each tab is one `vm.spawn()` session as `seed`, or `seedsh <host>` for host tabs, resized with its element.
+- Output is kept in page memory for the session, capped at 2 MB per tab, for Export.
+- Shell history persists on the lab's data disk.
+
+### 8.4 Browser pane (web labs)
+
+Firefox ESR runs in the guest (R1) and appears as a window through wland (`wland` npm package, MPL-2.0 AND MIT, the version pinned by the unkernel release). Its relay `/usr/lib/kw/wlandr` already ships in unkernel's Debian disk.
+- The kernel gets `gl: true, gpu: true`, so Firefox renders through the page's WebGL2.
+- Sites resolve through the guest's `/etc/hosts`. The victim and attacker sites are therefore separate sites to Firefox, and XSS, CSRF and SameSite behave as in SEED.
+- Student payloads run inside the guest's Firefox, never in the student's own browser.
+- `browser.ts` and the GL renderer load only on web lab pages.
+
+### 8.5 Check
+
+The button runs `vm.exec("bash", ["/opt/seed/lab/checks/NN.sh"], { user: "root", signal: AbortSignal.timeout(30000) })` and shows the result. (`exec`'s own `timeout` option limits only the connection to the guest, so the run's limit is an abort signal.) Results are kept in `localStorage` under `webseed:<lab-id>:checks`, as id, result and time.
+
+### 8.6 Export
+
+Export produces `webseed-<lab-id>-<YYYYMMDD-HHMM>.tar.gz`. The guest builds the archive (R1):
+- `lab/`: the student's `/home/seed/lab`
+- `history/`: `.bash_history` of `seed` and `root`
+- `transcripts/<tab>.txt`: this session's terminal output, ANSI codes removed
+- `checks.json`: check results
+- `meta.json`: lab id, disk hash, page build, browser, times. It states that the archive was produced on the student's machine and is not tamper-proof.
+
+The page writes the transcripts, `checks.json` and `meta.json` into the guest with `vm.exec(..., { input })`. Then `tar czf -` runs in the guest, with `encoding: "buffer"`, and the page offers the result as a download. If the archive would exceed 50 MB, Export names the largest files and stops.
+
+### 8.7 Reset and persistence
+
+- Each lab has its own data disk (`seed-<lab-id>` in OPFS). Progress survives closing the tab, and labs cannot affect each other.
+- The page asks for `navigator.storage.persist()`. If the browser refuses, a notice says the browser may clear the lab's data and suggests exporting.
+- Reset lab stops the machine, deletes that lab's data disk and its stored check results, and boots fresh, after a confirmation that suggests exporting first.
+
+### 8.8 Service worker
+
+`sw.js` is scoped to the whole origin. It adds `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to page responses. It passes every other request through untouched, including range requests for the disk, and caches nothing.
+
+Without the service worker (for example, a private window that disables it), the page boots inline on one CPU and says so.
+
+## 9. Lab catalogue
+
+**Rule (R3):** a lab ships only if it runs as plain processes in one Linux, plus bare network namespaces where it needs separate network stacks, within the budgets of section 10. Otherwise it is dropped.
+
+| Lab | Category | Status | Hosts | Notes |
+|---|---|---|---|---|
+| Secret-Key Encryption | crypto | faithful | none | |
+| MD5 Collision | crypto | faithful | none | `md5collgen` run time measured in S5 |
+| RSA Public-Key Encryption | crypto | faithful | none | |
+| Hash Length Extension | crypto | faithful | address | Server bound to its handout address |
+| Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |
+| PKI | crypto | adapted | address | Apache HTTPS for `www.bank32.com`. Browser steps use `curl` in the guest, so the lab stays light. |
+| TLS | crypto | adapted | address | Client, server and proxy on separate addresses. Steps that use a browser are adapted or removed. |
+| Pseudo Random Number Generation | crypto | later | none | SEED's ARM notes say the lab needs changes |
+| Environment Variable and Set-UID | software | faithful | none | |
+| Race Condition | software | faithful | none | `fs.protected_symlinks=0` in `setup.sh` |
+| Shellcode Development | software | faithful | none | SEED's arm64 version |
+| Format String | software | faithful | address | |
+| Buffer Overflow (ARM64) | software | faithful | netns | Four servers, namespaces `server-1` to `server-4` at `10.9.0.5` to `10.9.0.8`, so the student's `nc -lnv 9090` works as in the handout. `server` and `stack` are line-buffered, so what they print reaches `/var/log/seed/bof-server-N.log`, which students read instead of a container console. The random environment length is kept on the data disk (`SEED_RANDOM_N`), so the addresses stay the same across restarts, as in SEED's long-running containers. |
+| Shellshock | software | faithful | address | Apache CGI with `/bin/bash_shellshock`, attacked with `curl` |
+| Packet Sniffing and Spoofing | network | faithful | netns | The attacker sniffs on the bridge, as in SEED |
+| ARP Cache Poisoning | network | faithful | netns | `A`, `B` and `M` are namespaces |
+| ICMP Redirect | network | faithful | netns | Two LANs and two routers |
+| TCP Attacks | network | adapted | netns | telnetd inside the victim and users. Task 1.3 (SYN cookies) removed: unkernel's kernel is built without `CONFIG_SYN_COOKIES`. |
+| DNS Local | network | faithful | netns | One BIND per DNS host, each with its own config path |
+| Firewall Exploration | network | adapted | netns | Task 1 removed: it writes a kernel module, and this kernel has no module support |
+| DNS Remote (Kaminsky) | network | later | netns | Depends on how fast spoofing runs under emulation. Measured in M3. |
+| VPN Tunneling | network | later | netns | TUN in namespaces |
+| Mitnick | network | later | netns | Needs an rsh server on Debian 13 |
+| Firewall Evasion | network | later | netns | |
+| SQL Injection | web | faithful | address | Apache, PHP, MariaDB. Falls back to curl-only (adapted) if the Firefox gate fails. |
+| Cross-Site Scripting | web | gated | address | Needs Firefox (S3 gate) |
+| Cross-Site Request Forgery | web | gated | address | Needs Firefox |
+| Clickjacking | web | gated | address | Needs Firefox |
+
+Dropped:
+
+| Lab | Reason |
+|---|---|
+| Buffer Overflow (Set-UID) | 32-bit x86. SEED does not port it to arm64. |
+| Return-to-libc | 32-bit x86. SEED does not port it to arm64. |
+| Dirty COW | Needs a vulnerable kernel. unkernel runs Linux 7.3. |
+| Heartbleed | Ubuntu 12.04 only |
+| Meltdown, Spectre | The emulated CPU has no speculative-execution side channel |
+| BGP, Morris Worm, DNS Infrastructure, DNSSEC | Built on SEED's Internet Emulator, with dozens of hosts |
+| Mobile, Blockchain | Outside the course scope |
+
+## 10. Performance budgets
+
+The reference machine is an 8 GB laptop with current Chrome on a 50 Mbit/s connection. "Warm" means a repeat visit with the browser's cache intact.
+
+| Measure | Crypto and software | Network | Web |
+|---|---|---|---|
+| Our own page code: HTML, CSS and client JS, excluding the SDK and kernel, compressed | ≤ 100 KB | ≤ 100 KB | ≤ 150 KB |
+| Guest memory (`memoryMiB`) | 512 MiB | 1024 MiB | 2048 MiB |
+| Bytes fetched on a first visit, up to the first shell prompt | ≤ 40 MB | ≤ 40 MB | ≤ 40 MB |
+| First shell prompt, warm | ≤ 3 s | ≤ 3 s | ≤ 3 s |
+| First shell prompt, first visit | ≤ 15 s | ≤ 15 s | ≤ 15 s |
+| `setup.sh` finished | ≤ 5 s | ≤ 10 s | ≤ 60 s |
+| Firefox window, after setup | n/a | n/a | ≤ 90 s first start, ≤ 30 s later starts |
+| Typical Check | ≤ 5 s | ≤ 5 s | ≤ 5 s |
+
+The shell prompt appears before `setup.sh` finishes. The top bar shows "setting up" until it does.
+
+How the design meets them:
+- **Fetch only what is used.** Disk reads are lazy and the disk is compressed, so the compiler, MariaDB and Firefox are fetched only by labs that run them.
+- **Prefetch boot reads.** If S1 shows boot reads above budget, `pack.sh` writes unkernel's distro header, so the files read at boot arrive in one streamed request. unkernel's own disks do this.
+- **Cache forever, safely.** Content-hashed names for the disk, SDK and client bundle.
+- **Start nothing by default.** No services run at boot. Each lab starts only its own daemons.
+- **Keep the page small.** No UI framework, no web fonts, one client bundle. Web-only code (wland, the GL renderer) loads only on web lab pages.
+- **Run the kernel off the page's thread.** It runs in a worker with 2 CPUs, so the page stays responsive.
+- **Size memory per lab.** No lab gets more than its budget.
+- **Prepare Firefox.** Its profile is created at build time.
+
+Budgets are tested in CI (section 13). A lab that misses one is fixed, moved to "later", or dropped.
+
+## 11. Personal site change
+
+One change in `thepatrickstar.github.io`, after this spec is approved:
+
+- **`app/content/profile.ts`:** a `teachingTools` list with one entry: WebSeed, with a one-line description and the link `https://ORG.github.io/`.
+- **`app/routes/teaching.tsx`:** a short "Teaching tools" section between "Courses" and "Research on teaching" that renders that list.
+- Written in the site's voice, claiming only what WebSeed does.
+
+There is no new page and no `PRODUCT.md` change. WebSeed is not part of that site.
+
+## 12. Error handling
+
+| Situation | What the student sees | State |
+|---|---|---|
+| Browser lacks JSPI or other support | Banner naming the missing feature and the supported browsers | Instructions usable |
+| Not cross-origin isolated | Notice that the lab runs on one CPU | Works, slower |
+| Lab open in another tab | "This lab is open in another tab." | Nothing booted |
+| Disk read fails (offline, deploy mid-session) | Banner: the machine lost its connection to the disk; work is saved; reload | Data disk intact |
+| `setup.sh` fails | Its output in the first terminal, banner offering Reset | Data disk intact |
+| Check times out or errors | "Check did not finish" with its output | Nothing stored |
+| Machine stops (panic, trap, poweroff) | State shows stopped, with the reason from `vm.exited`, and a Restart button | Data disk intact |
+| unkernel safe mode (broken upper layer) | Banner explaining, with Export and Reset | Upper kept by unkernel |
+| Storage refused or quota exceeded | Notice before boot, suggesting Export | Runs without persistence |
+| A deploy changes the disk during a term | unkernel's "image updated" note, plus a page notice suggesting Export then Reset if anything misbehaves | Upper kept |
+
+Deploys during a term should not change the disk unless a lab is broken.
+
+## 13. Testing
+
+| Layer | What | Where |
+|---|---|---|
+| Content | Every `lab.json` matches the schema, every task file and check exists, and checks are executable | `node --test`, every push |
+| Lab smoke | For each lab, under Node with the built disk and bundle: boot, run `setup.sh` twice (idempotency), confirm the hosts and services exist, confirm every check fails on a fresh lab | CI, every push that touches `labs/` or the disk |
+| Budgets | For each lab, under Node: bytes read from the disk up to the prompt, time to prompt and `setup.sh` time (`vm.stats()` and timers), compared with section 10. Page code sizes from the build output. | CI, every push. A miss fails the build. |
+| Reference solutions | For each lab, run the reference solution and then confirm every check passes | Private repo `ORG/webseed-solutions`, against the deployed disk, before each term and after disk changes |
+| Page | With JavaScript off, instructions are present. With Chromium: boot, type in a terminal, Check, Export downloads an archive, Reset. One crypto lab and one network lab. | Playwright in CI |
+| Browsers and timings | The same steps by hand in Chrome, Firefox and Safari, with the browser budgets timed on the reference laptop | Before each term |
+
+Reference solutions stay private because the site's repo must be public to be served by GitHub Pages on a free organization.
+
+## 14. Milestones
+
+**M0: Spikes.** Each spike has a pass condition. Any spike that fails changes the plan before M1.
+
+| Spike | Passes when |
+|---|---|
+| S1 Disk | `build.ts` produces `seed.erofs`, with provisioning and `mkfs.erofs` inside the guest. It boots in Chrome from a test Pages deployment in worker mode, with a lab bundle mounted at `/opt/seed/lab`. A crypto lab meets the fetch and prompt budgets. |
+| S2 Namespaces | In unkernel: bridge plus three namespaces. Ping works. `tcpdump` on the bridge in the main namespace sees A↔B traffic. A scapy spoofed ICMP echo request makes A reply to the spoofed source. ARP poisoning changes A's cache. |
+| S3 Firefox | On the reference laptop with 2048 MiB of guest memory, Firefox meets its budget and pages of the local Elgg site respond within 5 s. If not, XSS, CSRF and Clickjacking are dropped and SQL Injection becomes curl-only. |
+| S4 Exploit path | SEED's ARM64 Buffer Overflow level 1 works end to end, and fails with the non-executable stack and with ASLR on, as the handout expects |
+| S5 Compute | `md5collgen` finishes in under 5 minutes, and compiling a lab program takes under 10 s. Also record scapy's import time. |
+
+**M1: Platform and pilots.**
+- The GitHub organization and repo, disk build, site, service worker, Check, Export, Reset, CI with budget tests, and deploy.
+- Three pilot labs: Secret-Key Encryption (plain), Buffer Overflow ARM64 (addresses), TCP Attacks (namespaces).
+- The link from the personal site's Teaching page.
+
+**M2:** the remaining crypto and software labs.
+
+**M3:** the remaining network labs, deciding the "later" ones by measurement.
+
+**M4:** web labs, as S3 allows.
+
+## 15. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Firefox too slow or too large | S3 gate, curl fallback for SQL Injection, drop the rest |
+| Bandwidth over 100 GB a month | Measure bytes per lab in S1 and in the budget tests. If needed, the service worker keeps disk blocks in Cache Storage (safe because names are content-hashed). |
+| Spoofing too slow under emulation for race-based attacks (Kaminsky, SYN flood) | Measured per lab. Use SEED's C versions over Python where the handout allows. Move the lab to "later" or drop it. |
+| An unkernel update breaks a lab | Pin the unkernel version. Upgrade between terms only, after the reference solutions pass. |
+| Elgg cannot be extracted from SEED's arm64 images | Inside the guest, install Elgg's release of the same version and apply SEED's changes from their Dockerfile |
+| A student's browser clears OPFS | Persist request, notices, Export |
+| A shared file system breaks a network lab's isolation | Per-host paths. Otherwise that lab is adapted or dropped. |
+| Host mounts given as a plain file tree cannot cross to the kernel's worker | Checked in S1. Fallback: the page writes the bundle into `/opt/seed/lab` with `vm.exec(..., { input })` before `setup.sh`. |
+| Packing the disk inside the guest is slow under emulation | It runs only when the disk changes. CI caches the provisioned data disk, keyed by `packages.txt`, `provision.sh` and the unkernel version, so repeated runs skip provisioning. |
+| Packing cannot see the Debian image's layer from inside the guest | Checked in S1. Fallback, still inside unkernel: attach unkernel's Debian image as a second read-only disk in the build guest and pack from that mount. |
+
+## 16. Licensing and attribution
+
+- SEED lab materials are CC BY-NC-SA 4.0. Adapted instructions and files keep that licence, credit SEED (Wenliang Du) on every lab page, and link to the original lab. The site is non-commercial.
+- unkernel SDK: MIT. The kernel and the base system: GPL-2.0. The disk holds Debian packages under their own licences.
+- `wland`: MPL-2.0 AND MIT. `@wterm/dom`: Apache-2.0.
+- `licenses.html` lists these, following unkernel's `THIRD-PARTY.md`.
+- WebSeed's own code is MIT. Its lab packages are CC BY-NC-SA 4.0, inherited from SEED.
+
+## 17. Sources
+
+- unkernel: <https://github.com/pithings/unkernel>, read at the commit cloned on 2026-12-17: `README.md`, `.agents/x64.md`, `.agents/web.md`, `guest/README.md`, `guest/base/initramfs/init`, `js/core/block.ts`, `js/core/net.ts`, `js/web/disk.ts`, `js/core/devices.ts`, `src/emu/kwemu.zig`, `kernel/patches/linux/wasm-add-kw_defconfig.patch`
+- SEED Labs: <https://seedsecuritylabs.org/Labs_20.04/>, ARM64 status <https://github.com/seed-labs/seed-labs/blob/master/lab-setup/apple-arm/Lab_Testing.md>, licence <https://github.com/seed-labs/seed-labs>
+- GitHub Pages artifact deploys: <https://github.com/actions/upload-pages-artifact>, <https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages>, <https://github.com/DataDog/datadog-api-client-go/pull/4699>
+- Personal site: `PRODUCT.md`, `README.md`, `scripts/check-build.ts` and `app/routes/teaching.tsx` in `thepatrickstar.github.io`
