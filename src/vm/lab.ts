@@ -1,0 +1,140 @@
+// Runs a lab package in unkernel under Node as the site runs it in the
+// browser: the bundle mounted read-only at /opt/seed/lab, setup.sh as root at
+// boot, and checks as root with a 30 s limit (spec 4 and 8.5).
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, sep } from "node:path";
+import { nodeFs } from "unkernel/node";
+import { bundleToTree, makeBundle } from "../lab/bundle.ts";
+import { byPath, type Lab, type LabFile } from "../lab/load.ts";
+import { OUT, diskPath } from "../paths.ts";
+import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boot.ts";
+
+export const PREBUILT_DIR = join(OUT, "prebuilt");
+
+export interface LabVm extends Vm {
+  lab: Lab;
+  /** The setup.sh run at boot. */
+  setup: RunResult;
+  /** The data disk image. A temporary one is deleted by close(). */
+  dataDisk: string;
+  /** Syncs the data disk, stops the machine, and deletes a temporary data disk. */
+  close(): Promise<void>;
+}
+
+export interface CheckResult {
+  passed: boolean;
+  /** The first 20 lines of the check's output. */
+  hint: string;
+  ms: number;
+}
+
+function filesUnder(dir: string, base = dir): LabFile[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const full = join(dir, e.name);
+    return e.isDirectory()
+      ? filesUnder(full, base)
+      : [{ path: relative(base, full).split(sep).join("/"), data: new Uint8Array(readFileSync(full)) }];
+  });
+}
+
+const hasBuild = (lab: Lab) => lab.files.some((f) => f.path === "build.sh");
+
+export function prebuiltStamp(lab: Lab): string {
+  const h = createHash("sha256");
+  const disk = statSync(diskPath());
+  h.update(`disk ${disk.size} ${disk.mtimeMs}\n`);
+  for (const f of lab.files) {
+    if (f.path !== "build.sh" && !/^(service|files)\//.test(f.path)) continue;
+    h.update(`${f.path} ${f.data.length}\n`);
+    h.update(f.data);
+  }
+  return h.digest("hex");
+}
+
+/** Runs the lab's build.sh in a build guest into out/prebuilt/<id>/, unless that is up to date. */
+export async function buildPrebuilt(lab: Lab, { force = false } = {}): Promise<"built" | "up to date" | "none"> {
+  if (!hasBuild(lab)) return "none";
+  const dir = join(PREBUILT_DIR, lab.manifest.id);
+  const stampFile = join(dir, ".stamp");
+  const stamp = prebuiltStamp(lab);
+  if (!force && existsSync(stampFile) && readFileSync(stampFile, "utf8") === stamp) return "up to date";
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const m = await bootVm({
+    memoryMiB: 1024,
+    cpus: 2,
+    mounts: { "/opt/seed/lab-src": { fs: nodeFs(lab.dir), readOnly: true }, "/opt/seed/out": nodeFs(dir) },
+  });
+  try {
+    const code = await stream(m.vm, "bash", ["/opt/seed/lab-src/build.sh", "/opt/seed/out"]);
+    if (code !== 0) throw new Error(`${lab.manifest.id}: build.sh failed (exit ${code})`);
+    await m.vm.sync({ timeout: 60_000 });
+  } finally {
+    await m.stop();
+  }
+  writeFileSync(stampFile, stamp);
+  return "built";
+}
+
+/** The files build.sh made, for the bundle's prebuilt/. */
+export function prebuiltFiles(lab: Lab): LabFile[] {
+  if (!hasBuild(lab)) return [];
+  const dir = join(PREBUILT_DIR, lab.manifest.id);
+  const stampFile = join(dir, ".stamp");
+  if (!existsSync(stampFile) || readFileSync(stampFile, "utf8") !== prebuiltStamp(lab)) {
+    throw new Error(`${dir} is missing or out of date: run "npm run labs:build"`);
+  }
+  return filesUnder(dir).filter((f) => f.path !== ".stamp").sort(byPath);
+}
+
+export function runSetup(m: Vm): Promise<RunResult> {
+  return run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+}
+
+export async function runCheck(m: Vm, id: string): Promise<CheckResult> {
+  const t0 = performance.now();
+  const r = await m.vm.exec("bash", [`/opt/seed/lab/checks/${id}.sh`], { user: "root", signal: AbortSignal.timeout(30_000) });
+  const hint = `${r.stdout}${r.stderr}`.split("\n").slice(0, 20).join("\n").trim();
+  return { passed: r.exitCode === 0, hint, ms: performance.now() - t0 };
+}
+
+/** Boots the lab as the page does: its bundle mounted, then setup.sh. */
+export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Promise<LabVm> {
+  const bundle = makeBundle(lab, prebuiltFiles(lab));
+  let temp: string | undefined;
+  let dataDisk = opts.dataDisk;
+  if (!dataDisk) {
+    temp = await mkdtemp(join(tmpdir(), `webseed-${lab.manifest.id}-`));
+    dataDisk = join(temp, "data.img");
+  }
+  if (!existsSync(dataDisk)) await newDataDisk(dataDisk);
+  const m = await bootVm({
+    memoryMiB: lab.manifest.vm.memoryMiB,
+    cpus: lab.manifest.vm.cpus,
+    dataDisk,
+    mounts: { "/opt/seed/lab": { fs: bundleToTree(bundle), readOnly: true } },
+  });
+  let closed: Promise<void> | undefined;
+  const close = () =>
+    (closed ??= (async () => {
+      try {
+        await m.vm.sync({ timeout: 30_000 }).catch(() => false);
+      } finally {
+        try {
+          await m.stop();
+        } finally {
+          if (temp) await rm(temp, { recursive: true, force: true });
+        }
+      }
+    })());
+  try {
+    const setup = await runSetup(m);
+    return { ...m, lab, setup, dataDisk, close };
+  } catch (e) {
+    await close();
+    throw e;
+  }
+}
