@@ -1,0 +1,18 @@
+{
+  "id": "secret-key-encryption",
+  "title": "Secret-Key Encryption Lab",
+  "category": "crypto",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Encryption/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [{ "label": "seed@VM" }, { "label": "seed@VM (2)" }],
+  "tasks": [
+    { "id": "01", "title": "Frequency analysis", "check": false },
+    { "id": "02", "title": "Encryption using different ciphers and modes", "check": false },
+    { "id": "03", "title": "Encryption mode: ECB vs. CBC", "check": true },
+    { "id": "04", "title": "Padding", "check": false },
+    { "id": "05", "title": "Error propagation: corrupted cipher text", "check": false },
+    { "id": "06", "title": "Initial vector (IV) and common mistakes", "check": false },
+    { "id": "07", "title": "Programming using the crypto library", "check": true }
+  ]
+}
