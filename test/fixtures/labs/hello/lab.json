@@ -1,0 +1,13 @@
+{
+  "id": "hello",
+  "title": "Hello (test fixture)",
+  "category": "crypto",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Encryption/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [{ "label": "seed@VM" }],
+  "tasks": [
+    { "id": "01", "title": "Say hello", "check": true },
+    { "id": "02", "title": "Look around", "check": false }
+  ]
+}
