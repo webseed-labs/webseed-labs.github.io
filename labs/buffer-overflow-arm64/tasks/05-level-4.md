@@ -10,4 +10,4 @@ Buffer's address inside bof():     0x0000fffffffff100
 ==== Returned Properly ====
 ```
 
-**Check:** as for Level 1, with server 4.
+**Check:** as for Level 1, with server 4. If you use a reverse shell, keep it open while you press Check.

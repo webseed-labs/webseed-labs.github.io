@@ -16,4 +16,5 @@ if [ -n "$pid" ] && ps -o comm= --ppid "$pid" | grep -vxE 'stack|server' >/dev/n
 fi
 echo "Server $n has not run a command from your payload yet. The end of its log:"
 tail -n 5 "$log" 2>/dev/null
+echo "If you used a reverse shell, keep it open while you press Check."
 exit 1

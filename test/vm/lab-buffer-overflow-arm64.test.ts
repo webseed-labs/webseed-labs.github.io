@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab, type Lab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
-import { startLab } from "../../src/vm/lab.ts";
+import { runCheck, startLab } from "../../src/vm/lab.ts";
 
 /** Sends hello to server n, waits for "Returned Properly", and prints its log. */
 const hello = (n: number) =>
@@ -30,6 +30,7 @@ describe("Buffer Overflow (ARM64) lab", { timeout: 1_200_000 }, () => {
     const m = await startLab(lab, { dataDisk: join(dir, "data.img") });
     try {
       assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+      assert.equal((await sh(m.vm, "sysctl -n kernel.randomize_va_space")).trim(), "0");
       for (const n of [1, 2, 3, 4]) {
         const log = await sh(m.vm, hello(n), { timeoutMs: 60_000 });
         assert.match(log, /Got a connection from 10\.9\.0\.1/);
@@ -55,7 +56,44 @@ describe("Buffer Overflow (ARM64) lab", { timeout: 1_200_000 }, () => {
     const m = await startLab(lab, { dataDisk: join(dir, "data.img") });
     try {
       assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+      assert.equal((await sh(m.vm, "sysctl -n kernel.randomize_va_space")).trim(), "0");
       assert.equal(lastBuffer(await sh(m.vm, hello(1), { timeoutMs: 60_000 })), first);
+    } finally {
+      await m.close();
+    }
+  });
+
+  test("check-server.sh fails on a fresh server and passes by log line or by a child process", async () => {
+    const m = await startLab(lab, { dataDisk: join(dir, "data.img") });
+    const log = "/var/log/seed/bof-server-1.log";
+    const pidFile = "/run/seed/bof-server-1.pid";
+    try {
+      assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+      const fresh = await runCheck(m, "02");
+      assert.equal(fresh.passed, false, fresh.hint);
+      assert.match(fresh.hint, /If you used a reverse shell, keep it open while you press Check\./);
+
+      // Log path: a line of the kind the shellcode's "id" would leave.
+      const size = Number((await sh(m.vm, `stat -c %s ${log}`)).trim());
+      try {
+        await sh(m.vm, `echo 'uid=0(root) gid=0(root) groups=0(root)' >> ${log}`);
+        const viaLog = await runCheck(m, "02");
+        assert.equal(viaLog.passed, true, viaLog.hint);
+      } finally {
+        await sh(m.vm, `truncate -s ${size} ${log}`);
+      }
+      assert.equal((await runCheck(m, "02")).passed, false);
+
+      // Child-process path: point the pid file at a bash that has a "sleep" child.
+      await sh(m.vm, `cp ${pidFile} /tmp/pid.saved`);
+      try {
+        await sh(m.vm, `bash -c 'sleep 60 & wait' >/dev/null 2>&1 & echo $! > ${pidFile}; sleep 1`);
+        const viaChild = await runCheck(m, "02");
+        assert.equal(viaChild.passed, true, viaChild.hint);
+      } finally {
+        await sh(m.vm, `pkill -P $(cat ${pidFile}); kill $(cat ${pidFile}); cp /tmp/pid.saved ${pidFile}; true`);
+      }
+      assert.equal((await runCheck(m, "02")).passed, false);
     } finally {
       await m.close();
     }
