@@ -78,6 +78,8 @@ async function main() {
 
   console.log("boot 2: pack.sh");
   rmSync(join(DEST, "seed.erofs"), { force: true });
+  rmSync(join(DEST, "disk.json"), { force: true });
+  rmSync(join(DEST, "packages.tsv"), { force: true });
   let snapshot = "";
   let base = "";
   const m = await bootVm({
@@ -93,10 +95,12 @@ async function main() {
     if (code !== 0) throw new Error(`pack.sh failed (exit ${code})\n${m.console()}`);
     snapshot = (await sh(m.vm, "sed -n 's|^# http://snapshot.debian.org/archive/debian/\\([0-9T]*Z\\)$|\\1|p' /etc/apt/sources.list.d/debian.sources | head -n 1")).trim();
     base = (await sh(m.vm, "cat /usr/lib/kw-image")).trim();
-    await m.vm.sync({ timeout: 300_000 });
+    if (!(await m.vm.sync({ timeout: 300_000 }))) throw new Error("the output did not flush");
   } finally {
     await m.stop();
   }
+  if (!snapshot) throw new Error("cannot read the Debian snapshot date from the image");
+  if (!base) throw new Error("cannot read the base image id");
 
   const file = join(DEST, "seed.erofs");
   const meta = {
