@@ -27,12 +27,11 @@ npm run test:vm       boots the disk and tests the labs (slow)
 
 `npm test` and `npm run typecheck` are fast and need nothing built.
 
-The VM tests in `test/vm` boot the disk, so they need:
+The VM tests in `test/vm` boot the disk, so they need the disk:
 
-- the disk: `npm run disk:build` (about 40 minutes, and the first boot needs the network);
-- the prebuilt lab programs: `npm run labs:build`.
+- `npm run disk:build` (about 35 minutes, and the first boot needs the network).
 
-`npm run test:vm` then takes a few minutes. Run it in the background.
+`npm run test:vm` first runs `scripts/build-labs.ts` (also `npm run labs:build`, to build the lab programs alone), then the VM suite. The suite takes about 2 minutes on an M-series laptop. Run it in the background.
 
 Environment variables:
 

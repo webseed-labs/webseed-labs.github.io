@@ -30,7 +30,7 @@
 - Build outputs go to `out/` (git-ignored). Temporary files go to `os.tmpdir()`.
 - **Sandbox and time.** These need the network: `npm install`, the first `debianImage()` call (it downloads unkernel's Debian image from GitHub releases, about 78 MB, into `out/cache/`), `curl` from `raw.githubusercontent.com`, and the disk build (the guest uses the host's network). `npm` is wrapped by safe-chain, which must write to `~/.safe-chain`, and the disk build's guest opens raw TCP connections. Run both outside the sandbox, and expect a permission prompt. The disk build takes 20 to 60 minutes and VM test files take minutes each, so run them in the background.
 - Every commit message ends with the `Co-Authored-By:` line of the model that wrote it (the examples below show `Claude Opus 5.5 <noreply@anthropic.com>`).
-- TypeScript is pinned to `^7.0.2`, not `^7.1.2`: the package manager's minimum-age policy hid 7.1.x.
+- TypeScript is pinned to `^7.0.2`, not `^7.1.2`: 7.1.x was still inside the package manager's minimum-age window when this plan was written.
 
 ## File Structure
 

@@ -174,7 +174,7 @@ Pins that make rebuilds repeatable:
 
 Measured on 2026-12-18: `seed.erofs` is 206,675,968 bytes (about 207 MB, id `seed-e354fb4e32a3`), against the 250 to 350 MB estimate. It holds the toolchain, scapy, gdb, telnetd and the other packages the three pilot labs need. It has no Firefox or MariaDB yet, so it will grow with the web labs (M4). Only the three pilot labs have been built and tested against it. Guest reads are lazy, so a lab downloads only the files it touches. A crypto lab never fetches Firefox. The whole Pages artifact must stay under 1 GB.
 
-File names carry a content hash (`seed-<hash>.erofs`). Caches can never mix two builds, and `ignoreValidator` is safe.
+Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
 
 ### 5.4 Fidelity costs of Debian 13
 
@@ -332,7 +332,7 @@ Without the service worker (for example, a private window that disables it), the
 | Lab | Category | Status | Hosts | Notes |
 |---|---|---|---|---|
 | Secret-Key Encryption | crypto | faithful | none | |
-| MD5 Collision | crypto | faithful | none | `md5collgen` run time measured in S5 |
+| MD5 Collision | crypto | faithful | none | `md5collgen` run time not yet measured (S5) |
 | RSA Public-Key Encryption | crypto | faithful | none | |
 | Hash Length Extension | crypto | faithful | address | Server bound to its handout address |
 | Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |
@@ -455,10 +455,10 @@ Reference solutions stay private because the site's repo must be public to be se
 
 **Results (2026-12-18, Plan 1).**
 
-- **S1 Disk (Node half only):** pass for the Node half. The disk built inside unkernel, with provisioning and `mkfs.erofs` in the guest, in about 36 to 40 minutes, almost all of it `mkfs.erofs` at zstd level 15. Under Node, the three pilot labs booted from it with 7.04 MB read before the prompt (budget 40 MB). The prompt came after 240 to 406 ms on the first boot and 236 to 340 ms on a warm one. `setup.sh` took 125 to 346 ms and the Checks 5 to 188 ms. These Node figures are lower bounds. They exclude kernel and wasm load, and a Node "warm" run is a restart on the same data disk, not a browser cache. The browser half (Chrome, a Pages deployment, worker mode) is Plan 2.
+- **S1 Disk (Node half only):** pass for the Node half. The disk built inside unkernel, with provisioning and `mkfs.erofs` in the guest, in about 35 minutes (34 to 37 in three timed builds), almost all of it `mkfs.erofs` at zstd level 15. Under Node, on the final disk (`seed-e354fb4e32a3`), the three pilot labs booted with 9,290,752 B (9.29 MB) read before the prompt, against a budget of 40 MB. The prompt came after 246 to 383 ms on the first boot and 236 to 349 ms on a warm one. `setup.sh` took 111 to 330 ms first and 80 to 258 ms warm, and the Checks 5 to 188 ms. An earlier build (`seed-7b9aee8a4727`), whose only difference was one profile script, read 7.04 MB, so the byte count shifts between builds. The figure counts disk reads only, up to the first command, not an interactive login shell. It excludes the lab's `bundle.json` and the SDK, which Plan 2 adds to the budget. The pilot bundles are 4,825,547 B (1,885,639 B gzipped) for Buffer Overflow, 817,002 B (109,604 B gzipped) for Secret-Key Encryption and 10,720 B (3,853 B gzipped) for TCP Attacks. These Node figures are lower bounds. They exclude kernel and wasm load, and a Node "warm" run is a restart on the same data disk, not a browser cache. The browser half (Chrome, a Pages deployment, worker mode) is Plan 2.
 - **S2 Namespaces:** pass, 4 of 4 (ping, `tcpdump` on the bridge, scapy spoofed echo, ARP poisoning), in 17.7 s.
-- **S4 Exploit path:** pass on all four conditions. Level 1's attack gave a root shell. With a non-executable stack, the same attack was stopped by a segmentation fault. With ASLR on, the stack buffer moved between runs and the same attack gave no shell. With StackGuard on, the program aborted with "stack smashing detected". Caveat: under Debian's GCC 14 StackGuard is not on by default, so the lab's Task 7.a asks for `-fstack-protector-strong` (section 5.4). Reference solutions for the Secret-Key and TCP Attacks labs and for all four Buffer Overflow levels exist in a private repository and pass every Check.
-- **S5 Compute:** pass. `gcc` took 0.5 to 0.8 s for a lab program (budget 10 s). scapy's import took 6.0 s cold and 4.0 to 4.3 s warm. Scapy `send()` ran at about 140 packets/s with the ARP cache warm (`sendp` about 280/s). gdb breakpoints work. So Task 1.1 of the TCP lab cannot flood from a single Python loop. It needs many copies, or SEED's C program. `md5collgen` is not measured yet.
+- **S4 Exploit path:** pass on all four conditions. Level 1's attack gave a root shell. With a non-executable stack, the same attack was stopped by a segmentation fault. With ASLR on, the stack buffer moved between runs and the same attack gave no shell (one attempt). With StackGuard on, the program aborted with "stack smashing detected". Caveat: under Debian's GCC 14 StackGuard is not on by default, so the lab's Task 7.a asks for `-fstack-protector-strong` (section 5.4). Reference solutions for the Secret-Key and TCP Attacks labs and for all four Buffer Overflow levels exist in a private repository and pass every Check.
+- **S5 Compute:** partial pass. Compile and scapy pass. `md5collgen`, which is part of the pass condition above, is not measured yet. `gcc` took 0.5 to 0.8 s for a lab program (budget 10 s). scapy's import took 6.0 s cold and 4.0 to 4.3 s warm. Scapy `send()` ran at about 140 packets/s with the ARP cache warm (`sendp` about 280/s). gdb breakpoints work. So Task 1.1 of the TCP lab would likely need many copies, or SEED's C program.
 - **S3 Firefox:** not run. It belongs to M4.
 
 **M1: Platform and pilots.**

@@ -59,6 +59,6 @@ $ sudo ./synflood 10.9.0.5 23
 
 Compare the result with the Python version's, and explain the difference.
 
-**Check:** passes while the victim's telnet queue is full of half-open connections (at least 20), so press it while your attack is running.
+**Check:** passes while the victim holds at least 20 half-open telnet connections, so press it while your attack is running.
 
 > **Differs from SEED:** SEED's Task 1.3 (SYN cookies) is left out, because this kernel is built without them. Under emulation, Python sends packets more slowly than on SEED's virtual machine, so you may need more copies of your Python program.
