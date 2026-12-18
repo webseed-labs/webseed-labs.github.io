@@ -6,13 +6,16 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
-import { nodeFs } from "unkernel/node";
+import { PtyError, nodeFs } from "unkernel/node";
 import { bundleToTree, makeBundle } from "../lab/bundle.ts";
 import { byPath, type Lab, type LabFile } from "../lab/load.ts";
 import { OUT, diskPath } from "../paths.ts";
 import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boot.ts";
 
 export const PREBUILT_DIR = join(OUT, "prebuilt");
+
+const BUILD_TIMEOUT_MS = 20 * 60_000;
+const CHECK_TIMEOUT_MS = 30_000;
 
 export interface LabVm extends Vm {
   lab: Lab;
@@ -68,11 +71,21 @@ export async function buildPrebuilt(lab: Lab, { force = false } = {}): Promise<"
     cpus: 2,
     mounts: { "/opt/seed/lab-src": { fs: nodeFs(lab.dir), readOnly: true }, "/opt/seed/out": nodeFs(dir) },
   });
+  let timer: NodeJS.Timeout | undefined;
   try {
-    const code = await stream(m.vm, "bash", ["/opt/seed/lab-src/build.sh", "/opt/seed/out"]);
+    const running = stream(m.vm, "bash", ["/opt/seed/lab-src/build.sh", "/opt/seed/out"]);
+    running.catch(() => {}); // after a timeout, stop() ends the stream; its rejection is not ours to report
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`build.sh for ${lab.manifest.id} did not finish within ${BUILD_TIMEOUT_MS / 60_000} min`)),
+        BUILD_TIMEOUT_MS,
+      );
+    });
+    const code = await Promise.race([running, expired]);
     if (code !== 0) throw new Error(`${lab.manifest.id}: build.sh failed (exit ${code})`);
     await m.vm.sync({ timeout: 60_000 });
   } finally {
+    clearTimeout(timer);
     await m.stop();
   }
   writeFileSync(stampFile, stamp);
@@ -96,7 +109,15 @@ export function runSetup(m: Vm): Promise<RunResult> {
 
 export async function runCheck(m: Vm, id: string): Promise<CheckResult> {
   const t0 = performance.now();
-  const r = await m.vm.exec("bash", [`/opt/seed/lab/checks/${id}.sh`], { user: "root", signal: AbortSignal.timeout(30_000) });
+  let r;
+  try {
+    r = await m.vm.exec("bash", [`/opt/seed/lab/checks/${id}.sh`], { user: "root", signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+  } catch (e) {
+    if (e instanceof PtyError && e.code === "ABORTED") {
+      return { passed: false, hint: `The check did not finish within ${CHECK_TIMEOUT_MS / 1000} s.`, ms: performance.now() - t0 };
+    }
+    throw e;
+  }
   const hint = `${r.stdout}${r.stderr}`.split("\n").slice(0, 20).join("\n").trim();
   return { passed: r.exitCode === 0, hint, ms: performance.now() - t0 };
 }
@@ -110,13 +131,19 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
     temp = await mkdtemp(join(tmpdir(), `webseed-${lab.manifest.id}-`));
     dataDisk = join(temp, "data.img");
   }
-  if (!existsSync(dataDisk)) await newDataDisk(dataDisk);
-  const m = await bootVm({
-    memoryMiB: lab.manifest.vm.memoryMiB,
-    cpus: lab.manifest.vm.cpus,
-    dataDisk,
-    mounts: { "/opt/seed/lab": { fs: bundleToTree(bundle), readOnly: true } },
-  });
+  let m: Vm;
+  try {
+    if (!existsSync(dataDisk)) await newDataDisk(dataDisk);
+    m = await bootVm({
+      memoryMiB: lab.manifest.vm.memoryMiB,
+      cpus: lab.manifest.vm.cpus,
+      dataDisk,
+      mounts: { "/opt/seed/lab": { fs: bundleToTree(bundle), readOnly: true } },
+    });
+  } catch (e) {
+    if (temp) await rm(temp, { recursive: true, force: true });
+    throw e;
+  }
   let closed: Promise<void> | undefined;
   const close = () =>
     (closed ??= (async () => {
@@ -134,7 +161,7 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
     const setup = await runSetup(m);
     return { ...m, lab, setup, dataDisk, close };
   } catch (e) {
-    await close();
+    await close().catch(() => {});
     throw e;
   }
 }
