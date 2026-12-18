@@ -1,0 +1,97 @@
+#!/bin/bash
+# provision.sh: runs as root in the first build boot of unkernel's Debian, with
+# disk/ mounted read-only at /opt/build and a network (the only time a guest
+# has one). What it changes lands in the root overlay's upper layer on the
+# build's data disk, which pack.sh turns into seed.erofs.
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+src=/opt/build
+sources=/etc/apt/sources.list.d/debian.sources
+
+# 1. apt reads a fixed date of snapshot.debian.org: the date unkernel's Debian
+#    image was made from, which its debian.sources names. The same unkernel
+#    version therefore always gives the same package versions. pack.sh puts
+#    the image's own apt configuration back.
+snapshot=$(sed -n 's|^# http://snapshot.debian.org/archive/debian/\([0-9]\{8\}T[0-9]\{6\}Z\)$|\1|p' "$sources" | head -n 1)
+keyring=$(sed -n 's/^Signed-By: //p' "$sources" | head -n 1)
+if [ -z "$snapshot" ] || [ -z "$keyring" ]; then
+	echo "provision: cannot read the snapshot date and keyring from $sources" >&2
+	exit 1
+fi
+echo "provision: Debian snapshot $snapshot"
+rm -f "$sources"
+cat >/etc/apt/sources.list.d/seed-snapshot.sources <<EOF
+Types: deb
+URIs: https://snapshot.debian.org/archive/debian/$snapshot/
+Suites: trixie trixie-updates
+Components: main
+Signed-By: $keyring
+Check-Valid-Until: no
+
+Types: deb
+URIs: https://snapshot.debian.org/archive/debian-security/$snapshot/
+Suites: trixie-security
+Components: main
+Signed-By: $keyring
+Check-Valid-Until: no
+EOF
+apt-get -o Acquire::Retries=5 update
+
+# 2. Install, with services kept from starting now (policy-rc.d) and at boot
+#    (every service the packages add to rc2.d is disabled).
+started() { ls /etc/rc2.d | sed -n 's/^S[0-9][0-9]//p'; }
+before=$(started)
+printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
+chmod 755 /usr/sbin/policy-rc.d
+mapfile -t packages < <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$src/packages.txt")
+apt-get -o Acquire::Retries=5 install -y --no-install-recommends "${packages[@]}"
+# inetutils-telnetd adds its inetd.conf line disabled ("#<off>#"); the network
+# labs need it. update-inetd also tries to start inetd, so policy-rc.d stays
+# until after it.
+update-inetd --enable telnet
+rm -f /usr/sbin/policy-rc.d
+# Disabling one service can renumber the others' links, so this goes by name.
+for service in $(started); do
+	grep -xF "$service" <<<"$before" >/dev/null || update-rc.d "$service" disable
+done
+if [ "$(started)" != "$before" ]; then
+	echo "provision: services still start at boot: $(started | tr '\n' ' ')" >&2
+	exit 1
+fi
+# Debian's python3-pycryptodome is PyCryptodome under the name Cryptodome
+# (pycryptodomex). SEED's code imports it as Crypto, the name pip's
+# pycryptodome uses.
+site=$(python3 -c 'import site; print(site.getsitepackages()[0])')
+mkdir -p "$site"
+ln -sfn /usr/lib/python3/dist-packages/Cryptodome "$site/Crypto"
+
+# 3. The seed account, as in SEED's VM and containers: password dees, and sudo
+#    without a password.
+id -u seed >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups sudo seed
+echo 'seed:dees' | chpasswd
+printf 'seed ALL=(ALL:ALL) NOPASSWD: ALL\n' >/etc/sudoers.d/seed
+chmod 440 /etc/sudoers.d/seed
+
+# 4. WebSeed's helpers.
+(cd "$src/rootfs" && find . -type f) | while IFS= read -r f; do
+	case $f in
+	./usr/local/bin/*) mode=0755 ;;
+	*) mode=0644 ;;
+	esac
+	install -D -o root -g root -m "$mode" "$src/rootfs/$f" "/${f#./}"
+done
+
+# 5. Shell history written after every command, so Export always has it.
+if ! grep '^# WebSeed: history' /etc/bash.bashrc >/dev/null; then
+	cat >>/etc/bash.bashrc <<'EOF'
+# WebSeed: history is written after every command, so Export always has it.
+shopt -s histappend
+HISTSIZE=10000
+HISTFILESIZE=10000
+case ";${PROMPT_COMMAND:-};" in
+*";history -a;"*) ;;
+*) PROMPT_COMMAND="history -a${PROMPT_COMMAND:+;$PROMPT_COMMAND}" ;;
+esac
+EOF
+fi
+echo "provision: done"

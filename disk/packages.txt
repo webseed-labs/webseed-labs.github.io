@@ -1,0 +1,38 @@
+# Debian packages on the WebSeed disk, installed by provision.sh without
+# recommends. One per line; "#" starts a comment. Later labs add theirs.
+
+# Compiling and debugging (software labs; Secret-Key Task 7)
+build-essential
+gdb
+libssl-dev
+
+# Python for attack scripts
+python3
+python3-pycryptodome
+python3-scapy
+
+# Tools SEED's handouts use
+bsdextrautils
+file
+nano
+openssl
+psmisc
+xxd
+zsh
+
+# Networking
+iproute2
+iptables
+iputils-ping
+net-tools
+netcat-openbsd
+tcpdump
+telnet
+
+# Telnet servers for the network labs
+openbsd-inetd
+inetutils-telnetd
+login
+
+# For pack.sh
+erofs-utils
