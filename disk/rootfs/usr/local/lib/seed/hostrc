@@ -1,0 +1,4 @@
+# /usr/local/lib/seed/hostrc: the start-up file of seedsh's shell.
+[ ! -r /etc/bash.bashrc ] || . /etc/bash.bashrc
+[ ! -r ~/.bashrc ] || . ~/.bashrc
+PS1='\u@'"$SEED_HOST"':\w\$ '

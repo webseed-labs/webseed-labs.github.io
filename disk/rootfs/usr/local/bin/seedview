@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""seedview FILE.bmp [WIDTH]: show a BMP picture in the terminal, in 24-bit colour.
+
+WebSeed's stand-in for SEED's image viewer (eog), since the lab machine has no
+desktop. Reads uncompressed BMPs with 8, 24 or 32 bits per pixel. Each
+character cell shows two pixels, one above the other, with the upper half
+block character. An encrypted body after a valid header shows as whatever
+colours its bytes make, which is the point of the Secret-Key lab's Task 3."""
+import shutil
+import struct
+import sys
+
+
+def load(path):
+    data = open(path, "rb").read()
+    if len(data) < 54 or data[:2] != b"BM":
+        sys.exit(f"seedview: {path} is not a BMP file")
+    (offset,) = struct.unpack_from("<I", data, 10)
+    header_size, width, height, _planes, bpp, compression = struct.unpack_from("<IiiHHI", data, 14)
+    if bpp not in (8, 24, 32) or compression not in (0, 3) or width <= 0 or height == 0:
+        sys.exit(f"seedview: {path}: only uncompressed 8, 24 and 32-bit BMPs are supported")
+    palette = []
+    if bpp == 8:
+        (colours,) = struct.unpack_from("<I", data, 46)
+        base = 14 + header_size
+        palette = [(data[base + 4 * i + 2], data[base + 4 * i + 1], data[base + 4 * i]) for i in range(colours or 256)]
+    row_size = (width * bpp + 31) // 32 * 4
+    bottom_up = height > 0
+    height = abs(height)
+
+    def pixel(x, y):
+        row = height - 1 - y if bottom_up else y
+        i = offset + row * row_size + x * bpp // 8
+        if i + bpp // 8 > len(data):
+            return (0, 0, 0)
+        if bpp == 8:
+            return palette[data[i]] if data[i] < len(palette) else (0, 0, 0)
+        return (data[i + 2], data[i + 1], data[i])
+
+    return width, height, pixel
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage: seedview FILE.bmp [WIDTH]")
+    width, height, pixel = load(sys.argv[1])
+    cols = int(sys.argv[2]) if len(sys.argv) == 3 else min(width, shutil.get_terminal_size((80, 24)).columns)
+    scale = width / cols
+    rows = max(2, round(height / scale))
+    lines = []
+    for r in range(0, rows - rows % 2, 2):
+        cells = []
+        for c in range(cols):
+            x = min(width - 1, int(c * scale))
+            top = pixel(x, min(height - 1, int(r * scale)))
+            bottom = pixel(x, min(height - 1, int((r + 1) * scale)))
+            cells.append("\x1b[38;2;%d;%d;%dm\x1b[48;2;%d;%d;%dm▀" % (top + bottom))
+        lines.append("".join(cells) + "\x1b[0m")
+    sys.stdout.write("\n".join(lines) + "\n")
+
+
+main()
