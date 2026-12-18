@@ -41,7 +41,7 @@ Next IV        : cd9f1ee659a84d9b61c0f2883efa7bbc
 Your plaintext : <your input>
 ```
 
-After showing the next IV, the oracle asks for a plaintext in hex, encrypts it with that IV, and prints the ciphertext. The IV changes each time, but predictably; to keep the task simple, the oracle prints it. Press Ctrl+C to leave.
+After showing the next IV, the oracle asks for a plaintext in hex, encrypts it with that IV, and prints the ciphertext. The IV changes each time, but predictably; to keep the task simple, the oracle prints it. Press Ctrl+C to leave; Ctrl+D does not end the session.
 
 Further reading: <https://defuse.ca/cbcmodeiv.htm>. What IVs need depends on the scheme. You are safe if you always use a new IV for each encryption, from a good random number generator, so that attackers cannot predict it.
 

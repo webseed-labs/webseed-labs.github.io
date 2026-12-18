@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
-import { startLab, type LabVm } from "../../src/vm/lab.ts";
+import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 
 const K = "-K 00112233445566778889aabbccddeeff -iv 0102030405060708";
 
@@ -40,8 +40,26 @@ describe("Secret-Key Encryption lab", { timeout: 900_000 }, () => {
   });
 
   test("the encryption oracle answers at 10.9.0.80:3000", async () => {
-    const r = await run(m.vm, "{ printf '11223344aabbccdd\\n'; sleep 5; } | timeout 20 nc 10.9.0.80 3000", { user: "seed", timeoutMs: 60_000 });
+    const r = await run(m.vm, "printf '11223344aabbccdd\\n' | timeout 10 nc -w 3 10.9.0.80 3000 | head -n 20", { user: "seed", timeoutMs: 60_000 });
     assert.match(r.stdout, /Bob's secret message is either "Yes" or "No"/);
     assert.match(r.stdout, /Your ciphertext: [0-9a-f]{32}/);
+  });
+
+  test("Task 3's check fails when no picture was encrypted", async () => {
+    const O = "$HOME/lab/pic_original.bmp";
+    const cases: Record<string, string> = {
+      "two copies of the original with a byte appended": `for n in a b; do { cat ${O}; printf x; } > ~/lab/$n.bmp; done`,
+      "two files of the header plus random bytes": `for n in a b; do { head -c 54 ${O}; head -c $(($(stat -c %s ${O}) - 54)) /dev/urandom; } > ~/lab/$n.bmp; done`,
+      "a copy with a few bytes changed": `{ head -c 1000 ${O}; printf '\\001\\002\\003'; tail -c +1004 ${O}; } > ~/lab/a.bmp`,
+    };
+    for (const [name, make] of Object.entries(cases)) {
+      try {
+        await sh(m.vm, make, { user: "seed" });
+        const r = await runCheck(m, "03");
+        assert.equal(r.passed, false, `${name}: ${r.hint}`);
+      } finally {
+        await sh(m.vm, "rm -f ~/lab/a.bmp ~/lab/b.bmp", { user: "seed" });
+      }
+    }
   });
 });

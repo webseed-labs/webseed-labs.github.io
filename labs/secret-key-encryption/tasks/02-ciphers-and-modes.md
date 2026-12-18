@@ -13,4 +13,6 @@ Replace `-ciphertype` with a cipher and mode, such as `-aes-128-cbc`, `-bf-cbc` 
 - `-K KEY`, `-iv IV`: the key and the IV, in hex
 - `-p`, `-P`: print the key and IV (`-P` then exits)
 
+AES uses a 16-byte IV, and openssl pads a shorter one, such as the 8-byte one above, with zeros and warns about it.
+
 > **Differs from SEED:** OpenSSL 3.5 provides old ciphers such as Blowfish (`-bf-cbc`) only through its legacy provider. Add `-provider legacy -provider default` to use them.

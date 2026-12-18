@@ -1,6 +1,7 @@
 #!/bin/bash
 # Passes when ~/lab/task7-key.txt holds the key that encrypted the message.
-# Only the key's SHA-256 is here, so reading this file does not give it away.
+# Only the key's SHA-256 is here. Reading the hash does not reveal the key, but
+# finding the key from it takes the same word-list search the task asks for.
 want=2fb59fa38a6a9d2e5a62199fd30b833448bcbf89ea35e28fd3c4b94994d5f900
 file=/home/seed/lab/task7-key.txt
 if [ ! -f "$file" ]; then
