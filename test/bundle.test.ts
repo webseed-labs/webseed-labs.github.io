@@ -51,3 +51,26 @@ test("bundleToTree rejects bad paths, clashes and other versions", () => {
   assert.throws(() => bundleToTree(b({ "a": { text: "" }, "a/b": { text: "" } })), /under a file/);
   assert.throws(() => bundleToTree(b({}, 2)), /unknown version 2/);
 });
+
+test("bundleToTree rejects __proto__ paths and never writes to Object.prototype", () => {
+  const b = (files: Bundle["files"]): Bundle => ({ v: 1, id: "x", files });
+  assert.throws(() => bundleToTree(b({ "__proto__/x": { text: "" } })), /bad path/);
+  assert.equal(({} as any).x, undefined);
+});
+
+test("a file named like an inherited property is accepted", () => {
+  const tree = bundleToTree({ v: 1, id: "x", files: { "files/constructor": { text: "c" } } }) as any;
+  assert.equal(tree.files.constructor, "c");
+  assert.deepEqual(Object.keys(tree.files), ["constructor"]);
+});
+
+test("a directory first and then a file of the same name is rejected as given twice", () => {
+  const b = (files: Bundle["files"]): Bundle => ({ v: 1, id: "x", files });
+  assert.throws(() => bundleToTree(b({ "a/b": { text: "" }, "a": { text: "" } })), /given twice/);
+});
+
+test("an entry with neither text nor base64 is rejected", () => {
+  const b = (files: Bundle["files"]): Bundle => ({ v: 1, id: "x", files });
+  assert.throws(() => bundleToTree(b({ "files/x": {} })), /neither text nor base64/);
+  assert.deepEqual(bundleToTree(b({ "files/empty": { text: "" } })) as any, { files: { empty: "" } });
+});

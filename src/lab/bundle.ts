@@ -61,17 +61,25 @@ export function bundleToTree(bundle: Bundle): FsTree {
   const root: FsTree = {};
   for (const [path, file] of Object.entries(bundle.files)) {
     const parts = path.split("/");
-    if (parts.some((p) => p === "" || p === "." || p === "..")) throw new Error(`bundle ${bundle.id}: bad path ${path}`);
+    // "__proto__" cannot be stored as a key: assigning it sets the prototype.
+    if (parts.some((p) => p === "" || p === "." || p === ".." || p === "__proto__")) {
+      throw new Error(`bundle ${bundle.id}: bad path ${path}`);
+    }
+    if (file.text === undefined && file.base64 === undefined) {
+      throw new Error(`bundle ${bundle.id}: ${path} has neither text nor base64`);
+    }
     let dir = root;
     for (const part of parts.slice(0, -1)) {
-      const next = (dir[part] ??= {});
+      // Own properties only: inherited names such as "constructor" are absent.
+      if (!Object.hasOwn(dir, part)) dir[part] = {};
+      const next = dir[part];
       if (typeof next === "string" || typeof next === "function" || next instanceof Uint8Array) {
         throw new Error(`bundle ${bundle.id}: ${path} is under a file`);
       }
       dir = next;
     }
     const name = parts[parts.length - 1];
-    if (name in dir) throw new Error(`bundle ${bundle.id}: ${path} is under a file or given twice`);
+    if (Object.hasOwn(dir, name)) throw new Error(`bundle ${bundle.id}: ${path} is under a file or given twice`);
     dir[name] = file.text ?? fromBase64(file.base64 ?? "");
   }
   return root;
