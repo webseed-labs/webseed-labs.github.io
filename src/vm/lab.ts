@@ -29,17 +29,27 @@ export interface LabVm extends Vm {
 
 export interface CheckResult {
   passed: boolean;
-  /** The first 20 lines of the check's output. */
+  /**
+   * The first 20 lines of the check's output. This is untrusted guest output:
+   * it can hold anything a student's program printed. A page must render it as
+   * text, never HTML, strip control characters, and cap its bytes.
+   */
   hint: string;
   ms: number;
 }
 
-function filesUnder(dir: string, base = dir): LabFile[] {
+/**
+ * Files under dir, as posix relative paths. A build guest writes into this
+ * directory, so this never follows symlinks and rejects anything but regular
+ * files and directories.
+ */
+export function filesUnder(dir: string, base = dir): LabFile[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = join(dir, e.name);
-    return e.isDirectory()
-      ? filesUnder(full, base)
-      : [{ path: relative(base, full).split(sep).join("/"), data: new Uint8Array(readFileSync(full)) }];
+    const rel = relative(base, full).split(sep).join("/");
+    if (e.isDirectory()) return filesUnder(full, base);
+    if (e.isFile()) return [{ path: rel, data: new Uint8Array(readFileSync(full)) }];
+    throw new Error(`prebuilt output has a non-regular file: ${rel}`);
   });
 }
 
@@ -148,7 +158,8 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
   const close = () =>
     (closed ??= (async () => {
       try {
-        await m.vm.sync({ timeout: 30_000 }).catch(() => false);
+        const synced = await m.vm.sync({ timeout: 30_000 }).catch(() => false);
+        if (!synced) console.warn(`webseed: the data disk ${dataDisk} did not sync before close`);
       } finally {
         try {
           await m.stop();
