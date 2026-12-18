@@ -14,4 +14,29 @@ npm run labs:build    compiles the labs' servers inside unkernel into out/prebui
 npm run test:vm       boots the disk and tests the labs (slow)
 ```
 
+## Layout
+
+- `src/` is the host-side SDK: `paths.ts`, `budgets.ts` (spec section 10), `measure.ts`, `lab/` (the lab package contract and bundles) and `vm/` (boots the disk under Node and runs setup and Checks).
+- `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`).
+- `labs/` holds the lab packages: `secret-key-encryption`, `buffer-overflow-arm64` and `tcp-attacks`. See `labs/README.md`.
+- `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
+- `test/` holds the fast host tests, `fixtures/` and `vm/` (tests that boot the disk).
+- `out/` is build output and is git-ignored. Reference solutions are kept privately.
+
+## Testing
+
+`npm test` and `npm run typecheck` are fast and need nothing built.
+
+The VM tests in `test/vm` boot the disk, so they need:
+
+- the disk: `npm run disk:build` (about 40 minutes, and the first boot needs the network);
+- the prebuilt lab programs: `npm run labs:build`.
+
+`npm run test:vm` then takes a few minutes. Run it in the background.
+
+Environment variables:
+
+- `WEBSEED_DISK` is the path to a disk to use instead of `out/disk/seed.erofs`.
+- `WEBSEED_BUDGET_SLACK` scales the time budgets in the budget tests, for slow machines.
+
 WebSeed's code is MIT. The lab packages in `labs/` are adapted from SEED Labs and are CC BY-NC-SA 4.0 (see `labs/README.md`).

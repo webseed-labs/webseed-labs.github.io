@@ -172,7 +172,7 @@ Pins that make rebuilds repeatable:
 
 ### 5.3 Size
 
-Estimated at 250 to 350 MB compressed, mostly Firefox, the compiler and MariaDB. S1 measures the real figure. Guest reads are lazy, so a lab downloads only the files it touches. A crypto lab never fetches Firefox. The whole Pages artifact must stay under 1 GB.
+Measured on 2026-12-18: `seed.erofs` is 206,675,968 bytes (about 207 MB, id `seed-e354fb4e32a3`), against the 250 to 350 MB estimate. It holds the toolchain, scapy, gdb, telnetd and the other packages the three pilot labs need. It has no Firefox or MariaDB yet, so it will grow with the web labs (M4). Only the three pilot labs have been built and tested against it. Guest reads are lazy, so a lab downloads only the files it touches. A crypto lab never fetches Firefox. The whole Pages artifact must stay under 1 GB.
 
 File names carry a content hash (`seed-<hash>.erofs`). Caches can never mix two builds, and `ignoreValidator` is safe.
 
@@ -184,6 +184,16 @@ These differences from SEED's Ubuntu 22.04 are handled per lab, and noted in the
 - MariaDB stands in for MySQL in the web labs.
 - Newer glibc and OpenSSL 3.5. Exploit details in the software labs are re-checked by each lab's reference solution (section 13).
 - Python 3.13.
+
+Found while building the pilot labs (2026-12-18):
+
+- Debian's GCC 14 does not enable `-fstack-protector-strong` by default, as Ubuntu's does. The Buffer Overflow lab's Task 7.a asks for it.
+- Debian's `python3-pycryptodome` installs only `Cryptodome`. The disk adds a `Crypto` alias, so SEED's `from Crypto...` imports work.
+- `inetutils-telnetd`'s inetd line ships disabled. The disk build enables it.
+- unkernel's own shell prompt (`kw-prompt.sh`) is replaced with SEED-style prompts: `seed@VM:~$`, and `seed@<host>:~$` in a host.
+- The guest's DNS resolver is unreachable from network namespaces. Labs whose services do reverse lookups (telnet) list their hosts in `/etc/hosts`, or logins stall for about 20 s.
+- `ss state syn-recv` does not work on this kernel and falls back to `/proc` (with an RTNETLINK message).
+- The `hostname` command prints `unkernel`, not `VM`.
 
 ## 6. Lab packages
 
@@ -442,6 +452,14 @@ Reference solutions stay private because the site's repo must be public to be se
 | S3 Firefox | On the reference laptop with 2048 MiB of guest memory, Firefox meets its budget and pages of the local Elgg site respond within 5 s. If not, XSS, CSRF and Clickjacking are dropped and SQL Injection becomes curl-only. |
 | S4 Exploit path | SEED's ARM64 Buffer Overflow level 1 works end to end, and fails with the non-executable stack and with ASLR on, as the handout expects |
 | S5 Compute | `md5collgen` finishes in under 5 minutes, and compiling a lab program takes under 10 s. Also record scapy's import time. |
+
+**Results (2026-12-18, Plan 1).**
+
+- **S1 Disk (Node half only):** pass for the Node half. The disk built inside unkernel, with provisioning and `mkfs.erofs` in the guest, in about 36 to 40 minutes, almost all of it `mkfs.erofs` at zstd level 15. Under Node, the three pilot labs booted from it with 7.04 MB read before the prompt (budget 40 MB). The prompt came after 240 to 406 ms on the first boot and 236 to 340 ms on a warm one. `setup.sh` took 125 to 346 ms and the Checks 5 to 188 ms. These Node figures are lower bounds. They exclude kernel and wasm load, and a Node "warm" run is a restart on the same data disk, not a browser cache. The browser half (Chrome, a Pages deployment, worker mode) is Plan 2.
+- **S2 Namespaces:** pass, 4 of 4 (ping, `tcpdump` on the bridge, scapy spoofed echo, ARP poisoning), in 17.7 s.
+- **S4 Exploit path:** pass on all four conditions. Level 1's attack gave a root shell. With a non-executable stack, the same attack was stopped by a segmentation fault. With ASLR on, the stack buffer moved between runs and the same attack gave no shell. With StackGuard on, the program aborted with "stack smashing detected". Caveat: under Debian's GCC 14 StackGuard is not on by default, so the lab's Task 7.a asks for `-fstack-protector-strong` (section 5.4). Reference solutions for the Secret-Key and TCP Attacks labs and for all four Buffer Overflow levels exist in a private repository and pass every Check.
+- **S5 Compute:** pass. `gcc` took 0.5 to 0.8 s for a lab program (budget 10 s). scapy's import took 6.0 s cold and 4.0 to 4.3 s warm. Scapy `send()` ran at about 140 packets/s with the ARP cache warm (`sendp` about 280/s). gdb breakpoints work. So Task 1.1 of the TCP lab cannot flood from a single Python loop. It needs many copies, or SEED's C program. `md5collgen` is not measured yet.
+- **S3 Firefox:** not run. It belongs to M4.
 
 **M1: Platform and pilots.**
 - The GitHub organization and repo, disk build, site, service worker, Check, Export, Reset, CI with budget tests, and deploy.
