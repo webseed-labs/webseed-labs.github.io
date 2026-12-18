@@ -51,7 +51,7 @@ send(pkt, count=200, verbose=0)
 print(round(200 / (time.time() - t), 1))'`, { timeoutMs: 300_000 });
     const perSecond = Number(r.trim());
     console.log(`scapy send(): ${perSecond} packets/s`);
-    record("s5", "scapySend", { perSecond });
+    record("s5", "scapySend", { perSecond, arpCached: true });
     assert.ok(perSecond > 0);
   });
 
