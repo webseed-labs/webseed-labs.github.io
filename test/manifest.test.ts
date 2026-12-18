@@ -1,0 +1,61 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { parseManifest } from "../src/lab/manifest.ts";
+
+const valid = () => ({
+  id: "buffer-overflow-arm64",
+  title: "Buffer Overflow Attack Lab (ARM64)",
+  category: "software",
+  status: "faithful",
+  seed: "https://seedsecuritylabs.org/Labs_20.04/Software/Buffer_Overflow_Server_ARM64/",
+  vm: { memoryMiB: 512, cpus: 2, browser: false },
+  terminals: [{ label: "seed@VM" }, { label: "victim", host: "victim" }],
+  tasks: [
+    { id: "01", title: "Get familiar with the shellcode", check: false },
+    { id: "02", title: "Level-1 attack", check: true },
+  ],
+});
+
+test("a valid manifest parses unchanged", () => {
+  assert.deepEqual(parseManifest(valid()), valid());
+});
+
+const cases: Array<[string, (m: any) => void, RegExp]> = [
+  ["an unknown field", (m) => { m.extra = 1; }, /extra: unknown field/],
+  ["a bad id", (m) => { m.id = "Buffer_Overflow"; }, /id: must be lowercase words joined by hyphens/],
+  ["an empty title", (m) => { m.title = " "; }, /title: must be a non-empty string/],
+  ["an unknown category", (m) => { m.category = "misc"; }, /category: must be one of crypto, software, network, web/],
+  ["an unknown status", (m) => { m.status = "later"; }, /status: must be one of faithful, adapted/],
+  ["a seed link elsewhere", (m) => { m.seed = "https://example.com/"; }, /seed: must be a https:\/\/seedsecuritylabs.org\/ URL/],
+  ["memory over the category budget", (m) => { m.vm.memoryMiB = 1024; }, /vm.memoryMiB: must be at most 512 for software labs/],
+  ["memory that is not an integer", (m) => { m.vm.memoryMiB = "512"; }, /vm.memoryMiB: must be an integer of at least 256/],
+  ["an unknown vm field", (m) => { m.vm.gpu = true; }, /vm.gpu: unknown field/],
+  ["too many CPUs", (m) => { m.vm.cpus = 8; }, /vm.cpus: must be an integer from 1 to 4/],
+  ["a browser without 2048 MiB", (m) => { m.category = "web"; m.vm.browser = true; m.vm.memoryMiB = 1024; }, /vm.browser: needs vm.memoryMiB of at least 2048/],
+  ["no terminals", (m) => { m.terminals = []; }, /terminals: must be a non-empty array/],
+  ["a bad host name", (m) => { m.terminals[1].host = "Host A"; }, /terminals\[1\].host: must be a namespace name/],
+  ["a host name too long for a veth", (m) => { m.terminals[1].host = "averylonghostname"; }, /terminals\[1\].host: must be a namespace name/],
+  ["no tasks", (m) => { m.tasks = []; }, /tasks: must be a non-empty array/],
+  ["a task id that is not two digits", (m) => { m.tasks[0].id = "1"; }, /tasks\[0\].id: must be two digits/],
+  ["a duplicate task id", (m) => { m.tasks[1].id = "01"; }, /tasks\[1\].id: duplicate id 01/],
+  ["a check that is not a boolean", (m) => { m.tasks[0].check = "yes"; }, /tasks\[0\].check: must be true or false/],
+];
+
+for (const [name, change, message] of cases) {
+  test(`rejects ${name}`, () => {
+    const m = valid();
+    change(m);
+    assert.throws(() => parseManifest(m), message);
+  });
+}
+
+test("reports every problem at once", () => {
+  const m: any = valid();
+  m.id = "X";
+  m.tasks = [];
+  assert.throws(() => parseManifest(m), (e: Error) => /\bid:/.test(e.message) && /\btasks:/.test(e.message));
+});
+
+test("rejects a value that is not an object", () => {
+  assert.throws(() => parseManifest([]), /lab.json: must be an object/);
+});
