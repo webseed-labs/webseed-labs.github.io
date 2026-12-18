@@ -94,4 +94,11 @@ case ";${PROMPT_COMMAND:-};" in
 esac
 EOF
 fi
+
+# 6. SEED's prompt. unkernel's /etc/profile.d/kw-prompt.sh sets "~ ⇒ " and wins
+#    over Debian's: /etc/bash.bashrc ends by sourcing it (in non-login shells,
+#    through /usr/lib/kw/shrc), and /etc/profile sources it after bash.bashrc.
+#    It also sets LANG, so keep the file and swap only its PS1 line.
+sed -i "s|^PS1=.*|. /usr/local/lib/seed/prompt.sh  # WebSeed: SEED's prompt|" /etc/profile.d/kw-prompt.sh
+grep -F "WebSeed: SEED's prompt" /etc/profile.d/kw-prompt.sh >/dev/null || { echo "provision: kw-prompt.sh has no PS1 line to replace" >&2; exit 1; }
 echo "provision: done"

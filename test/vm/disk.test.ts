@@ -98,6 +98,29 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
     assert.match(await sh(m.vm, "cat ~/.bash_history", { user: "seed" }), /echo webseed-history-marker/);
   });
 
+  test("shows SEED's prompts: seed@VM:~$ and root@VM:~#, not unkernel's ~ ⇒", async () => {
+    // ${PS1@P} expands the prompt as bash prints it. Non-login, as exec starts shells.
+    assert.equal(await sh(m.vm, `bash -ic 'echo "\${PS1@P}"' 2>/dev/null`, { user: "seed" }), "seed@VM:~$ \n");
+    assert.equal(await sh(m.vm, `sudo -i bash -ic 'echo "\${PS1@P}"' 2>/dev/null`, { user: "seed" }), "root@VM:~# \n");
+    // A login shell sources /etc/profile.d after bash.bashrc.
+    assert.equal(await sh(m.vm, `bash -lic 'echo "\${PS1@P}"' 2>/dev/null`, { user: "seed" }), "seed@VM:~$ \n");
+    assert.doesNotMatch(await sh(m.vm, `bash -ic 'echo "$PS1"' 2>/dev/null`, { user: "seed" }), /⇒/);
+    assert.equal((await sh(m.vm, "bash -ic 'echo \$LANG' 2>/dev/null", { user: "seed" })).trim(), "C.UTF-8");
+  });
+
+  test("shows the host's name in a namespace: a telnet login, and seedsh", async () => {
+    await sh(m.vm, "ip netns add prompthost");
+    try {
+      // What telnetd starts: a login shell as seed, in the host's namespace.
+      const login = await sh(m.vm, `ip netns exec prompthost su - seed -c 'bash -lic "echo \\"\\\${PS1@P}\\""' 2>/dev/null`);
+      assert.equal(login, "seed@prompthost:~$ \n");
+      const out = await sh(m.vm, "seedsh prompthost", { user: "seed", input: 'echo "${PS1@P}"\nexit\n' });
+      assert.match(out, /^root@prompthost:~# $/m);
+    } finally {
+      await sh(m.vm, "ip netns delete prompthost");
+    }
+  });
+
   test("left no build state behind", async () => {
     assert.equal((await sh(m.vm, "ls /etc/apt/sources.list.d")).trim(), "debian.sources");
     assert.equal(await sh(m.vm, "ls -A /opt"), "");

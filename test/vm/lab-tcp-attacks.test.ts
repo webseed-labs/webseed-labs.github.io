@@ -22,6 +22,8 @@ describe("TCP Attacks lab", { timeout: 1_200_000 }, () => {
       { timeoutMs: 120_000 },
     );
     assert.match(r.stdout, /LOGIN-OK-42/, r.stdout + r.stderr);
+    // SEED-style, with the host: a sniffer waits for "$ ".
+    assert.match(r.stdout, /seed@victim:~\$ /, r.stdout);
   });
 
   test("SEED's C SYN flood fills the victim's queue (check 01)", async () => {
