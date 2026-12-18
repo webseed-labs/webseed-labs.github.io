@@ -98,4 +98,23 @@ describe("Buffer Overflow (ARM64) lab", { timeout: 1_200_000 }, () => {
       await m.close();
     }
   });
+
+  test("Task 7.a: with -fstack-protector-strong, an over-long input aborts with stack smashing detected", async () => {
+    const m = await startLab(lab, { dataDisk: join(dir, "data.img") });
+    try {
+      assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+      // Level 1's flags (see the lab's Makefile), once with the page's -fstack-protector-strong and once with the servers' -fno-stack-protector.
+      const build = (flag: string, out: string) =>
+        `gcc -DBUF_SIZE=100 -DSHOW_FP -z execstack ${flag} -static -o ${out} /opt/seed/lab/files/server-code/stack.c`;
+      const setup = `cd $(mktemp -d) && head -c 517 /dev/zero | tr '\\0' A > in && ${build("-fstack-protector-strong", "guarded")} && ${build("-fno-stack-protector", "plain")}`;
+      const guarded = await run(m.vm, `${setup} && ./guarded < in`, { user: "seed", timeoutMs: 300_000 });
+      assert.match(guarded.stderr, /stack smashing detected/, guarded.stdout + guarded.stderr);
+      // bash may exec its last command, so the abort shows as signal 6 or as exit status 134.
+      assert.ok(guarded.signal === 6 || guarded.exitCode === 134, `expected SIGABRT, got exit ${guarded.exitCode}, signal ${guarded.signal}`);
+      const plain = await run(m.vm, `${setup} && ./plain < in`, { user: "seed", timeoutMs: 300_000 });
+      assert.doesNotMatch(plain.stdout + plain.stderr, /stack smashing detected/);
+    } finally {
+      await m.close();
+    }
+  });
 });

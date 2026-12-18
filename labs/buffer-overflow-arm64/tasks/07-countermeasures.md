@@ -2,7 +2,7 @@ Two countermeasures remain. Try each one against SEED's programs.
 
 ### Task 7.a: StackGuard
 
-GCC can add a protection called StackGuard that stops buffer overflows. The servers' programs were compiled without it (`-fno-stack-protector`). Turn it on and see what happens. In `~/lab/server-code`, remove `-fno-stack-protector` from `FLAGS` in the `Makefile`, and build `stack-L1`. Then run it directly with a payload that overflows its buffer, such as your Level 1 `badfile`:
+GCC can add a protection called StackGuard that stops buffer overflows. The servers' programs were compiled without it (`-fno-stack-protector`). Turn it on and see what happens. In `~/lab/server-code`, replace `-fno-stack-protector` with `-fstack-protector-strong` in `FLAGS` in the `Makefile`, and build `stack-L1`. Then run it directly with a payload that overflows its buffer, such as your Level 1 `badfile`:
 
 ```
 $ cd ~/lab/server-code
@@ -11,6 +11,8 @@ $ ./stack-L1 < ../attack-code/badfile
 ```
 
 Describe and explain what you see.
+
+> **Differs from SEED:** on SEED's Ubuntu VM, GCC turns StackGuard on by default (it uses `-fstack-protector-strong`), so removing `-fno-stack-protector` is enough there. Debian's GCC, which this lab uses, does not, so you must ask for it with `-fstack-protector-strong`.
 
 ### Task 7.b: Non-executable stack
 
