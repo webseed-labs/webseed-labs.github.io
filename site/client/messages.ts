@@ -1,0 +1,58 @@
+// Every message the lab page shows a student (Global Constraints: plain
+// Australian English, no inflated claims). Guest text never goes in here:
+// callers pass it through cleanText() and show it as text.
+import type { BootProgress } from "unkernel/web";
+
+const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1e6));
+
+export const MSG = {
+  state: {
+    checking: "Checking your browser",
+    unsupported: "Cannot run here",
+    elsewhere: "Open in another tab",
+    starting: "Starting the lab machine",
+    settingUp: "Setting up the lab",
+    ready: "Ready",
+    setupFailed: "Setup failed",
+    stopped: "Stopped",
+    failed: "Could not start",
+    resetting: "Resetting the lab",
+  },
+  unsupported: (problems: string[]) =>
+    `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions on the left still work.`,
+  oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower. Reloading the page usually fixes this.",
+  elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
+  noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
+  lowSpace: "Your browser has little storage space left for this site, so the lab runs without saving your files. Use Export to keep a copy of your work.",
+  lowSpaceSaved: "Your browser has little storage space left for this site. Use Export to keep a copy of your work.",
+  notPersisted: "Your browser may clear this lab's files if it runs short of space. Use Export now and then to keep a copy of your work.",
+  diskChanged: "The lab machine's disk has been updated since your last visit. If anything misbehaves, use Export, then Reset lab.",
+  diskError: "The lab machine could not save to its disk, perhaps because your browser's storage is full. Use Export to keep a copy of your work, then reload the page.",
+  setupFailed: "The lab's setup did not finish. Its output is in the first terminal. Reset lab starts the lab again on a fresh machine.",
+  stopped: (reason: string) => `The lab machine stopped (${reason}). Your files are saved.`,
+  bootFailed: (reason: string) => `The lab machine could not start (${reason}). Reload the page to try again.`,
+  resetFailed: (reason: string) => `Reset did not finish (${reason}). Reload the page and try again.`,
+  resetConfirm:
+    "Reset this lab? This deletes your files and Check results for this lab and starts a fresh machine. Use Export first if you want to keep a copy.",
+  restart: "Restart",
+  reload: "Reload",
+  resetLab: "Reset lab",
+  newTerminal: "Open another seed@VM terminal",
+  sessionEnded: "[This terminal's session has ended.]",
+  transcriptDropped: "[Earlier output was not kept: WebSeed keeps the last 2 MB of each terminal.]",
+  check: { running: "Checking…", passed: "Passed", notYet: "Not yet", unfinished: "Check did not finish" },
+  exporting: "Exporting…",
+  exportTooLarge: (detail: string) => `Export stopped: ${detail}\nDelete or move files you do not need from ~/lab, then try again.`,
+  exportFailed: (reason: string) => `Export failed (${reason}).`,
+  /** meta.json's note (spec 8.6). */
+  exportNote:
+    "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files.",
+  /** The status line while the machine boots. */
+  progress(p: BootProgress): string {
+    if (p.stage === "download") {
+      return p.total > 0 ? `Downloading the lab machine (${mb(p.loaded)} of ${mb(p.total)} MB)` : "Downloading the lab machine";
+    }
+    if (p.stage === "compile" || p.stage === "compiled") return "Preparing the lab machine";
+    return "Starting the lab machine";
+  },
+};

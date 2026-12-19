@@ -1,0 +1,15 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MSG } from "../site/client/messages.ts";
+
+test("the boot progress reads as a status line", () => {
+  assert.equal(MSG.progress({ stage: "download", what: "kernel", url: "/sdk/x/unkernel.wasm", loaded: 6_400_000, total: 13_300_000, done: false }), "Downloading the lab machine (6 of 13 MB)");
+  assert.equal(MSG.progress({ stage: "compile" }), "Preparing the lab machine");
+  assert.equal(MSG.progress({ stage: "start", cmdline: "" }), "Starting the lab machine");
+});
+
+test("the unsupported banner names the problems and the supported browsers", () => {
+  const text = MSG.unsupported(["no JSPI", "no memory64"]);
+  assert.match(text, /\(no JSPI; no memory64\)/);
+  assert.match(text, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
+});

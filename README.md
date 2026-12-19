@@ -12,6 +12,9 @@ npm run typecheck     TypeScript check
 npm run disk:build    builds out/disk/seed.erofs inside unkernel (network, 20 to 60 minutes)
 npm run labs:build    compiles the labs' servers inside unkernel into out/prebuilt/
 npm run test:vm       boots the disk and tests the labs (slow)
+npm run site:build    builds the static site into out/site (needs the disk and the lab programs)
+npm run site:serve    serves out/site like GitHub Pages: open http://127.0.0.1:8080/
+npm run test:web      builds both sites, then runs the Chrome tests (needs Google Chrome installed)
 ```
 
 ## Layout
@@ -20,7 +23,8 @@ npm run test:vm       boots the disk and tests the labs (slow)
 - `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`).
 - `labs/` holds the lab packages: `secret-key-encryption`, `buffer-overflow-arm64` and `tcp-attacks`. See `labs/README.md`.
 - `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
-- `test/` holds the fast host tests, `fixtures/` and `vm/` (tests that boot the disk).
+- `site/` is the static site: `build.ts`, `render.ts` (pages), `serve.ts` (a local server that behaves like GitHub Pages), `sw.js` and `client/` (the lab page's code).
+- `test/` holds the fast host tests, `fixtures/`, `vm/` (tests that boot the disk) and `web/` (Chrome tests on the built sites).
 - `out/` is build output and is git-ignored. Reference solutions are kept privately.
 
 ## Testing

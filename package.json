@@ -12,7 +12,10 @@
     "test:vm": "node scripts/build-labs.ts && node --test --test-concurrency=1 test/vm/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p site/client",
     "disk:build": "node disk/build.ts",
-    "labs:build": "node scripts/build-labs.ts"
+    "labs:build": "node scripts/build-labs.ts",
+    "test:web": "node site/build.ts && node site/build.ts --labs test/fixtures/labs --out out/site-fixture && node --test --test-concurrency=1 test/web/*.test.ts",
+    "site:build": "node site/build.ts",
+    "site:serve": "node site/serve.ts out/site 8080"
   },
   "dependencies": {
     "@wterm/dom": "0.6.1",
