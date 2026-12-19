@@ -174,6 +174,8 @@ Pins that make rebuilds repeatable:
 
 Measured on 2026-12-18: `seed.erofs` is 206,675,968 bytes (about 207 MB, id `seed-e354fb4e32a3`), against the 250 to 350 MB estimate. It holds the toolchain, scapy, gdb, telnetd and the other packages the three pilot labs need. It has no Firefox or MariaDB yet, so it will grow with the web labs (M4). Only the three pilot labs have been built and tested against it. Guest reads are lazy, so a lab downloads only the files it touches. A crypto lab never fetches Firefox. The whole Pages artifact must stay under 1 GB.
 
+Rebuilt on 2026-12-19 with `seed`'s uid fixed at 1001: 206,675,968 bytes, id `seed-a79523ce53a5`.
+
 Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
 
 ### 5.4 Fidelity costs of Debian 13
