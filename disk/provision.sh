@@ -67,7 +67,13 @@ ln -sfn /usr/lib/python3/dist-packages/Cryptodome "$site/Crypto"
 
 # 3. The seed account, as in SEED's VM and containers: password dees, and sudo
 #    without a password.
-id -u seed >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups sudo seed
+# WebSeed: seed's uid is fixed, because students' saved files (on their data
+# disks) keep it across disk updates. unkernel's own account, user, is 1000.
+id -u seed >/dev/null 2>&1 || useradd --create-home --shell /bin/bash --groups sudo --uid 1001 seed
+if [ "$(id -u seed)" != 1001 ]; then
+	echo "provision: seed must have uid 1001, not $(id -u seed)" >&2
+	exit 1
+fi
 echo 'seed:dees' | chpasswd
 printf 'seed ALL=(ALL:ALL) NOPASSWD: ALL\n' >/etc/sudoers.d/seed
 chmod 440 /etc/sudoers.d/seed

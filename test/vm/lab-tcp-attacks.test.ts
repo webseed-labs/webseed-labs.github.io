@@ -16,12 +16,42 @@ describe("TCP Attacks lab", { timeout: 1_200_000 }, () => {
   });
 
   test("telnet from a user to the victim logs in as seed", async () => {
-    const r = await run(
-      m.vm,
-      `ip netns exec user1 bash -c '{ sleep 5; printf "seed\\r\\n"; sleep 5; printf "dees\\r\\n"; sleep 8; printf "echo LOGIN-OK-\\$((6*7))\\r\\n"; sleep 4; printf "exit\\r\\n"; sleep 2; } | timeout 60 telnet 10.9.0.5'`,
-      { timeoutMs: 120_000 },
-    );
-    assert.match(r.stdout, /LOGIN-OK-42/, r.stdout + r.stderr);
+    // Driven by the prompts, not by fixed sleeps, so a slow machine (CI) cannot send the password early.
+    const script = String.raw`
+import os, select, subprocess, sys, time
+p = subprocess.Popen(["telnet", "10.9.0.5"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+seen = b""
+def expect(pattern, timeout=60):
+    global seen
+    end = time.time() + timeout
+    while time.time() < end:
+        ready, _, _ = select.select([p.stdout], [], [], 0.5)
+        if ready:
+            chunk = os.read(p.stdout.fileno(), 4096)
+            if not chunk:
+                break
+            seen += chunk
+            if pattern in seen:
+                return
+    sys.stdout.write(seen.decode(errors="replace"))
+    sys.exit("timed out waiting for %r" % pattern)
+def send(text):
+    p.stdin.write(text.encode() + b"\r\n")
+    p.stdin.flush()
+expect(b"login: ")
+send("seed")
+expect(b"Password:")
+send("dees")
+expect(b"$ ")
+send("echo LOGIN-OK-$((6*7))")
+expect(b"LOGIN-OK-42")
+send("exit")
+p.wait(timeout=30)
+sys.stdout.write(seen.decode(errors="replace"))
+`;
+    const r = await run(m.vm, `ip netns exec user1 python3 - <<'PY'\n${script}\nPY`, { timeoutMs: 180_000 });
+    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /LOGIN-OK-42/, r.stdout);
     // SEED-style, with the host: a sniffer waits for "$ ".
     assert.match(r.stdout, /seed@victim:~\$ /, r.stdout);
   });

@@ -57,6 +57,7 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
 
   test("has the seed account, password dees, with sudo", async () => {
     assert.equal(await sh(m.vm, "id -un; sudo -n id -un", { user: "seed" }), "seed\nroot\n");
+    assert.equal(await sh(m.vm, "id -u seed; id -u user"), "1001\n1000\n");
     assert.equal((await sh(m.vm, "getent passwd seed | cut -d: -f6,7")).trim(), "/home/seed:/bin/bash");
     const ok = await sh(m.vm, `h=$(getent shadow seed | cut -d: -f2); perl -e 'print crypt("dees", $ARGV[0]) eq $ARGV[0] ? "ok" : "bad"' "$h"`);
     assert.equal(ok, "ok");

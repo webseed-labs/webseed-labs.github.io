@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { PtyError, nodeFs } from "unkernel/node";
 import { bundleToTree, makeBundle } from "../lab/bundle.ts";
 import { CHECK_TIMEOUT_MS, TIMEOUT_HINT, checkCommand, checkHint, type CheckResult } from "../lab/check.ts";
@@ -45,10 +45,20 @@ export function filesUnder(dir: string, base = dir): LabFile[] {
 
 const hasBuild = (lab: Lab) => lab.files.some((f) => f.path === "build.sh");
 
+/** Identifies the disk build: disk.json's sha256 next to the disk, else the disk file's size and time. */
+function diskIdentity(): string {
+  const meta = join(dirname(diskPath()), "disk.json");
+  if (existsSync(meta)) {
+    const { sha256 } = JSON.parse(readFileSync(meta, "utf8")) as { sha256?: unknown };
+    if (typeof sha256 === "string" && /^[0-9a-f]{64}$/.test(sha256)) return `sha256 ${sha256}`;
+  }
+  const disk = statSync(diskPath());
+  return `size ${disk.size} mtime ${disk.mtimeMs}`;
+}
+
 export function prebuiltStamp(lab: Lab): string {
   const h = createHash("sha256");
-  const disk = statSync(diskPath());
-  h.update(`disk ${disk.size} ${disk.mtimeMs}\n`);
+  h.update(`disk ${diskIdentity()}\n`);
   for (const f of lab.files) {
     if (f.path !== "build.sh" && !/^(service|files)\//.test(f.path)) continue;
     h.update(`${f.path} ${f.data.length}\n`);
