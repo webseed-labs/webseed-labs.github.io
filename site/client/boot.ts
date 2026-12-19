@@ -1,17 +1,45 @@
-// WebSeed's lab page (spec 4): support, isolation, the tab lock and storage.
-import { checkSupport, dataDiskInfo, opfsAvailable } from "unkernel/web";
+// WebSeed's lab page (spec 4): support, isolation, the tab lock, storage, the
+// lab machine, its terminals and setup.
+import { checkSupport, createKernel, dataDiskInfo, opfsAvailable, type WorkerKernel } from "unkernel/web";
+import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { holdLabLock } from "./lock.ts";
+import { dataDiskName, kernelOptions } from "./machine.ts";
+import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
+import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
 
 const ui = new Ui(document);
+const config = readConfig(document);
+let machine: WorkerKernel | null = null;
+let stopped = false;
+
+const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
+
+async function fetchBundle(url: string): Promise<Bundle> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`the lab's files did not download (HTTP ${r.status})`);
+  return (await r.json()) as Bundle;
+}
+
+/** Runs setup.sh as root (spec 4, step 6). Its output goes to the first terminal only if it fails. */
+async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
+  performance.mark(MARK.setupStart);
+  const r = await vm.exec("bash", ["/opt/seed/lab/setup.sh"], { user: "root" });
+  if (r.exitCode === 0) {
+    performance.mark(MARK.setupDone);
+    return true;
+  }
+  performance.mark(MARK.setupFailed);
+  terms.write(0, `\n${cleanText(r.stdout + r.stderr, 64 * 1024)}\n`);
+  return false;
+}
 
 async function main(): Promise<void> {
-  const config = readConfig(document);
   ui.state(MSG.state.checking);
   const support = await checkSupport();
   if (!support.ok) {
@@ -26,17 +54,52 @@ async function main(): Promise<void> {
     ui.banner(MSG.elsewhere);
     return;
   }
-  const name = `seed-${config.id}`;
+  const name = dataDiskName(config.id);
   const storage = await storagePlan(
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
   for (const n of storage.notices) ui.notice(n);
   if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
+
   ui.state(MSG.state.starting);
+  const tree = bundleToTree(await fetchBundle(config.bundle));
+  performance.mark(MARK.boot);
+  const vm = await createKernel(
+    kernelOptions({
+      config,
+      origin: location.origin,
+      isolated,
+      dataDisk: storage.dataDisk,
+      tree,
+      onProgress: (p) => ui.state(MSG.progress(p)),
+      onDiskError: () => ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() }),
+      log: (msg) => console.debug(`[unkernel] ${msg}`),
+    }),
+  );
+  machine = vm;
+  const terms = new Terminals(document, vm, config.termWasm);
+  void vm.exited.then((r) => {
+    stopped = true;
+    terms.endAll();
+    ui.state(MSG.state.stopped);
+    ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
+  });
+
+  ui.state(MSG.state.settingUp);
+  const setup = runSetup(vm, terms);
+  const [, ok] = await Promise.all([terms.openAll(config.terminals, setup), setup]);
+  if (stopped) return;
+  if (ok) {
+    ui.state(MSG.state.ready);
+  } else {
+    ui.state(MSG.state.setupFailed);
+    ui.banner(MSG.setupFailed);
+  }
 }
 
 main().catch((e: unknown) => {
   console.error(e);
+  if (stopped) return;
   ui.state(MSG.state.failed);
-  ui.banner(MSG.bootFailed(cleanText(e instanceof Error ? e.message : String(e), 1000)));
+  ui.banner(MSG.bootFailed(reason(e)));
 });
