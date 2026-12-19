@@ -325,7 +325,7 @@ The page writes the transcripts, `checks.json` and `meta.json` into the guest wi
 
 `sw.js` is scoped to the whole origin. It adds `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to page responses. It passes every other request through untouched, including range requests for the disk, and caches nothing.
 
-Without the service worker (for example, a private window that disables it), the page boots inline on one CPU and says so.
+Without the service worker (for example, a private window that disables it), the page still runs the machine in a worker, on one CPU, and says so. It cannot run inline: the OPFS data disk needs a dedicated worker. The first visit registers `sw.js` and reloads once; if the page is still not isolated after that, it goes on without isolation.
 
 ## 9. Lab catalogue
 
@@ -425,7 +425,7 @@ There is no new page and no `PRODUCT.md` change. WebSeed is not part of that sit
 | Check times out or errors | "Check did not finish" with its output | Nothing stored |
 | Machine stops (panic, trap, poweroff) | State shows stopped, with the reason from `vm.exited`, and a Restart button | Data disk intact |
 | unkernel safe mode (broken upper layer) | Banner explaining, with Export and Reset | Upper kept by unkernel |
-| Storage refused or quota exceeded | Notice before boot, suggesting Export | Runs without persistence |
+| Storage refused or quota exceeded | Notice before boot, suggesting Export | Runs without persistence, except that a lab whose data disk already exists keeps it |
 | A deploy changes the disk during a term | unkernel's "image updated" note, plus a page notice suggesting Export then Reset if anything misbehaves | Upper kept |
 
 Deploys during a term should not change the disk unless a lab is broken.

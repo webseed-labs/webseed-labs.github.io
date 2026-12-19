@@ -24,13 +24,18 @@ export async function ensureIsolation(win: Window = window): Promise<boolean> {
   const canRegister = "serviceWorker" in win.navigator;
   const step = isolationStep({ isolated: win.crossOriginIsolated, canRegister, reloaded });
   if (step !== "reload") return step === "isolated";
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await win.navigator.serviceWorker.register("/sw.js");
-    const timeout = new Promise<never>((_, reject) => setTimeout(() => reject(new Error("service worker not ready")), READY_TIMEOUT_MS));
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("service worker not ready")), READY_TIMEOUT_MS);
+    });
     await Promise.race([win.navigator.serviceWorker.ready, timeout]);
     win.sessionStorage.setItem(RELOAD_KEY, "1");
   } catch {
     return false;
+  } finally {
+    clearTimeout(timer);
   }
   win.location.reload();
   return new Promise<boolean>(() => {});

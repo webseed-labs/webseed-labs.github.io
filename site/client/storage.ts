@@ -49,7 +49,12 @@ export const diskKey = (id: string) => `webseed:${id}:disk`;
 
 /** Notes this visit's disk; true when an earlier visit saw a different one (spec 12: a deploy changed the disk). */
 export function diskChanged(store: Pick<Storage, "getItem" | "setItem">, id: string, sha256: string): boolean {
-  const before = store.getItem(diskKey(id));
-  store.setItem(diskKey(id), sha256);
-  return before !== null && before !== sha256;
+  try {
+    const before = store.getItem(diskKey(id));
+    store.setItem(diskKey(id), sha256);
+    return before !== null && before !== sha256;
+  } catch {
+    // The browser refused storage (for example, it blocks site data): no notice, and the boot goes on.
+    return false;
+  }
 }

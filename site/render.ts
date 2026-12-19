@@ -73,6 +73,7 @@ function page(o: { title: string; styles: string[]; head?: string; bodyClass: st
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>${esc(o.title)}</title>

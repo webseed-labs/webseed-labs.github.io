@@ -22,8 +22,7 @@ test("the first visit reloads once, then the page is cross-origin isolated", { t
     page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
     page.on("requestfailed", (r) => problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`));
     page.on("console", (m) => {
-      // Chrome's own request for /favicon.ico (the site has none) logs a 404 with no URL; Playwright never sees that request.
-      if (m.type() === "error" && !/status of 404/.test(m.text())) problems.push(`console: ${m.text()}`);
+      if (m.type() === "error") problems.push(`console: ${m.text()}`);
     });
     await page.goto(`${server.url}/labs/hello/`);
     await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });

@@ -48,3 +48,11 @@ test("diskChanged is true only when a different disk was seen before", () => {
   assert.equal(diskChanged(store, "x", "bbb"), false, "noted");
   assert.equal(map.get("webseed:x:disk"), "bbb");
 });
+
+test("diskChanged gives false, and does not throw, when the browser refuses storage", () => {
+  const refused = () => {
+    throw new Error("SecurityError: access is denied for this document");
+  };
+  const store = { getItem: refused, setItem: refused };
+  assert.equal(diskChanged(store, "x", "aaa"), false);
+});
