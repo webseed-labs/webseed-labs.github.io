@@ -5,10 +5,12 @@ import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
+import { wireExport } from "./export.ts";
 import { holdLabLock } from "./lock.ts";
 import { dataDiskName, kernelOptions } from "./machine.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
+import { loadResults } from "./results.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
@@ -20,6 +22,7 @@ const config = readConfig(document);
 const checks = new Checks(document, config.id, pageStore);
 let machine: WorkerKernel | null = null;
 let stopped = false;
+const started = new Date();
 
 const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
 
@@ -90,6 +93,14 @@ async function main(): Promise<void> {
   );
   machine = vm;
   const terms = new Terminals(document, vm, config.termWasm);
+  wireExport({
+    ui,
+    vm,
+    config,
+    started,
+    transcripts: () => terms.transcripts(),
+    results: () => loadResults(pageStore, config.id),
+  });
   void vm.exited.then((r) => {
     stopped = true;
     terms.endAll();
