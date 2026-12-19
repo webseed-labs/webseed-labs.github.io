@@ -42,4 +42,6 @@ Environment variables:
 - `WEBSEED_DISK` is the path to a disk to use instead of `out/disk/seed.erofs`.
 - `WEBSEED_BUDGET_SLACK` scales the time budgets in the budget tests, for slow machines.
 
+`npm run test:web` includes the browser budgets (`test/web/budgets.test.ts`), which take a few minutes. To measure the deployed site instead, run `WEBSEED_URL=https://ORG.github.io node --test test/web/budgets.test.ts`. `node scripts/update-measured.ts` copies the latest first-visit sizes into `site/measured.json` for the home page.
+
 WebSeed's code is MIT. The lab packages in `labs/` are adapted from SEED Labs and are CC BY-NC-SA 4.0 (see `labs/README.md`).
