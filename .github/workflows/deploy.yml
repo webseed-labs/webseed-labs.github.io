@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   disk:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     permissions:
@@ -26,6 +27,8 @@ jobs:
       id: ${{ steps.id.outputs.id }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -34,17 +37,38 @@ jobs:
       - name: Type-check and host tests
         run: ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p site/client && node --test test/*.test.ts
       - id: id
-        run: echo "id=$(node scripts/disk-id.ts)" >> "$GITHUB_OUTPUT"
+        run: |
+          id=$(node scripts/disk-id.ts)
+          if ! [[ "$id" =~ ^seed-[0-9a-f]{12}$ ]]; then
+            echo "unexpected disk id: $id" >&2
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+      # Only a published release counts. A listing that fails fails the job, and
+      # so does anything else unexpected; "not found" is the absence of a row.
+      # A draft is left by a run that died while publishing: only this workflow
+      # makes drafts and the concurrency group runs one at a time, so the draft
+      # is deleted and the disk is built again.
       - id: release
         env:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ steps.id.outputs.id }}
         run: |
-          if gh release view "disk-$ID" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
+          releases=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName,isDraft)
+          state=$(jq -r --arg tag "disk-$ID" '[.[] | select(.tagName == $tag)] | if length == 0 then "none" elif .[0].isDraft then "draft" else "published" end' <<< "$releases")
+          case "$state" in
+            published) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            none) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            draft)
+              echo "Deleting the draft release disk-$ID left by an earlier failed run."
+              gh release delete "disk-$ID" --repo "$GITHUB_REPOSITORY" --yes
+              echo "exists=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "unexpected release state: $state" >&2
+              exit 1
+              ;;
+          esac
       - name: Build the disk (inside unkernel)
         if: steps.release.outputs.exists != 'true'
         run: node disk/build.ts
@@ -56,16 +80,21 @@ jobs:
         run: |
           built=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("out/disk/disk.json", "utf8")).id)')
           test "$built" = "$ID"
+          # A draft with both assets, then published: nobody sees a release with a missing asset.
           gh release create "disk-$ID" out/disk/seed.erofs out/disk/disk.json \
-            --repo "$GITHUB_REPOSITORY" --title "Disk $ID" \
+            --repo "$GITHUB_REPOSITORY" --title "Disk $ID" --target "$GITHUB_SHA" --draft \
             --notes "The lab disk, built by run $GITHUB_RUN_ID from $GITHUB_SHA. disk.json gives its sha256."
+          gh release edit "disk-$ID" --repo "$GITHUB_REPOSITORY" --draft=false
 
   site:
+    if: github.ref == 'refs/heads/main'
     needs: disk
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -79,8 +108,8 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: out/prebuilt
-          key: prebuilt-${{ needs.disk.outputs.id }}-${{ github.sha }}
-          restore-keys: prebuilt-${{ needs.disk.outputs.id }}-
+          # What prebuiltStamp (src/vm/lab.ts) hashes: the disk, each lab's build.sh, service/ and files/.
+          key: prebuilt-${{ needs.disk.outputs.id }}-${{ hashFiles('labs/*/build.sh', 'labs/*/service/**', 'labs/*/files/**', 'src/vm/lab.ts') }}
       - name: Build the lab programs (in the guest)
         run: node scripts/build-labs.ts
       - name: VM tests
@@ -104,8 +133,10 @@ jobs:
           path: out/site
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: site
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       pages: write
       id-token: write
