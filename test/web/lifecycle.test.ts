@@ -37,8 +37,18 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   });
   await page.locator("#reset").click();
   assert.equal(await page.locator("#state").textContent(), MSG.state.ready);
+  assert.match((await page.locator(RESULT).textContent()) ?? "", /^Passed/);
+  assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
   await typeLine(page, 0, "cat ~/lab/answer.txt; echo KEPT-$((1+1))");
   await waitForText(page, "#pane-0", /42\s[\s\S]*KEPT-2/);
+
+  // Control: without a Reset the file survives a reload of the same profile, so its absence below is Reset's doing.
+  await page.reload();
+  await waitForReady(page);
+  assert.match((await page.locator(RESULT).textContent()) ?? "", /^Passed/);
+  assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
+  await typeLine(page, 0, "cat ~/lab/answer.txt; echo SURVIVED-$((1+1))");
+  await waitForText(page, "#pane-0", /42\s[\s\S]*SURVIVED-2/);
 
   page.once("dialog", (d) => void d.accept());
   await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), page.locator("#reset").click()]);

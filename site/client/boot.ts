@@ -21,7 +21,8 @@ const ui = new Ui(document);
 const config = readConfig(document);
 // Stored results show at once, before the machine boots.
 const checks = new Checks(document, config.id, pageStore);
-let machine: WorkerKernel | null = null;
+let creating: Promise<WorkerKernel> | null = null;
+let terms: Terminals | null = null;
 let stopped = false;
 const started = new Date();
 let resetting = false;
@@ -56,21 +57,39 @@ async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
   return false;
 }
 
+/** The page after the machine is gone: terminals ended, Checks and Export off. */
+function enterStopped(): void {
+  stopped = true;
+  terms?.endAll();
+  checks.disable();
+  ui.button("export").disabled = true;
+  ui.state(MSG.state.stopped);
+}
+
 /** Reset lab (spec 8.7), after a confirmation that suggests exporting first. */
 async function reset(opfs: boolean): Promise<void> {
+  if (resetting) return;
   if (!confirm(MSG.resetConfirm)) return;
   resetting = true;
+  const resetButton = ui.button("reset");
+  resetButton.disabled = true;
   ui.state(MSG.state.resetting);
   try {
+    // A machine still being created must finish first: its worker holds the disk.
+    const vm = (await creating?.catch(() => null)) ?? null;
     await resetLab({
-      vm: machine,
+      vm,
       resetDisk: opfs ? () => resetDataDisk({ name: dataDiskName(config.id), backend: "opfs" }) : async () => {},
       inUse: (e) => e instanceof DiskInUseError,
       clear: () => clearResults(pageStore, config.id),
     });
     location.reload();
   } catch (e) {
+    // The machine is stopped (or never started), so the page shows that, as when it powers off.
+    // Reset stays available: a retry here is as good as one after a reload.
     resetting = false;
+    enterStopped();
+    resetButton.disabled = false;
     ui.banner(MSG.resetFailed(reason(e)), { label: MSG.reload, run: () => location.reload() });
   }
 }
@@ -102,8 +121,9 @@ async function main(): Promise<void> {
 
   ui.state(MSG.state.starting);
   const tree = bundleToTree(await fetchBundle(config.bundle));
+  if (resetting) return;
   performance.mark(MARK.boot);
-  const vm = await createKernel(
+  creating = createKernel(
     kernelOptions({
       config,
       origin: location.origin,
@@ -115,36 +135,37 @@ async function main(): Promise<void> {
       log: (msg) => console.debug(`[unkernel] ${msg}`),
     }),
   );
-  machine = vm;
+  const vm = await creating;
+  if (resetting) return;
   // Keep the student's latest work when the tab is hidden or closed (spec 8.7).
-  const save = () => void vm.sync({ timeout: 5_000 }).catch(() => false);
+  const save = () => {
+    if (stopped || resetting) return;
+    void vm.sync({ timeout: 5_000 }).catch(() => false);
+  };
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") save();
   });
   addEventListener("pagehide", save);
-  const terms = new Terminals(document, vm, config.termWasm);
+  const t = new Terminals(document, vm, config.termWasm);
+  terms = t;
   wireExport({
     ui,
     vm,
     config,
     started,
-    transcripts: () => terms.transcripts(),
+    transcripts: () => t.transcripts(),
     results: () => loadResults(pageStore, config.id),
   });
   void vm.exited.then((r) => {
     if (resetting) return;
-    stopped = true;
-    terms.endAll();
-    checks.disable();
-    ui.button("export").disabled = true;
-    ui.state(MSG.state.stopped);
+    enterStopped();
     ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
 
   ui.state(MSG.state.settingUp);
-  const setup = runSetup(vm, terms);
-  const [, ok] = await Promise.all([terms.openAll(config.terminals, setup), setup]);
-  if (stopped) return;
+  const setup = runSetup(vm, t);
+  const [, ok] = await Promise.all([t.openAll(config.terminals, setup), setup]);
+  if (stopped || resetting) return;
   if (ok) {
     ui.state(MSG.state.ready);
     checks.enable(vm);
@@ -156,7 +177,7 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   console.error(e);
-  if (stopped) return;
+  if (stopped || resetting) return;
   ui.state(MSG.state.failed);
   ui.banner(MSG.bootFailed(reason(e)));
 });
