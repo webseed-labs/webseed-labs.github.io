@@ -115,11 +115,11 @@ ORG.github.io/
 ├── labs/<id>/                one lab package each (section 6)
 ├── site/
 │   ├── build.ts              renders the home page, lab pages and licences to static HTML
-│   ├── client/               boot.ts, terminals.ts, browser.ts, tasks.ts, export.ts
-│   ├── sw.ts
+│   ├── client/               boot.ts, terminals.ts, tasks.ts, export.ts and their helpers; browser.ts (web labs, Plan 3)
+│   ├── sw.js
 │   └── style.css             one small stylesheet, system fonts
 ├── test/
-└── .github/workflows/        disk.yml, deploy.yml
+└── .github/workflows/        ci.yml, deploy.yml
 ```
 
 Each client module has one job:
@@ -168,7 +168,7 @@ Pins that make rebuilds repeatable:
 - apt sources point at `snapshot.debian.org` for a fixed date: the date of unkernel's Debian image, read from the image's own `debian.sources`.
 - Hashes for every downloaded source.
 
-`disk.yml` runs the build when `disk/` or the unkernel version changes. It stores the result as a release asset of the repo, and `deploy.yml` copies it into the Pages artifact. A maintainer can run `node disk/build.ts` locally but never needs to.
+`deploy.yml`'s `disk` job computes the build's input id (`node scripts/disk-id.ts`). When no release `disk-<id>` exists, it runs `node disk/build.ts` and publishes `seed.erofs` and `disk.json` as that release. The `site` job downloads the release, runs the VM and Chrome tests, and copies the disk into the Pages artifact, named by its sha256. A maintainer can run `node disk/build.ts` locally but never needs to.
 
 ### 5.3 Size
 
@@ -490,7 +490,7 @@ Reference solutions stay private because the site's repo must be public to be se
 | A student's browser clears OPFS | Persist request, notices, Export |
 | A shared file system breaks a network lab's isolation | Per-host paths. Otherwise that lab is adapted or dropped. |
 | Host mounts given as a plain file tree cannot cross to the kernel's worker | Checked in S1. Fallback: the page writes the bundle into `/opt/seed/lab` with `vm.exec(..., { input })` before `setup.sh`. |
-| Packing the disk inside the guest is slow under emulation | It runs only when the disk changes. CI caches the provisioned data disk, keyed by `packages.txt`, `provision.sh` and the unkernel version, so repeated runs skip provisioning. |
+| Packing the disk inside the guest is slow under emulation | It runs only when the disk changes. CI builds the disk only when its input id (`packages.txt`, `provision.sh`, `pack.sh`, `disk/rootfs` and the unkernel version) has no release yet. |
 | Packing cannot see the Debian image's layer from inside the guest | Checked in S1. Fallback, still inside unkernel: attach unkernel's Debian image as a second read-only disk in the build guest and pack from that mount. |
 
 ## 16. Licensing and attribution

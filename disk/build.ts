@@ -4,37 +4,16 @@
 // (pack.sh). Boot 1 is skipped while its inputs are unchanged.
 // Usage: node disk/build.ts [--force]
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { nodeFs } from "unkernel/node";
 import { OUT, ROOT } from "../src/paths.ts";
 import { bootVm, debianImage, newDataDisk, sh, stream } from "../src/vm/boot.ts";
+import { diskId, provisionStamp, unkernelVersion } from "./id.ts";
 
 const DISK = join(ROOT, "disk");
 const BUILD = join(OUT, "build");
 const DEST = join(OUT, "disk");
-
-function filesUnder(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? filesUnder(join(dir, e.name)) : [join(dir, e.name)],
-  );
-}
-
-function unkernelVersion(): string {
-  return JSON.parse(readFileSync(join(ROOT, "node_modules", "unkernel", "package.json"), "utf8")).version;
-}
-
-/** A hash of the named disk/ files (and every file under disk/rootfs) and the unkernel version. */
-function stamp(names: string[]): string {
-  const h = createHash("sha256");
-  h.update(`unkernel ${unkernelVersion()}\n`);
-  const files = [...names, ...filesUnder(join(DISK, "rootfs")).map((f) => relative(DISK, f))].sort();
-  for (const f of files) {
-    h.update(`${f}\n`);
-    h.update(readFileSync(join(DISK, f)));
-  }
-  return h.digest("hex");
-}
 
 function sha256File(path: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -53,11 +32,11 @@ async function main() {
   const debian = await debianImage();
   const data = join(BUILD, "provision.img");
   const stampFile = join(BUILD, "provision.stamp");
-  const provisionStamp = stamp(["packages.txt", "provision.sh"]);
-  const id = `seed-${stamp(["packages.txt", "provision.sh", "pack.sh"]).slice(0, 12)}`;
+  const provision = provisionStamp();
+  const id = diskId();
   const build = { "/opt/build": { fs: nodeFs(DISK), readOnly: true } };
 
-  const upToDate = !force && existsSync(data) && existsSync(stampFile) && readFileSync(stampFile, "utf8") === provisionStamp;
+  const upToDate = !force && existsSync(data) && existsSync(stampFile) && readFileSync(stampFile, "utf8") === provision;
   if (upToDate) {
     console.log("boot 1: skipped, the provisioned data disk is up to date");
   } else {
@@ -73,7 +52,7 @@ async function main() {
     } finally {
       await m.stop();
     }
-    writeFileSync(stampFile, provisionStamp);
+    writeFileSync(stampFile, provision);
   }
 
   console.log("boot 2: pack.sh");

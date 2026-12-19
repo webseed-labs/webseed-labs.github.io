@@ -1,0 +1,115 @@
+# Deploys the site from main:
+# - builds the disk only when its inputs change, as the release disk-<id>;
+# - runs the VM and Chrome tests against the disk;
+# - publishes the site to GitHub Pages.
+# Budgets get WEBSEED_BUDGET_SLACK=3, for the shared runners.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  disk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    outputs:
+      id: ${{ steps.id.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - id: id
+        run: echo "id=$(node scripts/disk-id.ts)" >> "$GITHUB_OUTPUT"
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.id.outputs.id }}
+        run: |
+          if gh release view "disk-$ID" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build the disk (inside unkernel)
+        if: steps.release.outputs.exists != 'true'
+        run: node disk/build.ts
+      - name: Publish the disk as a release
+        if: steps.release.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ steps.id.outputs.id }}
+        run: |
+          built=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("out/disk/disk.json", "utf8")).id)')
+          test "$built" = "$ID"
+          gh release create "disk-$ID" out/disk/seed.erofs out/disk/disk.json \
+            --repo "$GITHUB_REPOSITORY" --title "Disk $ID" \
+            --notes "The lab disk, built by run $GITHUB_RUN_ID from $GITHUB_SHA. disk.json gives its sha256."
+
+  site:
+    needs: disk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Download the disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.disk.outputs.id }}
+        run: gh release download "disk-$ID" --repo "$GITHUB_REPOSITORY" --dir out/disk
+      - uses: actions/cache@v6
+        with:
+          path: out/prebuilt
+          key: prebuilt-${{ needs.disk.outputs.id }}-${{ github.sha }}
+          restore-keys: prebuilt-${{ needs.disk.outputs.id }}-
+      - name: Build the lab programs (in the guest)
+        run: node scripts/build-labs.ts
+      - name: VM tests
+        env:
+          WEBSEED_BUDGET_SLACK: "3"
+        run: node --test --test-concurrency=1 test/vm/*.test.ts
+      - name: Build the sites
+        run: node site/build.ts && node site/build.ts --labs test/fixtures/labs --out out/site-fixture
+      - name: Chrome tests
+        env:
+          WEBSEED_BUDGET_SLACK: "3"
+        run: node --test --test-concurrency=1 test/web/*.test.ts
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measurements
+          path: out/measurements
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out/site
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
