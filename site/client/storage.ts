@@ -47,7 +47,6 @@ export function browserStorage(nav: Navigator, opfsAvailable: () => Promise<bool
 
 export const diskKey = (id: string) => `webseed:${id}:disk`;
 
-/** Notes this visit's disk; true when an earlier visit saw a different one (spec 12: a deploy changed the disk). */
 /** The page's localStorage, read only when used: reading the global itself throws when the browser blocks site data. */
 export const pageStore: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {
   getItem: (key) => localStorage.getItem(key),
@@ -55,6 +54,7 @@ export const pageStore: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {
   removeItem: (key) => localStorage.removeItem(key),
 };
 
+/** Notes this visit's disk; true when an earlier visit saw a different one (spec 12: a deploy changed the disk). */
 export function diskChanged(store: Pick<Storage, "getItem" | "setItem">, id: string, sha256: string): boolean {
   try {
     const before = store.getItem(diskKey(id));
