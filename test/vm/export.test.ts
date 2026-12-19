@@ -1,7 +1,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadLab } from "../../src/lab/load.ts";
@@ -53,12 +53,63 @@ describe("Export's archive, built in the guest", { timeout: 600_000 }, () => {
       await assert.rejects(buildArchive(m.vm, FILES, SCRIPT), (e: unknown) => {
         assert.ok(e instanceof ExportTooLarge);
         assert.match(e.detail, /over the 50 MB limit/);
-        assert.match(e.detail, /~\/lab\/big\.bin \(60 MB\)/);
+        assert.match(e.detail, /uncompressed/);
+        assert.match(e.detail, /~\/lab\/big\.bin \(60\.0 MB\)/);
         return true;
       });
+      assert.equal(await sh(m.vm, "ls -d /tmp/webseed-export* 2>/dev/null | wc -l"), "0\n", "no stage or archive is left in /tmp");
     } finally {
       await sh(m.vm, "rm -f ~/lab/big.bin", { user: "seed" });
     }
+  });
+
+  test("lists small files in KB and prints odd names safely", async () => {
+    await sh(m.vm, String.raw`head -c 60M /dev/urandom > big.bin; head -c 5000 /dev/zero > ' pad .txt'; head -c 5000 /dev/zero > $'a\nb.txt'`, { user: "seed", cwd: "/home/seed/lab", timeoutMs: 180_000 });
+    try {
+      await assert.rejects(buildArchive(m.vm, FILES, SCRIPT), (e: unknown) => {
+        assert.ok(e instanceof ExportTooLarge);
+        assert.match(e.detail, /^ {2}~\/lab\/ pad \.txt \(5 KB\)$/m);
+        assert.match(e.detail, /^ {2}~\/lab\/a\?b\.txt \(5 KB\)$/m);
+        return true;
+      });
+    } finally {
+      await sh(m.vm, String.raw`rm -f big.bin ' pad .txt' $'a\nb.txt'`, { user: "seed", cwd: "/home/seed/lab" });
+    }
+  });
+
+  test("keeps files named with a space, a leading dash or a newline", async () => {
+    await sh(m.vm, String.raw`echo one > 'with space.txt'; echo two > ./-dash.txt; echo three > $'new\nline.txt'`, { user: "seed", cwd: "/home/seed/lab" });
+    try {
+      const tgz = join(dir, "odd.tar.gz");
+      writeFileSync(tgz, await buildArchive(m.vm, FILES, SCRIPT));
+      const out = join(dir, "odd");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      assert.equal(readFileSync(join(out, "lab", "with space.txt"), "utf8"), "one\n");
+      assert.equal(readFileSync(join(out, "lab", "-dash.txt"), "utf8"), "two\n");
+      assert.equal(readFileSync(join(out, "lab", "new\nline.txt"), "utf8"), "three\n");
+    } finally {
+      await sh(m.vm, String.raw`rm -f 'with space.txt' ./-dash.txt $'new\nline.txt'`, { user: "seed", cwd: "/home/seed/lab" });
+    }
+  });
+
+  test("works without ~/lab, and an empty stage argument is refused", async () => {
+    await sh(m.vm, "mv ~/lab ~/lab.away", { user: "seed" });
+    try {
+      const tgz = join(dir, "nolab.tar.gz");
+      writeFileSync(tgz, await buildArchive(m.vm, FILES, SCRIPT));
+      const out = join(dir, "nolab");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
+      assert.ok(existsSync(join(out, "history")));
+      assert.ok(!existsSync(join(out, "lab")));
+    } finally {
+      await sh(m.vm, "mv ~/lab.away ~/lab", { user: "seed" });
+    }
+    const r = await m.vm.exec("bash", ["-c", SCRIPT, "export.sh", ""], { user: "root" });
+    assert.equal(r.exitCode, 2);
+    assert.match(r.stderr, /usage/);
   });
 
   test("refuses a path that could leave the staging directory", async () => {

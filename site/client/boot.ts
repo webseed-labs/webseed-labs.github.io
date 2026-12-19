@@ -105,6 +105,7 @@ async function main(): Promise<void> {
     stopped = true;
     terms.endAll();
     checks.disable();
+    ui.button("export").disabled = true;
     ui.state(MSG.state.stopped);
     ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
