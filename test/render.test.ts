@@ -1,0 +1,94 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { LABS_DIR, loadLab, loadLabs } from "../src/lab/load.ts";
+import { ROOT } from "../src/paths.ts";
+import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
+import { esc, labConfig, markdown, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+
+const assets: PageAssets = {
+  styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
+  app: "/app-XYZ.js",
+  importMap: { "unkernel/web": "/sdk/0.3.0/web.mjs", "@wterm/dom": "/vendor/wterm-0.6.1/wterm.js" },
+};
+const urls = {
+  bundle: "/labs/hello/bundle-123.json",
+  disk: { url: "/disk/seed-0123456789abcdef.erofs", sha256: "0123456789abcdef".repeat(4) },
+  termWasm: "/vendor/wterm-0.6.1/wterm.wasm",
+  build: "b1",
+};
+
+test("esc escapes the five HTML characters", () => {
+  assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+});
+
+test("markdown shows raw HTML as text", () => {
+  const html = markdown("Hi <img src=x onerror=alert(1)> there\n\n<script>alert(1)</script>\n");
+  assert.doesNotMatch(html, /<img|<script/);
+  assert.match(html, /&lt;img/);
+});
+
+test("markdown renders a fenced code block inside a list item, and autolinks", () => {
+  const html = markdown("1. Run this:\n\n   ```\n   ls -l\n   ```\n\nSee https://example.org/x.\n");
+  assert.match(html, /<li>[\s\S]*<pre><code>ls -l\n<\/code><\/pre>[\s\S]*<\/li>/);
+  assert.match(html, /<a href="https:\/\/example.org\/x">/);
+});
+
+test("scriptJson cannot end its script element", () => {
+  const s = scriptJson({ title: "</script><script>alert(1)</script>" });
+  assert.doesNotMatch(s, /<\/script/i);
+  assert.equal(JSON.parse(s).title, "</script><script>alert(1)</script>");
+});
+
+test("a lab page has the instructions, one Check per checked task, and its configuration", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/hello"));
+  const config = labConfig(lab, urls);
+  assert.deepEqual(config.checks, ["01"]);
+  const html = renderLabPage(lab, config, assets);
+  assert.match(html, /<h2 id="task-01-title">Task 1: Say hello<\/h2>/);
+  assert.match(html, /<h2 id="task-02-title">Task 2: Look around<\/h2>/);
+  assert.equal(html.match(/data-check="/g)?.length, 1);
+  assert.match(html, /data-check="01"/);
+  assert.match(html, /id="state"[^>]*>Needs JavaScript</);
+  assert.match(html, /<button type="button" id="export" disabled>/);
+  assert.match(html, /<button type="button" id="reset" disabled>/);
+  assert.match(html, /<div class="banner" id="banner" role="alert" hidden><\/div>/);
+  assert.match(html, /<p class="needs" id="needs">/);
+  const json = html.match(new RegExp(`<script type="application/json" id="${CONFIG_ID}">(.*?)</script>`))?.[1];
+  assert.ok(json, "the configuration is in the page");
+  assert.deepEqual(JSON.parse(json), config);
+  assert.match(html, /<script type="importmap">\{"imports":\{"unkernel\/web":"\/sdk\/0.3.0\/web.mjs"/);
+  assert.match(html, /<script type="module" src="\/app-XYZ.js"><\/script>/);
+  assert.match(html, /<link rel="stylesheet" href="\/style-abc.css">/);
+  // Credit to SEED and the original lab on every lab page (spec 16).
+  assert.match(html, /Wenliang Du/);
+  assert.match(html, new RegExp(`<a href="${lab.manifest.seed.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}">`));
+  assert.match(html, /adapted this lab/, "the fixture's status is adapted");
+});
+
+test("every real lab renders, with every task's text", async () => {
+  for (const lab of await loadLabs(LABS_DIR)) {
+    const html = renderLabPage(lab, labConfig(lab, { ...urls, bundle: `/labs/${lab.manifest.id}/bundle-1.json` }), assets);
+    for (const t of lab.manifest.tasks) assert.match(html, new RegExp(`id="task-${t.id}-title"`), `${lab.manifest.id} task ${t.id}`);
+  }
+});
+
+test("the home page lists the labs by category with their status and download size", async () => {
+  const labs = await loadLabs(LABS_DIR);
+  const html = renderHome(labs, ["/style-abc.css"], { "tcp-attacks": { bytes: 25_300_000, date: "2026-12-19" } });
+  for (const lab of labs) assert.match(html, new RegExp(`<a href="/labs/${lab.manifest.id}/">`));
+  assert.match(html, /<h3 id="cat-crypto">Cryptography<\/h3>/);
+  assert.match(html, /<h3 id="cat-network">Network security<\/h3>/);
+  assert.doesNotMatch(html, /cat-web/, "no web labs yet");
+  assert.match(html, /A first visit downloads at most 26 MB \(measured 2026-12-19\)/);
+  assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
+  assert.match(html, /<a href="\/licenses.html">/);
+});
+
+test("the licences page links the SDK's and the terminal's licence files", () => {
+  const html = renderLicenses(["/style-abc.css"], { sdk: { version: "0.3.0", dir: "/sdk/0.3.0/" }, wterm: { version: "0.6.1", dir: "/vendor/wterm-0.6.1/" } });
+  for (const href of ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE"]) {
+    assert.match(html, new RegExp(`href="${href}"`));
+  }
+  assert.match(html, /CC BY-NC-SA 4.0/);
+});

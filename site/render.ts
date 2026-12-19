@@ -1,0 +1,208 @@
+// WebSeed's pages as static HTML (spec 8): the home page, one page per lab
+// and the licences. Pure: site/build.ts passes everything in. Task text is
+// Markdown rendered here, at build time, so the instructions read without
+// JavaScript.
+import { Marked } from "marked";
+import type { Lab } from "../src/lab/load.ts";
+import type { Category } from "../src/lab/manifest.ts";
+import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
+
+export interface PageAssets {
+  /** Stylesheet URLs, in order. */
+  styles: string[];
+  /** The client module's URL. */
+  app: string;
+  /** Bare module names to URLs: the page's import map. */
+  importMap: Record<string, string>;
+}
+
+/** A lab's first-visit download, as measured (site/measured.json). */
+export interface Download {
+  bytes: number;
+  date: string;
+}
+
+export interface LicenseLinks {
+  sdk: { version: string; dir: string };
+  wterm: { version: string; dir: string };
+}
+
+const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+
+export function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
+}
+
+// Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
+const md = new Marked({ gfm: true, async: false, renderer: { html: (token) => esc(token.text) } });
+
+export function markdown(src: string): string {
+  return md.parse(src) as string;
+}
+
+function text(lab: Lab, path: string): string {
+  const file = lab.files.find((f) => f.path === path);
+  if (!file) throw new Error(`${lab.manifest.id}: no ${path}`);
+  return new TextDecoder().decode(file.data);
+}
+
+function taskText(lab: Lab, id: string): string {
+  const file = lab.files.find((f) => f.path.startsWith(`tasks/${id}-`) && f.path.endsWith(".md"));
+  if (!file) throw new Error(`${lab.manifest.id}: no task file for task ${id}`);
+  return new TextDecoder().decode(file.data);
+}
+
+function page(o: { title: string; styles: string[]; head?: string; bodyClass: string; body: string }): string {
+  const links = o.styles.map((href) => `<link rel="stylesheet" href="${esc(href)}">`).join("\n");
+  return `<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>${esc(o.title)}</title>
+${links}
+${o.head ?? ""}
+</head>
+<body class="${o.bodyClass}">
+${o.body}
+</body>
+</html>
+`;
+}
+
+/** The page configuration for a lab, given the URLs the build chose. */
+export function labConfig(
+  lab: Lab,
+  urls: { bundle: string; disk: { url: string; sha256: string }; termWasm: string; build: string },
+): PageConfig {
+  const m = lab.manifest;
+  return {
+    id: m.id,
+    title: m.title,
+    category: m.category,
+    vm: m.vm,
+    terminals: m.terminals,
+    checks: m.tasks.filter((t) => t.check).map((t) => t.id),
+    ...urls,
+  };
+}
+
+export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets): string {
+  const m = lab.manifest;
+  const tasks = m.tasks
+    .map((t) => {
+      const n = Number(t.id);
+      const check = t.check
+        ? `<div class="check" data-check="${esc(t.id)}">
+<button type="button" disabled>Check task ${n}</button>
+<div class="result" aria-live="polite"></div>
+</div>`
+        : "";
+      return `<section class="task" id="task-${esc(t.id)}" aria-labelledby="task-${esc(t.id)}-title">
+<h2 id="task-${esc(t.id)}-title">Task ${n}: ${esc(t.title)}</h2>
+${markdown(taskText(lab, t.id))}${check}
+</section>`;
+    })
+    .join("\n");
+  const adapted =
+    m.status === "adapted"
+      ? `<p class="note">WebSeed has adapted this lab: some of SEED's tasks are changed or left out, and the "Differs from SEED" notes say which.</p>`
+      : "";
+  const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
+<script type="application/json" id="${CONFIG_ID}">${scriptJson(config)}</script>
+<script type="module" src="${esc(assets.app)}"></script>`;
+  const body = `<header class="bar">
+<a class="home" href="/">WebSeed</a>
+<h1>${esc(m.title)}</h1>
+<p class="state" id="state" role="status">Needs JavaScript</p>
+<div class="actions">
+<button type="button" id="export" disabled>Export</button>
+<button type="button" id="reset" disabled>Reset lab</button>
+</div>
+</header>
+<div class="banner" id="banner" role="alert" hidden></div>
+<main class="split">
+<article class="instructions" aria-label="Instructions">
+<p class="credit">Adapted from SEED Labs' <a href="${esc(m.seed)}">${esc(m.title)}</a>, by Wenliang Du, under CC BY-NC-SA 4.0.</p>
+${adapted}
+<section class="intro">
+${markdown(text(lab, "intro.md"))}
+</section>
+${tasks}
+</article>
+<section class="workspace" aria-label="Workspace">
+<div class="tabs" id="tabs" role="tablist" aria-label="Terminals"></div>
+<div class="panes" id="panes">
+<p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p>
+</div>
+</section>
+</main>`;
+  return page({ title: `${m.title} · WebSeed`, styles: assets.styles, head, bodyClass: "lab", body });
+}
+
+const CATEGORIES: Category[] = ["crypto", "software", "network", "web"];
+const CATEGORY_NAMES: Record<Category, string> = {
+  crypto: "Cryptography",
+  software: "Software security",
+  network: "Network security",
+  web: "Web security",
+};
+
+export function renderHome(labs: Lab[], styles: string[], downloads: Record<string, Download> = {}): string {
+  const sections = CATEGORIES.map((c) => {
+    const inCategory = labs
+      .filter((l) => l.manifest.category === c)
+      .sort((a, b) => a.manifest.title.localeCompare(b.manifest.title));
+    if (inCategory.length === 0) return "";
+    const items = inCategory
+      .map((l) => {
+        const m = l.manifest;
+        const d = downloads[m.id];
+        const size = d
+          ? ` <span class="meta">A first visit downloads at most ${Math.ceil(d.bytes / 1e6)} MB (measured ${esc(d.date)}).</span>`
+          : "";
+        const status = m.status === "faithful" ? "Same tasks as SEED." : "Adapted.";
+        return `<li><a href="/labs/${esc(m.id)}/">${esc(m.title)}</a> <span class="status">${status}</span>${size}</li>`;
+      })
+      .join("\n");
+    return `<section aria-labelledby="cat-${c}">
+<h3 id="cat-${c}">${CATEGORY_NAMES[c]}</h3>
+<ul class="labs">
+${items}
+</ul>
+</section>`;
+  }).join("\n");
+  const body = `<main class="home">
+<h1>WebSeed</h1>
+<p class="lede">WebSeed runs <a href="https://seedsecuritylabs.org/">SEED Security Labs</a> in your web browser. Each lab starts a small Linux machine inside the page, with the lab's tools and services ready next to its instructions.</p>
+<p>You install nothing. The machine runs on your own computer, with no Internet connection, and nothing you do is sent anywhere: your files stay in your browser until you export them.</p>
+<h2>What you need</h2>
+<ul>
+<li>A desktop browser that supports WebAssembly JavaScript Promise Integration: Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later.</li>
+<li>A laptop with 8 GB of memory or more.</li>
+</ul>
+<h2>Labs</h2>
+${sections}
+<h2>Credits</h2>
+<p>The labs are adapted from <a href="https://seedsecuritylabs.org/">SEED Labs</a> by Wenliang Du, under CC BY-NC-SA 4.0. The lab machine is <a href="https://github.com/pithings/unkernel">unkernel</a>'s Linux, running in WebAssembly. See the <a href="/licenses.html">licences</a>.</p>
+</main>`;
+  return page({ title: "WebSeed: SEED labs in your browser", styles, bodyClass: "home", body });
+}
+
+export function renderLicenses(styles: string[], links: LicenseLinks): string {
+  const { sdk, wterm } = links;
+  const body = `<main class="prose">
+<h1>Licences</h1>
+<p><a href="/">WebSeed</a>'s own code is under the MIT licence.</p>
+<h2>Labs</h2>
+<p>The lab instructions and files are adapted from <a href="https://seedsecuritylabs.org/">SEED Labs</a> by Wenliang Du and keep their licence, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Each lab page links to the lab it adapts. This site is non-commercial.</p>
+<h2>The lab machine</h2>
+<ul>
+<li>unkernel ${esc(sdk.version)}, under MIT and GPL-2.0: <a href="${esc(sdk.dir)}LICENSE">LICENSE</a>, <a href="${esc(sdk.dir)}LICENSE-MIT">LICENSE-MIT</a> and <a href="${esc(sdk.dir)}THIRD-PARTY.md">third-party notices</a>.</li>
+<li>The disk holds Debian 13 packages, each under its own licence. Inside the lab machine, <code>/usr/share/doc/PACKAGE/copyright</code> gives each package's terms.</li>
+<li>The terminal is <a href="https://wterm.dev/">wterm</a> ${esc(wterm.version)}, under the Apache License 2.0: <a href="${esc(wterm.dir)}LICENSE">LICENSE</a>.</li>
+</ul>
+</main>`;
+  return page({ title: "Licences · WebSeed", styles, bodyClass: "licences", body });
+}
