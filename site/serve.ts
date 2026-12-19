@@ -7,6 +7,7 @@ import { createReadStream, realpathSync, statSync, type Stats } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
 
 export interface SiteServer {
   /** http://127.0.0.1:PORT, with no trailing slash. */
@@ -71,15 +72,20 @@ function handle(root: string, req: IncomingMessage, res: ServerResponse, sent: (
     res.writeHead(405, { Allow: "GET, HEAD" }).end();
     return;
   }
-  const url = new URL(req.url ?? "/", "http://localhost");
+  let url: URL;
   let path: string;
   try {
+    // A target such as "//" is not a valid URL; new URL throws on it.
+    url = new URL(req.url ?? "/", "http://localhost");
     path = decodeURIComponent(url.pathname);
   } catch {
     res.writeHead(400).end();
     return;
   }
   asked(path);
+  // new URL() has already collapsed "." and ".." segments (also %2e%2e), so the
+  // ".." test is defence in depth only. The realpath check in inside() below is
+  // the real guard: it stops symlinks that lead out of the root.
   if (path.includes("\0") || path.split("/").includes("..")) {
     res.writeHead(400).end();
     return;
@@ -88,7 +94,8 @@ function handle(root: string, req: IncomingMessage, res: ServerResponse, sent: (
   let stat = statOrNull(file);
   if (stat?.isDirectory()) {
     if (!path.endsWith("/")) {
-      res.writeHead(301, { Location: `${url.pathname}/${url.search}` }).end();
+      // One leading slash only: "//labs/" would be a protocol-relative URL.
+      res.writeHead(301, { Location: `/${url.pathname.replace(/^\/+/, "")}/${url.search}` }).end();
       return;
     }
     file = join(file, "index.html");
@@ -124,10 +131,10 @@ function handle(root: string, req: IncomingMessage, res: ServerResponse, sent: (
     res.end();
     return;
   }
-  createReadStream(file, { start, end })
-    .on("data", (chunk) => sent(chunk.length))
-    .on("error", () => res.destroy())
-    .pipe(res);
+  // pipeline destroys the file stream when the client aborts (and res when the
+  // file fails). The bytes are counted as read, so an abort can over-count.
+  const body = createReadStream(file, { start, end }).on("data", (chunk) => sent(chunk.length));
+  pipeline(body, res, () => {});
 }
 
 /** Serves `root` on 127.0.0.1 (port 0: any free port). */

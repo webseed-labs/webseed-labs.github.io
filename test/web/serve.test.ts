@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +15,8 @@ before(async () => {
   writeFileSync(join(dir, "site", "labs", "x", "index.html"), "<p>lab</p>");
   writeFileSync(join(dir, "site", "data.bin"), Buffer.from(Array.from({ length: 100 }, (_, i) => i)));
   writeFileSync(join(dir, "secret.txt"), "SECRET");
+  symlinkSync(join(dir, "secret.txt"), join(dir, "site", "link.txt"));
+  symlinkSync(dir, join(dir, "site", "linkdir"));
   server = await serveSite(join(dir, "site"));
 });
 after(async () => {
@@ -79,12 +81,34 @@ test("redirects a directory to its slash, and 404s what is missing", async () =>
   assert.equal((await get("/nothing.html")).status, 404);
 });
 
+// The URL parser collapses "/../" and "%2e%2e" before the server's own ".." test,
+// so these cases prove the end result; the symlink test below reaches the
+// realpath guard.
 test("never serves anything outside its directory", async () => {
   for (const path of ["/../secret.txt", "/%2e%2e/secret.txt", "/labs/%2e%2e/%2e%2e/secret.txt"]) {
     const r = await get(path);
     assert.ok(r.status === 400 || r.status === 404, `${path}: ${r.status}`);
     assert.doesNotMatch(r.body.toString(), /SECRET/);
   }
+});
+
+test("does not follow a symlink out of its directory", async () => {
+  for (const path of ["/link.txt", "/linkdir/secret.txt"]) {
+    const r = await get(path);
+    assert.equal(r.status, 404, path);
+    assert.doesNotMatch(r.body.toString(), /SECRET/);
+  }
+});
+
+test("answers 400 to a target that is not a URL, and keeps serving", async () => {
+  for (const path of ["//", "///"]) assert.equal((await get(path)).status, 400, path);
+  assert.equal((await get("/")).status, 200);
+});
+
+test("redirects with a single leading slash", async () => {
+  const r = await get("/.//labs");
+  assert.equal(r.status, 301);
+  assert.equal(r.headers.location, "/labs/");
 });
 
 test("refuses other methods, and counts the bytes it sends", async () => {
