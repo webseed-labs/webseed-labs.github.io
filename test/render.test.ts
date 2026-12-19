@@ -34,6 +34,16 @@ test("markdown renders a fenced code block inside a list item, and autolinks", (
   assert.match(html, /<a href="https:\/\/example.org\/x">/);
 });
 
+test("markdown refuses images from other sites and script links", () => {
+  assert.throws(() => markdown("![x](https://example.org/x.png)"), /from this site/);
+  assert.throws(() => markdown("![x](//example.org/x.png)"), /from this site/);
+  assert.throws(() => markdown("[x](javascript:alert(1))"), /may not use javascript:/);
+  assert.throws(() => markdown("[x](data:text/html,hi)"), /may not use data:/);
+  const html = markdown("![x](figs/a.png) [y](https://example.org/) [z](mailto:a@example.org)");
+  assert.match(html, /<img src="figs\/a.png"/);
+  assert.match(html, /<a href="mailto:a@example.org">/);
+});
+
 test("scriptJson cannot end its script element", () => {
   const s = scriptJson({ title: "</script><script>alert(1)</script>" });
   assert.doesNotMatch(s, /<\/script/i);

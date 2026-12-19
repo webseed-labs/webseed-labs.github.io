@@ -2,7 +2,7 @@
 // and the licences. Pure: site/build.ts passes everything in. Task text is
 // Markdown rendered here, at build time, so the instructions read without
 // JavaScript.
-import { Marked } from "marked";
+import { Marked, type Token } from "marked";
 import type { Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
@@ -33,8 +33,23 @@ export function esc(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 }
 
+const SCHEME = /^\s*([a-z][a-z0-9+.-]*):/i;
+
+/** Fails the build on an image from another site (R5) or a link that is not http(s) or mailto. */
+function checkUrl(token: Token): void {
+  if (token.type === "image" && (SCHEME.test(token.href) || token.href.startsWith("//"))) {
+    throw new Error(`Markdown images must come from this site, not ${token.href}`);
+  }
+  if (token.type === "link") {
+    const scheme = SCHEME.exec(token.href)?.[1].toLowerCase();
+    if (scheme && !["http", "https", "mailto"].includes(scheme)) {
+      throw new Error(`Markdown links may not use ${scheme}: (${token.href})`);
+    }
+  }
+}
+
 // Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
-const md = new Marked({ gfm: true, async: false, renderer: { html: (token) => esc(token.text) } });
+const md = new Marked({ gfm: true, async: false, walkTokens: checkUrl, renderer: { html: (token) => esc(token.text) } });
 
 export function markdown(src: string): string {
   return md.parse(src) as string;
