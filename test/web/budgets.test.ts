@@ -20,7 +20,7 @@ const NAME = REMOTE ? "browser-remote" : "browser";
 interface Visit {
   /** Bytes fetched from the page's start until the first shell prompt. */
   bytes: number;
-  /** Of which disk bytes (remote mode only; 0 locally). */
+  /** Of which disk bytes, from Chrome's transfer sizes (the context sees the worker's fetches too). */
   diskBytes: number;
   /** From navigation to the first shell prompt, including the service worker's one reload on a first visit. */
   promptMs: number;
