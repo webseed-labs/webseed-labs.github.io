@@ -1,6 +1,6 @@
 // WebSeed's lab page (spec 4): support, isolation, the tab lock, storage, the
 // lab machine, its terminals and setup.
-import { checkSupport, createKernel, dataDiskInfo, opfsAvailable, type WorkerKernel } from "unkernel/web";
+import { checkSupport, createKernel, DiskInUseError, dataDiskInfo, opfsAvailable, resetDataDisk, type WorkerKernel } from "unkernel/web";
 import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { readConfig } from "./config.ts";
@@ -10,7 +10,8 @@ import { holdLabLock } from "./lock.ts";
 import { dataDiskName, kernelOptions } from "./machine.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
-import { loadResults } from "./results.ts";
+import { resetLab } from "./reset.ts";
+import { clearResults, loadResults } from "./results.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
@@ -23,6 +24,7 @@ const checks = new Checks(document, config.id, pageStore);
 let machine: WorkerKernel | null = null;
 let stopped = false;
 const started = new Date();
+let resetting = false;
 
 const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
 
@@ -54,6 +56,25 @@ async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
   return false;
 }
 
+/** Reset lab (spec 8.7), after a confirmation that suggests exporting first. */
+async function reset(opfs: boolean): Promise<void> {
+  if (!confirm(MSG.resetConfirm)) return;
+  resetting = true;
+  ui.state(MSG.state.resetting);
+  try {
+    await resetLab({
+      vm: machine,
+      resetDisk: opfs ? () => resetDataDisk({ name: dataDiskName(config.id), backend: "opfs" }) : async () => {},
+      inUse: (e) => e instanceof DiskInUseError,
+      clear: () => clearResults(pageStore, config.id),
+    });
+    location.reload();
+  } catch (e) {
+    resetting = false;
+    ui.banner(MSG.resetFailed(reason(e)), { label: MSG.reload, run: () => location.reload() });
+  }
+}
+
 async function main(): Promise<void> {
   ui.state(MSG.state.checking);
   const support = await checkSupport();
@@ -74,6 +95,9 @@ async function main(): Promise<void> {
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
   for (const n of storage.notices) ui.notice(n);
+  const resetButton = ui.button("reset");
+  resetButton.disabled = false;
+  resetButton.addEventListener("click", () => void reset(storage.opfs));
   if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
 
   ui.state(MSG.state.starting);
@@ -92,6 +116,12 @@ async function main(): Promise<void> {
     }),
   );
   machine = vm;
+  // Keep the student's latest work when the tab is hidden or closed (spec 8.7).
+  const save = () => void vm.sync({ timeout: 5_000 }).catch(() => false);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") save();
+  });
+  addEventListener("pagehide", save);
   const terms = new Terminals(document, vm, config.termWasm);
   wireExport({
     ui,
@@ -102,6 +132,7 @@ async function main(): Promise<void> {
     results: () => loadResults(pageStore, config.id),
   });
   void vm.exited.then((r) => {
+    if (resetting) return;
     stopped = true;
     terms.endAll();
     checks.disable();
@@ -119,7 +150,7 @@ async function main(): Promise<void> {
     checks.enable(vm);
   } else {
     ui.state(MSG.state.setupFailed);
-    ui.banner(MSG.setupFailed);
+    ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(storage.opfs) });
   }
 }
 

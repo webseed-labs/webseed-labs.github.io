@@ -428,6 +428,8 @@ There is no new page and no `PRODUCT.md` change. WebSeed is not part of that sit
 | Storage refused or quota exceeded | Notice before boot, suggesting Export | Runs without persistence, except that a lab whose data disk already exists keeps it |
 | A deploy changes the disk during a term | unkernel's "image updated" note, plus a page notice suggesting Export then Reset if anything misbehaves | Upper kept |
 
+In unkernel `0.3.0-261211-8c60aa6`, two rows have no banner yet: "Disk read fails" and "unkernel safe mode". In worker mode the page gets no signal for either; the guest sees I/O errors, and a machine that stops shows the "stopped" banner. `onDiskError` reports only failed saves of the data disk, and shows a banner that suggests Export and a reload. The page syncs the machine's disks when the tab is hidden or closed.
+
 Deploys during a term should not change the disk unless a lab is broken.
 
 ## 13. Testing
