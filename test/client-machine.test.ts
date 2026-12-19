@@ -26,6 +26,7 @@ test("the machine runs in a worker with the lab's memory, the disk by absolute U
   assert.deepEqual(o.distro, {
     kind: "http",
     url: "https://webseed-labs.github.io/disk/seed-0123456789abcdef.erofs",
+    chunkSize: 65536,
     ignoreValidator: true,
     sha256: "ab".repeat(32),
   });

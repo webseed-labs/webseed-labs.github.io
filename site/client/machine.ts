@@ -3,6 +3,15 @@ import type { BootProgress, CreateKernelOptions, FsTree } from "unkernel/web";
 import type { PageConfig } from "./config.ts";
 
 export const LAB_MOUNT = "/opt/seed/lab";
+/**
+ * The disk's fetch granularity. A boot reads many small files spread over the
+ * image, and each read fetches whole chunks: unkernel's default, 256 KiB, made
+ * a first visit fetch about 26 MB of disk before the prompt (the files read
+ * are 9.3 MB), over the 40 MB budget with the kernel (spec 10). 64 KiB halves
+ * that for twice the lazy requests; 32 KiB saved only 2 MB more (measured
+ * 2026-12-19, Task 10).
+ */
+export const DISK_CHUNK_BYTES = 64 * 1024;
 export const dataDiskName = (id: string) => `seed-${id}`;
 
 export interface MachinePlan {
@@ -25,7 +34,13 @@ export function kernelOptions(p: MachinePlan): CreateKernelOptions & { worker: t
     worker: true,
     cpus: p.isolated ? p.config.vm.cpus : 1,
     memoryMiB: p.config.vm.memoryMiB,
-    distro: { kind: "http", url: new URL(p.config.disk.url, p.origin).href, ignoreValidator: true, sha256: p.config.disk.sha256 },
+    distro: {
+      kind: "http",
+      url: new URL(p.config.disk.url, p.origin).href,
+      chunkSize: DISK_CHUNK_BYTES,
+      ignoreValidator: true,
+      sha256: p.config.disk.sha256,
+    },
     disks: p.dataDisk ? [{ kind: "data", template: "bundled", backend: "opfs", name: dataDiskName(p.config.id) }] : [],
     mounts: { [LAB_MOUNT]: { fs: p.tree, readOnly: true } },
     onProgress: p.onProgress,
