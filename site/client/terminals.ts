@@ -34,6 +34,7 @@ export class Terminals {
   #shells = 0;
   #prompted = false;
   #setup: Promise<void> = Promise.resolve();
+  #setupSettled = true;
 
   constructor(doc: Document, vm: WorkerKernel, wasmUrl: string) {
     this.#doc = doc;
@@ -63,10 +64,14 @@ export class Terminals {
    * `setup` has settled; seed shells start at once.
    */
   async openAll(list: Terminal[], setup: Promise<unknown> = Promise.resolve()): Promise<void> {
+    this.#setupSettled = false;
     this.#setup = setup.then(
       () => {},
       () => {},
     );
+    void this.#setup.then(() => {
+      this.#setupSettled = true;
+    });
     await Promise.all(list.map((t) => this.open(t)));
   }
 
@@ -96,23 +101,34 @@ export class Terminals {
     // Show the first tab at once; later tabs open behind the selected one.
     this.select(i === 0 ? 0 : this.#selected());
     await term.init();
-    if (t.host) await this.#setup;
-    const pty = await this.#vm.spawn(t.host ? SEEDSH : undefined, t.host ? [t.host] : [], {
-      user: t.host ? "root" : "seed",
-      cwd: t.host ? "/root" : "/home/seed",
-      cols: term.cols,
-      rows: term.rows,
-      term: "xterm-256color",
-    });
-    tab.pty = pty;
-    // A write to a session that has ended fails; the tab already says it ended.
-    term.onData = (data) => void pty.write(data).catch(() => {});
-    term.onBinary = (data) => void pty.write(data).catch(() => {});
-    term.onResize = (cols, rows) => {
-      if (cols > 1 && rows > 1) pty.resize(cols, rows);
-    };
-    void this.#pump(tab, pty);
-    void pty.ended.then(() => this.#ended(tab));
+    try {
+      if (t.host && !this.#setupSettled) {
+        this.write(i, `${MSG.waitingForSetup}\n`);
+        await this.#setup;
+      }
+      const { cols, rows } = term;
+      const pty = await this.#vm.spawn(t.host ? SEEDSH : undefined, t.host ? [t.host] : [], {
+        user: t.host ? "root" : "seed",
+        cwd: t.host ? "/root" : "/home/seed",
+        cols,
+        rows,
+        term: "xterm-256color",
+      });
+      tab.pty = pty;
+      // A write to a session that has ended fails; the tab already says it ended.
+      term.onData = (data) => void pty.write(data).catch(() => {});
+      term.onBinary = (data) => void pty.write(data).catch(() => {});
+      term.onResize = (c, r) => {
+        if (c > 1 && r > 1) pty.resize(c, r);
+      };
+      // A resize while spawn was pending had no handler yet.
+      if ((term.cols !== cols || term.rows !== rows) && term.cols > 1 && term.rows > 1) pty.resize(term.cols, term.rows);
+      void this.#pump(tab, pty);
+      const end = () => this.#ended(tab);
+      void pty.ended.then(end, end);
+    } catch {
+      this.#ended(tab);
+    }
   }
 
   select(i: number): void {
@@ -150,12 +166,16 @@ export class Terminals {
   async #pump(tab: Tab, pty: Pty): Promise<void> {
     const reader = pty.output.getReader();
     const decoder = new TextDecoder();
+    // The last few characters of earlier output, so a prompt split across chunks is still seen.
+    let tail = "";
     for (;;) {
       const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true as const }));
       if (done || !value) return;
       tab.term.write(value);
       tab.transcript.add(value);
-      if (!this.#prompted && PROMPT.test(cleanText(decoder.decode(value), Infinity))) {
+      const text = tail + decoder.decode(value, { stream: true });
+      tail = text.slice(-16);
+      if (!this.#prompted && PROMPT.test(cleanText(text, Infinity))) {
         this.#prompted = true;
         performance.mark(MARK.prompt);
       }

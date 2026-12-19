@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import type { Page } from "playwright-core";
+import type { Page, Request } from "playwright-core";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
 import { SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
@@ -17,18 +17,19 @@ after(async () => {
 });
 
 /** Opens a lab and records every request URL the page and its workers make. */
-async function openLab(id: string): Promise<{ page: Page; urls: string[] }> {
+async function openLab(id: string): Promise<{ page: Page; urls: string[]; stop: () => void }> {
   const urls: string[] = [];
   const page = await chrome.context.newPage();
   page.on("request", (r) => urls.push(r.url()));
-  chrome.context.on("request", (r) => urls.push(r.url()));
+  const onRequest = (r: Request) => void urls.push(r.url());
+  chrome.context.on("request", onRequest);
   await page.goto(`${server.url}/labs/${id}/`);
   await waitForReady(page);
-  return { page, urls };
+  return { page, urls, stop: () => chrome.context.off("request", onRequest) };
 }
 
 test("a crypto lab boots to a shell as seed that runs commands", { timeout: 240_000 }, async () => {
-  const { page, urls } = await openLab("secret-key-encryption");
+  const { page, urls, stop } = await openLab("secret-key-encryption");
   try {
     await waitForText(page, "#pane-0", /seed@VM:~\$ /);
     await typeLine(page, 0, "echo WEBSEED-$((6*7)); whoami; ls /opt/seed/lab/lab.json");
@@ -42,12 +43,13 @@ test("a crypto lab boots to a shell as seed that runs commands", { timeout: 240_
     await waitForText(page, "#tab-2", /^seed@VM \(3\)$/);
     await waitForText(page, "#pane-2", /seed@VM:~\$ /);
   } finally {
+    stop();
     await page.close();
   }
 });
 
 test("a network lab opens a root shell on each host", { timeout: 240_000 }, async () => {
-  const { page } = await openLab("tcp-attacks");
+  const { page, stop } = await openLab("tcp-attacks");
   try {
     const tabs = await page.locator("#tabs [role=tab]").allTextContents();
     assert.deepEqual(tabs, ["seed@VM", "victim", "user1", "user2"]);
@@ -55,6 +57,7 @@ test("a network lab opens a root shell on each host", { timeout: 240_000 }, asyn
     await typeLine(page, 1, "hostname; ip -brief addr show eth0");
     await waitForText(page, "#pane-1", /victim[\s\S]*10\.9\.0\.5/);
   } finally {
+    stop();
     await page.close();
   }
 });

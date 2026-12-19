@@ -29,7 +29,16 @@ async function fetchBundle(url: string): Promise<Bundle> {
 /** Runs setup.sh as root (spec 4, step 6). Its output goes to the first terminal only if it fails. */
 async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
   performance.mark(MARK.setupStart);
-  const r = await vm.exec("bash", ["/opt/seed/lab/setup.sh"], { user: "root" });
+  let r;
+  try {
+    r = await vm.exec("bash", ["/opt/seed/lab/setup.sh"], { user: "root" });
+  } catch (e) {
+    // A stopped machine already shows its own banner.
+    if (stopped) return false;
+    performance.mark(MARK.setupFailed);
+    terms.write(0, `\n${reason(e)}\n`);
+    return false;
+  }
   if (r.exitCode === 0) {
     performance.mark(MARK.setupDone);
     return true;

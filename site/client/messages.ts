@@ -39,6 +39,7 @@ export const MSG = {
   resetLab: "Reset lab",
   newTerminal: "Open another seed@VM terminal",
   sessionEnded: "[This terminal's session has ended.]",
+  waitingForSetup: "[This host starts when the lab's setup finishes.]",
   transcriptDropped: "[Earlier output was not kept: WebSeed keeps the last 2 MB of each terminal.]",
   check: { running: "Checking…", passed: "Passed", notYet: "Not yet", unfinished: "Check did not finish" },
   exporting: "Exporting…",
