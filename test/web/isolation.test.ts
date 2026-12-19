@@ -2,7 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
-import { FIXTURE_SITE, openChrome, startServer, waitForText } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, waitForReady, waitForText } from "./support.ts";
 
 let server: SiteServer;
 before(async () => {
@@ -44,9 +44,28 @@ test("without service workers the page says it runs on one CPU", { timeout: 120_
   const chrome = await openChrome({ serviceWorkers: "block" });
   try {
     const page = await chrome.context.newPage();
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${server.url}/labs/hello/`);
     await waitForText(page, "body", new RegExp(MSG.oneCpu.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal(await page.evaluate(() => crossOriginIsolated), false);
+    await waitForReady(page);
+    // Notices must not push the workspace below the fold: as shown, then with one more.
+    const measure = () =>
+      page.evaluate(() => ({
+        bottom: document.querySelector(".split")!.getBoundingClientRect().bottom,
+        height: innerHeight,
+        notices: document.querySelectorAll(".notice").length,
+      }));
+    const before = await measure();
+    assert.ok(before.notices >= 1);
+    assert.ok(before.bottom <= before.height, `${before.notices} notice(s): the workspace ends at ${before.bottom}, the viewport is ${before.height}`);
+    await page.evaluate(() => {
+      const first = document.querySelector(".notice")!;
+      first.after(first.cloneNode(true));
+    });
+    const after = await measure();
+    assert.equal(after.notices, before.notices + 1);
+    assert.ok(after.bottom <= after.height, `${after.notices} notices: the workspace ends at ${after.bottom}, the viewport is ${after.height}`);
   } finally {
     await chrome.close();
   }

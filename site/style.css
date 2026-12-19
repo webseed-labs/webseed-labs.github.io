@@ -49,7 +49,9 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }
 .term { height: 100%; }
 .banner button { margin-left: 0.75rem; }
-.split { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; height: calc(100vh - 3.2rem); }
+body.lab { display: flex; flex-direction: column; height: 100vh; height: 100dvh; } /* the bar, banner and notices take what they need; .split gets the rest */
+body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
+.split { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
 .instructions { overflow-y: auto; padding: 1rem 1.5rem; border-right: 1px solid var(--line); }
 .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.4rem 0.5rem 0; border-bottom: 1px solid var(--line); }
@@ -68,7 +70,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
 .result pre { width: 100%; margin: 0.4rem 0 0; white-space: pre-wrap; }
 .credit, .note { color: var(--muted); font-size: 0.9em; }
 @media (max-width: 60rem) {
-  .split { grid-template-columns: 1fr; height: auto; }
+  body.lab { display: block; height: auto; }
+  .split { grid-template-columns: 1fr; grid-template-rows: auto; }
   .instructions { border-right: none; }
   .workspace { height: 80vh; }
 }

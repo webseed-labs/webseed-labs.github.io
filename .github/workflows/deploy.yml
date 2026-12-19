@@ -31,6 +31,8 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      - name: Type-check and host tests
+        run: ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p site/client && node --test test/*.test.ts
       - id: id
         run: echo "id=$(node scripts/disk-id.ts)" >> "$GITHUB_OUTPUT"
       - id: release

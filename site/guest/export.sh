@@ -34,7 +34,7 @@ fi
 # head stops reading after limit+1 bytes, so tar may die of SIGPIPE: read
 # each status by hand instead of letting pipefail decide.
 set +o pipefail
-tar -czf - "${parts[@]}" 2>"$errs" | head -c "$((limit + 1))" > "$out"
+tar --warning=no-file-changed -czf - "${parts[@]}" 2>"$errs" | head -c "$((limit + 1))" > "$out"
 status=("${PIPESTATUS[@]}")
 set -o pipefail
 size=$(stat -c %s "$out")
@@ -54,7 +54,9 @@ if [ "$size" -gt "$limit" ]; then
 	done
 	exit 3
 fi
-if [ "${status[0]}" -ne 0 ] || [ "${status[1]}" -ne 0 ]; then
+# tar status 1 means a file changed while it was read (the student's program
+# is still writing): the archive is whole, so only status 2 and above fail.
+if [ "${status[0]}" -gt 1 ] || [ "${status[1]}" -ne 0 ]; then
 	{ echo "could not pack the archive (tar status ${status[0]}, head status ${status[1]})"; head -c 2000 "$errs"; } >&2
 	exit 1
 fi

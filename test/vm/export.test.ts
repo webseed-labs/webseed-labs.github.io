@@ -47,6 +47,23 @@ describe("Export's archive, built in the guest", { timeout: 600_000 }, () => {
     assert.equal(await sh(m.vm, "ls -d /tmp/webseed-export* 2>/dev/null | wc -l"), "0\n", "nothing is left in /tmp");
   });
 
+  test("a file that keeps growing while it is read does not fail the export", async () => {
+    // A background writer appends to a big file for the whole of tar's read.
+    await sh(m.vm, "head -c 20M /dev/zero > ~/lab/grow.log", { user: "seed", timeoutMs: 120_000 });
+    await sh(m.vm, "( while :; do echo line >> ~/lab/grow.log; done ) >/dev/null 2>&1 & echo $! > /tmp/grow.pid", { user: "seed" });
+    try {
+      const tgz = join(dir, "grow.tar.gz");
+      writeFileSync(tgz, await buildArchive(m.vm, FILES, SCRIPT));
+      const out = join(dir, "grow");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      assert.ok(existsSync(join(out, "lab", "grow.log")), "the growing file is in the archive");
+      for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
+    } finally {
+      await sh(m.vm, "kill $(cat /tmp/grow.pid) 2>/dev/null; rm -f /tmp/grow.pid ~/lab/grow.log", { user: "seed" });
+    }
+  });
+
   test("refuses an archive over 50 MB and names the largest files", async () => {
     await sh(m.vm, "head -c 60M /dev/urandom > ~/lab/big.bin", { user: "seed", timeoutMs: 180_000 });
     try {

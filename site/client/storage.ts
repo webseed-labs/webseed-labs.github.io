@@ -23,7 +23,21 @@ export interface StoragePlan {
   notices: string[];
 }
 
-export async function storagePlan(deps: StorageDeps): Promise<StoragePlan> {
+/** How long the boot waits for persist(): Firefox may ask the student, and the answer can take any time. */
+export const PERSIST_TIMEOUT_MS = 1000;
+
+/** persist() raced against a timeout; a request that has not settled by then counts as refused. */
+function persistOrTimeout(deps: StorageDeps, timeoutMs: number): Promise<boolean> {
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(false), timeoutMs);
+    Promise.resolve().then(() => deps.persist()).then(
+      (ok) => (clearTimeout(timer), done(ok)),
+      () => (clearTimeout(timer), done(false)),
+    );
+  });
+}
+
+export async function storagePlan(deps: StorageDeps, persistTimeoutMs = PERSIST_TIMEOUT_MS): Promise<StoragePlan> {
   if (!(await deps.opfsAvailable().catch(() => false))) return { opfs: false, dataDisk: false, notices: [MSG.noOpfs] };
   const { quota, usage = 0 } = await deps.estimate().catch(() => ({ quota: undefined, usage: 0 }));
   if (quota !== undefined && quota - usage < LOW_SPACE_BYTES) {
@@ -31,7 +45,7 @@ export async function storagePlan(deps: StorageDeps): Promise<StoragePlan> {
       ? { opfs: true, dataDisk: true, notices: [MSG.lowSpaceSaved] }
       : { opfs: true, dataDisk: false, notices: [MSG.lowSpace] };
   }
-  const persisted = (await deps.persisted().catch(() => false)) || (await deps.persist().catch(() => false));
+  const persisted = (await deps.persisted().catch(() => false)) || (await persistOrTimeout(deps, persistTimeoutMs));
   return { opfs: true, dataDisk: true, notices: persisted ? [] : [MSG.notPersisted] };
 }
 

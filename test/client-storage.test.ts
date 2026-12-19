@@ -31,6 +31,11 @@ test("a refused persist() gives a notice", async () => {
   assert.deepEqual((await storagePlan(deps({ persist: "throws" }))).notices, [MSG.notPersisted]);
 });
 
+test("a persist() that never settles does not hold the boot: it counts as refused", async () => {
+  const stuck = { ...deps(), persist: () => new Promise<boolean>(() => {}) };
+  assert.deepEqual(await storagePlan(stuck, 20), { opfs: true, dataDisk: true, notices: [MSG.notPersisted] });
+});
+
 test("little space left: a new lab runs without a data disk, an existing one keeps its disk", async () => {
   const low = { quota: LOW_SPACE_BYTES, usage: 1 };
   assert.deepEqual(await storagePlan(deps(low)), { opfs: true, dataDisk: false, notices: [MSG.lowSpace] });

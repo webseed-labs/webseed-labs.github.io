@@ -21,3 +21,4 @@ jobs:
       - run: npm ci
       - run: ./node_modules/.bin/tsc --noEmit && ./node_modules/.bin/tsc --noEmit -p site/client
       - run: node --test test/*.test.ts
+      - run: node --test test/web/serve.test.ts
