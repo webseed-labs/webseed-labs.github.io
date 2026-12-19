@@ -166,6 +166,7 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     styles: [style, `${wterm.dir}wterm.css`],
     app,
     importMap: { "unkernel/web": `${sdk.dir}web.mjs`, "@wterm/dom": `${wterm.dir}wterm.js` },
+    preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`],
   };
   const pages: SiteManifest["labs"] = {};
   for (const lab of labs) {

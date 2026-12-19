@@ -14,6 +14,8 @@ export interface PageAssets {
   app: string;
   /** Bare module names to URLs: the page's import map. */
   importMap: Record<string, string>;
+  /** Modules the client will import, fetched in parallel with it (modulepreload). */
+  preload: string[];
 }
 
 /** A lab's first-visit download, as measured (site/measured.json). */
@@ -35,13 +37,24 @@ export function esc(s: string): string {
 
 const SCHEME = /^\s*([a-z][a-z0-9+.-]*):/i;
 
-/** Fails the build on an image from another site (R5) or a link that is not http(s) or mailto. */
+/**
+ * Fails the build on an image from another site (R5) or a link that is not http(s) or mailto.
+ * The browser decodes HTML character references in an href (h&#116;tps:, jav&#97;script:,
+ * &colon;, &Tab;), so one that could spell a scheme or a separator is refused unread: an image
+ * href may have no "&" at all, and a link's none before its first "/", "?" or "#". Tabs and
+ * newlines inside a URL are ignored by browsers, so they are dropped before the tests.
+ */
 function checkUrl(token: Token): void {
-  if (token.type === "image" && (SCHEME.test(token.href) || token.href.startsWith("//"))) {
+  if (token.type !== "image" && token.type !== "link") return;
+  const href = token.href.replace(/[\t\n\r]/g, "");
+  if (token.type === "image" && (href.includes("&") || SCHEME.test(href) || href.startsWith("//"))) {
     throw new Error(`Markdown images must come from this site, not ${token.href}`);
   }
   if (token.type === "link") {
-    const scheme = SCHEME.exec(token.href)?.[1].toLowerCase();
+    if (href.slice(0, href.search(/[/?#]|$/)).includes("&")) {
+      throw new Error(`Markdown links may not use character references before the first "/" (${token.href})`);
+    }
+    const scheme = SCHEME.exec(href)?.[1].toLowerCase();
     if (scheme && !["http", "https", "mailto"].includes(scheme)) {
       throw new Error(`Markdown links may not use ${scheme}: (${token.href})`);
     }
@@ -51,20 +64,27 @@ function checkUrl(token: Token): void {
 // Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
 const md = new Marked({ gfm: true, async: false, walkTokens: checkUrl, renderer: { html: (token) => esc(token.text) } });
 
-export function markdown(src: string): string {
-  return md.parse(src) as string;
+/** Renders Markdown; `where` (the lab and file) leads any error, and marked's "report this" advice is dropped. */
+export function markdown(src: string, where = "Markdown"): string {
+  try {
+    return md.parse(src) as string;
+  } catch (e) {
+    const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
+    throw new Error(`${where}: ${message}`);
+  }
 }
 
-function text(lab: Lab, path: string): string {
+/** A lab file's Markdown, rendered; a bad link names the lab and file. */
+function labMarkdown(lab: Lab, path: string): string {
   const file = lab.files.find((f) => f.path === path);
   if (!file) throw new Error(`${lab.manifest.id}: no ${path}`);
-  return new TextDecoder().decode(file.data);
+  return markdown(new TextDecoder().decode(file.data), `${lab.manifest.id}/${path}`);
 }
 
-function taskText(lab: Lab, id: string): string {
+function taskMarkdown(lab: Lab, id: string): string {
   const file = lab.files.find((f) => f.path.startsWith(`tasks/${id}-`) && f.path.endsWith(".md"));
   if (!file) throw new Error(`${lab.manifest.id}: no task file for task ${id}`);
-  return new TextDecoder().decode(file.data);
+  return labMarkdown(lab, file.path);
 }
 
 function page(o: { title: string; styles: string[]; head?: string; bodyClass: string; body: string }): string {
@@ -117,7 +137,7 @@ export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets):
         : "";
       return `<section class="task" id="task-${esc(t.id)}" aria-labelledby="task-${esc(t.id)}-title">
 <h2 id="task-${esc(t.id)}-title">Task ${n}: ${esc(t.title)}</h2>
-${markdown(taskText(lab, t.id))}${check}
+${taskMarkdown(lab, t.id)}${check}
 </section>`;
     })
     .join("\n");
@@ -125,7 +145,9 @@ ${markdown(taskText(lab, t.id))}${check}
     m.status === "adapted"
       ? `<p class="note">WebSeed has adapted this lab: some of SEED's tasks are changed or left out, and the "Differs from SEED" notes say which.</p>`
       : "";
+  const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
   const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
+${preload}
 <script type="application/json" id="${CONFIG_ID}">${scriptJson(config)}</script>
 <script type="module" src="${esc(assets.app)}"></script>`;
   const body = `<header class="bar">
@@ -143,7 +165,7 @@ ${markdown(taskText(lab, t.id))}${check}
 <p class="credit">Adapted from SEED Labs' <a href="${esc(m.seed)}">${esc(m.title)}</a>, by Wenliang Du, under CC BY-NC-SA 4.0.</p>
 ${adapted}
 <section class="intro">
-${markdown(text(lab, "intro.md"))}
+${labMarkdown(lab, "intro.md")}
 </section>
 ${tasks}
 </article>
@@ -176,7 +198,7 @@ export function renderHome(labs: Lab[], styles: string[], downloads: Record<stri
         const m = l.manifest;
         const d = downloads[m.id];
         const size = d
-          ? ` <span class="meta">A first visit downloads at most ${Math.ceil(d.bytes / 1e6)} MB (measured ${esc(d.date)}).</span>`
+          ? ` <span class="meta">A first visit downloads about ${Math.ceil(d.bytes / 1e6)} MB (measured ${esc(d.date)}).</span>`
           : "";
         const status = m.status === "faithful" ? "Same tasks as SEED." : "Adapted.";
         return `<li><a href="/labs/${esc(m.id)}/">${esc(m.title)}</a> <span class="status">${status}</span>${size}</li>`;

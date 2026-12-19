@@ -20,7 +20,7 @@ export const MSG = {
   },
   unsupported: (problems: string[]) =>
     `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions on the left still work.`,
-  oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower. Reloading the page usually fixes this.",
+  oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower.",
   elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
   noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
   lowSpace: "Your browser has little storage space left for this site, so the lab runs without saving your files. Use Export to keep a copy of your work.",
@@ -29,7 +29,10 @@ export const MSG = {
   diskChanged: "The lab machine's disk has been updated since your last visit. If anything misbehaves, use Export, then Reset lab.",
   diskError: "The lab machine could not save to its disk, perhaps because your browser's storage is full. Use Export to keep a copy of your work, then reload the page.",
   setupFailed: "The lab's setup did not finish. Its output is in the first terminal. Reset lab starts the lab again on a fresh machine.",
-  stopped: (reason: string) => `The lab machine stopped (${reason}). Your files are saved.`,
+  stopped: (reason: string, saved: boolean) =>
+    saved
+      ? `The lab machine stopped (${reason}). Your files are saved.`
+      : `The lab machine stopped (${reason}). Your files from this visit are not saved, and Restart starts again without them.`,
   bootFailed: (reason: string) => `The lab machine could not start (${reason}). Reload the page to try again.`,
   resetFailed: (reason: string) => `Reset did not finish (${reason}). Reload the page and try again.`,
   resetConfirm:

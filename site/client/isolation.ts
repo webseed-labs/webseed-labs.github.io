@@ -7,9 +7,10 @@ const READY_TIMEOUT_MS = 10_000;
 
 export type IsolationStep = "isolated" | "reload" | "give-up";
 
-export function isolationStep(o: { isolated: boolean; canRegister: boolean; reloaded: boolean }): IsolationStep {
+/** `controlled`: the service worker already controls this page, so another reload would change nothing. */
+export function isolationStep(o: { isolated: boolean; canRegister: boolean; reloaded: boolean; controlled?: boolean }): IsolationStep {
   if (o.isolated) return "isolated";
-  return o.canRegister && !o.reloaded ? "reload" : "give-up";
+  return o.canRegister && !o.reloaded && !o.controlled ? "reload" : "give-up";
 }
 
 /** True when the page is cross-origin isolated; false when it cannot be. May reload the page instead of returning. */
@@ -22,7 +23,8 @@ export async function ensureIsolation(win: Window = window): Promise<boolean> {
     // No session storage: at worst the page reloads once more than needed.
   }
   const canRegister = "serviceWorker" in win.navigator;
-  const step = isolationStep({ isolated: win.crossOriginIsolated, canRegister, reloaded });
+  const controlled = canRegister && win.navigator.serviceWorker.controller !== null;
+  const step = isolationStep({ isolated: win.crossOriginIsolated, canRegister, reloaded, controlled });
   if (step !== "reload") return step === "isolated";
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {

@@ -87,6 +87,8 @@ async function reset(opfs: boolean): Promise<void> {
   aborted = true;
   const resetButton = ui.button("reset");
   resetButton.disabled = true;
+  ui.button("export").disabled = true;
+  checks.disable();
   ui.state(MSG.state.resetting);
   try {
     // A machine still being created must finish first: its worker holds the disk.
@@ -124,6 +126,9 @@ async function main(): Promise<void> {
     ui.banner(MSG.elsewhere);
     return;
   }
+  // The lab's files download while the storage plan is made. A failure waits for its await below.
+  const bundle = fetchBundle(config.bundle);
+  bundle.catch(() => {});
   const name = dataDiskName(config.id);
   const storage = await storagePlan(
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
@@ -135,7 +140,7 @@ async function main(): Promise<void> {
   if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
 
   ui.state(MSG.state.starting);
-  const tree = bundleToTree(await fetchBundle(config.bundle));
+  const tree = bundleToTree(await bundle);
   if (aborted) return;
   performance.mark(MARK.boot);
   creating = createKernel(
@@ -178,11 +183,12 @@ async function main(): Promise<void> {
     started,
     transcripts: () => t.transcripts(),
     results: () => loadResults(pageStore, config.id),
+    gone: () => stopped || aborted,
   });
   void vm.exited.then((r) => {
     if (aborted) return;
     enterStopped();
-    ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
+    ui.banner(MSG.stopped(reason(r.reason || r.kind), storage.dataDisk), { label: MSG.restart, run: () => location.reload() });
   });
 
   ui.state(MSG.state.settingUp);

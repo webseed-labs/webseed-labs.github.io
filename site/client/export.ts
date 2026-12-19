@@ -17,6 +17,8 @@ export interface ExportWiring {
   started: Date;
   transcripts: () => { label: string; text: string }[];
   results: () => StoredResults;
+  /** The machine has stopped or a Reset has begun: Export stays off, and a failure offers Restart. */
+  gone: () => boolean;
 }
 
 export function wireExport(w: ExportWiring): void {
@@ -32,10 +34,12 @@ export function wireExport(w: ExportWiring): void {
       const files = pageFiles({ transcripts: w.transcripts(), checks: w.results(), meta });
       download(document, await buildArchive(w.vm, files, exportScript), exportName(w.config.id, now));
     } catch (e) {
-      w.ui.banner(e instanceof ExportTooLarge ? MSG.exportTooLarge(e.detail) : MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000)));
+      const text = e instanceof ExportTooLarge ? MSG.exportTooLarge(e.detail) : MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000));
+      // The banner replaces the Stopped one, so it keeps that one's Restart.
+      w.ui.banner(text, ...(w.gone() ? [{ label: MSG.restart, run: () => location.reload() }] : []));
     } finally {
       button.textContent = label;
-      button.disabled = false;
+      button.disabled = w.gone();
     }
   });
 }

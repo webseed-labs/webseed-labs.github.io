@@ -1,14 +1,14 @@
 {
   "buffer-overflow-arm64": {
-    "bytes": 33867053,
+    "bytes": 33868342,
     "date": "2026-12-19"
   },
   "secret-key-encryption": {
-    "bytes": 29857151,
+    "bytes": 30055048,
     "date": "2026-12-19"
   },
   "tcp-attacks": {
-    "bytes": 29243933,
+    "bytes": 30490406,
     "date": "2026-12-19"
   }
 }

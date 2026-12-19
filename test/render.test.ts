@@ -10,6 +10,7 @@ const assets: PageAssets = {
   styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
   app: "/app-XYZ.js",
   importMap: { "unkernel/web": "/sdk/0.3.0/web.mjs", "@wterm/dom": "/vendor/wterm-0.6.1/wterm.js" },
+  preload: ["/sdk/0.3.0/web.mjs", "/sdk/0.3.0/_chunks/core.mjs", "/vendor/wterm-0.6.1/wterm.js"],
 };
 const urls = {
   bundle: "/labs/hello/bundle-123.json",
@@ -44,6 +45,26 @@ test("markdown refuses images from other sites and script links", () => {
   assert.match(html, /<a href="mailto:a@example.org">/);
 });
 
+test("markdown refuses a scheme spelled with character references", () => {
+  assert.throws(() => markdown("![x](h&#116;tps://evil.example/x.png)"), /from this site/);
+  assert.throws(() => markdown("![x](h&#x74;tps://evil.example/x.png)"), /from this site/);
+  assert.throws(() => markdown("![x](https&colon;//evil.example/x.png)"), /from this site/);
+  assert.throws(() => markdown("![x](&sol;/evil.example/x.png)"), /from this site/);
+  assert.throws(() => markdown("[x](jav&#97;script:alert(1))"), /character references/);
+  assert.throws(() => markdown("[x](jav&Tab;ascript:alert(1))"), /character references/);
+  assert.throws(() => markdown("[x](javascript&colon;alert(1))"), /character references/);
+  assert.match(markdown("[x](https://example.org/?a=1&b=2)"), /href="https:\/\/example.org\/\?a=1&amp;b=2"/);
+});
+
+test("a Markdown error names the lab and file, without marked's request to report it", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/hello"));
+  const bad = { ...lab, files: lab.files.map((f) => (f.path === "intro.md" ? { ...f, data: new TextEncoder().encode("![x](https://example.org/a.png)") } : f)) };
+  assert.throws(
+    () => renderLabPage(bad, labConfig(bad, urls), assets),
+    (e: unknown) => e instanceof Error && /^hello\/intro\.md: Markdown images must come from this site/.test(e.message) && !/report this/i.test(e.message),
+  );
+});
+
 test("scriptJson cannot end its script element", () => {
   const s = scriptJson({ title: "</script><script>alert(1)</script>" });
   assert.doesNotMatch(s, /<\/script/i);
@@ -69,6 +90,7 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.deepEqual(JSON.parse(json), config);
   assert.match(html, /<script type="importmap">\{"imports":\{"unkernel\/web":"\/sdk\/0.3.0\/web.mjs"/);
   assert.match(html, /<script type="module" src="\/app-XYZ.js"><\/script>/);
+  for (const href of assets.preload) assert.match(html, new RegExp(`<link rel="modulepreload" href="${href.replace(/[.\/]/g, "\\$&")}">`));
   assert.match(html, /<link rel="stylesheet" href="\/style-abc.css">/);
   // Credit to SEED and the original lab on every lab page (spec 16).
   assert.match(html, /Wenliang Du/);
@@ -90,7 +112,7 @@ test("the home page lists the labs by category with their status and download si
   assert.match(html, /<h3 id="cat-crypto">Cryptography<\/h3>/);
   assert.match(html, /<h3 id="cat-network">Network security<\/h3>/);
   assert.doesNotMatch(html, /cat-web/, "no web labs yet");
-  assert.match(html, /A first visit downloads at most 26 MB \(measured 2026-12-19\)/);
+  assert.match(html, /A first visit downloads about 26 MB \(measured 2026-12-19\)/);
   assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
   assert.match(html, /<a href="\/licenses.html">/);
 });

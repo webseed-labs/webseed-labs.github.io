@@ -48,7 +48,7 @@ Environment variables:
 
 - **Pushes to `main`** run `deploy.yml`. It builds the disk inside unkernel on the runner only when its inputs change (`node scripts/disk-id.ts` prints the id, and a release `disk-<id>` holds the disk). Then it runs the VM and Chrome tests and publishes `out/site` to GitHub Pages.
 - **Every push and pull request** runs `ci.yml`: the type-check and host tests.
-- **One-time setup:** the repository must be public, with Settings → Pages → Source set to "GitHub Actions".
+- **One-time setup:** the repository must be public and named `ORG.github.io` (the pages use root-relative URLs, and the service worker's `/sw.js` scope is the site's root), with Settings → Pages → Source set to "GitHub Actions".
 - **A disk build** takes about 35 minutes locally and longer on a shared runner. A deploy that does not change `disk/` or the unkernel version reuses the release.
 - **Measuring the deployed site:** `WEBSEED_URL=https://ORG.github.io node --test test/web/budgets.test.ts`, then `node scripts/update-measured.ts`.
 
