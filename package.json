@@ -10,15 +10,19 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "test:vm": "node scripts/build-labs.ts && node --test --test-concurrency=1 test/vm/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p site/client",
     "disk:build": "node disk/build.ts",
     "labs:build": "node scripts/build-labs.ts"
   },
   "dependencies": {
+    "@wterm/dom": "0.6.1",
     "unkernel": "0.3.0-261211-8c60aa6"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "esbuild": "0.28.2",
+    "marked": "18.4.2",
+    "playwright-core": "1.66.0",
     "typescript": "^7.0.2"
   }
 }

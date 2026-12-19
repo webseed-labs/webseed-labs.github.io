@@ -11,5 +11,6 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["src", "test", "disk", "scripts"]
+  "include": ["src", "test", "disk", "scripts", "site"],
+  "exclude": ["site/client"]
 }

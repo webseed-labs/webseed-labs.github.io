@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { PtyError, nodeFs } from "unkernel/node";
 import { bundleToTree, makeBundle } from "../lab/bundle.ts";
+import { CHECK_TIMEOUT_MS, TIMEOUT_HINT, checkCommand, checkHint, type CheckResult } from "../lab/check.ts";
+export type { CheckResult } from "../lab/check.ts";
 import { byPath, type Lab, type LabFile } from "../lab/load.ts";
 import { OUT, diskPath } from "../paths.ts";
 import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boot.ts";
@@ -15,7 +17,6 @@ import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boo
 export const PREBUILT_DIR = join(OUT, "prebuilt");
 
 const BUILD_TIMEOUT_MS = 20 * 60_000;
-const CHECK_TIMEOUT_MS = 30_000;
 
 export interface LabVm extends Vm {
   lab: Lab;
@@ -25,17 +26,6 @@ export interface LabVm extends Vm {
   dataDisk: string;
   /** Syncs the data disk, stops the machine, and deletes a temporary data disk. */
   close(): Promise<void>;
-}
-
-export interface CheckResult {
-  passed: boolean;
-  /**
-   * The first 20 lines of the check's output. This is untrusted guest output:
-   * it can hold anything a student's program printed. A page must render it as
-   * text, never HTML, strip control characters, and cap its bytes.
-   */
-  hint: string;
-  ms: number;
 }
 
 /**
@@ -119,17 +109,15 @@ export function runSetup(m: Vm): Promise<RunResult> {
 
 export async function runCheck(m: Vm, id: string): Promise<CheckResult> {
   const t0 = performance.now();
+  const [file, args] = checkCommand(id);
   let r;
   try {
-    r = await m.vm.exec("bash", [`/opt/seed/lab/checks/${id}.sh`], { user: "root", signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
+    r = await m.vm.exec(file, args, { user: "root", signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
   } catch (e) {
-    if (e instanceof PtyError && e.code === "ABORTED") {
-      return { passed: false, hint: `The check did not finish within ${CHECK_TIMEOUT_MS / 1000} s.`, ms: performance.now() - t0 };
-    }
+    if (e instanceof PtyError && e.code === "ABORTED") return { passed: false, hint: TIMEOUT_HINT, ms: performance.now() - t0 };
     throw e;
   }
-  const hint = `${r.stdout}${r.stderr}`.split("\n").slice(0, 20).join("\n").trim();
-  return { passed: r.exitCode === 0, hint, ms: performance.now() - t0 };
+  return { passed: r.exitCode === 0, hint: checkHint(r.stdout, r.stderr), ms: performance.now() - t0 };
 }
 
 /** Boots the lab as the page does: its bundle mounted, then setup.sh. */
