@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MSG } from "../site/client/messages.ts";
-import { LOW_SPACE_BYTES, diskChanged, storagePlan, type StorageDeps } from "../site/client/storage.ts";
+import { LOW_SPACE_BYTES, diskChanged, pageStore, storagePlan, type StorageDeps } from "../site/client/storage.ts";
 
 const GB = 1024 ** 3;
 function deps(o: Partial<{ opfs: boolean; exists: boolean; quota: number; usage: number; persisted: boolean; persist: boolean | "throws" }> = {}): StorageDeps {
@@ -55,4 +55,20 @@ test("diskChanged gives false, and does not throw, when the browser refuses stor
   };
   const store = { getItem: refused, setItem: refused };
   assert.equal(diskChanged(store, "x", "aaa"), false);
+});
+
+test("pageStore reads localStorage only when used, so a blocked localStorage cannot stop the boot", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new Error("SecurityError: access is denied for this document");
+    },
+  });
+  try {
+    assert.equal(diskChanged(pageStore, "x", "aaa"), false);
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "localStorage", saved);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  }
 });

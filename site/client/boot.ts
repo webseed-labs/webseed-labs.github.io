@@ -5,7 +5,7 @@ import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { holdLabLock } from "./lock.ts";
 import { MSG } from "./messages.ts";
-import { browserStorage, diskChanged, storagePlan } from "./storage.ts";
+import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Ui } from "./ui.ts";
 
 const ui = new Ui(document);
@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
   for (const n of storage.notices) ui.notice(n);
-  if (diskChanged(localStorage, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
+  if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
   ui.state(MSG.state.starting);
 }
 

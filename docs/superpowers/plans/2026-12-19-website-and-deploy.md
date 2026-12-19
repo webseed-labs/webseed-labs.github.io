@@ -2444,7 +2444,7 @@ import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { holdLabLock } from "./lock.ts";
 import { MSG } from "./messages.ts";
-import { browserStorage, diskChanged, storagePlan } from "./storage.ts";
+import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Ui } from "./ui.ts";
 
 const ui = new Ui(document);
@@ -2470,7 +2470,7 @@ async function main(): Promise<void> {
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
   for (const n of storage.notices) ui.notice(n);
-  if (diskChanged(localStorage, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
+  if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
   ui.state(MSG.state.starting);
 }
 
@@ -3010,7 +3010,7 @@ import { holdLabLock } from "./lock.ts";
 import { dataDiskName, kernelOptions } from "./machine.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
-import { browserStorage, diskChanged, storagePlan } from "./storage.ts";
+import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
 
@@ -3060,7 +3060,7 @@ async function main(): Promise<void> {
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
   for (const n of storage.notices) ui.notice(n);
-  if (diskChanged(localStorage, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
+  if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
 
   ui.state(MSG.state.starting);
   const tree = bundleToTree(await fetchBundle(config.bundle));
@@ -3264,6 +3264,16 @@ test("only well-formed entries are read back", () => {
 test("saveResult refuses a bad task id", () => {
   assert.throws(() => saveResult(memory(), "x", "__proto__", { passed: true, at: "2026-12-19T00:00:00Z" }), /bad task id/);
 });
+
+test("refused storage loses the results quietly, without throwing", () => {
+  const refused = () => {
+    throw new Error("SecurityError: access is denied for this document");
+  };
+  const s = { getItem: refused, setItem: refused, removeItem: refused };
+  assert.deepEqual(saveResult(s, "x", "01", { passed: true, at: "2026-12-19T00:00:00Z" }), { "01": { passed: true, at: "2026-12-19T00:00:00Z" } });
+  assert.deepEqual(loadResults(s, "x"), {});
+  clearResults(s, "x");
+});
 ```
 
 `test/client-check.test.ts`:
@@ -3343,12 +3353,20 @@ export function loadResults(store: Pick<Storage, "getItem">, labId: string): Sto
 export function saveResult(store: Pick<Storage, "getItem" | "setItem">, labId: string, taskId: string, r: StoredResult): StoredResults {
   if (!TASK_ID.test(taskId)) throw new Error(`bad task id: ${JSON.stringify(taskId)}`);
   const all = { ...loadResults(store, labId), [taskId]: { passed: r.passed, at: r.at } };
-  store.setItem(resultsKey(labId), JSON.stringify(all));
+  try {
+    store.setItem(resultsKey(labId), JSON.stringify(all));
+  } catch {
+    // Storage refused (blocked or full): the result shows but is not kept.
+  }
   return all;
 }
 
 export function clearResults(store: Pick<Storage, "removeItem">, labId: string): void {
-  store.removeItem(resultsKey(labId));
+  try {
+    store.removeItem(resultsKey(labId));
+  } catch {
+    // Storage refused: there is nothing kept to clear.
+  }
 }
 ```
 
@@ -3477,7 +3495,7 @@ export class Checks {
 ```
 
 Run: `node --test test/client-results.test.ts test/client-check.test.ts`
-Expected: PASS, 6 tests.
+Expected: PASS, 7 tests.
 
 - [ ] **Step 4: Wire it in `site/client/boot.ts`**
 
@@ -3488,7 +3506,7 @@ Make three changes:
 
    ```ts
    // Stored results show at once, before the machine boots.
-   const checks = new Checks(document, config.id, localStorage);
+   const checks = new Checks(document, config.id, pageStore);
    ```
 
 3. In the `vm.exited` handler, after `terms.endAll();`, add `checks.disable();`. After `ui.state(MSG.state.ready);`, add `checks.enable(vm);`.
@@ -3963,7 +3981,7 @@ Make three changes:
      config,
      started,
      transcripts: () => terms.transcripts(),
-     results: () => loadResults(localStorage, config.id),
+     results: () => loadResults(pageStore, config.id),
    });
    ```
 
@@ -4190,7 +4208,7 @@ Make these changes:
          vm: machine,
          resetDisk: opfs ? () => resetDataDisk({ name: dataDiskName(config.id), backend: "opfs" }) : async () => {},
          inUse: (e) => e instanceof DiskInUseError,
-         clear: () => clearResults(localStorage, config.id),
+         clear: () => clearResults(pageStore, config.id),
        });
        location.reload();
      } catch (e) {
