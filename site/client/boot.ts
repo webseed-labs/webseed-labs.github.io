@@ -26,6 +26,10 @@ let terms: Terminals | null = null;
 let stopped = false;
 const started = new Date();
 let resetting = false;
+/** Set by any Reset attempt: from then on this page never carries its boot further. */
+let aborted = false;
+/** How long a Reset waits for a machine still being created. */
+const CREATE_WAIT_MS = 30_000;
 
 const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
 
@@ -42,8 +46,8 @@ async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
   try {
     r = await vm.exec("bash", ["/opt/seed/lab/setup.sh"], { user: "root" });
   } catch (e) {
-    // A stopped machine already shows its own banner.
-    if (stopped) return false;
+    // A stopped machine already shows its own banner, and a Reset its own.
+    if (stopped || aborted) return false;
     performance.mark(MARK.setupFailed);
     terms.write(0, `\n${reason(e)}\n`);
     return false;
@@ -66,17 +70,28 @@ function enterStopped(): void {
   ui.state(MSG.state.stopped);
 }
 
+/** The machine once its creation settles; null if it fails, or takes longer than `ms` (a stalled boot). */
+function settled(p: Promise<WorkerKernel> | null, ms: number): Promise<WorkerKernel | null> {
+  if (!p) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    p.then(resolve, () => resolve(null)).finally(() => clearTimeout(timer));
+  });
+}
+
 /** Reset lab (spec 8.7), after a confirmation that suggests exporting first. */
 async function reset(opfs: boolean): Promise<void> {
   if (resetting) return;
   if (!confirm(MSG.resetConfirm)) return;
   resetting = true;
+  aborted = true;
   const resetButton = ui.button("reset");
   resetButton.disabled = true;
   ui.state(MSG.state.resetting);
   try {
     // A machine still being created must finish first: its worker holds the disk.
-    const vm = (await creating?.catch(() => null)) ?? null;
+    // If it never does, the disk stays in use and the Reset fails with Reload offered.
+    const vm = await settled(creating, CREATE_WAIT_MS);
     await resetLab({
       vm,
       resetDisk: opfs ? () => resetDataDisk({ name: dataDiskName(config.id), backend: "opfs" }) : async () => {},
@@ -121,7 +136,7 @@ async function main(): Promise<void> {
 
   ui.state(MSG.state.starting);
   const tree = bundleToTree(await fetchBundle(config.bundle));
-  if (resetting) return;
+  if (aborted) return;
   performance.mark(MARK.boot);
   creating = createKernel(
     kernelOptions({
@@ -130,16 +145,24 @@ async function main(): Promise<void> {
       isolated,
       dataDisk: storage.dataDisk,
       tree,
-      onProgress: (p) => ui.state(MSG.progress(p)),
-      onDiskError: () => ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() }),
+      onProgress: (p) => {
+        if (!aborted) ui.state(MSG.progress(p));
+      },
+      onDiskError: () => {
+        if (!aborted) ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() });
+      },
       log: (msg) => console.debug(`[unkernel] ${msg}`),
     }),
   );
   const vm = await creating;
-  if (resetting) return;
+  if (aborted) {
+    // A Reset came while the machine was being created; if it gave up waiting, this stops it.
+    void vm.stop().catch(() => {});
+    return;
+  }
   // Keep the student's latest work when the tab is hidden or closed (spec 8.7).
   const save = () => {
-    if (stopped || resetting) return;
+    if (stopped || aborted) return;
     void vm.sync({ timeout: 5_000 }).catch(() => false);
   };
   document.addEventListener("visibilitychange", () => {
@@ -157,7 +180,7 @@ async function main(): Promise<void> {
     results: () => loadResults(pageStore, config.id),
   });
   void vm.exited.then((r) => {
-    if (resetting) return;
+    if (aborted) return;
     enterStopped();
     ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
@@ -165,7 +188,7 @@ async function main(): Promise<void> {
   ui.state(MSG.state.settingUp);
   const setup = runSetup(vm, t);
   const [, ok] = await Promise.all([t.openAll(config.terminals, setup), setup]);
-  if (stopped || resetting) return;
+  if (stopped || aborted) return;
   if (ok) {
     ui.state(MSG.state.ready);
     checks.enable(vm);
@@ -177,7 +200,7 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   console.error(e);
-  if (stopped || resetting) return;
+  if (stopped || aborted) return;
   ui.state(MSG.state.failed);
   ui.banner(MSG.bootFailed(reason(e)));
 });
