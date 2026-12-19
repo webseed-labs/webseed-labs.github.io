@@ -10,11 +10,14 @@ import { dataDiskName, kernelOptions } from "./machine.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
+import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
 
 const ui = new Ui(document);
 const config = readConfig(document);
+// Stored results show at once, before the machine boots.
+const checks = new Checks(document, config.id, pageStore);
 let machine: WorkerKernel | null = null;
 let stopped = false;
 
@@ -90,6 +93,7 @@ async function main(): Promise<void> {
   void vm.exited.then((r) => {
     stopped = true;
     terms.endAll();
+    checks.disable();
     ui.state(MSG.state.stopped);
     ui.banner(MSG.stopped(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
@@ -100,6 +104,7 @@ async function main(): Promise<void> {
   if (stopped) return;
   if (ok) {
     ui.state(MSG.state.ready);
+    checks.enable(vm);
   } else {
     ui.state(MSG.state.setupFailed);
     ui.banner(MSG.setupFailed);
