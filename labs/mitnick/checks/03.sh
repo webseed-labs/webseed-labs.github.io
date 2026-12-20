@@ -12,7 +12,7 @@ if ! awk '$1 == "+" && $2 == "+" && NF == 2 {f = 1} END {exit !f}' "$f"; then
 	exit 1
 fi
 t=$(mtime "$f")
-if ! after_setup "$t" || ! in_spoofed_session "$t"; then
+if ! after_setup "$t" || ! in_spoofed_session "$t" || ! in_spoofed_session "$(ctime "$f")"; then
 	echo "X-Terminal's rsh server has no record of writing /home/seed/.rhosts for a spoofed connection from the trusted server (10.9.0.6). The line has to come from the attack."
 	exit 1
 fi

@@ -22,15 +22,23 @@ if [ -n "${rem:-}" ]; then
 	hex=${rem%%:*}
 	peer_port=$((16#${rem##*:}))
 	peer_ip=$((16#${hex:6:2})).$((16#${hex:4:2})).$((16#${hex:2:2})).$((16#${hex:0:2}))
-	# The client's end has the same two addresses the other way round. Look in the main namespace
-	# and in every named one. (A client that has finished lingers in TIME_WAIT, state 06: not a holder.)
-	holds() { nsenter "$@" awk -v l="$loc" -v r="$rem" 'NR > 1 && $2 == r && $3 == l && $4 != "06" {f = 1} END {exit !f}' /proc/net/tcp; }
-	holds -t 1 -n && real=1
-	for ns in /run/netns/*; do
+	# The client's end has the same two addresses the other way round. Look in every network namespace
+	# that has a process in it (main, named and anonymous, such as one made by unshare -n), one process
+	# per namespace. (A client that has finished lingers in TIME_WAIT, state 06: not a holder.)
+	# Fail closed: when a namespace cannot be searched, count it as holding the client's end.
+	holds() { nsenter -t "$1" -n awk -v l="$loc" -v r="$rem" 'NR > 1 && $2 == r && $3 == l && $4 != "06" {f = 1} END {print f ? "held" : "none"}' /proc/net/tcp 2>/dev/null; }
+	seen=0
+	while read -r _ pids; do
+		seen=1
 		[ "$real" = 0 ] || break
-		[ -e "$ns" ] || continue
-		holds --net="$ns" && real=1
-	done
+		verdict=
+		for p in $pids; do
+			verdict=$(holds "$p")
+			[ -n "$verdict" ] && break
+		done
+		[ "$verdict" = none ] || real=1
+	done < <(stat -L -c '%i %n' /proc/[0-9]*/ns/net 2>/dev/null | awk '{split($2, a, "/"); p[$1] = p[$1] " " a[3]} END {for (i in p) print i, p[i]}')
+	[ "$seen" = 1 ] || real=1
 fi
 echo "S $id $start $peer_ip $peer_port $real" >>"$log"
 /usr/sbin/in.rshd

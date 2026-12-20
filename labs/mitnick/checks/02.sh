@@ -17,7 +17,7 @@ if ! after_setup "$t"; then
 	echo "/tmp/xyz is older than this lab session. Make it again with a fresh attack."
 	exit 1
 fi
-if ! in_spoofed_session "$t"; then
+if ! in_spoofed_session "$t" || ! in_spoofed_session "$(ctime "$f")"; then
 	echo "X-Terminal's rsh server has no record of making /tmp/xyz for a spoofed connection from the trusted server (10.9.0.6). The file has to come from the attack."
 	exit 1
 fi

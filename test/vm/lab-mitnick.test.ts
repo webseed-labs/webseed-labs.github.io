@@ -61,21 +61,37 @@ describe("Mitnick Attack lab", { timeout: 900_000 }, () => {
     await sh(m.vm, "touch /tmp/xyz", { user: "seed" });
     const r2 = await runCheck(m, "02");
     assert.equal(r2.passed, false);
+    assert.match(r2.hint, /spoofed/, r2.hint);
     await sh(m.vm, setRhosts("+ +"));
     const r3 = await runCheck(m, "03");
     assert.equal(r3.passed, false, r3.hint);
     assert.match(r3.hint, /spoofed/);
   });
 
+  test("a back-dated file (touch -d) has a fresh ctime and fails the Checks", async () => {
+    await sh(m.vm, "touch -d 2000-01-01 /tmp/xyz", { user: "seed" });
+    const r2 = await runCheck(m, "02");
+    assert.equal(r2.passed, false, r2.hint);
+    assert.match(r2.hint, /older/, r2.hint);
+    await sh(m.vm, setRhosts("+ +"));
+    await sh(m.vm, "touch -d 2000-01-01 /home/seed/.rhosts");
+    const r3 = await runCheck(m, "03");
+    assert.equal(r3.passed, false, r3.hint);
+    assert.match(r3.hint, /no record/, r3.hint);
+  });
+
   test("a real rsh from the trusted server that makes the files fails the Checks", async () => {
     await sh(m.vm, setRhosts("10.9.0.6"));
     await sh(m.vm, rshFromTrusted("touch /tmp/xyz"), { timeoutMs: 60_000 });
+    await sh(m.vm, "ls -l /tmp/xyz");
     await sh(m.vm, rshFromTrusted("'echo + + > .rhosts'"), { timeoutMs: 60_000 });
     assert.equal((await sh(m.vm, "cat /home/seed/.rhosts")).trim(), "+ +");
     const r2 = await runCheck(m, "02");
     assert.equal(r2.passed, false, r2.hint);
+    assert.match(r2.hint, /no record/, r2.hint);
     const r3 = await runCheck(m, "03");
     assert.equal(r3.passed, false, r3.hint);
+    assert.match(r3.hint, /no record/, r3.hint);
   });
 
   test("a real connection from the attacker that claims 10.9.0.6 fails the Checks", async () => {
@@ -106,6 +122,7 @@ print("first byte", c.recv(1))
     assert.match(record, / 10\.9\.0\.6 1023 1\n/, record);
     const r2 = await runCheck(m, "02");
     assert.equal(r2.passed, false, r2.hint);
+    assert.match(r2.hint, /no record/, r2.hint);
   });
 
   test("the connection record is root-only", async () => {

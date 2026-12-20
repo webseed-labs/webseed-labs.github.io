@@ -9,6 +9,10 @@ TRUSTED=10.9.0.6
 # mtime FILE: its modification time in seconds, with fractions.
 mtime() { stat -c %.9Y -- "$1"; }
 
+# ctime FILE: its status-change time. Users cannot set it (touch -d changes the mtime only), so a
+# file placed by hand after a spoofed session still has a ctime outside that session.
+ctime() { stat -c %.9Z -- "$1"; }
+
 # after_setup T: T is later than this boot's setup.
 after_setup() {
 	[ -s "$SETUP_MARK" ] || return 1
