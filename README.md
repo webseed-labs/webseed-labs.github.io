@@ -21,7 +21,7 @@ npm run test:web      builds both sites, then runs the Chrome tests (needs Googl
 
 - `src/` is the host-side SDK: `paths.ts`, `budgets.ts` (spec section 10), `measure.ts`, `lab/` (the lab package contract and bundles) and `vm/` (boots the disk under Node and runs setup and Checks).
 - `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`).
-- `labs/` holds the lab packages: `secret-key-encryption`, `buffer-overflow-arm64` and `tcp-attacks`. See `labs/README.md`.
+- `labs/` holds the lab packages: the crypto, software and network labs (25 in all). See `labs/README.md`.
 - `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
 - `site/` is the static site: `build.ts`, `render.ts` (pages), `serve.ts` (a local server that behaves like GitHub Pages), `sw.js` and `client/` (the lab page's code).
 - `test/` holds the fast host tests, `fixtures/`, `vm/` (tests that boot the disk) and `web/` (Chrome tests on the built sites).
@@ -35,7 +35,7 @@ The VM tests in `test/vm` boot the disk, so they need the disk:
 
 - `npm run disk:build` (about 35 minutes, and the first boot needs the network).
 
-`npm run test:vm` first runs `scripts/build-labs.ts` (also `npm run labs:build`, to build the lab programs alone), then the VM suite. The suite takes about 2 minutes on an M-series laptop. Run it in the background.
+`npm run test:vm` first runs `scripts/build-labs.ts` (also `npm run labs:build`, to build the lab programs alone), then the VM suite. The suite takes about 17 minutes on an M-series laptop. Run it in the background.
 
 Environment variables:
 

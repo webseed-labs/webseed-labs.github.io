@@ -357,7 +357,7 @@ Without the service worker (for example, a private window that disables it), the
 
 | Lab | Category | Status | Hosts | Notes |
 |---|---|---|---|---|
-| Secret-Key Encryption | crypto | faithful | none | |
+| Secret-Key Encryption | crypto | faithful | address | SEED's encryption oracle for Task 6.3 runs on this machine at `10.9.0.80:3000`, so there is no container to start. There is no desktop: `seedview` shows pictures in the terminal, and `xxd`, `dd` or Python replace the bless hex editor. OpenSSL 3.5 offers old ciphers such as Blowfish only through its legacy provider. Checks on Tasks 3 and 7 are extras. |
 | MD5 Collision | crypto | faithful | none | `md5collgen` takes 7 to 158 s per collision in the guest, depending on the prefix (S5). `hexedit` replaces bless. Checks on Tasks 1 and 3 are extras; Task 4 is covered by Task 3's. |
 | RSA Public-Key Encryption | crypto | adapted | address | Task 6 uses a local `openssl s_server` for `www.example.org` at `10.9.0.80`, with a three-level RSA chain made by `build.sh`. Checks on Tasks 1 to 4 read answer files in `~/lab`, which SEED does not ask for. |
 | Hash Length Extension | crypto | faithful | address | The server runs as root on `10.9.0.80:80` and logs each request to a root-only file for Check 03. Students run `sudo restart-server` where SEED rebuilds the container, and use `curl` instead of a browser. Checks on Tasks 3 and 4 are extras. |
@@ -386,6 +386,7 @@ Without the service worker (for example, a private window that disables it), the
 | Cross-Site Scripting | web | gated | address | Needs Firefox (S3 gate) |
 | Cross-Site Request Forgery | web | gated | address | Needs Firefox |
 | Clickjacking | web | gated | address | Needs Firefox |
+| DNS Rebinding | web | gated | address | Needs a browser, so it waits for the web labs (Plan 4). |
 
 Dropped:
 
@@ -398,6 +399,7 @@ Dropped:
 | Meltdown, Spectre | The emulated CPU has no speculative-execution side channel |
 | BGP, Morris Worm, DNS Infrastructure, DNSSEC | Built on SEED's Internet Emulator, with dozens of hosts |
 | Mobile, Blockchain | Outside the course scope |
+| Firewall VPN | Unpublished by SEED, which replaced it with Firewall Evasion |
 | DNS Remote (Kaminsky) | BIND 9.20.15 and later (the disk has 9.20.30; ISC's fix for CVE-2025-40778) accept DNAME and extra NS records in a UDP answer's Authority section only over a spoofing-resistant transport (TCP, DNS cookies, TSIG, SIG(0)). The attack needs the spoofed answer's Authority NS (`example.com NS ns.attacker32.com`) cached, and an off-path attacker cannot know the query's client cookie. Measured with a spoof that matched the query's ID and port: with no cookie the Authority NS was not cached (1 run in which the spoof was sent), with `send-cookie no` on the resolver (query carries no cookie) not cached (1 run), with `answer-cookie no` on the stand-in servers not cached (3 of 3 runs), with both not cached (2 runs); in every run the spoofed Answer itself was cached. Only a spoof that echoes the client cookie, which needs sniffing the query, had its Authority NS cached (1 run). No setting restores SEED's behaviour. |
 
 ## 10. Performance budgets
@@ -502,7 +504,11 @@ Reference solutions stay private because the site's repo must be public to be se
 
 **M2:** the remaining crypto and software labs.
 
+**Results (2026-12-21, Plan 3, crypto and software).** Seven crypto labs (MD5 Collision, RSA, Hash Length Extension, Padding Oracle, PKI, TLS, Pseudo Random Number Generation) and five software labs (Environment Variable and Set-UID, Race Condition, Shellcode, Format String, Shellshock) join the two pilots, each with a reference solution in the private repository; none was dropped. Measured in the guest on 2 CPUs: `md5collgen` took 4 to 167 s per 64-byte-prefix collision across the runs of this verification (7 to 158 s in earlier ones), under the 5 minute limit; the Padding Oracle's Level 2 attack took 3.7 s with pipelined requests; the Race Condition's Task 2.B took 5.8, 9.6 and 307.6 s (the last waited for a root-owned file to be noticed) and Task 2.C 0.0 to 1.3 s; the key search of the Random Number lab took 0.2 s in C. `setup.sh` took 0.02 to 1.8 s, the slowest being Hash Length Extension (1.8 s) and TLS (2.2 s first, 0.9 s warm), against 5 s. The slowest Checks are Shellcode's Check 02 (about 12 s) and Set-UID's Check 06 (21 s with twelve hanging programs), against the 30 s limit. TLS uses 482 MiB of its 512 MiB budget. The final verification ran every suite on the branch: `tsc` for the host and the client, 137 unit tests, the VM suite (305 tests, 1017 s in all), the reference solutions (116 tests, 1363 s) and the Chrome suite (56 tests, 154 s), all passing.
+
 **M3:** the remaining network labs, deciding the "later" ones by measurement.
+
+**Results (2026-12-21, Plan 3, network).** Ten network labs join the TCP Attacks pilot: Packet Sniffing and Spoofing, ARP Cache Poisoning, ICMP Redirect, DNS Local, DNS in a Box, Firewall Exploration, VPN Tunneling, VPN, Mitnick and Firewall Evasion. DNS Remote (Kaminsky) was dropped: BIND 9.20.30 never cached an uncookied spoof's Authority NS in any setting tried, so the attack cannot run (section 9). Firewall VPN is not SEED's lab any more (Firewall Evasion replaced it). Measured: `setup.sh` took 0.3 to 0.4 s for the VPN, VPN Tunneling and Mitnick labs, 0.5 to 0.65 s for DNS in a Box on a first boot, 0.9 s for Firewall Evasion, about 2 s for DNS Local (BIND, a relay and a warm-up lookup), against 10 s; the guest used 32 to 141 MiB of 985, the most by DNS Local with Scapy running. DNS Local's relay holds the `example.com` server's answers for 400 ms so a Scapy spoofer can win the race, which replaces SEED's `tc netem` step. The reference Task 3 spoofer won 5 of 5 tries in Node, and 10 of 10 in Chrome (two batches of 5, fresh lab state each, 1.0 to 1.3 s from the first `dig` to a passing Check 03). In Chrome the first `dig` after the spoofer starts sometimes returns SERVFAIL (the fixed-source-port collision the lab text tells students about) and is asked again, as a student would; one of those ten runs needed the second ask. In 23 earlier runs that asked only once, 13 failed, and every failure examined was that SERVFAIL. The Kaminsky attack's spoof-and-cache time was not measured because the lab was dropped. The VPN labs' Checks take 0.4 to 2.4 s, Firewall Evasion's 2.1 to 2.6 s, Mitnick's under 0.1 s. Mitnick's reference attack takes about 7 s. The warm setup of DNS in a box (a second start on the same data disk) took 12.2 and 12.7 s in this verification, over the network labs' 10 s, though its first setup took 0.6 s; the test measures the first setup only.
 
 **M4:** web labs, as S3 allows.
 
