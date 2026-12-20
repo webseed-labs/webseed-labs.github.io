@@ -1,0 +1,15 @@
+options {
+	// WebSeed: SEED's directory is /var/cache/bind. Each host has its own /etc/bind, and the working
+	// directory, dump file, pid file and session key are in it, so the hosts' servers do not share them.
+	directory "/etc/bind";
+	pid-file "/etc/bind/named.pid";
+	session-keyfile "/etc/bind/session.key";
+        recursion no;
+	allow-query { any; };
+        dnssec-validation no;
+        // WebSeed: BIND 9.20 has no dnssec-enable option (removed in 9.18); validation is off above.
+        // dnssec-enable no;
+        dump-file "/etc/bind/dump.db";
+	// WebSeed: the guest has no IPv6.
+	listen-on-v6 { none; };
+};

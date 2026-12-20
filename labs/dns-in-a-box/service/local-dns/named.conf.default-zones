@@ -1,0 +1,8 @@
+// prime the server with knowledge of the root servers
+// WebSeed: Debian's file names the hint file /usr/share/dns/root.hints, which is shared by every host. This
+// host's hint file is /etc/bind/root.hints (SEED copies root.hints to /usr/share/dns/ in its image).
+// Debian's localhost zones are left out.
+zone "." {
+	type hint;
+	file "/etc/bind/root.hints";
+};

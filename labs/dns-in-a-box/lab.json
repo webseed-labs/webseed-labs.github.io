@@ -1,0 +1,42 @@
+{
+  "id": "dns-in-a-box",
+  "title": "DNS in a Box",
+  "category": "network",
+  "status": "faithful",
+  "seed": "https://github.com/seed-labs/seed-labs/tree/8b961448e7929ff175ded62d9b557a3dcb9c9510/category-network/DNS_in_a_Box",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": ["This is your VM, `10.9.0.1`, on the LAN. Run `dig` here, as the handout says.", "Each name server has its own tab. Start with Task 1, in the `example-edu` tab."]
+    },
+    {
+      "label": "example-edu",
+      "host": "example-edu",
+      "welcome": ["A root shell on `example-edu`, `10.9.0.65`: the name server for `example.edu` (Task 1).", "Its configuration is in `/etc/bind`. Reload it with `rndc reconfig` or `rndc reload`."]
+    },
+    {
+      "label": "edu-server",
+      "host": "edu-server",
+      "welcome": ["A root shell on `edu-server`, `10.9.0.60`: the name server for the `edu` zone (Task 2).", "Its configuration is in `/etc/bind`. Reload it with `rndc reconfig` or `rndc reload`."]
+    },
+    {
+      "label": "root-server",
+      "host": "root-server",
+      "welcome": ["A root shell on `root-server`, `10.9.0.30`: the root name server (Task 4).", "Its configuration is in `/etc/bind`. Reload it with `rndc reconfig` or `rndc reload`."]
+    },
+    {
+      "label": "local-dns",
+      "host": "local-dns",
+      "welcome": ["A root shell on `local-dns`, `10.9.0.53`: the local DNS server (Task 5).", "Its configuration, including `root.hints`, is in `/etc/bind`. Reload it with `rndc reload`."]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Building the nameserver for example.edu", "check": true },
+    { "id": "02", "title": "Building the edu TLD server", "check": true },
+    { "id": "04", "title": "Building root server", "check": true },
+    { "id": "05", "title": "Building the Local DNS Server", "check": true },
+    { "id": "06", "title": "Configure our VM to use this local DNS server", "check": true },
+    { "id": "07", "title": "Making It More Realistic", "check": false }
+  ]
+}

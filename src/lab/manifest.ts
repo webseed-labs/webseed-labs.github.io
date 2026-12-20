@@ -72,7 +72,9 @@ export function parseManifest(value: unknown): LabManifest {
   if (!isText(title)) bad("title", "must be a non-empty string");
   if (typeof category !== "string" || !CATEGORIES.includes(category)) bad("category", `must be one of ${CATEGORIES.join(", ")}`);
   if (typeof status !== "string" || !STATUSES.includes(status)) bad("status", `must be one of ${STATUSES.join(", ")}`);
-  if (typeof seed !== "string" || !seed.startsWith("https://seedsecuritylabs.org/")) bad("seed", "must be a https://seedsecuritylabs.org/ URL");
+  // A lab with no page on seedsecuritylabs.org links to its directory in SEED's repository, at the pinned commit.
+  if (typeof seed !== "string" || !(seed.startsWith("https://seedsecuritylabs.org/") || seed.startsWith("https://github.com/seed-labs/seed-labs/tree/8b961448e7929ff175ded62d9b557a3dcb9c9510/")))
+    bad("seed", "must be a https://seedsecuritylabs.org/ URL (or a directory of seed-labs/seed-labs at the pinned commit)");
 
   if (!isObject(vm)) bad("vm", "must be an object");
   else {

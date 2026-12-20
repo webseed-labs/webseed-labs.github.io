@@ -1,0 +1,2 @@
+// WebSeed: Debian's default zones (a root hint file for the real root servers, and localhost) are left out:
+// this server does not resolve names, and the root server has a root zone of its own.
