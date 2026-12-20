@@ -35,14 +35,14 @@ while True:
 
 ### Task 2.a: Name of the Interface
 
-You run the `tun.py` program on Host U, which is `client`. Make the program executable, and run it with root privilege (the `client` tab is a root shell):
+You run the `./tun.py` program on Host U, which is `client`. Make the program executable, and run it with root privilege (the `client` tab is a root shell):
 
 ```
 // Make the Python program executable
 root@client:/home/seed/lab/volumes# chmod a+x tun.py
 
 // Run the program using the root privilege
-root@client:/home/seed/lab/volumes# tun.py
+root@client:/home/seed/lab/volumes# ./tun.py
 ```
 
 Once the program is running, it blocks. Open another shell on `client` (`seedsh client` in another tab), and print all the interfaces. Report your observation after running:
@@ -87,7 +87,7 @@ while True:
       print(ip.summary())
 ```
 
-Run the revised `tun.py` on Host U, configure the TUN interface, and then do the following experiments. Describe your observations:
+Run the revised `./tun.py` on Host U, configure the TUN interface, and then do the following experiments. Describe your observations:
 
 - On Host U, `ping` a host in the `192.168.53.0/24` network. What does the `tun.py` program print out? What has happened? Why?
 - On Host U, `ping` a host in the internal network `192.168.60.0/24`. Does `tun.py` print out anything? Why?

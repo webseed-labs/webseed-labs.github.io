@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # probe.py ADDR PORT [watch]: connect to a telnet server, read until its login prompt, and (with
-# "watch") list the connections hostb1's telnet server gained while this one was open. Run in the
-# namespace of the machine the connection starts from, by checks/*.sh. Exit 0 only with the prompt.
-#   stdout: "banner", then "new ADDR" for each connection hostb1 gained (watch only)
+# "watch") list the connections hostb1's telnet server gained while this one was open. With "sshd" too,
+# each is marked "sshd" when the connection's other end, inside hostb, belongs to a process named sshd*. Run in the namespace of the machine the connection starts from, by checks/*.sh. Exit 0 only with the prompt.
+#   stdout: "banner", then "own PORT" (this connection's source port) and "new ADDR PORT [sshd]" for
+#   each connection hostb1 gained (watch only)
 import socket
 import subprocess
 import sys
@@ -11,6 +12,7 @@ import time
 IAC, DONT, DO, WONT, WILL = 255, 254, 253, 252, 251
 addr, port = sys.argv[1], int(sys.argv[2])
 watch = len(sys.argv) > 3 and sys.argv[3] == "watch"
+want_sshd = len(sys.argv) > 4 and sys.argv[4] == "sshd"
 
 
 def peers():
@@ -22,6 +24,17 @@ def peers():
         if f:
             found.add(f[-1])
     return found
+
+
+def sshd_owned(peer):
+    # peer is hostb1's view of the connection (hostb's address and port); ss in hostb lists it as its local end.
+    r = subprocess.run(["ip", "netns", "exec", "hostb", "ss", "-Htnp", "state", "established"],
+                       capture_output=True, text=True, timeout=5)
+    for line in r.stdout.splitlines():
+        f = line.split()
+        if len(f) >= 5 and f[2] == peer and f[3].endswith(":23") and 'users:(("sshd' in line:
+            return True
+    return False
 
 
 before = peers() if watch else set()
@@ -53,6 +66,8 @@ if b"login:" not in seen:
     sys.exit(1)
 print("banner")
 if watch:
+    print("own", s.getsockname()[1])
     for p in sorted(peers() - before):
-        print("new", p.rsplit(":", 1)[0])
+        addr, pt = p.rsplit(":", 1)
+        print("new", addr, pt, "sshd" if want_sshd and sshd_owned(p) else "")
 s.close()

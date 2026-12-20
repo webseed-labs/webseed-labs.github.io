@@ -8,8 +8,9 @@
 #     leaves a router on a TUN device, not on eth0 and eth1, so it is not affected.
 # The rules carry a comment and are removed when the Check ends, even on failure; a Check also
 # removes any a killed earlier Check left behind.
-# A ping or connection must also be seen by host1 (vpn_sniff): a tunnel program that answers
-# locally, or a forged reply, never reaches host1.
+# A ping must also be seen by host1 (vpn_sniff_start): the request has to carry a random 16-byte pad
+# (ping -p) drawn per Check, so only the client's own packet, carried across, matches. A tunnel
+# program that answers locally, or a forged request or reply, never shows that pad at host1.
 
 VPN_TAG="webseed-vpn"
 VPN_GUARDED=""
@@ -63,11 +64,12 @@ vpn_need_tun() {
 	fi
 }
 
-# vpn_sniff_start PREFIX LENGTH: host1 listens for one echo request of this IP length.
+# vpn_sniff_start OUTFILE LENGTH PADHEX: host1 listens for one echo request of this IP length that carries this 32-hex-digit pad (ping -p) at ICMP offset 24.
 vpn_sniff_start() {
-	local out=$1 len=$2 i
+	local out=$1 len=$2 pad=$3 i f
+	f="icmp[24:4] = 0x${pad:0:8} and icmp[28:4] = 0x${pad:8:8} and icmp[32:4] = 0x${pad:16:8} and icmp[36:4] = 0x${pad:24:8}"
 	: >"$out"
-	ip netns exec host1 timeout 8 tcpdump -l -n -c 1 -i eth0 "icmp[icmptype] = 8 and ip[2:2] = $len and dst host 192.168.60.5" >"$out" 2>&1 &
+	ip netns exec host1 timeout 8 tcpdump -l -n -c 1 -i eth0 "icmp[icmptype] = 8 and ip[2:2] = $len and dst host 192.168.60.5 and $f" >"$out" 2>&1 &
 	VPN_SNIFFER=$!
 	for i in $(seq 40); do
 		grep -F listening "$out" >/dev/null && return 0
@@ -76,15 +78,16 @@ vpn_sniff_start() {
 	return 0
 }
 
-# vpn_ping HOST [noreply]: three echo requests of a size picked at random from HOST to 192.168.60.5.
+# vpn_ping HOST [noreply]: three echo requests of a random size and random pad from HOST to 192.168.60.5.
 # Passes only if a reply came back (unless "noreply") and host1 saw a request of that size.
 # Returns 1 for no reply, 2 for no request at host1.
 vpn_ping() {
-	local host=$1 need=${2:-reply} size out got
+	local host=$1 need=${2:-reply} size pad out got
 	size=$((100 + RANDOM % 800))
+	pad=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d " \n")
 	out=$(mktemp)
-	vpn_sniff_start "$out" $((size + 28))
-	if ip netns exec "$host" ping -n -c 3 -i 0.4 -W 1 -s "$size" 192.168.60.5 >/dev/null 2>&1; then got=1; else got=0; fi
+	vpn_sniff_start "$out" $((size + 28)) "$pad"
+	if ip netns exec "$host" ping -n -c 3 -i 0.4 -W 1 -s "$size" -p "$pad" 192.168.60.5 >/dev/null 2>&1; then got=1; else got=0; fi
 	sleep 0.3
 	kill "$VPN_SNIFFER" 2>/dev/null || true
 	wait "$VPN_SNIFFER" 2>/dev/null || true

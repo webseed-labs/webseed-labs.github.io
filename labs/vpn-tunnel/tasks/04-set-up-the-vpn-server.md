@@ -4,7 +4,7 @@ After `tun_server.py` gets a packet from the tunnel, it needs to feed the packet
 - Get the data from the socket interface; treat the received data as an IP packet.
 - Write the packet to the TUN interface.
 
-Before running the modified `tun_server.py`, IP forwarding needs to be enabled. Unless specifically configured, a computer acts only as a host, not as a gateway. The VPN server needs to forward packets between the private network and the tunnel, so it needs to function as a gateway. IP forwarding is already enabled on `router`.
+Before running the modified `./tun_server.py`, IP forwarding needs to be enabled. Unless specifically configured, a computer acts only as a host, not as a gateway. The VPN server needs to forward packets between the private network and the tunnel, so it needs to function as a gateway. IP forwarding is already enabled on `router`.
 
 **Testing.** If everything is set up properly, you can `ping` Host V from Host U. The ICMP echo request packets should eventually arrive at Host V through the tunnel. Show your proof. Although Host V responds to the ICMP packets, the reply does not get back to Host U yet, because not everything is set up. So for this task it is enough to show (with `tcpdump`) that the ICMP packets have arrived at Host V.
 

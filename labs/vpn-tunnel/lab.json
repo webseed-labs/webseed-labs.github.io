@@ -19,7 +19,7 @@
       "host": "client",
       "welcome": [
         "A root shell on `client` (Host U), `10.9.0.5`: the VPN client. Tasks 2 to 9 run your client programs here.",
-        "Your files are in `/home/seed/lab/volumes`. Run `tun.py` from there, as root.",
+        "Your files are in `/home/seed/lab/volumes`. Run `./tun.py` from there, as root.",
         "Task 1: `client` should reach `router`, `10.9.0.11`, but not `192.168.60.5`."
       ]
     },

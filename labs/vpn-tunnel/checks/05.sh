@@ -1,6 +1,6 @@
 #!/bin/bash
 # Task 5: client can open a TCP connection to 192.168.60.5:23 and gets the telnet login prompt,
-# through a tunnel; host1 must show the same connection (same client port) as established.
+# through a tunnel; host1 must show the same connection (same client address and port) as established.
 . /opt/seed/lab/lib/vpn.sh
 vpn_need_tun client 192.168.60.5 "client"
 vpn_guard router
@@ -13,7 +13,7 @@ try:
 except OSError as e:
     print("no connection: %s" % e)
     sys.exit(1)
-port = s.getsockname()[1]
+peer = "%s:%d" % s.getsockname()[:2]
 s.settimeout(0.5)
 seen = b""
 buf = b""
@@ -37,7 +37,7 @@ if b"login:" not in seen:
     sys.exit(1)
 r = subprocess.run(["ip", "netns", "exec", "host1", "ss", "-Htn", "state", "established", "( sport = :23 )"],
                    capture_output=True, text=True)
-ok = any(l.split()[-1].endswith(":%d" % port) for l in r.stdout.splitlines() if l.split())
+ok = any(l.split()[-1] == peer for l in r.stdout.splitlines() if l.split())
 print("seen" if ok else "unseen")
 PY
 )

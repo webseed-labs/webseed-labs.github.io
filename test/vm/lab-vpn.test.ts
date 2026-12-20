@@ -278,6 +278,45 @@ int main(void) {
     }
   });
 
+  test("a length sweep of echo requests from the server does not satisfy the witness", async () => {
+    // No tunnel code: server, a root tab on the private LAN, sends an echo request of every length the
+    // Checks can pick, with a pad of its own. The witness (host-v's filter) must not match any of them.
+    const sweep = [
+      "import socket, struct, time",
+      "def ck(b):",
+      "    if len(b) % 2: b += b'\\0'",
+      "    s = sum(struct.unpack('!%dH' % (len(b) // 2), b))",
+      "    s = (s >> 16) + (s & 0xffff); s += s >> 16",
+      "    return ~s & 0xffff",
+      "s = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)",
+      "end = time.time() + 8",
+      "while time.time() < end:",
+      "    for n in range(100, 900):",
+      "        h = struct.pack('!BBHHH', 8, 0, 0, 77, 1)",
+      "        d = (b'\\0' * 16 + b'\\x5a' * n)[:n]",
+      "        s.sendto(h[:2] + struct.pack('!H', ck(h + d)) + h[4:] + d, ('192.168.60.5', 0))",
+    ].join("\n");
+    try {
+      await sh(m.vm, `cat >/tmp/sweep.py <<'PY'\n${sweep}\nPY`);
+      await sh(m.vm, "(ip netns exec server setsid python3 /tmp/sweep.py >/dev/null 2>&1 </dev/null &); sleep 0.5");
+      const out = await sh(
+        m.vm,
+        `bash -c '. /opt/seed/lab/lib/vpn.sh; f=$(mktemp); vpn_sniff_start "$f" 328 00112233445566778899aabbccddeeff; sleep 4; kill $VPN_SNIFFER 2>/dev/null; wait $VPN_SNIFFER 2>/dev/null; grep -c "ICMP echo request" "$f" || true'`,
+        { timeoutMs: 60_000 },
+      );
+      assert.equal(out.trim().split("\n").pop(), "0", out);
+      // Control: a request that does carry the pad (plain ping -p, not a Check passing) is seen, so the offset is right.
+      const ctl = await sh(
+        m.vm,
+        `bash -c '. /opt/seed/lab/lib/vpn.sh; f=$(mktemp); vpn_sniff_start "$f" 328 00112233445566778899aabbccddeeff; ip netns exec server ping -n -c 1 -W 1 -s 300 -p 00112233445566778899aabbccddeeff 192.168.60.5 >/dev/null 2>&1; sleep 0.5; kill $VPN_SNIFFER 2>/dev/null; wait $VPN_SNIFFER 2>/dev/null; grep -c "ICMP echo request" "$f" || true'`,
+        { timeoutMs: 60_000 },
+      );
+      assert.equal(ctl.trim().split("\n").pop(), "1", ctl);
+    } finally {
+      await sh(m.vm, "pkill -f 'python3 [/]tmp/sweep.py'; rm -f /tmp/sweep.py; true");
+    }
+  });
+
   test("a Check removes rules a killed Check left behind", async () => {
     await sh(m.vm, ns("server", "iptables -I FORWARD -i eth0 -o eth1 -m comment --comment webseed-vpn-1 -j DROP"));
     assert.match(await rules(), /webseed-vpn-1/);

@@ -8,8 +8,10 @@
 #     TUN device, not on eth0 and eth1, so it is not affected.
 # The rules carry a comment and are removed when the Check ends, even on failure; a Check also
 # removes any a killed earlier Check left behind.
-# A ping must also be seen by host-v (vpn_sniff_start): a tunnel program that answers locally, or
-# a forged reply, never reaches host-v.
+# A ping must also be seen by host-v (vpn_sniff_start): the request has to carry a 16-byte pad
+# (ping -p; random per Check unless the Check passes one), so only the client's own packet,
+# carried across, matches. A tunnel program that answers locally, or a forged request or reply,
+# never shows that pad at host-v.
 
 VPN_TAG="webseed-vpn"
 VPN_GUARDED=""
@@ -71,11 +73,12 @@ vpn_need_tun() {
 	fi
 }
 
-# vpn_sniff_start OUTFILE LENGTH: host-v listens for one echo request of this IP length.
+# vpn_sniff_start OUTFILE LENGTH PADHEX: host-v listens for one echo request of this IP length that carries this 32-hex-digit pad (ping -p) at ICMP offset 24.
 vpn_sniff_start() {
-	local out=$1 len=$2 i
+	local out=$1 len=$2 pad=$3 i f
+	f="icmp[24:4] = 0x${pad:0:8} and icmp[28:4] = 0x${pad:8:8} and icmp[32:4] = 0x${pad:16:8} and icmp[36:4] = 0x${pad:24:8}"
 	: >"$out"
-	ip netns exec host-v timeout 8 tcpdump -l -n -c 1 -i eth0 "icmp[icmptype] = 8 and ip[2:2] = $len and dst host 192.168.60.5" >"$out" 2>&1 &
+	ip netns exec host-v timeout 8 tcpdump -l -n -c 1 -i eth0 "icmp[icmptype] = 8 and ip[2:2] = $len and dst host 192.168.60.5 and $f" >"$out" 2>&1 &
 	VPN_SNIFFER=$!
 	VPN_BG="$VPN_BG $VPN_SNIFFER"
 	for i in $(seq 40); do
@@ -85,16 +88,16 @@ vpn_sniff_start() {
 	return 0
 }
 
-# vpn_ping HOST SIZE COUNT [PATTERN]: COUNT echo requests with SIZE data bytes (and the given
-# 16-byte hex pad pattern) from HOST to 192.168.60.5. Returns 0 only if a reply came back and
+# vpn_ping HOST SIZE COUNT [PATTERN]: COUNT echo requests with SIZE data bytes (and the given or a
+# random 16-byte hex pad pattern) from HOST to 192.168.60.5. Returns 0 only if a reply came back and
 # host-v saw a request of that size; 1 if there was no reply; 2 if host-v saw nothing.
 vpn_ping() {
-	local host=$1 size=$2 count=$3 pat=${4:-} out got opt=()
-	[ -z "$pat" ] || opt=(-p "$pat")
+	local host=$1 size=$2 count=$3 pat=${4:-} out got
+	[ -n "$pat" ] || pat=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d " \n")
 	out=$(mktemp)
 	VPN_TMP="$VPN_TMP $out"
-	vpn_sniff_start "$out" $((size + 28))
-	if ip netns exec "$host" ping -n -c "$count" -i 0.4 -W 1 -s "$size" "${opt[@]}" 192.168.60.5 >/dev/null 2>&1; then got=1; else got=0; fi
+	vpn_sniff_start "$out" $((size + 28)) "$pat"
+	if ip netns exec "$host" ping -n -c "$count" -i 0.4 -W 1 -s "$size" -p "$pat" 192.168.60.5 >/dev/null 2>&1; then got=1; else got=0; fi
 	sleep 0.3
 	kill "$VPN_SNIFFER" 2>/dev/null || true
 	wait "$VPN_SNIFFER" 2>/dev/null || true

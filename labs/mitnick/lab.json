@@ -34,8 +34,8 @@
   ],
   "tasks": [
     { "id": "00", "title": "Configuration", "check": false },
-    { "id": "01", "title": "Task 1: Simulated SYN flooding", "check": false },
-    { "id": "02", "title": "Task 2: Spoof TCP connections and rsh sessions", "check": true },
-    { "id": "03", "title": "Task 3: Set up a backdoor", "check": true }
+    { "id": "01", "title": "Simulated SYN flooding", "check": false },
+    { "id": "02", "title": "Spoof TCP Connections and rsh Sessions", "check": true },
+    { "id": "03", "title": "Set Up a Backdoor", "check": true }
   ]
 }

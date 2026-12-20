@@ -24,14 +24,14 @@ PROBE=/opt/seed/lab/lib/probe.py
 # guard_ingress: hosta1 has no tunnel, and SEED's ingress rules must still stop its telnet connection to hostb1.
 guard_ingress() {
 	if nsx hosta1 python3 "$PROBE" 192.168.20.5 23 >/dev/null 2>&1; then
-		fail "hosta1 can reach hostb1's telnet server (192.168.20.5, port 23) directly, so the router's ingress firewall has been weakened. Put its rules back; the tunnel must be what gets through."
+		fail "hosta1 can reach hostb1's telnet server (192.168.20.5, port 23) directly. Either the router's ingress firewall has been weakened (put its rules back), or another route, such as a VPN from an earlier task that is still running, carries this traffic (take it down while this Check runs). The tunnel you are testing must be what gets through."
 	fi
 }
 
 # guard_egress: hostb1 has no tunnel, and SEED's egress rule must still stop its request to www.example.com.
 guard_egress() {
 	if nsx hostb1 curl -s -o /dev/null --max-time 2 http://www.example.com/ >/dev/null 2>&1; then
-		fail "hostb1 can reach www.example.com directly, so the router's egress firewall has been weakened. Put its rules back; the tunnel must be what gets through."
+		fail "hostb1 can reach www.example.com directly. Either the router's egress firewall has been weakened (put its rules back), or another route, such as a VPN from an earlier task that is still running, carries this traffic (take it down while this Check runs). The tunnel you are testing must be what gets through."
 	fi
 }
 

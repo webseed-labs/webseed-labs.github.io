@@ -195,6 +195,38 @@ describe("VPN Tunneling lab", { timeout: 1_200_000 }, () => {
     }
   });
 
+  test("a length sweep of echo requests from another LAN host does not pass Check 04 with a dead TUN", async () => {
+    // Fixtures, no tunnel code: a TUN device nobody reads, and a root tab on the private LAN that sends an
+    // echo request of every length the Check can pick, with a pad of its own, for the whole run.
+    const sweep = [
+      "import socket, struct, time",
+      "def ck(b):",
+      "    if len(b) % 2: b += b'\\0'",
+      "    s = sum(struct.unpack('!%dH' % (len(b) // 2), b))",
+      "    s = (s >> 16) + (s & 0xffff); s += s >> 16",
+      "    return ~s & 0xffff",
+      "s = socket.socket(socket.AF_INET, socket.SOCK_RAW, socket.IPPROTO_ICMP)",
+      "end = time.time() + 12",
+      "while time.time() < end:",
+      "    for n in range(100, 900):",
+      "        body = b'\\x5a' * 16 * ((n + 15) // 16)",
+      "        h = struct.pack('!BBHHH', 8, 0, 0, 77, 1)",
+      "        d = (b'\\0' * 16 + body)[:n]",
+      "        p = h[:2] + struct.pack('!H', ck(h + d)) + h[4:] + d",
+      "        s.sendto(p, ('192.168.60.5', 0))",
+    ].join("\n");
+    try {
+      await sh(m.vm, `cat >/tmp/sweep.py <<'PY'\n${sweep}\nPY`);
+      await sh(m.vm, "ip netns exec client ip tuntap add dev tunx mode tun; ip netns exec client ip link set tunx up; ip netns exec client ip route add 192.168.60.0/24 dev tunx");
+      await sh(m.vm, "(ip netns exec host2 setsid python3 /tmp/sweep.py >/dev/null 2>&1 </dev/null &); sleep 1");
+      const r = await runCheck(m, "04");
+      assert.equal(r.passed, false, `check 04 passed on a sweep: ${r.hint}`);
+      assert.match(r.hint, /host1 never received/, r.hint);
+    } finally {
+      await sh(m.vm, "pkill -f 'python3 [/]tmp/sweep.py'; ip netns exec client ip link del tunx; rm -f /tmp/sweep.py; true");
+    }
+  });
+
   test("a Check removes rules a killed Check left behind", async () => {
     await sh(m.vm, "ip netns exec router iptables -I FORWARD -i eth0 -o eth1 -m comment --comment webseed-vpn-1 -j DROP");
     assert.match(await rules("router"), /webseed-vpn-1/);

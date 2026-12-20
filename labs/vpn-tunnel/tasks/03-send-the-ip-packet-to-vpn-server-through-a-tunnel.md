@@ -1,6 +1,6 @@
 In this task you put the IP packet received from the TUN interface into the UDP payload of a new IP packet, and send it to another computer. Namely, you place the original packet inside a new packet. This is called IP tunnelling. The tunnel implementation is standard client/server programming. It can be built on top of TCP or UDP. In this task you use UDP: you put an IP packet inside the payload of a UDP packet.
 
-**The server program `tun_server.py`.** You run `tun_server.py` on the VPN server (`router`). This is a standard UDP server program. It listens on port `9090` and prints out whatever it receives. The program assumes that the data in the UDP payload is an IP packet, so it casts the payload to a Scapy `IP` object, and prints the source and destination addresses of the enclosed IP packet.
+**The server program `tun_server.py`.** You run `./tun_server.py` on the VPN server (`router`). This is a standard UDP server program. It listens on port `9090` and prints out whatever it receives. The program assumes that the data in the UDP payload is an IP packet, so it casts the payload to a Scapy `IP` object, and prints the source and destination addresses of the enclosed IP packet.
 
 ```python
 #!/usr/bin/env python3
@@ -34,7 +34,7 @@ while True:
       sock.sendto(packet, (SERVER_IP, SERVER_PORT))
 ```
 
-**Testing.** Run `tun_server.py` on the VPN server, and then run `tun_client.py` on Host U. To test whether the tunnel works, `ping` any IP address in the `192.168.53.0/24` network. What is printed out on the VPN server? Why?
+**Testing.** Run `./tun_server.py` on the VPN server, and then run `./tun_client.py` on Host U. To test whether the tunnel works, `ping` any IP address in the `192.168.53.0/24` network. What is printed out on the VPN server? Why?
 
 Your ultimate goal is to access the hosts inside the private network `192.168.60.0/24` using the tunnel. `ping` Host V, and see whether the ICMP packet is sent to the VPN server through the tunnel. If not, what are the problems? You need to solve this problem, so the `ping` packet is sent through the tunnel. This is done through routing: packets going to the `192.168.60.0/24` network should be routed to the TUN interface and be given to the `tun_client.py` program. This command shows how to add an entry to the routing table:
 

@@ -154,6 +154,23 @@ PY
     assert.equal(r2.passed, false, r2.hint);
   });
 
+  test("a background loop on hostb that keeps connecting to hostb1 does not pass Checks 01 and 03", async () => {
+    // Fixtures, no tunnel: a listener named ssh on hosta (as above), and a loop on hostb that opens and holds
+    // connections to hostb1's telnet port, so hostb1 keeps gaining new peers from 192.168.20.99.
+    await fake("hosta", 8000, "ssh", "\\r\\nlogin: ");
+    const loop = "import socket,time\nend=time.time()+25\nwhile time.time()<end:\n    try:\n        s=socket.create_connection(('192.168.20.5',23),timeout=1); time.sleep(0.3); s.close()\n    except OSError: pass";
+    try {
+      await sh(m.vm, `cat >/tmp/loop.py <<'PY'\n${loop}\nPY`);
+      await sh(m.vm, "(ip netns exec hostb setsid python3 /tmp/loop.py >/dev/null 2>&1 </dev/null &); sleep 0.5");
+      for (const id of ["01", "03"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `check ${id} passed on a loop: ${r.hint}`);
+      }
+    } finally {
+      await sh(m.vm, "pkill -f 'python3 [/]tmp/loop.py'; rm -f /tmp/loop.py; true");
+    }
+  });
+
   test("the request log is for root only", async () => {
     await sh(m.vm, "stat -c %a /var/lib/seed/evasion /var/lib/seed/evasion/requests.log");
     assert.equal((await run(m.vm, "cat /var/lib/seed/evasion/requests.log", { user: "seed" })).exitCode !== 0, true);
