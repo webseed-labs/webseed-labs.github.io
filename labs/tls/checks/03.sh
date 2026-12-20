@@ -10,8 +10,8 @@ if [ -z "$cas" ]; then
 	echo "There is no CA certificate of your own under ~/lab yet (Task 2)."
 	exit 1
 fi
-ports=$(ip netns exec proxy ss -Hltn 2>/dev/null | awk '{print $4}')
-if [[ $ports != *:443* ]]; then
+# The port is the text after the last colon of the local address ($4).
+if ! ip netns exec proxy ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); if (a[n] == "443") up = 1} END {exit !up}'; then
 	echo "Nothing listens on 10.9.0.143:443. Is your proxy running on the proxy host?"
 	exit 1
 fi

@@ -8,8 +8,8 @@ if [ -z "$cas" ]; then
 	echo "There is no CA certificate of your own under ~/lab yet. Make one (a self-signed certificate that says CA:TRUE)."
 	exit 1
 fi
-ports=$(ip netns exec server ss -Hltn 2>/dev/null | awk '{print $4}')
-if [[ $ports != *:443* ]]; then
+# The port is the text after the last colon of the local address ($4).
+if ! ip netns exec server ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); if (a[n] == "443") up = 1} END {exit !up}'; then
 	echo "Nothing listens on 10.9.0.43:443. Is your server running on the server host?"
 	exit 1
 fi
