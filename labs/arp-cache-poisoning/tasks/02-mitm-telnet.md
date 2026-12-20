@@ -36,7 +36,7 @@ From the previous steps, we are able to redirect the TCP packets to Host M, but 
 
 - We run our sniff-and-spoof program on Host M, such that for the captured packets sent from A to B, we spoof a packet but with different TCP data. For packets from B to A (Telnet response), we do not make any change, so the spoofed packet is exactly the same as the original one.
 
-To help you get started, here is a skeleton sniff-and-spoof program. It is in `~/lab/mitm_sample.py`. The program captures all the TCP packets, and then for packets from A to B, it makes some changes (the modification part is not included, because that is part of the task). For packets from B to A, the program does not make any change.
+To help you get started, here is a skeleton sniff-and-spoof program. It is in `/home/seed/lab/mitm_sample.py`. The program captures all the TCP packets, and then for packets from A to B, it makes some changes (the modification part is not included, because that is part of the task). For packets from B to A, the program does not make any change.
 
 ```python
 #!/usr/bin/env python3

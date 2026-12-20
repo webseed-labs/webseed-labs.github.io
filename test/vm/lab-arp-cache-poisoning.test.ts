@@ -17,9 +17,10 @@ describe("ARP Cache Poisoning Attack lab", { timeout: 1_200_000 }, () => {
 
   const mac = async (host: string) => (await sh(m.vm, `ip -n ${host} -o link show eth0`)).match(/link\/ether ([0-9a-f:]{17})/)?.[1] ?? "";
 
-  test("the student's files are in ~/lab", async () => {
+  test("the student's files are in /home/seed/lab, and hostm sees them", async () => {
     const out = await sh(m.vm, "ls -l /home/seed/lab");
     for (const f of ["arp_attack.py", "mitm_sample.py"]) assert.match(out, new RegExp(`-rwxr-xr-x[^\\n]*${f}`), out);
+    assert.match(await sh(m.vm, "ip netns exec hostm ls /home/seed/lab"), /arp_attack\.py/);
   });
 
   test("the hosts are on the LAN, the switch has no address, and M does not forward", async () => {
