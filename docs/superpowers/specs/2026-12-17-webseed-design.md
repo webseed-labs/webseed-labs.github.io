@@ -350,7 +350,7 @@ Without the service worker (for example, a private window that disables it), the
 | Lab | Category | Status | Hosts | Notes |
 |---|---|---|---|---|
 | Secret-Key Encryption | crypto | faithful | none | |
-| MD5 Collision | crypto | faithful | none | `md5collgen` takes 24 to 158 s per collision in the guest, depending on the prefix (S5) |
+| MD5 Collision | crypto | faithful | none | `md5collgen` takes 7 to 158 s per collision in the guest, depending on the prefix (S5). `hexedit` replaces bless. Checks on Tasks 1 and 3 are extras; Task 4 is covered by Task 3's. |
 | RSA Public-Key Encryption | crypto | faithful | none | |
 | Hash Length Extension | crypto | faithful | address | Server bound to its handout address |
 | Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |

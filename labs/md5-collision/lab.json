@@ -1,0 +1,25 @@
+{
+  "id": "md5-collision",
+  "title": "MD5 Collision Attack Lab",
+  "category": "crypto",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_MD5_Collision/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "`~/lab` is your work folder. It starts empty. Keep your files there.",
+        "`md5collgen` is installed. Start with Task 1: `cd ~/lab && md5collgen -p prefix.txt -o out1.bin out2.bin`",
+        "View binary files with `hexedit FILE` or `xxd FILE`.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Generating two different files with the same MD5 hash", "check": true },
+    { "id": "02", "title": "Understanding MD5's property", "check": false },
+    { "id": "03", "title": "Generating two executable files with the same MD5 hash", "check": true },
+    { "id": "04", "title": "Making the two programs behave differently", "check": false }
+  ]
+}
