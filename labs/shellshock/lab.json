@@ -1,0 +1,33 @@
+{
+  "id": "shellshock",
+  "title": "Shellshock Attack Lab",
+  "category": "software",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Software/Shellshock/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker, `10.9.0.1`. The web server, `www.seed-server.com`, is at `10.9.0.5`.",
+        "Your files are in `~/lab`. The CGI programs the server runs are in `/usr/lib/cgi-bin`.",
+        "The vulnerable bash is `/bin/bash_shellshock`. Start with Task 1.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "seed@VM (2)",
+      "welcome": [
+        "A second terminal on the attacker, `10.9.0.1`, for Task 4's listener.",
+        "Listen for the reverse shell here: `nc -nv -l 9090`"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Experimenting with Bash Function", "check": false },
+    { "id": "02", "title": "Passing Data to Bash via Environment Variable", "check": false },
+    { "id": "03", "title": "Launching the Shellshock Attack", "check": true },
+    { "id": "04", "title": "Getting a Reverse Shell via Shellshock Attack", "check": true },
+    { "id": "05", "title": "Using the Patched Bash", "check": true }
+  ]
+}
