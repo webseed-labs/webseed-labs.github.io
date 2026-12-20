@@ -1,6 +1,9 @@
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { runCheck, startLab, type LabVm } from "../../src/vm/lab.ts";
@@ -298,5 +301,36 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
     const used = Number(/^Mem:\s+\d+\s+(\d+)/m.exec(free)?.[1]);
     console.log(free);
     assert.ok(used < 300, free);
+  });
+});
+
+// A returning student starts the lab again on the same data disk. The disk is written back lazily, so a copy
+// made by the first start's setup.sh must be whole when the second start looks at it: all four servers start,
+// quickly, and a student's edit made after the first start is still there.
+describe("DNS in a Box lab, second start on the same data disk", { timeout: 600_000 }, () => {
+  test("setup.sh works again, within the network budget, and keeps the student's edit", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "webseed-dnsbox-warm-"));
+    const data = join(dir, "data.img");
+    const lab = await loadLab(join(LABS_DIR, "dns-in-a-box"));
+    try {
+      const first = await startLab(lab, { dataDisk: data });
+      try {
+        assert.equal(first.setup.exitCode, 0, first.setup.stdout + first.setup.stderr);
+        await sh(first.vm, "echo '; student edit' >>/etc/netns/example-edu/bind/example.edu.db; sync");
+      } finally {
+        await first.close();
+      }
+      const second = await startLab(lab, { dataDisk: data });
+      try {
+        assert.equal(second.setup.exitCode, 0, second.setup.stdout + second.setup.stderr);
+        assert.ok(second.setup.ms <= BUDGET.setupMs.network * SLACK, `second setup.sh took ${Math.round(second.setup.ms)} ms`);
+        assert.equal((await sh(second.vm, "pgrep -x named | wc -l")).trim(), "4");
+        assert.match(await sh(second.vm, "cat /etc/netns/example-edu/bind/example.edu.db"), /; student edit/);
+      } finally {
+        await second.close();
+      }
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

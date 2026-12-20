@@ -25,6 +25,7 @@ for (const lab of await loadLabs()) {
         } finally {
           await first.close();
         }
+        // A returning student starts on the same data disk: setup.sh must work and meet the same budget.
         const warm = await startLab(lab, { dataDisk: data });
         await warm.close();
         const row = {
@@ -42,6 +43,8 @@ for (const lab of await loadLabs()) {
         assert.ok(first.promptMs <= BUDGET.promptFirstMs * SLACK, `first prompt after ${Math.round(first.promptMs)} ms`);
         assert.ok(warm.promptMs <= BUDGET.promptWarmMs * SLACK, `warm prompt after ${Math.round(warm.promptMs)} ms`);
         assert.ok(first.setup.ms <= BUDGET.setupMs[category] * SLACK, `setup.sh took ${Math.round(first.setup.ms)} ms`);
+        assert.equal(warm.setup.exitCode, 0, `warm setup.sh failed: ${warm.setup.stdout}${warm.setup.stderr}`);
+        assert.ok(warm.setup.ms <= BUDGET.setupMs[category] * SLACK, `warm setup.sh took ${Math.round(warm.setup.ms)} ms`);
         for (const [task, ms] of Object.entries(checks)) assert.ok(ms <= BUDGET.checkMs * SLACK, `check ${task} took ${Math.round(ms)} ms`);
       } finally {
         await rm(dir, { recursive: true, force: true });

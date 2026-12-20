@@ -93,13 +93,23 @@ for i in $(seq 50); do
 	[ "$i" -lt 50 ] || { echo "seed: the relay in front of example.com's server does not answer" >&2; exit 1; }
 	sleep 0.2
 done
-# The first lookups after named starts (its own priming query and a user's) can collide on the fixed
-# source port 33333 ("address in use", SERVFAIL). One lookup of a name outside the lab's attack
-# (example.net) here gets that out of the way, so the user's first query works.
+# A lookup that has to start at the root also starts named's priming query to the root server (it asks for
+# the root's own name servers). Both leave from the fixed source port 33333 for the same server, which
+# BIND cannot do at once: one fails with "address in use" and the user gets an instant SERVFAIL. That
+# happens to the first lookup under a top-level domain named has not seen. Two lookups here, one
+# under net (example.net, outside the attack) and one under com (ns.example.com, not the name the
+# students attack), get that out of the way: the user's first query for www.example.com then goes
+# straight to example.com's server. (The same collision can still happen after `rndc flush`.)
 for i in $(seq 20); do
 	ans=$(ip netns exec local-server dig +time=3 +tries=1 +short @127.0.0.1 www.example.net 2>/dev/null || true)
 	[ "$ans" = 93.184.216.35 ] && break
 	[ "$i" -lt 20 ] || { echo "seed: local-server does not resolve www.example.net" >&2; exit 1; }
+	sleep 0.5
+done
+for i in $(seq 20); do
+	ans=$(ip netns exec local-server dig +time=3 +tries=1 +short @127.0.0.1 ns.example.com 2>/dev/null || true)
+	[ "$ans" = 10.8.0.23 ] && break
+	[ "$i" -lt 20 ] || { echo "seed: local-server does not resolve ns.example.com" >&2; exit 1; }
 	sleep 0.5
 done
 # The Checks compare router's and internet's firewall rules, routes and addresses with what they are now (kept

@@ -20,12 +20,20 @@ for entry in "10.9.0.65 example-edu" "10.9.0.60 edu-server" "10.9.0.30 root-serv
 	grep -qE "^${entry% *}[[:space:]]+${entry#* }([[:space:]]|\$)" /etc/hosts || echo "$entry" >>/etc/hosts
 done
 
-# Each host's /etc/bind (only files that are not there yet: the student's edits stay).
+# Each host's /etc/bind: copied from the bundle once, so that the student's edits stay. "Once" is a marker
+# written after the copy has reached the disk: the data disk is written back lazily, and a start that
+# came right after a stop could find the files there with no contents (the marker is the proof that they
+# are whole). Without the marker the files are copied again.
 for h in example-edu edu-server root-server local-dns; do
 	install -d -m 0755 "/etc/netns/$h" "/etc/netns/$h/bind"
-	for f in "$SRC/$h"/*; do
-		[ -e "/etc/netns/$h/bind/${f##*/}" ] || install -m 0644 "$f" "/etc/netns/$h/bind/${f##*/}"
-	done
+	if [ ! -e "/var/lib/seed-bind-$h" ]; then
+		for f in "$SRC/$h"/*; do
+			install -m 0644 "$f" "/etc/netns/$h/bind/${f##*/}"
+		done
+		sync
+		: >"/var/lib/seed-bind-$h"
+		sync
+	fi
 done
 
 seed_lan seednet 10.9.0.1/24
