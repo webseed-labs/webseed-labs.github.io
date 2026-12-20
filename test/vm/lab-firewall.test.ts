@@ -77,17 +77,20 @@ describe("Firewall Exploration lab", { timeout: 1_200_000 }, () => {
   test("the limit and statistic matches, the DNAT target and the handout's other matches load in router", async () => {
     try {
       const rules = [
-        "iptables -A FORWARD -s 10.9.0.5 -m limit --limit 10/minute --limit-burst 5 -j ACCEPT",
-        "iptables -A FORWARD -p icmp --icmp-type echo-request -j ACCEPT",
-        "iptables -A FORWARD -p tcp -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT",
-        "iptables -A FORWARD -p tcp -i eth0 --dport 8080 --syn -m conntrack --ctstate NEW -j ACCEPT",
-        "iptables -t nat -A PREROUTING -p udp --dport 8080 -m statistic --mode nth --every 3 --packet 0 -j DNAT --to-destination 192.168.60.5:8080",
-        "iptables -t nat -A PREROUTING -p udp --dport 8080 -m statistic --mode random --probability 0.5 -j DNAT --to-destination 192.168.60.6:8080",
+        // Unrelated ports and numbers: this test shows the matches and the target load, not any task's rules.
+        "iptables -A INPUT -p udp --dport 9 -m limit --limit 3/minute --limit-burst 2 -j ACCEPT",
+        "iptables -A INPUT -p udp --dport 9 -m statistic --mode random --probability 0.3 -j ACCEPT",
+        "iptables -A INPUT -p udp --dport 9 -m statistic --mode nth --every 7 --packet 2 -j ACCEPT",
+        "iptables -A INPUT -p icmp --icmp-type 13 -j ACCEPT",
+        "iptables -A INPUT -p tcp --dport 9 --syn -m conntrack --ctstate NEW -j ACCEPT",
+        "iptables -t nat -A PREROUTING -p udp --dport 9 -j DNAT --to-destination 192.168.60.99:9",
       ];
       for (const r of rules) await sh(m.vm, `${R} ${r}`);
       const listed = await sh(m.vm, `${R} iptables -t nat -L -n -v; ${R} iptables -L -n -v; ${R} iptables -m limit -h; ${R} iptables -m statistic -h`);
-      assert.match(listed, /statistic mode nth every 3/, listed);
-      assert.match(listed, /limit: avg 10\/min burst 5/, listed);
+      assert.match(listed, /statistic mode nth every 7/, listed);
+      assert.match(listed, /statistic mode random probability 0\.(29|30)/, listed);
+      assert.match(listed, /limit: avg 3\/min burst 2/, listed);
+      assert.match(listed, /to:192\.168\.60\.99:9/, listed);
     } finally {
       await resetRouter();
     }
@@ -116,7 +119,7 @@ describe("Firewall Exploration lab", { timeout: 1_200_000 }, () => {
     });
   }
 
-  test("check 02 and 03 reject a rule on any machine but router", async () => {
+  test("checks 02 to 05 reject a rule on any machine but router", async () => {
     // A rule that matches nothing the Check sends: it is the rule's presence that is refused.
     const harmless = "iptables -A INPUT -p udp --dport 9 -j ACCEPT";
     for (const host of ["hosta", "host1", "host2", "host3"]) {
@@ -174,8 +177,9 @@ describe("Firewall Exploration lab", { timeout: 1_200_000 }, () => {
       assert.equal(r.passed, false);
       assert.match(r.hint, /telnet server at 192\.168\.60\.6 does not answer from its own network/, r.hint);
     } finally {
-      await sh(m.vm, "sleep 0.5; (cd / && setsid ip netns exec host2 /usr/sbin/inetd -i >/dev/null 2>&1 </dev/null &) ; sleep 1");
-      await sh(m.vm, "pgrep -f 'inetd -i' >/dev/null");
+      // The lab's own path, so the pid file names the new daemon.
+      await sh(m.vm, ". /usr/local/lib/seed/lab.sh; sleep 0.5; seed_daemon inetd-host2 host2 / /usr/sbin/inetd -i; sleep 1");
+      await sh(m.vm, "kill -0 $(cat /run/seed/inetd-host2.pid)");
     }
     assert.ok(await connects("host1", "192.168.60.6", 23), "host2's telnet server is back");
   });
@@ -196,13 +200,17 @@ for dest in itertools.cycle(["192.168.60.5", "192.168.60.6", "192.168.60.7"]):
       await sh(m.vm, "(setsid ip netns exec router python3 /tmp/relay.py >/dev/null 2>&1 </dev/null &); sleep 2");
       const r = await runCheck(m, "05");
       assert.equal(r.passed, false, r.hint);
-      assert.match(r.hint, /host1 received 0 of 36/, r.hint);
+      assert.match(r.hint, /host1 received 0 of 60/, r.hint);
     } finally {
       await sh(m.vm, "pkill -f 'python3 [/]tmp/relay'; rm -f /tmp/relay.py; true");
     }
     // Datagrams sent from hosta straight to the inside hosts (no translation) are not the check's own either.
-    await sh(m.vm, "(for i in $(seq 60); do for a in 5 6 7; do echo x | ip netns exec hosta nc -u -w0 192.168.60.$a 8080; done; done >/dev/null 2>&1 &); true");
-    assert.equal((await runCheck(m, "05")).passed, false);
+    await sh(m.vm, "(for i in $(seq 200); do for a in 5 6 7; do echo x | ip netns exec hosta nc -u -w0 192.168.60.$a 8080; done; done >/dev/null 2>&1 </dev/null & echo $! >/tmp/ncloop.pid); true");
+    try {
+      assert.equal((await runCheck(m, "05")).passed, false);
+    } finally {
+      await sh(m.vm, "kill $(cat /tmp/ncloop.pid) 2>/dev/null; rm -f /tmp/ncloop.pid; true");
+    }
   });
 
   test("check 04 fails when every ping is answered", async () => {

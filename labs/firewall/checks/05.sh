@@ -10,8 +10,11 @@ if [ "${#PROBLEMS[@]}" -gt 0 ]; then
 	finish
 	exit 1
 fi
-TOTAL=36
-MIN=4
+# A correct random-mode split sends each datagram to each host with probability 1/3. A host gets
+# fewer than MIN of TOTAL with probability at most 3 * P(Binomial(60, 1/3) < 3), about 4e-8
+# (under one run in 20 million). A host that gets none always fails.
+TOTAL=60
+MIN=3
 token=$(head -c 8 /dev/urandom | od -An -tx1 | tr -d ' \n')
 ADDR_host1=192.168.60.5 ADDR_host2=192.168.60.6 ADDR_host3=192.168.60.7
 for h in host1 host2 host3; do
@@ -25,6 +28,11 @@ for _ in $(seq 100); do
 	[ "$ready" = 1 ] && break
 	sleep 0.1
 done
+if [ "$ready" != 1 ]; then
+	for h in host1 host2 host3; do kill "$(cat "$PROBE_DIR/$h.pid")" 2>/dev/null || true; done
+	echo "The check could not start its packet counter on one of the inside hosts; press Check again."
+	exit 1
+fi
 ip netns exec hosta python3 - "$token" "$TOTAL" <<'PY'
 import socket, sys, time
 token, total = sys.argv[1], int(sys.argv[2])
@@ -32,7 +40,7 @@ for i in range(total):
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     s.sendto(("%s-%d" % (token, i)).encode(), ("10.9.0.11", 8080))
     s.close()
-    time.sleep(0.05)
+    time.sleep(0.03)
 PY
 sleep 1
 for h in host1 host2 host3; do kill "$(cat "$PROBE_DIR/$h.pid")" 2>/dev/null || true; done
