@@ -1,0 +1,43 @@
+#!/bin/bash
+# restart-server: restarts the lab's web server (www.seedlab-hashlen.com) so it
+# runs the code now in ~/lab/image_flask/app. It replaces SEED's "stop the
+# containers, rebuild them and start them again".
+set -euo pipefail
+if [ "$(id -u)" -ne 0 ]; then
+	exec sudo "$0" "$@"
+fi
+. /usr/local/lib/seed/lab.sh
+app=/home/seed/lab/image_flask/app
+pidfile=/run/seed/hashlen-server.pid
+if [ ! -d "$app/www" ]; then
+	echo "restart-server: $app/www is missing." >&2
+	exit 1
+fi
+pid=$(cat "$pidfile" 2>/dev/null) || pid=
+if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+	kill "$pid" 2>/dev/null || true
+	for _ in $(seq 50); do
+		kill -0 "$pid" 2>/dev/null || break
+		sleep 0.1
+	done
+	kill -9 "$pid" 2>/dev/null || true
+fi
+rm -f "$pidfile"
+mark=$(wc -l </var/log/seed/hashlen-server.log 2>/dev/null) || mark=0
+seed_daemon hashlen-server - "$app" env PYTHONDONTWRITEBYTECODE=1 python3 -u /opt/seed/lab/lib/hashlen-server.py
+up=
+newpid=$(cat "$pidfile")
+for _ in $(seq 100); do
+	if ss -Hltn | awk '{print $4}' | grep -x '10.9.0.80:80' >/dev/null; then
+		up=1
+		break
+	fi
+	kill -0 "$newpid" 2>/dev/null || break # the server has exited: no point waiting
+	sleep 0.1
+done
+if [ -z "$up" ]; then
+	echo "restart-server: the server did not start. Its output:" >&2
+	tail -n +"$((mark + 1))" /var/log/seed/hashlen-server.log | tail -n 15 >&2
+	exit 1
+fi
+echo "The server is running the code in $app."
