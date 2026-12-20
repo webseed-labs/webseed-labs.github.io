@@ -1,0 +1,26 @@
+{
+  "id": "random-number",
+  "title": "Pseudo Random Number Generation Lab",
+  "category": "crypto",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Random_Number/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Your files are in `~/lab`: SEED's key generator `keygen.c` (Task 1) and the `/dev/urandom` reader `urandom.c` (Task 5). Build both with `cd ~/lab && make`.",
+        "This machine's time zone is New York, as in Task 2's handout. Write the key you find in Task 2 to `~/lab/key.txt`, so Check can test it.",
+        "`watch` and `ent` are installed. There is no mouse or Internet here.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Generate Encryption Key in a Wrong Way", "check": false },
+    { "id": "02", "title": "Guessing the Key", "check": true },
+    { "id": "03", "title": "Measure the Entropy of Kernel", "check": false },
+    { "id": "04", "title": "Get Pseudo Random Numbers from /dev/random", "check": false },
+    { "id": "05", "title": "Get Random Numbers from /dev/urandom", "check": false }
+  ]
+}

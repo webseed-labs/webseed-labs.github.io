@@ -1,0 +1,5 @@
+Programs that make encryption keys need random numbers. If an attacker can guess the numbers, the attacker can guess the keys. In this lab you see why a seed taken from the clock gives guessable keys, and you break such a key. You then look at how Linux collects randomness, and read keys from `/dev/urandom`.
+
+Your work folder is `~/lab` (`/home/seed/lab`). It holds SEED's key generator `keygen.c` (Task 1), the `/dev/urandom` reader `urandom.c` (Task 5) and a `Makefile` that builds both. `gcc`, `make`, `openssl`, `python3`, `watch` and `ent` are installed. The machine has no Internet access.
+
+> **Differs from SEED:** SEED's labs run on a virtual machine with a mouse and keyboard. This one runs in your browser, so Tasks 3 and 4 differ: this kernel's randomness behaves differently from the one SEED's handout describes. Each task says how. In Task 2, you write the key you find to `~/lab/key.txt`, so Check can test it. SEED does not ask for that file, and its Check buttons are an extra. The machine's time zone is set to New York (`America/New_York`), because the times in Task 2 are New York times.
