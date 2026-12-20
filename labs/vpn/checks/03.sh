@@ -1,6 +1,6 @@
 #!/bin/bash
-# Task 3: the same ping as Task 2, and while it runs, what crosses seednet between 10.9.0.5 and
-# 10.9.0.11 must be TLS (lib/tlscap.py judges a capture).
+# Task 3: the same ping as Task 2, and while it runs, all IP traffic on seednet is captured. What crosses between 10.9.0.5 and
+# 10.9.0.11 must be TLS, and the ping must show in no packet from any address (lib/tlscap.py judges the capture).
 . /opt/seed/lab/lib/vpn.sh
 vpn_need_tun client 192.168.60.5 "client"
 vpn_guard server
@@ -9,7 +9,7 @@ pat=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 pcap=$(mktemp)
 log=$(mktemp)
 VPN_TMP="$VPN_TMP $pcap $log"
-tcpdump --immediate-mode -U -n -Z root -i seednet -w "$pcap" "ip and host 10.9.0.5 and host 10.9.0.11" >"$log" 2>&1 &
+tcpdump --immediate-mode -U -n -Z root -i seednet -w "$pcap" ip >"$log" 2>&1 &
 VPN_BG="$VPN_BG $!"
 cap=$!
 for _ in $(seq 40); do

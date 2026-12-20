@@ -3,17 +3,17 @@
 
 usage: tlscap.py PCAP PATTERN_HEX MIN_APP_BYTES
 
-PCAP holds the packets between 10.9.0.5 and 10.9.0.11 seen on seednet while client pinged
+PCAP holds all IP packets seen on seednet while client pinged
 192.168.60.5 with a random pad PATTERN (16 bytes, hex) and a random size. Exit 0 and a one-line
 summary if what crossed is TLS; otherwise exit 1 and a hint of at most a few lines.
 
 It passes only if
-  - every packet is TCP (no ICMP, UDP or anything else between the two machines),
+  - every packet between the two machines is TCP, and no ICMP echo crosses seednet at all,
   - every direction of every TCP connection that carries data parses, from some start, as a chain of
     TLS records (type 20 to 23, version 3.1 to 3.4, plausible length), whether or not the capture
     caught the handshake (the tunnel has been up before the Check starts),
   - both directions carry TLS records, and together at least MIN_APP_BYTES of application data,
-  - the pad pattern and the private address 192.168.60.5 appear nowhere in the TCP payloads, and
+  - the pad pattern and the private address 192.168.60.5 appear in no packet on seednet, whoever sent it, and
   - the bytes of the application data records are not skewed: almost every byte value occurs.
 Records that carry the inner packets in the clear, or with a fixed XOR, fail the last three.
 """
@@ -23,6 +23,10 @@ import sys
 CLIENT = bytes([10, 9, 0, 5])
 SERVER = bytes([10, 9, 0, 11])
 INNER = bytes([192, 168, 60, 5])
+
+
+def dotted(a):
+    return ".".join(str(b) for b in a)
 
 
 def packets(path):
@@ -62,7 +66,7 @@ def packets(path):
             continue
         ihl = (pkt[0] & 15) * 4
         total = struct.unpack(">H", pkt[2:4])[0]
-        yield pkt[9], pkt[12:16], pkt[16:20], pkt[ihl : min(total, len(pkt))]
+        yield pkt[9], pkt[12:16], pkt[16:20], pkt[ihl : min(total, len(pkt))], pkt
 
 
 def record_chain(buf, start):
@@ -88,14 +92,24 @@ def main():
     pattern = bytes.fromhex(pattern_hex)
     flows = {}  # (src, sport, dst, dport) -> {seq: payload}
     count = 0
-    for proto, src, dst, payload in packets(path):
-        if {src, dst} != {CLIENT, SERVER}:
-            continue
-        count += 1
-        if proto != 6:
+    for proto, src, dst, payload, whole in packets(path):
+        if proto == 1 and len(payload) > 0 and payload[0] in (0, 8):
+            print("An ICMP echo packet crossed seednet (from %s to %s) while client pinged 192.168.60.5; the ping must travel inside the tunnel." % (dotted(src), dotted(dst)))
+            return 1
+        if {src, dst} == {CLIENT, SERVER} and proto != 6:
             name = {1: "ICMP", 17: "UDP"}.get(proto, "IP protocol %d" % proto)
             print("Between 10.9.0.5 and 10.9.0.11 on seednet there is %s traffic, not only a TLS connection over TCP." % name)
             return 1
+        # Whatever else is on seednet, from any address: the ping's pad and the inner address must not be in it.
+        if pattern in whole:
+            print("The data the ping carried is visible in a packet on seednet (from %s to %s), so the traffic is not encrypted." % (dotted(src), dotted(dst)))
+            return 1
+        if INNER in whole:
+            print("The address 192.168.60.5 is visible in a packet on seednet (from %s to %s), so the traffic is not encrypted." % (dotted(src), dotted(dst)))
+            return 1
+        if {src, dst} != {CLIENT, SERVER}:
+            continue
+        count += 1
         if len(payload) < 20:
             continue
         sport, dport, seq = struct.unpack(">HHI", payload[:8])

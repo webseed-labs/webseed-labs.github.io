@@ -331,9 +331,9 @@ int main(void) {
     test("ICMP between the two machines fails, and so does an empty capture", async () => {
       const out = await sh(
         m.vm,
-        `cd /tmp/fx && (tcpdump --immediate-mode -U -n -Z root -i seednet -w icmp.pcap "ip and host 10.9.0.5 and host 10.9.0.11" > icmp.log 2>&1 &) ; for i in $(seq 40); do grep -F listening icmp.log >/dev/null && break; sleep 0.1; done; ip netns exec client ping -n -c 2 -W 1 10.9.0.11 >/dev/null; sleep 0.5; pkill tcpdump; sleep 0.3; python3 /opt/seed/lab/lib/tlscap.py icmp.pcap 00112233445566778899aabbccddeeff 1000; echo rc=$?; python3 /opt/seed/lab/lib/tlscap.py /dev/null 00112233445566778899aabbccddeeff 1000; echo rc=$?`,
+        `cd /tmp/fx && (tcpdump --immediate-mode -U -n -Z root -i seednet -w icmp.pcap ip > icmp.log 2>&1 &) ; for i in $(seq 40); do grep -F listening icmp.log >/dev/null && break; sleep 0.1; done; ip netns exec client ping -n -c 2 -W 1 10.9.0.11 >/dev/null; sleep 0.5; pkill tcpdump; sleep 0.3; python3 /opt/seed/lab/lib/tlscap.py icmp.pcap 00112233445566778899aabbccddeeff 1000; echo rc=$?; python3 /opt/seed/lab/lib/tlscap.py /dev/null 00112233445566778899aabbccddeeff 1000; echo rc=$?`,
       );
-      assert.match(out, /ICMP traffic[^]*rc=1[^]*No packets between[^]*rc=1/, out);
+      assert.match(out, /ICMP echo packet[^]*rc=1[^]*No packets between[^]*rc=1/, out);
     });
   });
 });
