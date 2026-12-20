@@ -37,7 +37,7 @@ export interface Vm {
   bytesReadAtPrompt: number;
   /** The last 64 KiB of the console and the SDK's log, for failure messages. */
   console(): string;
-  /** Stops the machine at once. Call vm.sync() first to keep the data disk's latest writes. */
+  /** Stops the machine at once. Call saveDataDisk(vm) (src/lab/persist.ts) first to keep the data disk's latest writes: vm.sync() alone can leave the guest's recent files at zero length. */
   stop(): Promise<void>;
 }
 

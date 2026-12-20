@@ -11,6 +11,7 @@ import { bundleToTree, makeBundle } from "../lab/bundle.ts";
 import { CHECK_TIMEOUT_MS, TIMEOUT_HINT, checkCommand, checkHint, type CheckResult } from "../lab/check.ts";
 export type { CheckResult } from "../lab/check.ts";
 import { byPath, type Lab, type LabFile } from "../lab/load.ts";
+import { saveDataDisk } from "../lab/persist.ts";
 import { OUT, diskPath } from "../paths.ts";
 import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boot.ts";
 
@@ -93,7 +94,7 @@ export async function buildPrebuilt(lab: Lab, { force = false } = {}): Promise<"
     });
     const code = await Promise.race([running, expired]);
     if (code !== 0) throw new Error(`${lab.manifest.id}: build.sh failed (exit ${code})`);
-    await m.vm.sync({ timeout: 60_000 });
+    if (!(await saveDataDisk(m.vm, { guestMs: 60_000, flushMs: 60_000 }))) throw new Error(`${lab.manifest.id}: the build output did not reach the data disk`);
   } finally {
     clearTimeout(timer);
     await m.stop();
@@ -156,7 +157,7 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
   const close = () =>
     (closed ??= (async () => {
       try {
-        const synced = await m.vm.sync({ timeout: 30_000 }).catch(() => false);
+        const synced = await saveDataDisk(m.vm, { guestMs: 30_000, flushMs: 30_000 });
         if (!synced) console.warn(`webseed: the data disk ${dataDisk} did not sync before close`);
       } finally {
         try {

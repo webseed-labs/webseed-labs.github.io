@@ -89,3 +89,24 @@ test("a failed setup shows its output and offers Reset lab, which repairs it", {
   await waitForReady(page);
   await page.close();
 });
+
+test("work typed just before the tab is hidden and closed is there on the next visit (spec 8.7)", { timeout: 300_000 }, async () => {
+  const page = await chrome.context.newPage();
+  await page.goto(`${server.url}/labs/hello/`);
+  await waitForReady(page);
+  // No `sync` here: the page's own save on hide has to make this durable (ext4 delays writing a new file).
+  await typeLine(page, 0, "rm -f ~/lab/late.txt; head -c 30000 /dev/zero | tr '\\0' 'x' > ~/lab/late.txt; echo WROTE-$((1+1))");
+  await waitForText(page, "#pane-0", /WROTE-2/);
+  await page.evaluate(() => {
+    Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.waitForTimeout(1_500);
+  await page.close();
+  const again = await chrome.context.newPage();
+  await again.goto(`${server.url}/labs/hello/`);
+  await waitForReady(again);
+  await typeLine(again, 0, "echo LEN-$(wc -c < ~/lab/late.txt)-END");
+  await waitForText(again, "#pane-0", /LEN-30000-END/);
+  await again.close();
+});

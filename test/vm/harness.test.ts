@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { saveDataDisk } from "../../src/lab/persist.ts";
 import { bootVm, debianImage, newDataDisk, run, sh, stream } from "../../src/vm/boot.ts";
 
 describe("the VM harness, on unkernel's Debian", { timeout: 600_000 }, () => {
@@ -37,7 +38,7 @@ describe("the VM harness, on unkernel's Debian", { timeout: 600_000 }, () => {
       try {
         assert.equal(await sh(m.vm, "cat /opt/t/a.txt"), "hello");
         await sh(m.vm, "echo kept > /root/marker");
-        await m.vm.sync();
+        assert.equal(await saveDataDisk(m.vm), true);
       } finally {
         await m.stop();
       }

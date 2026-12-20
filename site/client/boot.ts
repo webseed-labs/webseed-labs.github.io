@@ -3,6 +3,7 @@
 import { checkSupport, createKernel, DiskInUseError, dataDiskInfo, opfsAvailable, resetDataDisk, type WorkerKernel } from "unkernel/web";
 import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
+import { saveDataDisk } from "../../src/lab/persist.ts";
 import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { wireExport } from "./export.ts";
@@ -166,9 +167,16 @@ async function main(): Promise<void> {
     return;
   }
   // Keep the student's latest work when the tab is hidden or closed (spec 8.7).
+  // A guest sync first (vm.sync() alone can answer before the guest has written back: files written
+  // in the last seconds came back empty), then the host flush; 3 s + 2 s at most, so a hung guest
+  // cannot hold the tab. One save at a time.
+  let saving = false;
   const save = () => {
-    if (stopped || aborted) return;
-    void vm.sync({ timeout: 5_000 }).catch(() => false);
+    if (stopped || aborted || saving) return;
+    saving = true;
+    void saveDataDisk(vm, { guestMs: 3_000, flushMs: 2_000 }).finally(() => {
+      saving = false;
+    });
   };
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") save();
