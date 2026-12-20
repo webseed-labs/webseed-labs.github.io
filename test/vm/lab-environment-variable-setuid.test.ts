@@ -133,10 +133,26 @@ describe("Environment Variable and Set-UID Program lab", { timeout: 900_000 }, (
       assert.equal(r.passed, false);
       assert.match(r.hint, /No Set-UID root program in ~\/lab runs a program from your PATH as root yet/);
       console.log(`check 06 with 12 hanging programs: ${Math.round(r.ms)} ms`);
-      assert.ok(r.ms < 25_000, `the check took ${Math.round(r.ms)} ms`);
+      assert.match(r.hint, /ran out of time before it could try every program/);
+      assert.ok(r.ms < 28_000, `the check took ${Math.round(r.ms)} ms`);
       assert.equal((await sh(m.vm, "ls -d /tmp/seed-check06.* 2>/dev/null; pgrep -x 'hang.*|spin.*' || true")).trim(), "");
     } finally {
       await sh(m.vm, "pkill -9 -f 'work/(hang|spin)' || true");
+      await cleanup();
+    }
+  });
+
+  test("Check 06 tries more than eight root-owned Set-UID programs, and still fails when none runs a program", async () => {
+    try {
+      await sh(m.vm, "install -d -o seed -g seed /home/seed/lab/work");
+      await put("nosys.c", "int main(){ return 0; }\n");
+      await sh(m.vm, "cd ~/lab/work && gcc -o nosys nosys.c && for i in 1 2 3 4 5 6 7 8 9 10 11; do cp nosys nosys$i; done", { user: "seed" });
+      await sh(m.vm, "chown root /home/seed/lab/work/nosys* && chmod 4755 /home/seed/lab/work/nosys*");
+      const r = await runCheck(m, "06");
+      assert.equal(r.passed, false, r.hint);
+      assert.match(r.hint, /No Set-UID root program in ~\/lab runs a program from your PATH as root yet/);
+      assert.doesNotMatch(r.hint, /ran out of time/);
+    } finally {
       await cleanup();
     }
   });

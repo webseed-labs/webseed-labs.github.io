@@ -50,4 +50,4 @@ In Linux, `ld.so` or `ld-linux.so`, are the dynamic loader/linker (each for diff
 
 **Step 3.** You should be able to observe different behaviors in the scenarios described above, even though you are running the same program. You need to figure out what causes the difference. Environment variables play a role here. Please design an experiment to figure out the main causes, and explain why the behaviors in Step 2 are different. (Hint: the child process may not inherit the `LD_*` environment variables).
 
-> **Differs from SEED:** the "another user account" is `user1`, with the password `dees`. Switch to it with `su user1`, and back with `exit`. Do your work in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine.
+> **Differs from SEED:** the "another user account" is `user1`, with the password `dees`. Switch to it with `su user1`, and back with `exit`. Do your work in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine. For the root account, run `sudo -i`.

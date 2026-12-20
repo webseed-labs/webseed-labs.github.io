@@ -2,8 +2,8 @@
 # Task 6: passes when a root-owned Set-UID program in ~/lab runs a program from
 # the caller's PATH with effective uid 0. The check puts its own "ls" first in
 # PATH, in a directory seed cannot write, and runs each candidate as seed.
-# A candidate gets 1 s, and at most 8 are tried, so the check stays well inside
-# its 30 s limit.
+# Every candidate is tried, newest first, each for at most 2 s, until a total of
+# 20 s is used up, so the check stays well inside its 30 s limit.
 set -uo pipefail
 
 lab=/home/seed/lab
@@ -31,19 +31,30 @@ chmod 755 "$d/ls"
 
 cd "$lab" 2>/dev/null || { echo "~/lab is missing."; exit 1; }
 n=0
+late=0
+deadline=$((SECONDS + 20))
 while IFS= read -r -d '' f; do
 	[ "$(head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = 7f454c46 ] || continue
+	left=$((deadline - SECONDS))
+	if [ "$left" -le 0 ]; then
+		late=1
+		break
+	fi
+	t=2
+	[ "$left" -ge "$t" ] || t=$left
 	n=$((n + 1))
-	timeout -k 1 1 runuser -u seed -- env "PATH=$d:$PATH" "$f" </dev/null >/dev/null 2>&1 || true
+	timeout -k 1 "$t" runuser -u seed -- env "PATH=$d:$PATH" "$f" </dev/null >/dev/null 2>&1 || true
 	if [ "$(grep -c '^euid=0$' "$d/record")" -gt 0 ]; then
 		echo "A Set-UID root program ran a program from your PATH as root."
 		exit 0
 	fi
-	[ "$n" -lt 8 ] || break
 done < <(find "$lab" -xdev -type f -user root -perm -4000 -printf '%T@ %p\0' | sort -z -rn | sed -z 's/^[^ ]* //')
 
 if [ "$n" -eq 0 ]; then
 	echo "There is no root-owned Set-UID program in ~/lab yet."
+fi
+if [ "$late" -eq 1 ]; then
+	echo "The check ran out of time before it could try every program."
 fi
 echo "No Set-UID root program in ~/lab runs a program from your PATH as root yet."
 exit 1
