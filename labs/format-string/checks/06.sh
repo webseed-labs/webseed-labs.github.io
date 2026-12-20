@@ -1,7 +1,8 @@
 #!/bin/bash
 # Task 6: passes when both servers print a %x in their input as it is, not as a
 # number. Sends each server a harmless input and reads what its log gains.
-token='webseed%x%xcheck'
+# A new token each run, so a token sent by anything else cannot match.
+token="webseed%x$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')%xcheck"
 for n in 1 2; do
 	log=/var/log/seed/fmt-server-$n.log
 	before=$(stat -c %s "$log" 2>/dev/null || echo 0)

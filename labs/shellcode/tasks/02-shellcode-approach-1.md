@@ -114,7 +114,7 @@ The sample code provided in the previous section is not true shellcode, because 
 
 To eliminate these zeros, you need to rewrite the shellcode `mysh64.s`, replacing the problematic instructions with an alternative. The section "Guidelines: Getting Rid of Zeros", below, provides some approaches that you can use to get rid of zeros. Please show the revised `mysh64.s` and explain how you get rid of each single zero from the code.
 
-> **Differs from SEED:** Check 02 tests the `mysh64.s` you finish with in Task 2.c, so keep a copy of your Task 2.b version for your report (for example `cp mysh64.s mysh64-b.s`). Check 02 builds `~/lab/mysh64.s` and looks for a zero byte in its `.text` section.
+> **Differs from SEED:** Check 02 tests the `mysh64.s` you finish with in Task 2.c, so keep a copy of your Task 2.b version for your report (for example `cp mysh64.s mysh64-b.s`). Check 02 builds `~/lab/mysh64.s` and looks for a zero byte in its `.text` section. It also fails when any other section holds code or data, because shellcode is one block of bytes: put all of it in `.text`.
 
 ## Task 2.c. Run a more complicated command
 
@@ -135,7 +135,7 @@ argv[2] = address of the command string "echo hello; ls -la"
 argv[3] = 0
 ```
 
-> **Differs from SEED:** Check 02 passes the `mysh64.s` part when `~/lab/mysh64.s` builds with `as` and `ld --omagic`, has no zero byte in `.text`, and prints `hello` and a long directory listing when it runs. The Check runs it in a new folder that holds one file with a random name, and the listing must show that file.
+> **Differs from SEED:** Check 02 passes the `mysh64.s` part when `~/lab/mysh64.s` builds with `as` and `ld --omagic`, has no zero byte in `.text` and nothing in any other section, and prints `hello` and a long directory listing when it runs. The Check runs it in a new folder that holds one file with a random name, and the listing must show that file.
 
 ## Task 2.d. Pass environment variables
 
@@ -161,7 +161,7 @@ env[2] = address to the "ccc=hello world"  string
 env[3] = 0   // 0 marks the end of the array
 ```
 
-> **Differs from SEED:** SEED's text names the `rdx` register. On arm64 the third argument is `x2`. Put your program in `~/lab/myenv64.s`. Check 02 builds it the same way as `mysh64.s`, and passes its part when `.text` has no zero byte and the program prints exactly the three lines above.
+> **Differs from SEED:** SEED's text names the `rdx` register. On arm64 the third argument is `x2`. Put your program in `~/lab/myenv64.s`. Check 02 builds it the same way as `mysh64.s`, and passes its part when `.text` has no zero byte, no other section holds anything, and the program prints exactly the three lines above.
 
 ## Guidelines: Getting Rid of Zeros
 

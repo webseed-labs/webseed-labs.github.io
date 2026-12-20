@@ -9,6 +9,8 @@ const FILES = ["Makefile", "another_sh64.s", "convert.py", "hello.s", "mysh64.s"
 // Source for programs that are not the answer: zero-free (the instruction words have no zero byte), but wrong.
 const SPIN = ".section .text\n.global _start\n_start:\nspin:\n    nop\n    b spin\n";
 const EXIT_QUICK = ".section .text\n.global _start\n_start:\n    mov x8, 93\n    svc 0x1337\n";
+// The same program in .data, with a nop left in .text: ld --omagic makes .data executable, but the Checks want everything in .text.
+const IN_DATA = ".section .text\n    nop\n.section .data\n.global _start\n_start:\n    mov x8, 93\n    svc 0x1337\n";
 
 describe("Shellcode Development lab", { timeout: 900_000 }, () => {
   let m: LabVm;
@@ -144,6 +146,13 @@ describe("Shellcode Development lab", { timeout: 900_000 }, () => {
       assert.equal(r.passed, false);
       assert.match(r.hint, /mysh64\.s has no zero byte, but when it runs/);
       assert.match(r.hint, /myenv64\.s has no zero byte, but when it runs/);
+      // A program placed outside .text, with a nop left in .text, is rejected before it is run.
+      await put("mysh64.s", IN_DATA);
+      await put("myenv64.s", IN_DATA);
+      r = await runCheck(m, "02");
+      assert.equal(r.passed, false);
+      assert.match(r.hint, /mysh64\.s puts something in a section other than \.text \(\.data\)/);
+      assert.match(r.hint, /myenv64\.s puts something in a section other than \.text/);
       await noTemp();
     } finally {
       await restore();
@@ -165,6 +174,12 @@ describe("Shellcode Development lab", { timeout: 900_000 }, () => {
       await put("another_sh64.s", "this is not assembly\n");
       r = await runCheck(m, "03");
       assert.equal(r.passed, false);
+      await put("another_sh64.s", IN_DATA);
+      r = await runCheck(m, "03");
+      assert.equal(r.passed, false);
+      assert.match(r.hint, /another_sh64\.s puts something in a section other than \.text \(\.data\)/);
+      await put("another_sh64.s", "this is not assembly\n");
+      r = await runCheck(m, "03");
       assert.match(r.hint, /as cannot assemble/);
       await noTemp();
     } finally {

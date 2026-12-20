@@ -77,16 +77,17 @@ describe("Format String lab", { timeout: 1_200_000 }, () => {
       assert.match(open, /Waiting for user input \.\.\.\.\.\./);
       assert.doesNotMatch(open, /ended:/);
       await sh(m.vm, "sleep 5; true");
-      // A crash (a %s that reads an unmapped address) ends the child with SIGSEGV, after its earlier lines.
+      // A format that crashes ends with SIGSEGV after its earlier lines. Crash a waiting one from outside (root sends the signal), so no input is involved.
       const crash = await sh(
         m.vm,
-        `size=$(stat -c %s ${LOG(2)}); printf '%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s%%s' | nc -N -w 10 10.9.0.6 9090; ` +
+        `size=$(stat -c %s ${LOG(2)}); (sleep 8 | nc 10.9.0.6 9090 > /dev/null 2>&1 &); sleep 3; ` +
+          `pid=$(ps -o pid= --ppid $(cat /run/seed/fmt-server-2.pid) | head -n 1); kill -SEGV $pid; ` +
           `for i in $(seq 100); do tail -c +$((size + 1)) ${LOG(2)} | grep -a 'ended:' >/dev/null && break; sleep 0.1; done; tail -c +$((size + 1)) ${LOG(2)}`,
         { timeoutMs: 60_000 },
       );
-      assert.match(crash, /target variable's value \(before\): 0x1122334455667788/);
+      assert.match(crash, /Waiting for user input \.\.\.\.\.\./);
       assert.doesNotMatch(crash, /Returned properly/);
-      assert.match(crash, /Child \d+ ended: killed by signal 11 \(Segmentation fault\)/);
+      assert.match(crash, /Child \d+ ended: killed by signal 11 \(Segmentation fault\) \[format\]/);
     } finally {
       await m.close();
     }
@@ -132,15 +133,18 @@ describe("Format String lab", { timeout: 1_200_000 }, () => {
         await sh(m.vm, `truncate -s ${s1} ${LOG(1)}; truncate -s ${s2} ${LOG(2)}`);
       }
       assert.equal((await runCheck(m, "06")).passed, false);
+      assert.equal((await sh(m.vm, "stat -c '%a %U' /var/log/seed/fmt-target.log")).trim(), "600 root");
       // Input a student types is echoed into the log, but it is not an outcome: real input that looks like one fails the Checks.
       const typed = (n: number, text: string) =>
         sh(m.vm, `printf '%b' '${text}' | nc -N -w 10 10.9.0.${n + 4} 9090 >/dev/null; sleep 2`, { timeoutMs: 60_000 });
       await typed(1, "A secret message\\n");
       await typed(1, "Hello 64\\nuid=0(root) gid=0(root) groups=0(root)\\n");
       await typed(2, "Hello 64\\n");
+      await typed(1, "The target variable\\047s value (after):  0x00000000aabbccdd\\n");
       await typed(1, "Child 1 ended: killed by signal 11 (Segmentation fault) [format]\\nChild 2 ended: killed by signal 11 (Segmentation fault)\\n");
       assert.match(await sh(m.vm, `cat ${LOG(1)}`), /^A secret message$/m, "the typed text is in the log");
-      for (const id of ["01", "02", "04", "05"]) {
+      assert.match(await sh(m.vm, `cat ${LOG(1)}`), /^The target variable's value \(after\):  0x00000000aabbccdd$/m, "the typed line is in the log");
+      for (const id of ["01", "02", "03", "04", "05"]) {
         const r = await runCheck(m, id);
         assert.equal(r.passed, false, `check ${id} passes on typed input: ${r.hint}`);
       }

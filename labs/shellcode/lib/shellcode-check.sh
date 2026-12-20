@@ -42,6 +42,18 @@ build() {
 		why="ld cannot link $n.o:"$'\n'"$(printf '%s\n' "$msg" | head -n 8)"
 		return 1
 	fi
+	# ld --omagic makes every section executable, so code could run from a
+	# section other than .text, where the zero-byte test does not look. Shellcode
+	# is one block of bytes: every other allocated section must be empty.
+	local other
+	other=$(as_seed 10 objdump -h "$d/$n.o" 2>/dev/null </dev/null | awk '
+		/^ *[0-9]+ / { name = $2; size = $3; next }
+		/ALLOC/ && name != ".text" && size !~ /^0+$/ { printf "%s ", name }
+		{ name = "" }')
+	if [ -n "$other" ]; then
+		why="$n.s puts something in a section other than .text (${other% }). Put all of your code and data in .text: shellcode is one block of bytes."
+		return 1
+	fi
 	return 0
 }
 

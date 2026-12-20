@@ -14,4 +14,4 @@ In this sub-task, we need to change the content of the `target` variable to a sp
 
 This sub-task is similar to the previous one, except that the target value is now a large number. In a format-string attack, this value is the total number of characters that are printed out by the `printf()` function; printing out this large number of characters may take hours. You need to use a faster approach. The basic idea is to use `%hn` or `%hhn`, instead of `%n`, so we can modify a two-byte (or one-byte) memory space, instead of four bytes. Printing out 2^16 characters does not take much time. More details can be found in the SEED book.
 
-**Check (3.C):** passes when the log of a server shows `target`'s value after `printf()` as `0x00000000aabbccdd`.
+**Check (3.C):** passes when a `format` program has `target` at `0x00000000aabbccdd` after `printf()`. The check reads a record that only root can read, so text you send to a server cannot fake it.

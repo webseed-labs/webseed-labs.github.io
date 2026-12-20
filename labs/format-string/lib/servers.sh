@@ -33,5 +33,6 @@ fmt_start() {
 	chmod 600 /var/lib/seed/fmt-secret
 	mkdir -p /var/log/seed
 	(umask 077 && : >>"/var/log/seed/fmt-events-$n.log")
+	(umask 077 && : >>/var/log/seed/fmt-target.log)
 	seed_daemon "fmt-server-$n" "server-$n" "/opt/seed/run/server-$n" env "SEED_RANDOM_N=$(cat "/var/lib/seed/fmt-random-$n")" "SEED_EVENTS=/var/log/seed/fmt-events-$n.log" ./server
 }

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <fcntl.h> /* WebSeed: open() for the record below */
 #include <sys/socket.h>
 #include <netinet/ip.h>
 
@@ -37,6 +38,11 @@ static void load_secret(void)
     fclose(f);
 }
 
+/* WebSeed: Check 3 reads the target variable's value after printf() from a file
+ * only root can read (main opens it), not from the log, where the text you send
+ * is echoed. */
+static int target_fd = -1;
+
 void dummy_function(char *str);
 
 void myprintf(char *msg)
@@ -51,6 +57,9 @@ void myprintf(char *msg)
     printf(msg);
 
     printf("The target variable's value (after):  0x%.16lx\n", target);
+    /* WebSeed: the record for Check 3. */
+    if (target_fd >= 0)
+        dprintf(target_fd, "%.16lx\n", target);
 }
 
 
@@ -62,6 +71,7 @@ int main(int argc, char **argv)
      * print each line as it is written. */
     setvbuf(stdout, NULL, _IOLBF, 0);
     load_secret();
+    target_fd = open("/var/log/seed/fmt-target.log", O_WRONLY | O_APPEND | O_CLOEXEC);
 
     printf("The input buffer's address:    0x%.16lx\n", (unsigned long) buf);
     printf("The secret message's address:  0x%.16lx\n", (unsigned long) secret);
