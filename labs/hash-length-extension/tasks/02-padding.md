@@ -30,6 +30,4 @@ In a URL, every byte of the padding must be written with `%` in place of `\x`. F
 "\x80\x00\x00\x99" should be encoded as "%80%00%00%99"
 ```
 
-You can build the padding in a short Python program. `python3` is installed.
-
 > **Differs from SEED:** none. The task is the same. This task has no Check.

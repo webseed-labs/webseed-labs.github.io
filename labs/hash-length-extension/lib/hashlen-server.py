@@ -17,7 +17,13 @@ app = create_app()
 
 
 def _has_secret(body):
-    """True when the response body holds every line of LabHome/secret.txt."""
+    """True when the response is SEED's page for a valid MAC and its "File Content"
+    section holds every line of LabHome/secret.txt. Error replies that echo the
+    uid have a prefix before the page, so they never start with the doctype."""
+    marker = "<h3>File Content</h3>"
+    if not body.startswith("<!DOCTYPE html>") or marker not in body:
+        return False
+    body = body.split(marker, 1)[1]
     try:
         with open(SECRET, encoding="utf-8", errors="replace") as f:
             lines = [ln.strip() for ln in f if ln.strip()]

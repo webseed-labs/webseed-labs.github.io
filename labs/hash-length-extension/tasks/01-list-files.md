@@ -21,13 +21,13 @@ $ echo -n "123456:myname=JohnDoe&uid=1001&lstcmd=1" | sha256sum
 7d5f750f8b3203bd963d75217c980d139df5d0e50d19d6dfdb8a7de1f8520ce3  -
 ```
 
-Then send the complete request. Put the URL in quotes, so the shell does not treat `&` as a command separator:
+Then send the complete request:
 
 ```
 $ curl 'http://www.seedlab-hashlen.com/?myname=JohnDoe&uid=1001&lstcmd=1&mac=7d5f750f8b3203bd963d75217c980d139df5d0e50d19d6dfdb8a7de1f8520ce3'
 ```
 
-The server answers with a web page. `curl` shows its HTML, and the lines of the list are in `<li>` tags.
+The server answers with a web page.
 
 **Task.** Send a `download` command to the server, and show that you get the result back. The server also accepts a request with both commands, like this one:
 
@@ -35,4 +35,4 @@ The server answers with a web page. `curl` shows its HTML, and the lines of the 
 http://www.seedlab-hashlen.com/?myname=JohnDoe&uid=1001&lstcmd=1&download=secret.txt&mac=<mac>
 ```
 
-> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`, which shows the page's HTML instead of drawing it.
+> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`, which shows the page's HTML instead of drawing it. Put the URL in quotes, so the shell does not treat `&` as a command separator.

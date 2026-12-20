@@ -7,7 +7,7 @@ $ echo -n "This is a test message" | sha256sum
 6f3438001129a90c5b1637928bf38bf26e39e57c6e9511005682048bedbef906
 ```
 
-The program below computes the MAC of the new message. Save it as `length_ext.c` in `~/lab`:
+The program below computes the MAC of the new message.:
 
 ```c
 /* length_ext.c */

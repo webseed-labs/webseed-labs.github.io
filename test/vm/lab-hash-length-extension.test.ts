@@ -48,14 +48,12 @@ describe("Hash Length Extension lab", { timeout: 900_000 }, () => {
   });
 
   test("the server takes raw %80 and %00 bytes in the query, and logs them", async () => {
-    // Not a length extension: a MAC the key holder makes for the whole padded message.
+    // Not a length extension: a MAC the key holder makes over the bytes 80 00 00 00.
     const msg = `myname=Tester&uid=${uid}&lstcmd=1`;
-    const total = key.length + 1 + msg.length;
-    const pad = Buffer.concat([Buffer.from([0x80]), Buffer.alloc((((55 - total) % 64) + 64) % 64), Buffer.alloc(8)]);
-    pad.writeBigUInt64BE(BigInt(total * 8), pad.length - 8);
-    const percent = [...pad].map((b) => "%" + b.toString(16).padStart(2, "0")).join("");
+    const raw = Buffer.from([0x80, 0, 0, 0]);
+    const percent = "%80%00%00%00";
     // The server's own view of the message: lstcmd's value is the unquoted bytes.
-    const mac = sha256(Buffer.concat([Buffer.from(`${key}:${msg}`), pad, Buffer.from("&download=none")]));
+    const mac = sha256(Buffer.concat([Buffer.from(`${key}:${msg}`), raw, Buffer.from("&download=none")]));
     const out = await get(`/?${msg}${percent}&download=none&mac=${mac}`);
     assert.match(out, /Yes, your MAC is valid/);
     const log = await sh(m.vm, "tail -n1 /var/log/seed/hashlen-requests.log");
@@ -87,6 +85,13 @@ describe("Hash Length Extension lab", { timeout: 900_000 }, () => {
     r = await runCheck(m, "03");
     assert.equal(r.passed, false, r.hint);
     assert.match(r.hint, /did not send secret\.txt back/);
+    // The server echoes a uid it does not know, so a uid holding the secret's text puts it in the reply.
+    // With a wrong MAC that must not count as secret.txt having been sent.
+    const q = (await sh(m.vm, `python3 -c 'import sys,urllib.parse as u;print(u.quote(open(sys.argv[1]).read().strip()))' ${APP}/LabHome/secret.txt`, { user: "seed" })).trim();
+    const echo = await get(`/?myname=Tester&uid=${q}%80&lstcmd=1%80%00%00%00&download=secret.txt&mac=${"0".repeat(64)}`);
+    assert.match(echo, /No key found for this user/);
+    r = await runCheck(m, "03");
+    assert.equal(r.passed, false, r.hint);
   });
 
   test("students cannot write to the request log", async () => {
