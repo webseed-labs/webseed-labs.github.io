@@ -1,0 +1,71 @@
+{
+  "id": "vpn-tunnel",
+  "title": "VPN Tunneling Lab",
+  "category": "network",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/VPN_Tunnel/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the VM, `10.9.0.1`: the gateway of the \"Internet\" `10.9.0.0/24`. Edit your files here, in `~/lab/volumes`.",
+        "The other tabs are root shells on the machines. On them the same folder is `/home/seed/lab/volumes`.",
+        "`seedhosts` lists the machines, and `seedsh crouter` opens one. The instructions are on the left."
+      ]
+    },
+    {
+      "label": "client",
+      "host": "client",
+      "welcome": [
+        "A root shell on `client` (Host U), `10.9.0.5`: the VPN client. Tasks 2 to 9 run your client programs here.",
+        "Your files are in `/home/seed/lab/volumes`. Run `tun.py` from there, as root.",
+        "Task 1: `client` should reach `router`, `10.9.0.11`, but not `192.168.60.5`."
+      ]
+    },
+    {
+      "label": "router",
+      "host": "router",
+      "welcome": [
+        "A root shell on `router`, `10.9.0.11` and `192.168.60.11`: the VPN server and the private network's gateway.",
+        "Your server programs run here. Your files are in `/home/seed/lab/volumes`.",
+        "Sniff with `tcpdump -i eth0 -n` (outside) or `tcpdump -i eth1 -n` (the private network)."
+      ]
+    },
+    {
+      "label": "host1",
+      "host": "host1",
+      "welcome": [
+        "A root shell on `host1` (Host V), `192.168.60.5`, inside the private network `192.168.60.0/24`. It runs a telnet server.",
+        "Its default route is `router`. Watch what arrives with `tcpdump -i eth0 -n`."
+      ]
+    },
+    {
+      "label": "crouter",
+      "host": "crouter",
+      "welcome": [
+        "A root shell on `crouter`, `10.9.0.12` and `192.168.50.12`: the VPN client for Task 8, the gateway of `192.168.50.0/24`.",
+        "Your files are in `/home/seed/lab/volumes`. `hosta` (`192.168.50.5`) and `hostb` are the machines behind it."
+      ]
+    },
+    {
+      "label": "hosta",
+      "host": "hosta",
+      "welcome": [
+        "A root shell on `hosta`, `192.168.50.5`: a machine in the second private network, for Task 8.",
+        "Its default route is `crouter`. It runs a telnet server."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Network Setup", "check": false },
+    { "id": "02", "title": "Create and Configure TUN Interface", "check": false },
+    { "id": "03", "title": "Send the IP Packet to VPN Server Through a Tunnel", "check": false },
+    { "id": "04", "title": "Set Up the VPN Server", "check": true },
+    { "id": "05", "title": "Handling Traffic in Both Directions", "check": true },
+    { "id": "06", "title": "Tunnel-Breaking Experiment", "check": false },
+    { "id": "07", "title": "Routing Experiment on Host V", "check": true },
+    { "id": "08", "title": "VPN Between Private Networks", "check": true },
+    { "id": "09", "title": "Experiment with the TAP Interface", "check": false }
+  ]
+}
