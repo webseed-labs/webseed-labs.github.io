@@ -1,0 +1,26 @@
+{
+  "id": "pki",
+  "title": "Public-Key Infrastructure (PKI) Lab",
+  "category": "crypto",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_PKI/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Work in `~/lab/volumes`. Apache serves `www.bank32.com` (10.9.0.80) from this machine.",
+        "Start it with `sudo service apache2 start`, and type the key's passphrase when it asks.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Becoming a Certificate Authority (CA)", "check": true },
+    { "id": "02", "title": "Generating a Certificate Request for Your Web Server", "check": true },
+    { "id": "03", "title": "Generating a Certificate for your server", "check": true },
+    { "id": "04", "title": "Deploying Certificate in an Apache-Based HTTPS Website", "check": true },
+    { "id": "05", "title": "Launching a Man-In-The-Middle Attack", "check": false },
+    { "id": "06", "title": "Launching a Man-In-The-Middle Attack with a Compromised CA", "check": true }
+  ]
+}
