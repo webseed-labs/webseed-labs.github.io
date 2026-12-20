@@ -40,4 +40,6 @@ The value in var: 20
 
 > **Differs from SEED:** SEED's arm64 handout puts the notes on 64-bit addresses and the `k$` technique in Task 5, after the tasks that use a 32-bit server. All tasks here use the 64-bit server, so they are here, where you first need them. Endianness is explained with an 8-byte address.
 
-**Check (2.B):** passes when the log of a server shows its secret message.
+> **Differs from SEED:** the secret message ends with a random word that differs in each lab (`A secret message ` followed by eight letters or digits), so the Check can tell that your attack printed it. The word is in a file only root can read.
+
+**Check (2.B):** passes when the log of a server shows its secret message, with its random word.

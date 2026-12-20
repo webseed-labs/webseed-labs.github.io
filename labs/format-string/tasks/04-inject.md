@@ -50,7 +50,9 @@ If your attack works, the server runs the command in your shellcode, and its out
 
 **Getting a reverse shell.** We are not interested in running some pre-determined commands. We want to get a root shell on the target server, so we can type any command we want. Since we are on a remote machine, if we simply get the server to run `/bin/bash`, we won't be able to control the shell program. A reverse shell is a typical technique to solve this problem. The section below gives detailed instructions on how to run a reverse shell. Modify the command string in your shellcode, so you can get a reverse shell on the target server. Include screenshots and an explanation in your lab report.
 
-**Check:** passes when the log of `server-1` shows the output of your shellcode's command (SEED's default command prints `Hello 64`, and `id` prints `uid=0(root)`), or while a program your payload started, such as a reverse shell, is running on `server-1`. If you use a reverse shell, keep it open while you press Check.
+> **Differs from SEED:** the Check does not read the log text. It looks at which program the server's child ran, and whether a program your payload started is still running.
+
+**Check:** passes when `server-1` has run a program from your payload, or while a program your payload started, such as a reverse shell, is running on `server-1`. If you use a reverse shell, keep it open while you press Check.
 
 ### Guidelines on reverse shell
 

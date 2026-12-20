@@ -35,10 +35,10 @@ Press Ctrl+C if it does not exit.
 
 **Task.** Provide an input to the server, such that when the server program tries to print the user input in `myprintf()`, it crashes. You can tell whether `format` has crashed by looking at the server's log. If `myprintf()` returns, the log has `Returned properly` and a few smiley faces. If you don't see them, `format` has probably crashed. The server program itself does not crash: the crashed `format` runs in a child process the server started.
 
-> **Differs from SEED:** the last line of the log, `Child 223 ended: ...`, is WebSeed's. It says how the child ended, and a crash shows as `killed by signal`.
+> **Differs from SEED:** the last line of the log, `Child 223 ended: ...`, is WebSeed's. It says how the child ended, and a crash shows as `killed by signal`. The name in square brackets, such as `[format]`, is the program the child was running when it ended.
 
 Most of the format strings in this lab are long, so it is better to use a program to build them. In `~/lab/attack-code`, `build_string.py` is a sample for people who are not familiar with Python. It shows how to put various types of data into a string.
 
 > **Differs from SEED:** SEED's `build_string.py` stores a 4-byte number, for the 32-bit server. The file here stores 8-byte values, for the 64-bit server.
 
-**Check:** passes when the log of either server says one of its `format` processes was killed by a crash signal (such as 11, a segmentation fault).
+**Check:** passes when one of the `format` processes of either server was killed by a crash signal (such as 11, a segmentation fault). The Check reads a record that the server keeps of how each process ended, not the log text.

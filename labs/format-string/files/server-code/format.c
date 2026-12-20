@@ -18,6 +18,25 @@ unsigned long target = 0x1122334455667788;
 
 char *secret = "A secret message\n";
 
+/* WebSeed: each lab's secret message ends with a random word (kept by
+ * setup.sh in a root-only file), so a Check can tell that your attack printed
+ * it. Without the file, the message is SEED's. */
+static char secret_text[64];
+
+static void load_secret(void)
+{
+    char word[32];
+    FILE *f = fopen("/var/lib/seed/fmt-secret", "r");
+
+    if (f == NULL)
+        return;
+    if (fscanf(f, "%31s", word) == 1) {
+        snprintf(secret_text, sizeof(secret_text), "A secret message %s\n", word);
+        secret = secret_text;
+    }
+    fclose(f);
+}
+
 void dummy_function(char *str);
 
 void myprintf(char *msg)
@@ -42,6 +61,7 @@ int main(int argc, char **argv)
     /* WebSeed: the output goes to the server's log file, not a terminal, so
      * print each line as it is written. */
     setvbuf(stdout, NULL, _IOLBF, 0);
+    load_secret();
 
     printf("The input buffer's address:    0x%.16lx\n", (unsigned long) buf);
     printf("The secret message's address:  0x%.16lx\n", (unsigned long) secret);

@@ -45,9 +45,13 @@ describe("Format String lab", { timeout: 1_200_000 }, () => {
         assert.match(log, /target variable's value \(before\): 0x1122334455667788/);
         assert.match(log, /^hello$/m);
         assert.match(log, /Returned properly/);
-        assert.match(log, /Child \d+ ended: exited with status 1/);
+        assert.match(log, /Child \d+ ended: exited with status 1 \[format\]/);
         if (n === 1) first = lastBuffer(log);
       }
+      // The events file and the secret word are root-only, and the lab's own sources are where Task 6 says.
+      assert.equal((await sh(m.vm, "stat -c '%a %U' /var/log/seed/fmt-events-1.log /var/log/seed/fmt-events-2.log /var/lib/seed/fmt-secret")).trim(), "600 root\n600 root\n600 root");
+      assert.match(await sh(m.vm, "cat /var/log/seed/fmt-events-1.log"), /^\d+ exit 1 format$/m);
+      assert.equal((await sh(m.vm, "cd /opt/seed/lab/files/server-code && ls")).trim().split("\n").join(" "), "Makefile format.c server.c");
       // The servers are separate hosts: a listener on 9090 in the main namespace does not clash.
       const nc = await sh(m.vm, "(timeout 5 nc -l 9090 > /tmp/nc.out &) ; sleep 1; echo hi | nc -N -w 3 127.0.0.1 9090; sleep 1; cat /tmp/nc.out");
       assert.equal(nc, "hi\n");
@@ -128,6 +132,18 @@ describe("Format String lab", { timeout: 1_200_000 }, () => {
         await sh(m.vm, `truncate -s ${s1} ${LOG(1)}; truncate -s ${s2} ${LOG(2)}`);
       }
       assert.equal((await runCheck(m, "06")).passed, false);
+      // Input a student types is echoed into the log, but it is not an outcome: real input that looks like one fails the Checks.
+      const typed = (n: number, text: string) =>
+        sh(m.vm, `printf '%b' '${text}' | nc -N -w 10 10.9.0.${n + 4} 9090 >/dev/null; sleep 2`, { timeoutMs: 60_000 });
+      await typed(1, "A secret message\\n");
+      await typed(1, "Hello 64\\nuid=0(root) gid=0(root) groups=0(root)\\n");
+      await typed(2, "Hello 64\\n");
+      await typed(1, "Child 1 ended: killed by signal 11 (Segmentation fault) [format]\\nChild 2 ended: killed by signal 11 (Segmentation fault)\\n");
+      assert.match(await sh(m.vm, `cat ${LOG(1)}`), /^A secret message$/m, "the typed text is in the log");
+      for (const id of ["01", "02", "04", "05"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `check ${id} passes on typed input: ${r.hint}`);
+      }
     } finally {
       await m.close();
     }

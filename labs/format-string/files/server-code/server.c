@@ -9,6 +9,7 @@
 #include <signal.h>
 #include <sys/wait.h>
 #include <errno.h>
+#include <fcntl.h>
 
 #define PROGRAM "format"
 #define PORT    9090
@@ -19,21 +20,56 @@ char **generate_random_env();
 
 /* WebSeed: SEED runs the server in a container whose console shows when the
  * format program crashes. Here the server logs how each child ended instead
- * ("Child 123 ended: killed by signal 11 (Segmentation fault)"). It replaces
- * SEED's signal(SIGCHLD, SIG_IGN). */
+ * ("Child 123 ended: killed by signal 11 (Segmentation fault) [format]"; the
+ * name in brackets is the program the child was running when it ended). It
+ * replaces SEED's signal(SIGCHLD, SIG_IGN).
+ * It also appends one line per child to the events file (SEED_EVENTS, root
+ * only): "pid how name", how being "exit N" or "signal N". Input sent to the
+ * server cannot write to that file, which the Checks read. */
+static int events_fd = -1;
+
 static void child_ended(int sig)
 {
-    int status, n, saved = errno;
+    int status, n, m, saved = errno;
     pid_t pid;
-    char line[200];
+    siginfo_t info;
+    char comm[32], line[300], ev[160];
 
-    while ((pid = waitpid(-1, &status, WNOHANG)) > 0) {
-        if (WIFSIGNALED(status))
-            n = snprintf(line, sizeof(line), "Child %d ended: killed by signal %d (%s)\n",
-                         (int) pid, WTERMSIG(status), strsignal(WTERMSIG(status)));
-        else
-            n = snprintf(line, sizeof(line), "Child %d ended: exited with status %d\n",
-                         (int) pid, WEXITSTATUS(status));
+    while (1) {
+        /* Look at the child first (WNOWAIT): once it is reaped, so is
+         * /proc/PID. The name is that of the program it was running. */
+        memset(&info, 0, sizeof(info));
+        if (waitid(P_ALL, 0, &info, WEXITED | WNOHANG | WNOWAIT) < 0 || info.si_pid == 0)
+            break;
+        pid = info.si_pid;
+        strcpy(comm, "?");
+        snprintf(line, sizeof(line), "/proc/%d/comm", (int) pid);
+        int fd = open(line, O_RDONLY);
+        if (fd >= 0) {
+            ssize_t r = read(fd, comm, sizeof(comm) - 1);
+            close(fd);
+            comm[r > 0 ? r : 0] = 0;
+            if (r > 0 && comm[r - 1] == 10)
+                comm[r - 1] = 0;
+            for (char *p = comm; *p; p++)
+                if (*p <= 32)
+                    *p = 95;
+            if (comm[0] == 0)
+                strcpy(comm, "?");
+        }
+        if (waitpid(pid, &status, 0) < 0)
+            break;
+        if (WIFSIGNALED(status)) {
+            n = snprintf(line, sizeof(line), "Child %d ended: killed by signal %d (%s) [%s]\n",
+                         (int) pid, WTERMSIG(status), strsignal(WTERMSIG(status)), comm);
+            m = snprintf(ev, sizeof(ev), "%d signal %d %s\n", (int) pid, WTERMSIG(status), comm);
+        } else {
+            n = snprintf(line, sizeof(line), "Child %d ended: exited with status %d [%s]\n",
+                         (int) pid, WEXITSTATUS(status), comm);
+            m = snprintf(ev, sizeof(ev), "%d exit %d %s\n", (int) pid, WEXITSTATUS(status), comm);
+        }
+        if (events_fd >= 0 && write(events_fd, ev, m) < 0)
+            ;
         if (write(STDOUT_FILENO, line, n) < 0)
             break;
     }
@@ -58,6 +94,11 @@ void main()
     if (getenv("SEED_RANDOM_N"))
         random_n = atoi(getenv("SEED_RANDOM_N"));
    
+    /* WebSeed: the events file (root only; O_CLOEXEC keeps it from the
+     * programs the children run). */
+    if (getenv("SEED_EVENTS"))
+        events_fd = open(getenv("SEED_EVENTS"), O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
+
     // handle signal from child processes
     /* WebSeed: child_ended() reaps them and logs how they ended. */
     struct sigaction sa;

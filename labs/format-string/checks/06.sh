@@ -5,9 +5,9 @@ token='webseed%x%xcheck'
 for n in 1 2; do
 	log=/var/log/seed/fmt-server-$n.log
 	before=$(stat -c %s "$log" 2>/dev/null || echo 0)
-	printf '%s\n' "$token" | timeout 10 nc -N -w 5 "10.9.0.$((n + 4))" 9090 >/dev/null 2>&1
+	printf '%s\n' "$token" | timeout 6 nc -N -w 3 "10.9.0.$((n + 4))" 9090 >/dev/null 2>&1
 	new=
-	for i in $(seq 50); do
+	for i in $(seq 30); do
 		new=$(tail -c +"$((before + 1))" "$log" 2>/dev/null)
 		case $new in *'Returned properly'* | *'ended:'*) break ;; esac
 		sleep 0.1
