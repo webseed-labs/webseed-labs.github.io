@@ -1,0 +1,43 @@
+{
+  "id": "icmp-redirect",
+  "title": "ICMP Redirect Attack Lab",
+  "category": "network",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/ICMP_Redirect/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker, `10.9.0.1`. Send the spoofed redirects from here with `sudo python3`.",
+        "The victim is in the `victim` tab. Watch the LAN with `sudo tcpdump -i seednet -n icmp`.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "victim",
+      "host": "victim",
+      "welcome": [
+        "A root shell on `victim`, `10.9.0.5`. Its route to `192.168.60.0/24` is via `10.9.0.11`.",
+        "See its routes with `ip route` and `ip route show cache`; trace with `mtr -n 192.168.60.5`."
+      ]
+    },
+    {
+      "label": "mal-router",
+      "host": "mal-router",
+      "welcome": [
+        "A root shell on `mal-router`, `10.9.0.111`: the malicious router. It forwards packets.",
+        "Your files are in `/home/seed/lab`. Task 2's program runs here."
+      ]
+    },
+    {
+      "label": "host-b1",
+      "host": "host-b1",
+      "welcome": ["A root shell on `host-b1`, `192.168.60.5`: the destination.", "Task 2: start the netcat server here with `nc -lp 9090`."]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Launching ICMP Redirect Attack", "check": true },
+    { "id": "02", "title": "Launching the MITM Attack", "check": false }
+  ]
+}
