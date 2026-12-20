@@ -6,7 +6,7 @@ Status: draft for review. Written 2026-12-17, revised 2026-12-18 (independent we
 
 WebSeed is an independent website where students do SEED Security Labs with nothing to install. Each lab page boots a Linux machine inside the student's browser with [unkernel](https://github.com/pithings/unkernel). The lab's tools and services are ready, next to the lab's instructions. Students can check their progress task by task and export their work for submission.
 
-The site is served as static files by GitHub Pages from its own GitHub organization, at `https://ORG.github.io/`. `ORG` is the organization's name, chosen when it is created; `webseed-labs` is the suggestion. The professor's personal site links to it from its Teaching page.
+The site is served as static files by GitHub Pages from its own GitHub organization, `webseed-labs`, at `https://webseed-labs.github.io/`. The professor's personal site links to it from its Teaching page.
 
 ### Requirements
 
@@ -32,7 +32,7 @@ The site is served as static files by GitHub Pages from its own GitHub organizat
 | Overall approach | One plain Linux per lab, everything as ordinary processes | R3. Docker and a namespace container runner were rejected. |
 | Several hosts | Bare network namespaces (`ip netns`), only in labs that need separate network stacks | A namespace costs a few KB and no boot time. One network stack has one ARP cache and one routing table, so ARP, ICMP redirect and similar labs cannot work without them. |
 | Operating system | unkernel's stock Debian 13 disk, with SEED's tools added | Lightest to maintain: reuses the disk unkernel ships and tests. Costs some fidelity against SEED's Ubuntu 22.04 (section 5.4). |
-| Website | Independent site from its own GitHub organization at `ORG.github.io`, linked from the personal site's Teaching page | Its own origin and identity. It is separate from the personal site's storage and service workers, and its URL does not depend on a personal account. |
+| Website | Independent site from its own GitHub organization at `webseed-labs.github.io`, linked from the personal site's Teaching page | Its own origin and identity. It is separate from the personal site's storage and service workers, and its URL does not depend on a personal account. |
 | Assessment | Per-task Check buttons, plus Export of the student's files, shell history and check results | Instant feedback, plus something to attach to a lab report |
 | Student devices | Students' own laptops, 8 GB RAM or more, current Chrome, Edge, Firefox or Safari | Sets the memory budget |
 | Page technology | Static HTML generated at build time, one small TypeScript client bundle, system fonts | R3, R4, and instructions that read without JavaScript |
@@ -73,7 +73,7 @@ From SEED:
 ## 4. Architecture
 
 ```
-https://ORG.github.io/            repo ORG/ORG.github.io, deployed by GitHub Actions
+https://webseed-labs.github.io/   repo webseed-labs/webseed-labs.github.io, deployed by GitHub Actions
 ├── index.html                    home: what WebSeed is, requirements, lab catalogue
 ├── labs/<id>/index.html          one page per lab: instructions | workspace
 ├── labs/<id>/bundle.json         the lab package, mounted into the guest
@@ -82,7 +82,7 @@ https://ORG.github.io/            repo ORG/ORG.github.io, deployed by GitHub Act
 ├── licenses.html                 licences and attribution
 └── sw.js                         service worker: COOP/COEP only
 
-thepatrickstar.github.io/teaching/   one link to https://ORG.github.io/
+thepatrickstar.github.io/teaching/   one link to https://webseed-labs.github.io/
 ```
 
 What happens when a student opens a lab:
@@ -104,7 +104,7 @@ What happens when a student opens a lab:
 ### Repository layout
 
 ```
-ORG.github.io/
+webseed-labs.github.io/
 ├── disk/
 │   ├── packages.txt          Debian packages
 │   ├── provision.sh          runs as root inside unkernel's Debian at build time
@@ -407,7 +407,7 @@ Budgets are tested in CI (section 13). A lab that misses one is fixed, moved to 
 
 One change in `thepatrickstar.github.io`, after this spec is approved:
 
-- **`app/content/profile.ts`:** a `teachingTools` list with one entry: WebSeed, with a one-line description and the link `https://ORG.github.io/`.
+- **`app/content/profile.ts`:** a `teachingTools` list with one entry: WebSeed, with a one-line description and the link `https://webseed-labs.github.io/`.
 - **`app/routes/teaching.tsx`:** a short "Teaching tools" section between "Courses" and "Research on teaching" that renders that list.
 - Written in the site's voice, claiming only what WebSeed does.
 
@@ -439,7 +439,7 @@ Deploys during a term should not change the disk unless a lab is broken.
 | Content | Every `lab.json` matches the schema, every task file and check exists, and checks are executable | `node --test`, every push |
 | Lab smoke | For each lab, under Node with the built disk and bundle: boot, run `setup.sh` twice (idempotency), confirm the hosts and services exist, confirm every check fails on a fresh lab | CI, every push that touches `labs/` or the disk |
 | Budgets | For each lab, under Node: bytes read from the disk up to the prompt, time to prompt and `setup.sh` time (`vm.stats()` and timers), compared with section 10. Page code sizes from the build output. | CI, every push. A miss fails the build. |
-| Reference solutions | For each lab, run the reference solution and then confirm every check passes | Private repo `ORG/webseed-solutions`, against the deployed disk, before each term and after disk changes |
+| Reference solutions | For each lab, run the reference solution and then confirm every check passes | Private repo `webseed-labs/webseed-solutions`, against the deployed disk, before each term and after disk changes |
 | Page | With JavaScript off, instructions are present. With Chromium: boot, type in a terminal, Check, Export downloads an archive, Reset. One crypto lab and one network lab. | Playwright in CI |
 | Browsers and timings | The same steps by hand in Chrome, Firefox and Safari, with the browser budgets timed on the reference laptop | Before each term |
 
