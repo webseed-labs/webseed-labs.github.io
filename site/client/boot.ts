@@ -53,11 +53,16 @@ async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
     terms.write(0, `\n${reason(e)}\n`);
     return false;
   }
+  // What setup wrote (the student's ~/lab copy, made once) goes to the disk now: a tab closed in
+  // the next seconds would otherwise leave those files empty for good. Bounded; never throws.
+  const save = () => saveDataDisk(vm, { guestMs: 5_000, flushMs: 5_000 });
   if (r.exitCode === 0) {
     performance.mark(MARK.setupDone);
+    await save();
     return true;
   }
   performance.mark(MARK.setupFailed);
+  await save();
   terms.write(0, `\n${cleanText(r.stdout + r.stderr, 64 * 1024)}\n`);
   return false;
 }

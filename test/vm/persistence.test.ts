@@ -67,4 +67,37 @@ describe("the data disk keeps what the guest wrote before the save", { timeout: 
       await again.stop();
     }
   });
+
+  // A tab closed (or killed) right after setup gets no save in time. What setup wrote must already
+  // be on the disk: seed_lab_files copies the lab's files into ~/lab once, so files lost there stay
+  // lost (Hash Length Extension's server then had no app on the next visit).
+  test("a stop right after startLab, with no save, loses nothing setup wrote", async () => {
+    const lab = await loadLab(join(LABS_DIR, "hash-length-extension"));
+    const data = join(dir, "setup.img");
+    await newDataDisk(data);
+    const m = await startLab(lab, { dataDisk: data });
+    try {
+      assert.equal(m.setup.exitCode, 0);
+    } finally {
+      await m.stop();
+    }
+    const want = new Map<string, number>();
+    const walk = (d: string, rel: string) => {
+      for (const n of readdirSync(d)) {
+        const p = join(d, n);
+        if (statSync(p).isDirectory()) walk(p, `${rel}/${n}`);
+        else want.set(`/home/seed/lab${rel}/${n}`, statSync(p).size);
+      }
+    };
+    walk(join(LABS_DIR, "hash-length-extension", "files"), "");
+    assert.ok(want.size > 3);
+    const again = await bootVm({ dataDisk: data });
+    try {
+      const after = sizes(await sh(again.vm, LIST));
+      const lost = [...want].filter(([p, n]) => after.get(p) !== n).map(([p, n]) => `${p}: ${n} -> ${after.get(p) ?? "missing"}`);
+      assert.deepEqual(lost, []);
+    } finally {
+      await again.stop();
+    }
+  });
 });

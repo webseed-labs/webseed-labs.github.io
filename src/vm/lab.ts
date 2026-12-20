@@ -169,6 +169,8 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
     })());
   try {
     const setup = await runSetup(m);
+    // As the page does: what setup wrote (the student's ~/lab copy) is saved at once, so a stop soon after keeps it.
+    await saveDataDisk(m.vm, { guestMs: 30_000, flushMs: 30_000 });
     return { ...m, lab, setup, dataDisk, close };
   } catch (e) {
     await close().catch(() => {});

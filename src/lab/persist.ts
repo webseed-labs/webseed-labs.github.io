@@ -23,6 +23,9 @@ export const GUEST_SYNC_MS = 4_000;
  * Never rejects. Resolves true only when both finished in time.
  */
 export async function saveDataDisk(vm: SaveTarget, o: { guestMs?: number; flushMs?: number } = {}): Promise<boolean> {
+  // A quick flush first (it answers in about 10 ms and starts the guest's write-back at once), so a
+  // tab that is closing gets at least what the old single vm.sync() gave it.
+  await vm.sync({ timeout: o.flushMs ?? 2_000 }).catch(() => false);
   const guest = await vm
     .exec("sync", [], { user: "root", signal: AbortSignal.timeout(o.guestMs ?? GUEST_SYNC_MS) })
     .then(() => true, () => false);
