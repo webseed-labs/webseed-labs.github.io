@@ -1,0 +1,30 @@
+{
+  "id": "environment-variable-setuid",
+  "title": "Environment Variable and Set-UID Program Lab",
+  "category": "software",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Software/Environment_Variable_and_SetUID/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Your files are in `~/lab`: SEED's `myprintenv.c` (Task 2), `myenv.c` (Task 3), `catall.c` (Task 8) and `cap_leak.c` (Task 9).",
+        "Build your programs and make them Set-UID in `~/lab`: Set-UID does not work in `/tmp` here.",
+        "Task 7 needs a second account: `su user1` (password `dees`).",
+        "The instructions are on the left. Check tests Task 6; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Manipulating Environment Variables", "check": false },
+    { "id": "02", "title": "Passing Environment Variables from Parent Process to Child Process", "check": false },
+    { "id": "03", "title": "Environment Variables and execve()", "check": false },
+    { "id": "04", "title": "Environment Variables and system()", "check": false },
+    { "id": "05", "title": "Environment Variable and Set-UID Programs", "check": false },
+    { "id": "06", "title": "The PATH Environment Variable and Set-UID Programs", "check": true },
+    { "id": "07", "title": "The LD_PRELOAD Environment Variable and Set-UID Programs", "check": false },
+    { "id": "08", "title": "Invoking External Programs Using system() versus execve()", "check": false },
+    { "id": "09", "title": "Capability Leaking", "check": false }
+  ]
+}
