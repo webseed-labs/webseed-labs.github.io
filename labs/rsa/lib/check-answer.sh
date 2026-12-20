@@ -6,6 +6,10 @@
 #   text: the file's text without its trailing newline(s).
 set -u
 file=$1 kind=$2 want=$3 what=$4
+if [ -L "$file" ]; then
+	echo "$file is a symbolic link. Replace it with a regular file that holds $what."
+	exit 1
+fi
 if [ ! -f "$file" ]; then
 	echo "$file does not exist yet. Put $what in it."
 	exit 1

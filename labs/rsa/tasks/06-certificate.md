@@ -1,6 +1,6 @@
 In this task you verify an X.509 certificate with your own program. An X.509 certificate holds data about a public key, and the signature of an issuer on that data. You get a server's certificate, get its issuer's public key, and use that key to verify the signature on the certificate.
 
-> **Differs from SEED:** SEED downloads the certificate from a real web server, and tells you to choose a site other than `www.example.org`. This machine has no Internet, so it runs a stand-in for `www.example.org` at `10.9.0.80`. Its certificate chain has the same structure as a real site's: a root CA, an intermediate CA and the server's certificate, each signed with RSA and SHA-256. There is only this one site, so you all use the same one. Where SEED shows output from a real site, your output will differ in the names and numbers.
+> **Differs from SEED:** SEED downloads the certificate from a real web server, and tells you to choose a site other than `www.example.org`. This machine has no Internet, so it runs a stand-in for `www.example.org` at `10.9.0.80`. Its certificate chain has the same structure as a real site's: a root CA, an intermediate CA and the server's certificate, each signed with RSA and SHA-256. There is only this one site, so you all use the same one, and the lab's root CA is trusted on this machine (it is in `/etc/ssl/certs`). Where SEED shows output from a real site, your output will differ in the names and numbers.
 
 ## Step 1: Get a certificate from the web server
 
@@ -84,7 +84,5 @@ $ sha256sum c0_body.bin
 ## Step 5: Verify the signature
 
 You now have the CA's public key, the CA's signature and the body of the server's certificate. Run your own program to verify whether the signature is valid. OpenSSL has a command that verifies a certificate for you, but you must use your own program for this task. You can use `openssl verify` afterwards, to check your answer.
-
-Note that a signature made with RSA and SHA-256 is not the hash raised to the power `d`. It is a padded value, so the result of the verification is a padded block that ends with the hash, not the bare hash.
 
 There is no Check for this task.
