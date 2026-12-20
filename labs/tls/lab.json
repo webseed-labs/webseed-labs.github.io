@@ -1,0 +1,45 @@
+{
+  "id": "tls",
+  "title": "Transport Layer Security (TLS) Lab",
+  "category": "crypto",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_TLS/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is SEED's VM, `10.9.0.1`, the victim in Task 3. The web sites are `www.example.com`, `.org` and `.net`.",
+        "Your files are in `~/lab/volumes`. See the sites' names with `getent hosts www.example.com`.",
+        "The other tabs are root shells on `client`, `server` and `proxy`; `seedhosts` lists them.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "client",
+      "host": "client",
+      "welcome": [
+        "A root shell on `client`, `10.9.0.5`. Task 1 starts here.",
+        "Go to the shared folder with `cd /home/seed/lab/volumes`, then run `./handshake.py www.example.com`."
+      ]
+    },
+    {
+      "label": "server",
+      "host": "server",
+      "welcome": ["A root shell on `server`, `10.9.0.43`. Task 2's TLS server runs here.", "The shared folder is `/home/seed/lab/volumes`."]
+    },
+    {
+      "label": "proxy",
+      "host": "proxy",
+      "welcome": [
+        "A root shell on `proxy`, `10.9.0.143`. Task 3's proxy runs here.",
+        "Its name table is its own: `cat /etc/hosts`. The shared folder is `/home/seed/lab/volumes`."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "TLS Client", "check": true },
+    { "id": "02", "title": "TLS Server", "check": true },
+    { "id": "03", "title": "A Simple HTTPS Proxy", "check": true }
+  ]
+}

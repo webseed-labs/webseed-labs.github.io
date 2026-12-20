@@ -199,6 +199,7 @@ Found while building the pilot labs (2026-12-18):
 - The guest's DNS resolver is unreachable from network namespaces. Labs whose services do reverse lookups (telnet) list their hosts in `/etc/hosts`, or logins stall for about 20 s.
 - `ss state syn-recv` does not work on this kernel and falls back to `/proc` (with an RTNETLINK message).
 - The `hostname` command prints `unkernel`, not `VM`.
+- A process in a host that was started before the main namespace's `/etc/hosts` is replaced (`sed -i` renames a new file over it) loses its per-host `/etc/netns/<host>/hosts`, because `ip netns exec` binds the table over the old file. The TLS lab bind-mounts `/etc/hosts` onto itself, so a rename fails with "busy" and an in-place edit works. Also, a host's lookup of a name that is not in `/etc/hosts` waits seconds (the query goes to the gateway and is dropped); the TLS lab gives its hosts `/etc/netns/<host>/resolv.conf` with `nameserver 10.9.0.1`, which refuses at once.
 
 Found while planning the crypto, software and network labs (2026-12-20):
 
@@ -355,7 +356,7 @@ Without the service worker (for example, a private window that disables it), the
 | Hash Length Extension | crypto | faithful | address | The server runs as root on `10.9.0.80:80` and logs each request to a root-only file for Check 03. Students run `sudo restart-server` where SEED rebuilds the container, and use `curl` instead of a browser. Checks on Tasks 3 and 4 are extras. |
 | Padding Oracle | crypto | faithful | address | SEED's oracle server runs as root on `10.9.0.80`, ports 5000 and 6000. `build.sh` makes Level 2's secret at build time and keeps only its SHA-256, so the secret differs from SEED's. Check 03 reads `~/lab/level2.txt`, which SEED does not ask for. |
 | PKI | crypto | adapted | address | Apache HTTPS for `www.bank32.com` at `10.9.0.80`, started by students with `sudo service apache2 start` and the key's passphrase (it works without systemd, and needs a terminal). Browser steps use `curl` and `openssl s_client` in the guest, and Task 5 maps `www.example.com` in `/etc/hosts`. Apache's site file and certificates are edited in place with `sudo`; there is no shared folder. Checks on Tasks 1 to 4 and 6 are extras. |
-| TLS | crypto | adapted | address | Client, server and proxy on separate addresses. Steps that use a browser are adapted or removed. |
+| TLS | crypto | adapted | netns | Hosts `client`, `server` and `proxy` at `10.9.0.5`, `.43` and `.143`; the main namespace is SEED's VM, the victim of Task 3. The Internet sites are stand-ins in the main namespace: `www.example.com`, `.org` and `.net` at `10.8.0.11` to `10.8.0.13`, from two root CAs made by `build.sh` and added to the system trust store (`www.example.net` has a login form). Browser steps use `curl` and `tcpdump`; `dig` is replaced by `getent hosts`. The proxy has its own `/etc/netns/proxy/hosts` with the real addresses, so the victim's `/etc/hosts` edit (change the existing line, in place: `/etc/hosts` is a mount point, so `sed -i` fails with "busy") does not send the proxy to itself. Checks on all three tasks are extras. |
 | Pseudo Random Number Generation | crypto | later | none | SEED's ARM notes say the lab needs changes |
 | Environment Variable and Set-UID | software | faithful | none | |
 | Race Condition | software | faithful | none | `fs.protected_symlinks=0` in `setup.sh` |
