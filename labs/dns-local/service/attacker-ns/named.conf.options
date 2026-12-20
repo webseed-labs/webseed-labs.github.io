@@ -1,0 +1,15 @@
+// WebSeed: SEED's attacker server uses Debian's default options. These are the same without
+// dnssec-validation auto (BIND 9.20 would need the root key and the Internet for it), with no
+// recursion (the server only answers for its own zones), and with the files in /srv/attacker-ns.
+options {
+	directory "/srv/attacker-ns";
+	pid-file "/srv/attacker-ns/named.pid";
+	session-keyfile "/srv/attacker-ns/session.key";
+	dnssec-validation no;
+	recursion no;
+	allow-query { any; };
+	listen-on { 10.9.0.153; 127.0.0.1; };
+	listen-on-v6 { none; };
+};
+// WebSeed: no control channel (nothing here is managed with rndc).
+controls { };

@@ -1,0 +1,28 @@
+{
+  "id": "dns-local",
+  "title": "Local DNS Attack Lab",
+  "category": "network",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/DNS_Local/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": ["This is the attacker, `10.9.0.1`. Run your Scapy programs here with `sudo python3`.", "Your files are in `~/lab/volumes`. The LAN is the interface `seednet`."]
+    },
+    { "label": "user", "host": "user", "welcome": ["A root shell on `user`, `10.9.0.5`. Its DNS server is `10.9.0.53`.", "Try `dig www.example.com`."] },
+    {
+      "label": "local-server",
+      "host": "local-server",
+      "welcome": ["A root shell on `local-server`, `10.9.0.53`: the local DNS server (BIND).", "Look at its cache with `rndc dumpdb -cache`, then `cat /var/cache/bind/dump.db`."]
+    },
+    { "label": "attacker-ns", "host": "attacker-ns", "welcome": ["A root shell on `attacker-ns`, `10.9.0.153`: the attacker's name server.", "Its configuration is in `/etc/bind`."] }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Directly Spoofing Response to User", "check": true },
+    { "id": "02", "title": "DNS Cache Poisoning Attack -- Spoofing Answers", "check": true },
+    { "id": "03", "title": "Spoofing NS Records", "check": true },
+    { "id": "04", "title": "Spoofing NS Records for Another Domain", "check": false },
+    { "id": "05", "title": "Spoofing Records in the Additional Section", "check": false }
+  ]
+}

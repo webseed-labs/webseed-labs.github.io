@@ -1,0 +1,7 @@
+// prime the server with knowledge of the root servers
+// WebSeed: Debian's file points at the real root servers (/usr/share/dns/root.hints). The lab has
+// no Internet, so the root hints name the stand-in root server on the host "internet".
+zone "." {
+	type hint;
+	file "/srv/local-server/root.hints";
+};

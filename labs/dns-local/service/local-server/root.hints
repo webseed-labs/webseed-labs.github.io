@@ -1,0 +1,3 @@
+; WebSeed: the stand-in root server (host "internet", 10.8.0.20).
+.                        3600000      NS    A.ROOT.
+A.ROOT.                  3600000      A     10.8.0.20

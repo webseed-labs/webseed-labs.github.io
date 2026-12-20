@@ -1,0 +1,13 @@
+$TTL 3D
+@       IN      SOA   ns.example.net. admin.example.net. (
+                2008111001
+                8H
+                2H
+                4W
+                1D)
+
+@       IN      NS    ns.example.net.
+
+@       IN      A     93.184.216.35
+www     IN      A     93.184.216.35
+ns      IN      A     10.8.0.24
