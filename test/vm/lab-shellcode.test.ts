@@ -172,6 +172,27 @@ describe("Shellcode Development lab", { timeout: 900_000 }, () => {
     }
   });
 
+  test("the listing test needs the run's own file name: fixed fake lines fail, a real ls -la passes", async () => {
+    const script = String.raw`. /opt/seed/lab/lib/shellcode-check.sh
+# A program that prints fixed lines that look like a listing, with a made-up file name.
+cat >"$d/fake" <<'EOS'
+#!/bin/sh
+echo hello
+echo 'total 8'
+echo 'drwxr-xr-x 2 seed seed 4096 Jan  1 00:00 .'
+echo '-rw-r--r-- 1 seed seed 0 Jan  1 00:00 seedchk-0123456789abcdef'
+EOS
+printf '#!/bin/sh\necho hello\nls -la\n' >"$d/real"
+chmod 755 "$d/fake" "$d/real"
+chown seed:seed "$d/fake" "$d/real"
+runout fake; if has_command_output; then echo FAKE-PASSED; else echo fake-rejected; fi
+runout real; if has_command_output; then echo real-passed; else echo REAL-REJECTED; fi
+`;
+    const r = await run(m.vm, "bash -s", { user: "root", input: new TextEncoder().encode(script) });
+    assert.match(r.stdout, /^fake-rejected$/m, r.stdout + r.stderr);
+    assert.match(r.stdout, /^real-passed$/m, r.stdout + r.stderr);
+  });
+
   test("Check 02 and 03 run the program as seed, not root", async () => {
     // A zero-free program that exits with the status of getuid() cannot be told apart by output, so ask the Check's own helper.
     const r = await run(m.vm, "bash -c '. /opt/seed/lab/lib/shellcode-check.sh; as_seed 5 id -u'", { user: "root" });

@@ -135,7 +135,7 @@ argv[2] = address of the command string "echo hello; ls -la"
 argv[3] = 0
 ```
 
-> **Differs from SEED:** Check 02 passes the `mysh64.s` part when `~/lab/mysh64.s` builds with `as` and `ld --omagic`, has no zero byte in `.text`, and prints `hello` and a long directory listing when it runs.
+> **Differs from SEED:** Check 02 passes the `mysh64.s` part when `~/lab/mysh64.s` builds with `as` and `ld --omagic`, has no zero byte in `.text`, and prints `hello` and a long directory listing when it runs. The Check runs it in a new folder that holds one file with a random name, and the listing must show that file.
 
 ## Task 2.d. Pass environment variables
 
@@ -171,13 +171,15 @@ There are many techniques that can get rid of zeros from the shellcode. In this 
 
 - If we want to assign zero to `x9`, we can use `mov x9, 0`, but doing so, we get zeros in the machine code. A typical way to solve this problem is to use the zero register `xzr`, which always reads as zero: `mov x9, xzr` copies it to `x9`. (SEED's `mysh64.s` already does this for `x2`.)
 
-- If we want to store `0x99` in `x0`, it is not enough to look at the number: the instruction word that carries a small number can also contain zero bytes around it. Some instructions need an alternative. Another way is to use shifts. Let us store `0x99` in `x0`. We first store `0xFFFFFFFFFFFFFF99` in `x0`. Second, we shift this register to the left by 56 bits; now `x0` contains `0x9900000000000000`. Then we shift the register to the right by 56 bits; the most significant 56 bits (7 bytes) are filled with `0x00`. After that, `x0` contains `0x0000000000000099`. The `movn` instruction (move not) puts the bitwise NOT of a 16-bit number in a register, which is one way to get the `0xFF...` value in the first step.
+- If we want to store `0x99` in `x1`, an instruction that carries a small number can still have zero bytes in its machine code, because the number sits in a field of the instruction word with other fields next to it. For such an instruction, we can use a different instruction. Another way is to use shifts. We first store `0xFFFFFFFFFFFFFF99` in `x1`. Second, we shift this register to the left by 56 bits; now `x1` contains `0x9900000000000000`. Then we shift the register to the right by 56 bits; the most significant 56 bits (7 bytes) are filled with `0x00`. After that, `x1` contains `0x0000000000000099`. The `movn` instruction (move not) puts the bitwise NOT of a 16-bit number in a register, which is one way to get the `0xFF...` value in the first step.
 
   ```
-  movn x0, 0x66
-  lsl  x0, x0, 56
-  lsr  x0, x0, 56
+  movn x1, 0x66
+  lsl  x1, x1, 56
+  lsr  x1, x1, 56
   ```
+
+  Check the machine code of each instruction with `objdump -d`: the register numbers are part of the instruction word, so the choice of register can put a zero byte in an instruction. (This example has none; the same three lines with `x0` do.)
 
 - Other instructions have the same problem as `mov` with a small number. Examples are `svc 0` (which is why SEED's file uses `svc 0x1337`) and an add or move with a small immediate such as `mov x0, sp` (which is `add x0, sp, 0`). Look at the instructions of `mysh64.s` and `another_sh64.s` in `objdump` to see how SEED avoids each of them.
 
@@ -192,4 +194,4 @@ There are many techniques that can get rid of zeros from the shellcode. In this 
 
   After getting the address of the string, we can dynamically change the non-zero byte to `0x00`. Assume that we have saved the address of the string in `x19`. We also know the length of the string (excluding the zero) is 6. Therefore, we can store a zero byte at address `x19 + 6`. The store instruction needs to get the zero from a register and the offset from a register: an offset written in the instruction, such as `[x19, 6]`, puts zero bytes in the machine code.
 
-> **Differs from SEED:** SEED's bullet uses `mov al` to set the low byte of `rax`. Arm64 has no register like `al`, so this bullet is replaced by the second one: an alternative instruction or the shifts. The last two lines of SEED's string example (`xor al, al` then `mov [rbx+6], al`) are replaced by the sentence about the store instruction.
+> **Differs from SEED:** SEED's bullet uses `mov al` to set the low byte of `rax`. Arm64 has no register like `al`, so the second bullet takes its place: an alternative instruction, or the shifts, with the number and the registers changed to suit arm64. The last two lines of SEED's string example (`xor al, al` then `mov [rbx+6], al`) are replaced by the sentence about the store instruction.

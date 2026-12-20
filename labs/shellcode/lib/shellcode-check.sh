@@ -62,18 +62,29 @@ zeros() {
 	echo $((size - nonzero))
 }
 
-# runout NAME: run $d/NAME as seed in $d (5 s, no input) and keep at most
-# 64 KB of its standard output in $out.
+# runout NAME: run $d/NAME as seed (5 s, no input) in a fresh directory that
+# holds one file with a random name, and keep at most 64 KB of its standard
+# output in $out. The name is left in $fname: a program that really runs
+# ls -la lists it, and one that prints fixed text cannot know it.
 runout() {
-	out=$(cd "$d" && as_seed 5 "$d/$1" </dev/null 2>/dev/null | head -c 65536)
+	rd=$d/run
+	rm -rf "$rd"
+	mkdir "$rd" || return 1
+	fname=seedchk-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
+	: >"$rd/$fname"
+	chown -R seed:seed "$rd"
+	chmod 700 "$rd"
+	out=$(cd "$rd" && as_seed 5 "$d/$1" </dev/null 2>/dev/null | head -c 65536)
 }
 
 # has_command_output: succeeds when $out holds the line hello and a long
-# directory listing (a "total" line and the entry for ".").
+# directory listing: a "total" line, the entry for "." and the file $fname
+# that runout put in the directory.
 has_command_output() {
 	grep -Fxq 'hello' <<<"$out" &&
 		grep -Eq '^total [0-9]+$' <<<"$out" &&
-		grep -Eq '^d[-rwxsStT]{9}.* \.$' <<<"$out"
+		grep -Eq '^d[-rwxsStT]{9}.* \.$' <<<"$out" &&
+		grep -Eq "^-[-rwxsStT]{9}.* $fname\$" <<<"$out"
 }
 
 # check_command_file NAME: the whole test of one command program (Tasks 2.b/2.c

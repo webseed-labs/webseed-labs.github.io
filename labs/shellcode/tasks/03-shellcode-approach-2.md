@@ -51,7 +51,7 @@ The code example shows how to execute `"/bin/sh"`. In this task, we need to revi
 /bin/bash -c "echo hello; ls -la"
 ```
 
-> **Differs from SEED:** Check 03 passes when `~/lab/another_sh64.s` builds, has no zero byte in `.text`, and prints `hello` and a long directory listing when it runs. Write your answer in that file, as you did for `mysh64.s`; keep a copy of the original if you want it.
+> **Differs from SEED:** Check 03 passes when `~/lab/another_sh64.s` builds, has no zero byte in `.text`, and prints `hello` and a long directory listing when it runs. The Check runs it in a new folder that holds one file with a random name, and the listing must show that file. Write your answer in that file, as you did for `mysh64.s`; keep a copy of the original if you want it.
 
 ### Task 3.b
 
