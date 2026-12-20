@@ -75,5 +75,5 @@ serves() {
 # https_up: something listens on port 443.
 https_up() {
 	# $4 is the local address:port; the port is the text after the last colon.
-	ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); print a[n]}' | grep -qx 443
+	ss -Hltn 2>/dev/null | awk '{n = split($4, a, ":"); if (a[n] == "443") up = 1} END {exit !up}'
 }
