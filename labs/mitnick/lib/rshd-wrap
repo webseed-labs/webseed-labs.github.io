@@ -1,0 +1,39 @@
+#!/bin/bash
+# WebSeed: inetd runs this, as root, for every connection to a host's "shell" port, in place of
+# in.rshd. It writes a root-only record of the connection, then runs rshd on it. The Checks read the
+# record: it tells a session a real client made (some network namespace holds the client's end of the
+# connection) from one that was spoofed (nobody does).
+#
+# One line per event, in /var/lib/seed/mitnick/sessions (mode 600):
+#   S ID START PEER-IP PEER-PORT REAL      a connection arrived; REAL is 1 when a socket holds its client end
+#   E ID END                               rshd finished
+log=/var/lib/seed/mitnick/sessions
+start=$EPOCHREALTIME
+id=$$-$start
+sock=$(readlink /proc/self/fd/0)
+sock=${sock#socket:[}
+sock=${sock%]}
+# This end's local and remote address, as /proc/net/tcp prints them (hex).
+read -r loc rem < <(awk -v ino="$sock" 'NR > 1 && $10 == ino {print $2, $3; exit}' /proc/net/tcp)
+peer_ip=unknown
+peer_port=0
+real=0
+if [ -n "${rem:-}" ]; then
+	hex=${rem%%:*}
+	peer_port=$((16#${rem##*:}))
+	peer_ip=$((16#${hex:6:2})).$((16#${hex:4:2})).$((16#${hex:2:2})).$((16#${hex:0:2}))
+	# The client's end has the same two addresses the other way round. Look in the main namespace
+	# and in every named one. (A client that has finished lingers in TIME_WAIT, state 06: not a holder.)
+	holds() { nsenter "$@" awk -v l="$loc" -v r="$rem" 'NR > 1 && $2 == r && $3 == l && $4 != "06" {f = 1} END {exit !f}' /proc/net/tcp; }
+	holds -t 1 -n && real=1
+	for ns in /run/netns/*; do
+		[ "$real" = 0 ] || break
+		[ -e "$ns" ] || continue
+		holds --net="$ns" && real=1
+	done
+fi
+echo "S $id $start $peer_ip $peer_port $real" >>"$log"
+/usr/sbin/in.rshd
+rc=$?
+echo "E $id $EPOCHREALTIME" >>"$log"
+exit $rc

@@ -1,0 +1,41 @@
+{
+  "id": "mitnick",
+  "title": "Mitnick Attack Lab",
+  "category": "network",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/Mitnick_Attack/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic. Write your programs in `~/lab`.",
+        "Watch the LAN: `sudo tcpdump -i seednet -n tcp`. Scapy programs that sniff should set `iface=\"seednet\"`.",
+        "The other tabs are root shells on X-Terminal and the trusted server; `seedhosts` lists them.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "x-terminal",
+      "host": "x-terminal",
+      "welcome": [
+        "A root shell on X-Terminal, `10.9.0.5`: the target. It runs an rsh server.",
+        "Switch to the seed account with `su seed`. Your files are in `/home/seed/lab`."
+      ]
+    },
+    {
+      "label": "trusted",
+      "host": "trusted",
+      "welcome": [
+        "A root shell on the trusted server, `10.9.0.6`. It also runs an rsh server.",
+        "Switch to the seed account with `su seed`. Stop this machine for Task 1 with `ip link set eth0 down`."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "00", "title": "Configuration", "check": false },
+    { "id": "01", "title": "Task 1: Simulated SYN flooding", "check": false },
+    { "id": "02", "title": "Task 2: Spoof TCP connections and rsh sessions", "check": true },
+    { "id": "03", "title": "Task 3: Set up a backdoor", "check": true }
+  ]
+}
