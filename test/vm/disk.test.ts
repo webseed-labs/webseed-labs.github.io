@@ -74,6 +74,7 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
       "printf '#include <openssl/evp.h>\\nint main(void) { return EVP_aes_128_cbc() ? 0 : 1; }\\n' > e.c",
       "gcc -o e e.c -lcrypto && ./e",
     ].join(" && "), { timeoutMs: 180_000 });
+  });
 
   test("has the tools the crypto, software and network labs use", async () => {
     await sh(m.vm, "for c in apache2ctl a2enmod a2ensite named named-checkconf rndc dig ent hexedit mtr conntrack arping ssh sshd rsh md5collgen bash_shellshock curl sudo watch sysctl; do command -v $c >/dev/null || { echo missing $c; exit 1; }; done");
@@ -95,7 +96,6 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
     const probe = (bash: string) => `env x='() { :;}; echo VULNERABLE' ${bash} -c 'echo ran'`;
     assert.equal(await sh(m.vm, probe("/bin/bash_shellshock")), "VULNERABLE\nran\n");
     assert.equal(await sh(m.vm, probe("/bin/bash")), "ran\n");
-  });
   });
 
   test("has the helpers", async () => {
