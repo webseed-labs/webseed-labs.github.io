@@ -1,0 +1,42 @@
+{
+  "id": "arp-cache-poisoning",
+  "title": "ARP Cache Poisoning Attack Lab",
+  "category": "network",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/ARP_Attack/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "hostm",
+      "host": "hostm",
+      "welcome": [
+        "A root shell on `hostm`, `10.9.0.105`: this is the attacker, M.",
+        "Its MAC address: `ip link show eth0`. Your files are in `~/lab`; Scapy needs about five seconds to start.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "hosta",
+      "host": "hosta",
+      "welcome": ["A root shell on `hosta`, `10.9.0.5`: A, a victim. It runs a telnet server.", "Look at its ARP cache with `arp -n`."]
+    },
+    {
+      "label": "hostb",
+      "host": "hostb",
+      "welcome": ["A root shell on `hostb`, `10.9.0.6`: B, a victim. It runs a telnet server.", "Look at its ARP cache with `arp -n`."]
+    },
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the switch between the hosts. It has no address on the LAN.",
+        "Watch the LAN's frames with `sudo tcpdump -i seednet -n`.",
+        "`seedhosts` lists the hosts, and `seedsh HOST` opens a shell in one."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "ARP Cache Poisoning", "check": true },
+    { "id": "02", "title": "MITM Attack on Telnet using ARP Cache Poisoning", "check": true },
+    { "id": "03", "title": "MITM Attack on Netcat using ARP Cache Poisoning", "check": false }
+  ]
+}
