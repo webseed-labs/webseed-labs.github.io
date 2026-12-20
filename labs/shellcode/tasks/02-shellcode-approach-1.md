@@ -179,7 +179,7 @@ There are many techniques that can get rid of zeros from the shellcode. In this 
   lsr  x1, x1, 56
   ```
 
-  Check the machine code of each instruction with `objdump -d`: the register numbers are part of the instruction word, so the choice of register can put a zero byte in an instruction. (This example has none; the same three lines with `x0` do.)
+  Check the machine code of each instruction with `objdump -d`: the register numbers are part of the instruction word, so the choice of register can put a zero byte in an instruction.
 
 - Other instructions have the same problem as `mov` with a small number. Examples are `svc 0` (which is why SEED's file uses `svc 0x1337`) and an add or move with a small immediate such as `mov x0, sp` (which is `add x0, sp, 0`). Look at the instructions of `mysh64.s` and `another_sh64.s` in `objdump` to see how SEED avoids each of them.
 
