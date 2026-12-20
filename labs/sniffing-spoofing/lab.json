@@ -1,0 +1,33 @@
+{
+  "id": "sniffing-spoofing",
+  "title": "Packet Sniffing and Spoofing Lab",
+  "category": "network",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/Sniffing_Spoofing/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic.",
+        "Sniff with `sudo python3 sniffer.py` or `sudo tcpdump -i seednet`. The C programs need `-lpcap`.",
+        "The other tabs are root shells on the hosts; `seedhosts` lists them.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "hosta",
+      "host": "hosta",
+      "welcome": ["A root shell on `hosta`, `10.9.0.5`. It runs a telnet server.", "Ping from here: `ping 10.9.0.6`"]
+    },
+    {
+      "label": "hostb",
+      "host": "hostb",
+      "welcome": ["A root shell on `hostb`, `10.9.0.6`. It runs a telnet server.", "Telnet to it as `seed`, password `dees`, from `hosta`."]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Using Scapy to sniff and spoof packets", "check": true },
+    { "id": "02", "title": "Writing programs to sniff and spoof packets", "check": true }
+  ]
+}
