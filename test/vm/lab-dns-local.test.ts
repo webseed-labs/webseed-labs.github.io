@@ -243,6 +243,23 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
     assert.doesNotMatch(r.hint, /router|internet/, `back to normal: ${r.hint}`);
   });
 
+  test("a single-zone reload of internet's example.com zone is not passed", async () => {
+    const zone = "/srv/internet/zone_example.com";
+    const rn = "ip netns exec internet rndc -k /srv/internet/rndc.key -s 127.0.0.1 -p 953";
+    try {
+      await sh(m.vm, `sed -i 's/^www .*/www IN A 1.2.3.5/' ${zone}; ${rn} reload example.com; sleep 1; cp /opt/seed/lab/prebuilt/internet/zone_example.com ${zone}`);
+      for (const id of ["01", "02"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `${id}: ${r.hint}`);
+        assert.match(r.hint, /internet.*real answers/, r.hint);
+      }
+    } finally {
+      await sh(m.vm, `cp /opt/seed/lab/prebuilt/internet/zone_example.com ${zone}; ${rn} reload example.com; true`);
+    }
+    const r = await runCheck(m, "02");
+    assert.doesNotMatch(r.hint, /internet/, `back to normal: ${r.hint}`);
+  });
+
   test("a stopped server gives the checks a hint, not a timeout", async () => {
     try {
       await sh(m.vm, "kill $(cat /run/seed/local-server.pid)");

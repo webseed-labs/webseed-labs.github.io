@@ -81,6 +81,16 @@ verify_relay() {
 	[ "$(readlink "/proc/$pid/ns/net")" = "net:[$(stat -c %i /run/netns/internet)]" ] || fail "The relay is not running in internet."
 }
 
+# The stand-in example.com server gives the real answers right now, whatever was done to its zone and put back.
+# It is asked directly where named listens (127.0.0.23 in internet), past the relay, with a short timeout. This
+# catches what the reload checks cannot: a single-zone reload (rndc reload example.com) of an edited zone.
+verify_truth() {
+	local q
+	q() { timeout 5 ip netns exec internet dig @127.0.0.23 "$1" A +time=2 +tries=1 +short 2>/dev/null | sort | tr '\n' ' '; }
+	[ "$(q www.example.com)" = "$REAL " ] && [ "$(q ns.example.com)" = "10.8.0.23 " ] ||
+		fail "The example.com server on internet does not give its real answers: its zone was changed and loaded." "Restart the lab to put internet back."
+}
+
 # Everything a Check relies on is as the lab made it: local-server, the stand-in Internet, and the router between them.
 verify_server() {
 	verify_named local-server
@@ -88,6 +98,7 @@ verify_server() {
 	verify_relay
 	verify_net router
 	verify_net internet
+	verify_truth
 }
 
 # dump_cache: writes local-server's cache to /var/cache/bind/dump.db (SEED's path) afresh, and sets DUMP to

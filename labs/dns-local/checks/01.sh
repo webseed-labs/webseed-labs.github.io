@@ -40,6 +40,7 @@ if [ "$STATUS" = NOERROR ] && [ -n "$ADDRS" ]; then
 	echo "$name has an address ($(head -n 1 <<<"$ADDRS")), and the real server has none for it."
 	exit 0
 fi
+[ "$STATUS" = GAVEUP ] && fail "The Check ran out of time before the local DNS server answered the second name. Press Check again."
 fail "The local DNS server still answers www.example.com with its real address ($REAL)." \
 	"Is your program running while the query is made? If the server's cache already holds the answer, it replies from the cache." \
 	"Then this Check also asks for another name under example.com, so your program must answer that name too."
