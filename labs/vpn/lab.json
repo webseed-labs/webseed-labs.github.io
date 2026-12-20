@@ -1,0 +1,60 @@
+{
+  "id": "vpn",
+  "title": "Virtual Private Network (VPN) Lab",
+  "category": "network",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/VPN/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the VM, `10.9.0.1`: the gateway of the \"Internet\" `10.9.0.0/24`. Write your code here, in `~/lab/volumes`.",
+        "The other tabs are root shells on the machines. On them the same folder is `/home/seed/lab/volumes`.",
+        "`seedhosts` lists the machines, and `seedsh server` opens one. The instructions are on the left."
+      ]
+    },
+    {
+      "label": "client",
+      "host": "client",
+      "welcome": [
+        "A root shell on `client` (Host U), `10.9.0.5`: the VPN client. Your `vpnclient` runs here.",
+        "Your files are in `/home/seed/lab/volumes`.",
+        "Task 1: `client` should reach `server`, `10.9.0.11`, but not `192.168.60.5`."
+      ]
+    },
+    {
+      "label": "client2",
+      "host": "client2",
+      "welcome": [
+        "A root shell on `client2`, `10.9.0.6`: a second VPN client, for Task 6.",
+        "Your files are in `/home/seed/lab/volumes`."
+      ]
+    },
+    {
+      "label": "server",
+      "host": "server",
+      "welcome": [
+        "A root shell on `server`, `10.9.0.11` and `192.168.60.11`: the VPN server and the private network's gateway.",
+        "Your `vpnserver` runs here. Your files are in `/home/seed/lab/volumes`.",
+        "Sniff with `tcpdump -i eth0 -n` (outside) or `tcpdump -i eth1 -n` (the private network)."
+      ]
+    },
+    {
+      "label": "host-v",
+      "host": "host-v",
+      "welcome": [
+        "A root shell on `host-v` (Host V), `192.168.60.5`, inside the private network `192.168.60.0/24`. It runs a telnet server.",
+        "Its default route is `server`. Watch what arrives with `tcpdump -i eth0 -n`."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "VM Setup", "check": false },
+    { "id": "02", "title": "Creating a VPN Tunnel using TUN/TAP", "check": true },
+    { "id": "03", "title": "Encrypting the Tunnel", "check": true },
+    { "id": "04", "title": "Authenticating the VPN Server", "check": false },
+    { "id": "05", "title": "Authenticating the VPN Client", "check": false },
+    { "id": "06", "title": "Supporting Multiple Clients", "check": false }
+  ]
+}
