@@ -52,7 +52,7 @@ describe("PKI lab", { timeout: 900_000 }, () => {
     assert.match(bad.stdout, /Enter passphrase/);
     assert.equal((await run(m.vm, "pgrep -c apache2")).stdout.trim(), "0");
     await sh(m.vm, START("dees"), { timeoutMs: 60_000 });
-    assert.ok((await run(m.vm, "pgrep -c apache2")).stdout.trim() >= "1");
+    assert.ok(Number((await run(m.vm, "pgrep -c apache2")).stdout.trim()) >= 1);
   });
 
   test("ModelCA's certificate gets the green page from https://www.bank32.com, and port 80 gives the red one", async () => {
