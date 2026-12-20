@@ -112,10 +112,10 @@ for i in $(seq 20); do
 	[ "$i" -lt 20 ] || { echo "seed: local-server does not resolve ns.example.com" >&2; exit 1; }
 	sleep 0.5
 done
-# The Checks compare router's and internet's firewall rules, routes and addresses with what they are now (kept
+# The Checks compare local-server's, router's and internet's firewall rules, routes and addresses with what they are now (kept
 # where the student account cannot write). Saved once per boot: running setup.sh again does not accept changes.
 . /opt/seed/lab/lib/dns.sh
 install -d -m 0700 /run/seed/base
-for h in router internet; do
+for h in local-server router internet; do
 	[ -f "/run/seed/base/$h" ] || { net_state "$h" >"/run/seed/base/$h.new" && mv "/run/seed/base/$h.new" "/run/seed/base/$h"; }
 done

@@ -4,13 +4,13 @@
 # a student, who is root in any host's tab (and, with `sudo seedsh`, on router and internet too), changed
 # a server or the network. So each Check first confirms that local-server's, and the stand-in Internet's,
 # configuration is as setup.sh installed it, that the named running there is the one the lab started with it
-# and has not been reloaded since, and that router's and internet's firewall rules, routes and addresses are
+# and has not been reloaded since, and that local-server's, router's and internet's firewall rules, routes and addresses are
 # as setup.sh made them.
 REAL=93.184.216.34 # the stand-in example.com server's real answer for www.example.com
 PRISTINE=/opt/seed/lab/prebuilt/local-server # the lab's own copy of the configuration (read-only)
 LS_DIR=/srv/local-server
 LS_RNDC="ip netns exec local-server rndc -k $LS_DIR/rndc.key -s 127.0.0.1 -p 953"
-BASE=/run/seed/base # setup.sh's record of router's and internet's network state (root only)
+BASE=/run/seed/base # setup.sh's record of local-server's, router's and internet's network state (root only)
 
 fail() {
 	printf '%s\n' "$@"
@@ -44,7 +44,7 @@ verify_named() {
 }
 
 # net_state HOST: HOST's IPv4 firewall rules (every table, no counters), routes, rules, addresses, interfaces and
-# static neighbours, as text. setup.sh saves it for router and internet, and the Checks compare.
+# static neighbours, as text. setup.sh saves it for local-server, router and internet, and the Checks compare.
 net_state() {
 	local h=$1
 	echo "--- iptables"
@@ -96,6 +96,7 @@ verify_server() {
 	verify_named local-server
 	verify_named internet
 	verify_relay
+	verify_net local-server
 	verify_net router
 	verify_net internet
 	verify_truth

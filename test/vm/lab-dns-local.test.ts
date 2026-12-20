@@ -243,6 +243,22 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
     assert.doesNotMatch(r.hint, /router|internet/, `back to normal: ${r.hint}`);
   });
 
+  test("checks 01 to 03 are not passed by changing local-server's own firewall", async () => {
+    const dnat = "ip netns exec local-server iptables -t nat -%s OUTPUT -d 10.8.0.23 -p udp --dport 53 -j DNAT --to-destination 10.9.0.153";
+    try {
+      await sh(m.vm, dnat.replace("%s", "A"));
+      for (const id of ["01", "02", "03"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `${id}: ${r.hint}`);
+        assert.match(r.hint, /local-server/, r.hint);
+      }
+    } finally {
+      await sh(m.vm, `${dnat.replace("%s", "D")} 2>/dev/null; true`);
+    }
+    const r = await runCheck(m, "02");
+    assert.doesNotMatch(r.hint, /firewall rules, routes or addresses/, `back to normal: ${r.hint}`);
+  });
+
   test("a single-zone reload of internet's example.com zone is not passed", async () => {
     const zone = "/srv/internet/zone_example.com";
     const rn = "ip netns exec internet rndc -k /srv/internet/rndc.key -s 127.0.0.1 -p 953";
