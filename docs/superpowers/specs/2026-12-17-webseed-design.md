@@ -353,7 +353,7 @@ Without the service worker (for example, a private window that disables it), the
 | MD5 Collision | crypto | faithful | none | `md5collgen` takes 7 to 158 s per collision in the guest, depending on the prefix (S5). `hexedit` replaces bless. Checks on Tasks 1 and 3 are extras; Task 4 is covered by Task 3's. |
 | RSA Public-Key Encryption | crypto | adapted | address | Task 6 uses a local `openssl s_server` for `www.example.org` at `10.9.0.80`, with a three-level RSA chain made by `build.sh`. Checks on Tasks 1 to 4 read answer files in `~/lab`, which SEED does not ask for. |
 | Hash Length Extension | crypto | faithful | address | The server runs as root on `10.9.0.80:80` and logs each request to a root-only file for Check 03. Students run `sudo restart-server` where SEED rebuilds the container, and use `curl` instead of a browser. Checks on Tasks 3 and 4 are extras. |
-| Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |
+| Padding Oracle | crypto | faithful | address | SEED's oracle server runs as root on `10.9.0.80`, ports 5000 and 6000. `build.sh` makes Level 2's secret at build time and keeps only its SHA-256, so the secret differs from SEED's. Check 03 reads `~/lab/level2.txt`, which SEED does not ask for. |
 | PKI | crypto | adapted | address | Apache HTTPS for `www.bank32.com`. Browser steps use `curl` in the guest, so the lab stays light. |
 | TLS | crypto | adapted | address | Client, server and proxy on separate addresses. Steps that use a browser are adapted or removed. |
 | Pseudo Random Number Generation | crypto | later | none | SEED's ARM notes say the lab needs changes |
