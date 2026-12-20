@@ -86,7 +86,8 @@ result() { cat "$PROBE_DIR/$1" 2>/dev/null; }
 
 # start_listener: a TCP server of the Check's own on host1, port 9099 (not a telnet port).
 start_listener() {
-	nsx host1 nc -lk -p 9099 >/dev/null 2>&1 </dev/null &
+	# ip netns exec replaces itself with nc, so $! is the server itself (not a subshell that cleanup would leave it behind).
+	ip netns exec host1 nc -lk -p 9099 >/dev/null 2>&1 </dev/null &
 	LISTENER_PID=$!
 	local i
 	for i in $(seq 50); do

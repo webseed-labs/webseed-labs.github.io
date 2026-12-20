@@ -49,4 +49,4 @@ iptables -t nat -A PREROUTING -p udp --dport 8080   \
 
 Use this mode to implement your load balancing rules, so that each internal server gets roughly the same amount of traffic (it may not be exactly the same, but should be close when the total number of packets is large). Explain the rules.
 
-> **Check:** Check sends 36 UDP datagrams from `hosta` to `10.9.0.11` port `8080`, each from a new source port, and counts what arrives at `host1`, `host2` and `host3`. It passes when each of them receives a share. Leave your rules in place when you press Check; your `nc -luk 8080` servers can keep running. Set the rules on `router` only: the other machines must keep no firewall rules.
+> **Check:** Check sends 60 UDP datagrams from `hosta` to `10.9.0.11` port `8080`, each from a new source port, and counts what arrives at `host1`, `host2` and `host3`. It passes when each of them receives a share. Leave your rules in place when you press Check; your `nc -luk 8080` servers can keep running. Set the rules on `router` only: the other machines must keep no firewall rules.

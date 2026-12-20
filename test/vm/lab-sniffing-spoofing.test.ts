@@ -103,6 +103,36 @@ for ttl in (1, 2):
         "iptables -t nat -F",
         "rules",
       ],
+      [
+        "a NAT rule in hosta",
+        "ip netns exec hosta iptables -t nat -A OUTPUT -d 1.2.3.4 -j DNAT --to-destination 10.9.0.6",
+        "ip netns exec hosta iptables -t nat -F",
+        "hosta has firewall or NAT rules",
+      ],
+      [
+        "a NAT rule in the router",
+        "ip netns exec router iptables -t nat -A PREROUTING -d 1.2.3.4 -j DNAT --to-destination 192.168.60.5",
+        "ip netns exec router iptables -t nat -F",
+        "router has firewall or NAT rules",
+      ],
+      [
+        "a local route in hosta",
+        "ip netns exec hosta ip route add local 1.2.3.4 dev lo table local",
+        "ip netns exec hosta ip route del local 1.2.3.4 dev lo table local",
+        "through the attacker",
+      ],
+      [
+        "a route in hosta through the router",
+        "ip netns exec hosta ip route add 1.2.3.4/32 via 10.9.0.11",
+        "ip netns exec hosta ip route del 1.2.3.4/32 via 10.9.0.11",
+        "through the attacker",
+      ],
+      [
+        "a fixed neighbour entry in hosta",
+        "ip netns exec hosta ip neigh replace 10.9.0.1 lladdr 02:00:00:00:00:99 dev eth0 nud permanent",
+        "ip netns exec hosta ip neigh del 10.9.0.1 dev eth0",
+        "fixed neighbour",
+      ],
     ];
     for (const [name, on, off, why] of cases) {
       try {

@@ -137,6 +137,21 @@ describe("TLS lab", { timeout: 900_000 }, () => {
     }
   });
 
+  test("checks 02 and 03 fail within their time when the CA folder holds copies of the system's roots", async () => {
+    await sh(m.vm, "cp -L /etc/ssl/certs/*.pem ~seed/lab/volumes/client-certs/ 2>/dev/null; chown -R seed:seed ~seed/lab/volumes/client-certs");
+    try {
+      for (const id of ["02", "03"]) {
+        const t0 = Date.now();
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, r.hint);
+        assert.match(r.hint, /no CA certificate of your own/, `check ${id}: ${r.hint}`);
+        assert.ok(Date.now() - t0 < 30_000, `check ${id} took ${Date.now() - t0} ms`);
+      }
+    } finally {
+      await sh(m.vm, "cd ~seed/lab/volumes/client-certs && find . -name '*.pem' -delete");
+    }
+  });
+
   test("memory and processes with every host and site up", async () => {
     const free = await sh(m.vm, "free -m | sed -n 2p");
     const rss = await sh(m.vm, "ps -C python3 -o rss=,args=");

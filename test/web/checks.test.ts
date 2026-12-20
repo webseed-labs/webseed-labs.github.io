@@ -22,8 +22,20 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   await waitForReady(page);
   assert.equal(await page.locator('[data-check="02"]').count(), 0, "task 2 has no Check");
 
+  // A second Check box (a copy of the first, without its click handler) shows whether the buttons go off together.
+  await page.evaluate(() => {
+    const box = document.querySelector('[data-check="01"]') as HTMLElement;
+    const copy = box.cloneNode(true) as HTMLElement;
+    copy.dataset.check = "02";
+    box.after(copy);
+  });
+  const OTHER = '[data-check="02"] button';
+  assert.equal(await page.locator(OTHER).isDisabled(), false);
   await page.locator('[data-check="01"] button').click();
+  assert.equal(await page.locator(OTHER).isDisabled(), true, "other Check buttons are off while a Check runs");
   await waitForText(page, RESULT, /^Not yet/);
+  assert.equal(await page.locator(OTHER).isDisabled(), false, "and back on when it ends");
+  await page.evaluate(() => document.querySelector('[data-check="02"]')?.remove());
   assert.equal(await page.locator(`${RESULT} pre`).textContent(), "Write the answer into ~/lab/answer.txt.");
 
   await typeLine(page, 0, "echo 42 > ~/lab/answer.txt; sync; echo SAVED-$((1+1))");

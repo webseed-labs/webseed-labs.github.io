@@ -27,6 +27,22 @@ sniffspoof_check() {
 		echo "The attacker has firewall or NAT rules. Remove them: the reply has to be forged."
 		return 1
 	fi
+	# The machines the Check looks through are plain too: no rules on hosta, hostb, router or remote, and
+	# hosta reaches 1.2.3.4 only through the attacker, with no fixed neighbour entries.
+	for ns in hosta hostb router remote; do
+		if ip netns exec "$ns" iptables-save 2>/dev/null | grep -E '^-A' >/dev/null; then
+			echo "$ns has firewall or NAT rules. Remove them: the reply has to be forged."
+			return 1
+		fi
+	done
+	if ip -n hosta neigh show nud permanent | grep . >/dev/null; then
+		echo "hosta has fixed neighbour entries. Remove them: the reply has to be forged."
+		return 1
+	fi
+	if ! ip -n hosta route get "$TARGET" 2>/dev/null | head -n 1 | grep -E "^$TARGET via 10\.9\.0\.1 " >/dev/null; then
+		echo "hosta must reach $TARGET through the attacker (10.9.0.1). Remove any other route or rule for it."
+		return 1
+	fi
 	if ip netns exec hosta ping -n -c 2 -W 3 "$TARGET" >/dev/null 2>&1; then
 		echo "hosta's pings of $TARGET were answered."
 		return 0

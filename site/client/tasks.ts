@@ -76,8 +76,18 @@ export class Checks {
     const vm = this.#vm;
     const box = this.#doc.querySelector<HTMLElement>(`[data-check="${id}"]`);
     const button = box?.querySelector("button");
-    if (!vm || !button) return;
-    button.disabled = true;
+    if (!vm || !button || button.disabled) return;
+    // One Check at a time: while one runs, every Check button of the lab is off, because Checks that
+    // install and purge guard rules would clear each other's.
+    this.#setButtons(false);
+    try {
+      await this.#runOne(vm, id);
+    } finally {
+      this.#setButtons(this.#vm !== null);
+    }
+  }
+
+  async #runOne(vm: CheckRunner, id: string): Promise<void> {
     this.#show(id, MSG.check.running, null, null, "");
     const start = performance.now();
     const outcome = await check(vm, id);
@@ -93,7 +103,6 @@ export class Checks {
     } else {
       this.#show(id, MSG.check.unfinished, false, null, outcome.hint);
     }
-    button.disabled = this.#vm === null;
   }
 
   #show(id: string, label: string, passed: boolean | null, at: string | null, hint: string): void {

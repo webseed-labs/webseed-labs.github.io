@@ -116,6 +116,8 @@ describe("Firewall Exploration lab", { timeout: 1_200_000 }, () => {
     test(`check ${id} fails on a fresh lab`, async () => {
       const r = await runCheck(m, id);
       assert.equal(r.passed, false, r.hint);
+      const left = await sh(m.vm, "ip netns exec host1 ss -Hltn | awk '{n = split($4, a, \":\"); if (a[n] == \"9099\") print}'");
+      assert.equal(left.trim(), "", "the Check leaves no test server listening on host1");
     });
   }
 
