@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { parseManifest } from "../src/lab/manifest.ts";
 
@@ -52,6 +52,33 @@ for (const [name, change, message] of cases) {
     assert.throws(() => parseManifest(m), message);
   });
 }
+
+describe("the seed link of a lab with no page on seedsecuritylabs.org", () => {
+  const dir = "https://github.com/seed-labs/seed-labs/tree/8b961448e7929ff175ded62d9b557a3dcb9c9510/category-network/DNS_in_a_Box";
+  const withSeed = (seed: string) => {
+    const m: any = valid();
+    m.seed = seed;
+    return m;
+  };
+  test("accepts a directory of seed-labs/seed-labs at the pinned commit", () => {
+    assert.equal(parseManifest(withSeed(dir)).seed, dir);
+  });
+  for (const [name, url] of [
+    ["another commit", dir.replace("8b961448e7929ff175ded62d9b557a3dcb9c9510", "0000000000000000000000000000000000000000")],
+    ["another repository", dir.replace("seed-labs/seed-labs/", "seed-labs/other/")],
+    ["another owner", dir.replace("github.com/seed-labs/", "github.com/someone/")],
+    ["http", dir.replace("https:", "http:")],
+    ["another host", dir.replace("github.com", "github.com.evil.example")],
+    ["a .. segment", dir.replace("/category-network/DNS_in_a_Box", "/../../../x/y")],
+    ["a . segment", dir + "/./x"],
+    ["an encoded .. segment", dir.replace("/category-network/", "/%2e%2E/")],
+    ["a trailing ..", dir + "/.."],
+  ] as const) {
+    test(`rejects ${name}`, () => {
+      assert.throws(() => parseManifest(withSeed(url)), /seed: must be a https:\/\/seedsecuritylabs.org\/ URL/);
+    });
+  }
+});
 
 test("reports every problem at once", () => {
   const m: any = valid();

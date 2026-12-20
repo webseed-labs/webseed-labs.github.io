@@ -1,8 +1,8 @@
 #!/bin/bash
 # Shared by the Checks of DNS in a Box: sourced as root. Every Check asks the servers with dig from the VM,
 # as the handout does, and never reads the students' files (they are the answers).
-# NAME, TLD and DOM are the names the Checks use; a public test sets them to other names to try the rules.
-: "${NAME:=www.example.edu}" "${TLD:=edu}" "${DOM:=example.edu}"
+# The functions that follow the delegation chain take the names (NAME, TLD, DOM) as arguments; each
+# checks/0N.sh passes the lab's fixed names.
 A_ROOT=10.9.0.30
 A_TLD=10.9.0.60
 A_DOM=10.9.0.65
@@ -76,24 +76,35 @@ refers() {
 
 # The delegation chain: the root server delegates TLD, the TLD server delegates DOM, and DOM's server answers.
 # Sets NS_TLD (the root's name servers for TLD) and ANSWERS.
+# check_chain NAME TLD DOM
 check_chain() {
+	local NAME=$1 TLD=$2 DOM=$3
 	refers $A_ROOT "$NAME" "$TLD" $A_TLD "The root server"
 	NS_TLD=$NS
 	refers $A_TLD "$NAME" "$DOM" $A_DOM "The $TLD server"
 	authoritative $A_DOM "$NAME" "The $DOM server"
 }
 
-# dump_cache: local-dns's cache, written afresh by rndc (the dump file is /etc/bind/dump.db there), as DUMP.
+# dump_cache: local-dns's cache, as DUMP. The dump file is the one in the server's own configuration
+# (dump-file, in directory; BIND's default if it names none), read inside the host. The file is left as it
+# is: a dump is fresh when its modification time has changed and it ends with "; Dump complete".
 dump_cache() {
-	local f=/etc/netns/local-dns/bind/dump.db i
-	rm -rf "$f"
+	local conf dir f i before after
+	conf=$(timeout 10 ip netns exec local-dns named-checkconf -p /etc/bind/named.conf 2>/dev/null) || conf=
+	dir=$(sed -n 's/^[[:space:]]*directory "\(.*\)";.*/\1/p' <<<"$conf" | head -n 1)
+	f=$(sed -n 's/^[[:space:]]*dump-file "\(.*\)";.*/\1/p' <<<"$conf" | head -n 1)
+	[ -n "$f" ] || f=named_dump.db
+	case $f in /*) ;; *) f=${dir:-/var/cache/bind}/$f ;; esac
+	before=$(timeout 5 ip netns exec local-dns stat -c %y -- "$f" 2>/dev/null) || before=none
 	timeout 10 ip netns exec local-dns rndc dumpdb -cache >/dev/null 2>&1 || fail "rndc dumpdb -cache did not work on local-dns."
 	for i in $(seq 50); do
-		[ -f "$f" ] && [ ! -L "$f" ] && grep -qx '; Dump complete' "$f" && break
+		after=$(timeout 5 ip netns exec local-dns stat -c %y -- "$f" 2>/dev/null) || after=none
+		DUMP=$(timeout 5 ip netns exec local-dns cat -- "$f" 2>/dev/null) || DUMP=
+		[ "$after" != "$before" ] && grep -qx '; Dump complete' <<<"$DUMP" && break
 		sleep 0.2
 	done
-	grep -qx '; Dump complete' "$f" || fail "The cache dump on local-dns did not finish."
-	DUMP=$(awk '/^; Start view _bind/ { exit } { print }' "$f")
+	[ "$after" != "$before" ] && grep -qx '; Dump complete' <<<"$DUMP" || fail "The cache dump on local-dns did not finish."
+	DUMP=$(awk '/^; Start view _bind/ { exit } { print }' <<<"$DUMP")
 }
 
 # cache_rrs NAME TYPE [skip]: the rdata of the records of that name and type in the dump on stdin, except those the
@@ -114,7 +125,9 @@ cache_rrs() {
 # hints name the TLD server would have) and the TLD server's for DOM. A server that serves the zone itself, or
 # forwards the query to the zone's server, or starts at the TLD server, does not pass: the first answers with aa,
 # the others have no delegation from the root in their cache.
+# check_resolver NAME TLD DOM (after check_chain, which sets ANSWERS and NS_TLD)
 check_resolver() {
+	local NAME=$1 TLD=$2 DOM=$3
 	local ns n ok= cached
 	timeout 10 ip netns exec local-dns rndc flush >/dev/null 2>&1 || fail "rndc flush did not work on local-dns."
 	ask $A_LOCAL "$NAME"
@@ -131,4 +144,18 @@ check_resolver() {
 	done
 	[ -n "$ok" ] || fail "The local DNS server's cache has no delegation of $TLD from the root server: it did not start from the root."
 	[ -n "$(cache_rrs "$DOM." NS <<<"$DUMP")" ] || fail "The local DNS server's cache has no delegation of $DOM from the $TLD server."
+}
+
+# check_vm_resolver NAME DOM: a plain dig of NAME in the VM (no @) is answered by the local DNS server with the
+# address in ANSWERS (set by check_chain). dig reads /etc/resolv.conf, and its SERVER line says which server answered.
+check_vm_resolver() {
+	local NAME=$1 DOM=$2 server
+	OUT=$(dig "$NAME" A +time=3 +tries=1 +noall +comments +answer +stats 2>&1) || true
+	STATUS=$(sed -n 's/.*status: \([A-Z]*\).*/\1/p' <<<"$OUT" | head -n 1)
+	FLAGS=$(sed -n 's/^;; flags: \([a-z ]*\);.*/\1/p' <<<"$OUT" | head -n 1)
+	server=$(sed -n 's/^;; SERVER: \([0-9.]*\)#.*/\1/p' <<<"$OUT" | head -n 1)
+	[ "$server" = $A_LOCAL ] || fail "A plain dig of $NAME in the VM was answered by ${server:-nobody}, not by the local DNS server ($A_LOCAL)." "Look at the first nameserver line of /etc/resolv.conf."
+	[ "$STATUS" = NOERROR ] && has_flag ra && ! has_flag aa || fail "The local DNS server's reply to the VM's own query for $NAME is not a resolved answer ($STATUS)."
+	[ "$(rrs ANSWER | awk -v n="$NAME." '$1 == n && $2 == "A" { print $3 }' | sort)" = "$ANSWERS" ] || fail "The VM's answer for $NAME is not the address $DOM's server gives."
+	echo "dig $NAME in the VM was answered by $server."
 }

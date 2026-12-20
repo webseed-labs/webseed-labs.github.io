@@ -6,18 +6,41 @@ import { run, sh } from "../../src/vm/boot.ts";
 import { runCheck, startLab, type LabVm } from "../../src/vm/lab.ts";
 
 const HOSTS: Record<string, string> = { "example-edu": "10.9.0.65", "edu-server": "10.9.0.60", "root-server": "10.9.0.30", "local-dns": "10.9.0.53" };
-// An unrelated chain of zones (a TLD "zz" and a domain "a.zz"), to try the Checks' rules on: the lab's own
-// zones (edu, example.edu) are the students' answers, and these tests never write them.
-const DUMMY = "NAME=www.a.zz TLD=zz DOM=a.zz";
+// A dummy chain of servers, to try the Checks' rules on: a root, a TLD "zz" and a domain "a.zz", each at an
+// address that is not one of the lab's servers (an extra address on the host of the lab's server), and a dummy
+// local server (an extra address on local-dns). The lab's own zones, delegations, hints and resolver setting
+// are the students' answers: these tests never write them.
+const D_ROOT = "10.9.0.130";
+const D_TLD = "10.9.0.131";
+const D_DOM = "10.9.0.132";
+const D_LOCAL = "10.9.0.133";
+const DUMMY_ADDRS: Array<[string, string]> = [["root-server", D_ROOT], ["edu-server", D_TLD], ["example-edu", D_DOM], ["local-dns", D_LOCAL]];
+// The library's rule behind each Check, on the dummy names and servers. The Checks themselves (checks/0N.sh) always use the lab's.
+const DUMMY_BODY: Record<string, string> = {
+  "01": 'verify_hosts; authoritative $A_DOM www.a.zz "The a.zz server"',
+  "02": 'verify_hosts; refers $A_TLD www.a.zz a.zz $A_DOM "The zz server"',
+  "04": 'verify_hosts; refers $A_ROOT www.a.zz zz $A_TLD "The root server"',
+  "05": "verify_hosts; check_chain www.a.zz zz a.zz; check_resolver www.a.zz zz a.zz",
+  "06": "verify_hosts; check_chain www.a.zz zz a.zz; check_resolver www.a.zz zz a.zz; check_vm_resolver www.a.zz a.zz",
+};
 
 describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
   let m: LabVm;
   const inHost = (h: string, cmd: string, timeoutMs = 60_000) => sh(m.vm, `ip netns exec ${h} ${cmd}`, { timeoutMs });
   const dig = (args: string) => sh(m.vm, `dig ${args} +time=3 +tries=1`, { timeoutMs: 60_000 });
-  // Runs one of the lab's Check scripts on the dummy names. Returns its exit code and output.
+  // Runs the library's rule for one Check on the dummy chain. Returns its exit code and output.
   const dummyCheck = async (id: string) => {
-    const r = await run(m.vm, `${DUMMY} bash /opt/seed/lab/checks/${id}.sh 2>&1`, { timeoutMs: 60_000 });
+    const script = `. /opt/seed/lab/lib/dns.sh\nA_ROOT=${D_ROOT} A_TLD=${D_TLD} A_DOM=${D_DOM} A_LOCAL=${D_LOCAL}\n${DUMMY_BODY[id]}`;
+    const r = await run(m.vm, `bash 2>&1 <<'WSEOF'\n${script}\nWSEOF`, { timeoutMs: 60_000 });
     return { passed: r.exitCode === 0, out: r.stdout };
+  };
+  // The dummy servers' addresses: added to (or removed from) the lab's hosts; named finds them with rndc scan.
+  const dummyAddrs = async (add: boolean) => {
+    for (const [h, a] of DUMMY_ADDRS) {
+      const dev = (await sh(m.vm, `ip -n ${h} -4 -o addr show | awk '$4 ~ /^10\\.9\\.0\\.[0-9]+\\/24$/ { print $2; exit }'`)).trim();
+      await sh(m.vm, `ip -n ${h} addr ${add ? "add" : "del"} ${a}/24 dev ${dev} || true`);
+      await sh(m.vm, `ip netns exec ${h} rndc scan`);
+    }
   };
   const bind = (h: string) => `/etc/netns/${h}/bind`;
   const write = (h: string, file: string, text: string, append = false) =>
@@ -28,6 +51,7 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
   const restore = async () => {
     await sh(m.vm, "for h in example-edu edu-server root-server local-dns; do find /etc/netns/$h/bind -mindepth 1 -delete; done; tar -C /etc/netns -xf /tmp/bind.tar");
     for (const h of Object.keys(HOSTS)) await sh(m.vm, `ip netns exec ${h} rndc reconfig; ip netns exec ${h} rndc reload; true`);
+    await dummyAddrs(false);
     await sh(m.vm, "ip netns exec local-dns rndc flush");
   };
 
@@ -42,13 +66,15 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
 
   // The dummy chain: root-server delegates zz to edu-server, which serves zz and delegates a.zz to
   // example-edu, which serves a.zz. local-dns's hints name root-server.
+  const zzZone = (tail: string) => `$TTL 3600\n@ IN SOA ns.zz. admin.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.zz.\nns IN A ${D_TLD}\n${tail}`;
   const buildDummy = async () => {
-    await write("root-server", "root.db", "\nzz. IN NS ns.zz.\nns.zz. IN A 10.9.0.60", true);
-    await write("edu-server", "zz.db", "$TTL 3600\n@ IN SOA ns.zz. admin.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.zz.\nns IN A 10.9.0.60\na IN NS ns.a.zz.\nns.a IN A 10.9.0.65");
+    await dummyAddrs(true);
+    await write("root-server", "root.db", `\nzz. IN NS ns.zz.\nns.zz. IN A ${D_TLD}`, true);
+    await write("edu-server", "zz.db", zzZone(`a IN NS ns.a.zz.\nns.a IN A ${D_DOM}`));
     await write("edu-server", "named.conf.seedlabs", 'zone "zz" { type master; file "/etc/bind/zz.db"; };', true);
-    await write("example-edu", "a.zz.db", "$TTL 3600\n@ IN SOA ns.a.zz. admin.a.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.a.zz.\n@ IN A 9.9.9.8\nns IN A 10.9.0.65\nwww IN A 9.9.9.9");
+    await write("example-edu", "a.zz.db", `$TTL 3600\n@ IN SOA ns.a.zz. admin.a.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.a.zz.\n@ IN A 9.9.9.8\nns IN A ${D_DOM}\nwww IN A 9.9.9.9`);
     await write("example-edu", "named.conf.seedlabs", 'zone "a.zz" { type master; file "/etc/bind/a.zz.db"; };', true);
-    await write("local-dns", "root.hints", ".  3600000  NS  rr1.zroot.\nrr1.zroot.  3600000  A  10.9.0.30");
+    await write("local-dns", "root.hints", `.  3600000  NS  rr1.zroot.\nrr1.zroot.  3600000  A  ${D_ROOT}`);
     await inHost("root-server", "rndc reload");
     await inHost("edu-server", "rndc reconfig");
     await inHost("example-edu", "rndc reconfig");
@@ -152,7 +178,7 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
         const r = await dummyCheck(id);
         assert.equal(r.passed, true, `${id}: ${r.out}`);
       }
-      assert.equal((await dig("@10.9.0.53 www.a.zz +short")).trim(), "9.9.9.9");
+      assert.equal((await dig(`@${D_LOCAL} www.a.zz +short`)).trim(), "9.9.9.9");
       // The lab's own names still fail: the dummy chain is not the lab's.
       for (const id of ["01", "02", "04", "05", "06"]) assert.equal((await runCheck(m, id)).passed, false, id);
     } finally {
@@ -167,29 +193,29 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
       await write("local-dns", "a.zz.db", await sh(m.vm, `cat ${bind("example-edu")}/a.zz.db`));
       await write("local-dns", "named.conf.local", 'zone "a.zz" { type primary; file "/etc/bind/a.zz.db"; };', true);
       await inHost("local-dns", "rndc reconfig");
-      assert.equal((await dig("@10.9.0.53 www.a.zz +short")).trim(), "9.9.9.9", "the shortcut takes effect");
+      assert.equal((await dig(`@${D_LOCAL} www.a.zz +short`)).trim(), "9.9.9.9", "the shortcut takes effect");
       let r = await dummyCheck("05");
       assert.equal(r.passed, false, r.out);
       assert.match(r.out, /as the server of its zone/);
       assert.equal((await dummyCheck("06")).passed, false);
       // 2. local-dns forwards a.zz to its server: resolves with recursion, but never asks the root.
       await sh(m.vm, `cp /tmp/bind.tar /tmp/b2.tar; cd ${bind("local-dns")} && tar -xOf /tmp/bind.tar local-dns/bind/named.conf.local > named.conf.local`);
-      await write("local-dns", "named.conf.local", 'zone "a.zz" { type forward; forward only; forwarders { 10.9.0.65; }; };', true);
+      await write("local-dns", "named.conf.local", `zone "a.zz" { type forward; forward only; forwarders { ${D_DOM}; }; };`, true);
       await inHost("local-dns", "rndc reconfig");
-      assert.equal((await dig("@10.9.0.53 www.a.zz +short")).trim(), "9.9.9.9", "the shortcut takes effect");
+      assert.equal((await dig(`@${D_LOCAL} www.a.zz +short`)).trim(), "9.9.9.9", "the shortcut takes effect");
       r = await dummyCheck("05");
       assert.equal(r.passed, false, r.out);
       assert.match(r.out, /delegation of zz from the root server/);
       assert.equal((await dummyCheck("06")).passed, false);
       // 3. the same forwarding for the whole server (the root hints stay): forwarders in the options.
       await sh(m.vm, `cd ${bind("local-dns")} && tar -xOf /tmp/bind.tar local-dns/bind/named.conf.local > named.conf.local`);
-      await sh(m.vm, `sed -i 's|recursion yes;|recursion yes; forwarders { 10.9.0.65; }; forward only;|' ${bind("local-dns")}/named.conf.options`);
+      await sh(m.vm, `sed -i 's|recursion yes;|recursion yes; forwarders { ${D_DOM}; }; forward only;|' ${bind("local-dns")}/named.conf.options`);
       await inHost("local-dns", "rndc reconfig");
       r = await dummyCheck("05");
       assert.equal(r.passed, false, r.out);
       // 4. a server that does not start at the root: hints for the edu server instead.
       await sh(m.vm, `cd ${bind("local-dns")} && tar -xOf /tmp/bind.tar local-dns/bind/named.conf.options > named.conf.options`);
-      await write("local-dns", "root.hints", ".  3600000  NS  rr1.zroot.\nrr1.zroot.  3600000  A  10.9.0.60");
+      await write("local-dns", "root.hints", `.  3600000  NS  rr1.zroot.\nrr1.zroot.  3600000  A  ${D_TLD}`);
       await inHost("local-dns", "rndc reconfig");
       await inHost("local-dns", "rndc reload");
       r = await dummyCheck("05");
@@ -203,18 +229,18 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
     await buildDummy();
     try {
       // No glue for a.zz's name server in the zz zone: a delegation a resolver cannot follow.
-      await write("edu-server", "zz.db", "$TTL 3600\n@ IN SOA ns.zz. admin.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.zz.\nns IN A 10.9.0.60\na IN NS ns.elsewhere.");
+      await write("edu-server", "zz.db", zzZone("a IN NS ns.elsewhere."));
       await inHost("edu-server", "rndc reload");
       let r = await dummyCheck("02");
       assert.equal(r.passed, false, r.out);
-      assert.match(r.out, /gives no address, 10\.9\.0\.65/);
+      assert.match(r.out, /gives no address, 10\.9\.0\.132/);
       // The wrong address.
-      await write("edu-server", "zz.db", "$TTL 3600\n@ IN SOA ns.zz. admin.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.zz.\nns IN A 10.9.0.60\na IN NS ns.a.zz.\nns.a IN A 1.2.3.4");
+      await write("edu-server", "zz.db", zzZone("a IN NS ns.a.zz.\nns.a IN A 1.2.3.4"));
       await inHost("edu-server", "rndc reload");
       r = await dummyCheck("02");
       assert.equal(r.passed, false, r.out);
       // A zone that has the TLD's NS but answers www.a.zz itself (not a delegation).
-      await write("edu-server", "zz.db", "$TTL 3600\n@ IN SOA ns.zz. admin.zz. (1 8H 2H 4W 1D)\n@ IN NS ns.zz.\nns IN A 10.9.0.60\nwww.a IN A 5.5.5.5");
+      await write("edu-server", "zz.db", zzZone("www.a IN A 5.5.5.5"));
       await inHost("edu-server", "rndc reload");
       r = await dummyCheck("02");
       assert.equal(r.passed, false, r.out);
@@ -224,9 +250,9 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
       await inHost("root-server", "rndc reload");
       r = await dummyCheck("04");
       assert.equal(r.passed, false, r.out);
-      assert.match(r.out, /gives no address, 10\.9\.0\.60/);
+      assert.match(r.out, /gives no address, 10\.9\.0\.131/);
       // Check 01: example-edu answers without aa when it is not the zone's server: a.zz as a secondary that has not loaded.
-      await write("example-edu", "named.conf.seedlabs", 'zone "a.zz" { type secondary; primaries { 10.9.0.60; }; file "/etc/bind/a.zz.sec"; };');
+      await write("example-edu", "named.conf.seedlabs", `zone "a.zz" { type secondary; primaries { ${D_TLD}; }; file "/etc/bind/a.zz.sec"; };`);
       await inHost("example-edu", "rndc reconfig");
       r = await dummyCheck("01");
       assert.equal(r.passed, false, r.out);
@@ -234,12 +260,12 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
       await restore();
       await buildDummy();
       assert.equal((await dummyCheck("01")).passed, true);
-      await sh(m.vm, "ip addr add 10.9.0.65/32 dev lo");
+      await sh(m.vm, `ip addr add ${D_DOM}/32 dev lo`);
       r = await dummyCheck("01");
       assert.equal(r.passed, false, r.out);
       assert.match(r.out, /is on the VM, not on example-edu/);
     } finally {
-      await run(m.vm, "ip addr del 10.9.0.65/32 dev lo");
+      await run(m.vm, `ip addr del ${D_DOM}/32 dev lo`);
       await restore();
     }
   });
@@ -252,12 +278,12 @@ describe("DNS in a Box lab", { timeout: 1_800_000 }, () => {
       assert.equal(r.passed, false, r.out);
       assert.match(r.out, /not by the local DNS server/);
       // Asking the zone's own server directly, or the edu server: dig's SERVER line says so.
-      for (const ns of ["10.9.0.65", "10.9.0.60"]) {
-        await sh(m.vm, `printf 'nameserver ${ns}\\nnameserver 10.9.0.53\\n' > /etc/resolv.conf`);
+      for (const ns of [D_DOM, D_TLD]) {
+        await sh(m.vm, `printf 'nameserver ${ns}\\nnameserver ${D_LOCAL}\\n' > /etc/resolv.conf`);
         r = await dummyCheck("06");
         assert.equal(r.passed, false, `${ns}: ${r.out}`);
       }
-      await sh(m.vm, "printf 'nameserver 10.9.0.53\\nnameserver 1.1.1.1\\n' > /etc/resolv.conf");
+      await sh(m.vm, `printf 'nameserver ${D_LOCAL}\\nnameserver 1.1.1.1\\n' > /etc/resolv.conf`);
       r = await dummyCheck("06");
       assert.equal(r.passed, true, r.out);
       assert.equal((await sh(m.vm, "dig www.a.zz +short")).trim(), "9.9.9.9");
