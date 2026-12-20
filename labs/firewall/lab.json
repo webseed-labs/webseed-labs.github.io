@@ -1,0 +1,48 @@
+{
+  "id": "firewall",
+  "title": "Firewall Exploration Lab",
+  "category": "network",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/Firewall/",
+  "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "router",
+      "host": "router",
+      "welcome": [
+        "A root shell on `router`, the firewall: `10.9.0.11` (`eth0`, outside) and `192.168.60.11` (`eth1`, inside).",
+        "Set your rules here. List them with `iptables -L -n -v`, and the nat table with `iptables -t nat -L -n -v`.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "hosta",
+      "host": "hosta",
+      "welcome": [
+        "A root shell on `hosta`, `10.9.0.5`: an outside machine. Its route to `192.168.60.0/24` is via `10.9.0.11`.",
+        "Try the router and the inside hosts from here: `ping 192.168.60.5`, `telnet 192.168.60.5` (login `seed`, password `dees`)."
+      ]
+    },
+    {
+      "label": "host1",
+      "host": "host1",
+      "welcome": [
+        "A root shell on `host1`, `192.168.60.5`: an inside machine. `host2` is `192.168.60.6` and `host3` is `192.168.60.7`.",
+        "Its way out is `router`. Try `telnet 10.9.0.5` from here."
+      ]
+    },
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the VM. The other tabs are root shells on the machines; `seedhosts` lists them, and `seedsh host2` opens one.",
+        "Put the rules on `router`: the other machines must keep no rules of their own."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "02", "title": "Experimenting with Stateless Firewall Rules", "check": true },
+    { "id": "03", "title": "Connection Tracking and Stateful Firewall", "check": true },
+    { "id": "04", "title": "Limiting Network Traffic", "check": true },
+    { "id": "05", "title": "Load Balancing", "check": true }
+  ]
+}
