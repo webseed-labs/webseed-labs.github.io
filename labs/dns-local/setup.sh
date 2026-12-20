@@ -70,8 +70,13 @@ done
 # named's own address for example.com's answers, behind the relay: an address on lo, which named only listens on once it exists.
 ip -n internet -4 -o addr show dev lo | grep -F " 127.0.0.23/" >/dev/null || ip -n internet addr add 127.0.0.23/32 dev lo
 ip netns exec router sysctl -qw net.ipv4.ip_forward=1
-ip netns exec router iptables -t nat -C POSTROUTING -o eth1 -j MASQUERADE 2>/dev/null ||
-	ip netns exec router iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
+# router's firewall is exactly SEED's masquerade rule, whatever an earlier run left behind.
+for t in filter nat mangle raw; do
+	ip netns exec router iptables -t "$t" -F 2>/dev/null || true
+	ip netns exec router iptables -t "$t" -X 2>/dev/null || true
+done
+for c in INPUT FORWARD OUTPUT; do ip netns exec router iptables -P "$c" ACCEPT; done
+ip netns exec router iptables -t nat -A POSTROUTING -o eth1 -j MASQUERADE
 
 # The servers. named runs in the foreground (-f) so that seed_daemon's pid is named's.
 seed_daemon internet internet /srv/internet named -f -c /srv/internet/named.conf
@@ -83,7 +88,8 @@ seed_wait_tcp attacker-ns 53 10.9.0.153
 seed_wait_tcp local-server 53 10.9.0.53
 # The relay is UDP: ask through it once, so that the lab is ready when setup ends.
 for i in $(seq 50); do
-	ip netns exec internet dig +time=2 +tries=1 +short @10.8.0.23 www.example.com 2>/dev/null | grep -qx 93.184.216.34 && break
+	ans=$(ip netns exec internet dig +time=2 +tries=1 +short @10.8.0.23 www.example.com 2>/dev/null || true)
+	[ "$ans" = 93.184.216.34 ] && break
 	[ "$i" -lt 50 ] || { echo "seed: the relay in front of example.com's server does not answer" >&2; exit 1; }
 	sleep 0.2
 done
@@ -91,7 +97,15 @@ done
 # source port 33333 ("address in use", SERVFAIL). One lookup of a name outside the lab's attack
 # (example.net) here gets that out of the way, so the user's first query works.
 for i in $(seq 20); do
-	ip netns exec local-server dig +time=3 +tries=1 +short @127.0.0.1 www.example.net 2>/dev/null | grep -qx 93.184.216.35 && break
+	ans=$(ip netns exec local-server dig +time=3 +tries=1 +short @127.0.0.1 www.example.net 2>/dev/null || true)
+	[ "$ans" = 93.184.216.35 ] && break
 	[ "$i" -lt 20 ] || { echo "seed: local-server does not resolve www.example.net" >&2; exit 1; }
 	sleep 0.5
+done
+# The Checks compare router's and internet's firewall rules, routes and addresses with what they are now (kept
+# where the student account cannot write). Saved once per boot: running setup.sh again does not accept changes.
+. /opt/seed/lab/lib/dns.sh
+install -d -m 0700 /run/seed/base
+for h in router internet; do
+	[ -f "/run/seed/base/$h" ] || { net_state "$h" >"/run/seed/base/$h.new" && mv "/run/seed/base/$h.new" "/run/seed/base/$h"; }
 done

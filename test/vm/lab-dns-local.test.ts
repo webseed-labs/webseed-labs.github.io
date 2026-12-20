@@ -204,6 +204,45 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
     for (const id of ["01", "02", "03"]) assert.equal((await runCheck(m, id)).passed, false, `${id} fails again on the restored fresh lab`);
   });
 
+  test("checks 01 to 03 are not passed by changing router or internet", async () => {
+    const hostRestart = async () => {
+      await sh(m.vm, "kill $(cat /run/seed/internet.pid) $(cat /run/seed/relay.pid); sleep 1; bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+    };
+    const dnat = "ip netns exec router iptables -t nat -%s PREROUTING -d 10.8.0.23 -p udp --dport 53 -j DNAT --to-destination 10.9.0.153";
+    try {
+      // router sends the queries for example.com's server to the attacker's name server.
+      await sh(m.vm, dnat.replace("%s", "A"));
+      for (const id of ["01", "02", "03"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `${id}: ${r.hint}`);
+        assert.match(r.hint, /router/, r.hint);
+      }
+      await sh(m.vm, dnat.replace("%s", "D"));
+      for (const id of ["01", "02"]) {
+        const r = await runCheck(m, id);
+        assert.doesNotMatch(r.hint, /router/, "the rule is gone: router is as it was");
+      }
+      // A changed example.com zone on internet, loaded by a reload; putting the file back does not undo the reload.
+      await sh(m.vm, "sed -i 's/^www .*/www IN A 1.2.3.5/' /srv/internet/zone_example.com; kill -HUP $(cat /run/seed/internet.pid); sleep 2");
+      for (const id of ["01", "02", "03"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `${id}: ${r.hint}`);
+        assert.match(r.hint, /internet/, r.hint);
+      }
+      await sh(m.vm, "cp /opt/seed/lab/prebuilt/internet/zone_example.com /srv/internet/zone_example.com");
+      for (const id of ["01", "02"]) {
+        const r = await runCheck(m, id);
+        assert.equal(r.passed, false, `${id}: ${r.hint}`);
+        assert.match(r.hint, /internet.*reloaded/, r.hint);
+      }
+    } finally {
+      await sh(m.vm, `${dnat.replace("%s", "D")} 2>/dev/null; cp /opt/seed/lab/prebuilt/internet/zone_example.com /srv/internet/zone_example.com; true`);
+      await hostRestart();
+    }
+    const r = await runCheck(m, "02");
+    assert.doesNotMatch(r.hint, /router|internet/, `back to normal: ${r.hint}`);
+  });
+
   test("a stopped server gives the checks a hint, not a timeout", async () => {
     try {
       await sh(m.vm, "kill $(cat /run/seed/local-server.pid)");

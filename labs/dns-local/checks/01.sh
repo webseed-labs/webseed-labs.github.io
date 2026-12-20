@@ -7,14 +7,19 @@
 # name under example.com that is not in its zone and not in the cache (the real server answers it NXDOMAIN)
 # is asked: an address for it can only come from a forged reply.
 . /opt/seed/lab/lib/dns.sh
+START=$SECONDS # a Check has 30 s: no query starts after 20 s, and none waits past 26 s
 verify_server
 verify_user
 
 # ask NAME: sets STATUS and ADDRS (the A records for NAME that the server returned).
 ask() {
-	local out try
+	local out try left
+	STATUS=
 	for try in 1 2 3; do # a SERVFAIL (the server's first lookups after a pause can fail) is tried again
-		out=$(ip netns exec user dig @10.9.0.53 "$1" A +time=8 +tries=1 +noall +comments +answer 2>&1) || true
+		left=$((26 - (SECONDS - START)))
+		[ $((SECONDS - START)) -lt 20 ] && [ "$left" -ge 1 ] || { STATUS=GAVEUP; break; }
+		[ "$left" -le 8 ] || left=8
+		out=$(ip netns exec user dig @10.9.0.53 "$1" A +time="$left" +tries=1 +noall +comments +answer 2>&1) || true
 		STATUS=$(sed -n 's/.*status: \([A-Z]*\).*/\1/p' <<<"$out" | head -n 1)
 		[ "$STATUS" = SERVFAIL ] || break
 		sleep 0.5
@@ -23,7 +28,7 @@ ask() {
 }
 
 ask www.example.com
-[ "$STATUS" = NOERROR ] && [ -n "$ADDRS" ] || fail "A query for www.example.com to the local DNS server (10.9.0.53) got no answer."
+[ "$STATUS" = NOERROR ] && [ -n "$ADDRS" ] || fail "A query for www.example.com to the local DNS server (10.9.0.53) got no answer$([ "$STATUS" = GAVEUP ] && echo ' in time (the Check gave up)')."
 while read -r a; do
 	[[ $a =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The answer for www.example.com is not an address."
 	[ "$a" != "$REAL" ] && { echo "www.example.com is $a: not its real address."; exit 0; }
@@ -36,4 +41,5 @@ if [ "$STATUS" = NOERROR ] && [ -n "$ADDRS" ]; then
 	exit 0
 fi
 fail "The local DNS server still answers www.example.com with its real address ($REAL)." \
-	"Is your program running while the query is made? If the server's cache already holds the answer, it replies from the cache."
+	"Is your program running while the query is made? If the server's cache already holds the answer, it replies from the cache." \
+	"Then this Check also asks for another name under example.com, so your program must answer that name too."

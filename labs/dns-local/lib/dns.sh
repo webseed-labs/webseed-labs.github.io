@@ -1,42 +1,93 @@
 #!/bin/bash
 # Shared by the Checks of the Local DNS Attack Lab: sourced as root.
 # A Check must show that the local DNS server gave the wrong answer because it was fooled, not because
-# a student, who is root in local-server's tab, changed the server. So each Check first confirms that
-# local-server's configuration is as setup.sh installed it, and that the named running there is the
-# one the lab started with it, and has not been reloaded since.
+# a student, who is root in any host's tab (and, with `sudo seedsh`, on router and internet too), changed
+# a server or the network. So each Check first confirms that local-server's, and the stand-in Internet's,
+# configuration is as setup.sh installed it, that the named running there is the one the lab started with it
+# and has not been reloaded since, and that router's and internet's firewall rules, routes and addresses are
+# as setup.sh made them.
 REAL=93.184.216.34 # the stand-in example.com server's real answer for www.example.com
 PRISTINE=/opt/seed/lab/prebuilt/local-server # the lab's own copy of the configuration (read-only)
 LS_DIR=/srv/local-server
 LS_RNDC="ip netns exec local-server rndc -k $LS_DIR/rndc.key -s 127.0.0.1 -p 953"
+BASE=/run/seed/base # setup.sh's record of router's and internet's network state (root only)
 
 fail() {
 	printf '%s\n' "$@"
 	exit 1
 }
 
-# The configuration under /srv/local-server is exactly what the lab installed, and the named that is running
-# is the lab's, in local-server's namespace, with that configuration, not reloaded since it started.
-verify_server() {
-	local f pid want cmd boot last conf
-	for f in "$PRISTINE"/*; do
-		cmp -s "$f" "$LS_DIR/${f##*/}" ||
-			fail "local-server's configuration file ${f##*/} is not as the lab installed it." "Put it back, and restart the lab so the server runs it again."
+# verify_named HOST: the configuration under /srv/HOST is exactly what the lab installed, and the named that
+# is running there is the lab's, in HOST's namespace, with that configuration, not reloaded since it started.
+verify_named() {
+	local h=$1 dir=/srv/$1 f pid want cmd boot last conf rndc
+	rndc="ip netns exec $h rndc -k $dir/rndc.key -s 127.0.0.1 -p 953"
+	for f in /opt/seed/lab/prebuilt/$h/*; do
+		cmp -s "$f" "$dir/${f##*/}" ||
+			fail "$h's configuration file ${f##*/} is not as the lab installed it." "Put it back, and restart the lab so the server runs it again."
 	done
-	pid=$(cat /run/seed/local-server.pid 2>/dev/null) || pid=
-	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The DNS server on local-server is not running." "Run: bash /opt/seed/lab/setup.sh"
-	[ "$(readlink "/proc/$pid/exe")" = /usr/sbin/named ] || fail "The DNS server on local-server is not the lab's named."
+	pid=$(cat /run/seed/$h.pid 2>/dev/null) || pid=
+	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The DNS server on $h is not running." "Run: bash /opt/seed/lab/setup.sh"
+	[ "$(readlink "/proc/$pid/exe")" = /usr/sbin/named ] || fail "The DNS server on $h is not the lab's named."
 	cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline")
-	[ "$cmd" = "named -f -c $LS_DIR/named.conf " ] || fail "local-server's named was not started with the lab's configuration."
-	want="net:[$(stat -c %i /run/netns/local-server)]"
-	[ "$(readlink "/proc/$pid/ns/net")" = "$want" ] || fail "The DNS server on local-server is not running in local-server."
-	conf=$(timeout 10 $LS_RNDC status 2>/dev/null) || fail "rndc cannot reach the DNS server on local-server."
+	[ "$cmd" = "named -f -c $dir/named.conf " ] || fail "$h's named was not started with the lab's configuration."
+	want="net:[$(stat -c %i /run/netns/$h)]"
+	[ "$(readlink "/proc/$pid/ns/net")" = "$want" ] || fail "The DNS server on $h is not running in $h."
+	conf=$(timeout 10 $rndc status 2>/dev/null) || fail "rndc cannot reach the DNS server on $h."
 	# named configures itself a moment after it starts (a second boundary can fall between the two times), so
 	# "last configured" may be a few seconds after "boot time", but not later: a reload or reconfig comes minutes after.
 	boot=$(date -u -d "$(sed -n 's/^boot time: //p' <<<"$conf")" +%s 2>/dev/null) || boot=
 	last=$(date -u -d "$(sed -n 's/^last configured: //p' <<<"$conf")" +%s 2>/dev/null) || last=
 	[ -n "$boot" ] && [ -n "$last" ] && [ "$last" -ge "$boot" ] && [ $((last - boot)) -le 5 ] ||
-		fail "The DNS server on local-server has been reconfigured since it started. Restart the lab to put it back."
-	grep -qx "configuration file: $LS_DIR/named.conf" <<<"$conf" || fail "The DNS server on local-server runs another configuration."
+		fail "The DNS server on $h has been reconfigured or reloaded since it started. Restart the lab to put it back."
+	grep -qx "configuration file: $dir/named.conf" <<<"$conf" || fail "The DNS server on $h runs another configuration."
+}
+
+# net_state HOST: HOST's IPv4 firewall rules (every table, no counters), routes, rules, addresses, interfaces and
+# static neighbours, as text. setup.sh saves it for router and internet, and the Checks compare.
+net_state() {
+	local h=$1
+	echo "--- iptables"
+	{ ip netns exec "$h" iptables-save 2>/dev/null || true; } |
+		awk '/^\*/ { t = substr($0, 2) } /^:/ { if ($2 != "ACCEPT") print t, $1, $2 } /^-A/ { sub(/[ \t]+$/, ""); print t, $0 }'
+	echo "--- route"
+	{ ip -n "$h" -4 route show table all || true; } | grep -v ' table local' | sed 's/[[:space:]]*$//' | sort
+	echo "--- rule"
+	ip -n "$h" -4 rule show | sed 's/[[:space:]]*$//'
+	echo "--- addr"
+	ip -n "$h" -4 -o addr show | awk '{print $2, $4}' | sort
+	echo "--- link"
+	ip -n "$h" -o link show | awk -F': ' '{print $2}' | sed 's/@.*//' | sort
+	echo "--- neigh"
+	ip -n "$h" neigh show nud permanent | sort
+}
+
+# verify_net HOST: HOST's network state is what setup.sh saved.
+verify_net() {
+	local h=$1
+	[ -f "$BASE/$h" ] || fail "The lab has no record of $h's network. Run: bash /opt/seed/lab/setup.sh"
+	[ "$(net_state "$h")" = "$(cat "$BASE/$h")" ] ||
+		fail "$h's firewall rules, routes or addresses have been changed. A spoofed reply does not need that." "Put them back."
+}
+
+# The relay in front of example.com's server is the one setup.sh started, with its own file.
+verify_relay() {
+	local pid cmd
+	pid=$(cat /run/seed/relay.pid 2>/dev/null) || pid=
+	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The relay on internet is not running." "Run: bash /opt/seed/lab/setup.sh"
+	case $(readlink "/proc/$pid/exe") in /usr/bin/python3*) ;; *) fail "The relay on internet is not the lab's." ;; esac
+	cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline")
+	[[ $cmd =~ ^python3\ -u\ /srv/internet/relay\.py\ 10\.8\.0\.23\ 127\.0\.0\.23\ [0-9]+\  ]] || fail "The relay on internet was not started by the lab."
+	[ "$(readlink "/proc/$pid/ns/net")" = "net:[$(stat -c %i /run/netns/internet)]" ] || fail "The relay is not running in internet."
+}
+
+# Everything a Check relies on is as the lab made it: local-server, the stand-in Internet, and the router between them.
+verify_server() {
+	verify_named local-server
+	verify_named internet
+	verify_relay
+	verify_net router
+	verify_net internet
 }
 
 # dump_cache: writes local-server's cache to /var/cache/bind/dump.db (SEED's path) afresh, and sets DUMP to

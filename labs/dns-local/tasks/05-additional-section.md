@@ -13,4 +13,4 @@ www.facebook.com.       259200  IN   A    3.4.5.6   (3)
 
 Entries (1) and (2) are related to the hostnames in the Authority section. Entry (3) is completely irrelevant to any entry in the reply, but it provides a "gracious" help to users, so they do not need to look up the IP address of Facebook. Use Scapy to spoof such a DNS reply. Your job is to report what entries will be successfully cached, and what entries will not be cached; explain why.
 
-> **Differs from SEED:** As in Task 3, BIND 9.20 keeps the Authority and Additional sections of an answer that came over UDP only if the answer carries a DNS cookie. This task has no Check.
+> **Differs from SEED:** As in Task 3, BIND 9.20 accepts the Authority records of an answer that came over UDP only if the answer carries a DNS cookie. Without the cookie, only the Answer section is cached, so your spoofed reply needs the cookie for the Authority records to count. This task has no Check.
