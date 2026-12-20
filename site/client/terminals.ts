@@ -1,6 +1,7 @@
 // The terminal tabs (spec 8.3). Each tab is one vm.spawn() session: a login
 // shell as seed, or `seedsh <host>` as root for a host tab. A `+` opens
-// another seed shell.
+// another seed shell; a tab's × (or Delete on the tab) closes it and hangs up
+// its session. A closed tab's transcript stays for Export.
 import { WTerm } from "@wterm/dom";
 import type { Pty, WorkerKernel } from "unkernel/web";
 import { cleanText } from "../../src/lab/check.ts";
@@ -15,11 +16,16 @@ const PROMPT = /[$#] $/;
 
 interface Tab {
   label: string;
+  /** The tab and its close button. */
+  item: HTMLElement;
   button: HTMLButtonElement;
   pane: HTMLElement;
   term: WTerm;
   transcript: Transcript;
   pty: Pty | null;
+  /** term.init(): the terminal is destroyed only after it. */
+  ready: Promise<unknown>;
+  closed: boolean;
 }
 
 export class Terminals {
@@ -29,6 +35,7 @@ export class Terminals {
   #tabsEl: HTMLElement;
   #panesEl: HTMLElement;
   #add: HTMLButtonElement;
+  /** Every tab opened, closed ones included, in order: index i is #tab-i. */
   #tabs: Tab[] = [];
   /** seed shells opened so far (tabs without a host), for the next one's label. */
   #shells = 0;
@@ -85,7 +92,18 @@ export class Terminals {
     button.setAttribute("aria-controls", `pane-${i}`);
     button.textContent = label;
     button.addEventListener("click", () => this.select(i));
-    this.#tabsEl.insertBefore(button, this.#add);
+    const close = this.#doc.createElement("button");
+    close.type = "button";
+    close.className = "close";
+    close.tabIndex = -1; // the keyboard closes the focused tab with Delete
+    close.textContent = "×";
+    close.setAttribute("aria-label", MSG.closeTerminal(label));
+    close.addEventListener("click", () => this.close(i));
+    const item = this.#doc.createElement("span");
+    item.className = "tab";
+    item.setAttribute("role", "presentation");
+    item.append(button, close);
+    this.#tabsEl.insertBefore(item, this.#add);
     const pane = this.#doc.createElement("div");
     pane.className = "pane";
     pane.id = `pane-${i}`;
@@ -96,16 +114,18 @@ export class Terminals {
     pane.append(host);
     this.#panesEl.append(pane);
     const term = new WTerm(host, { wasmUrl: this.#wasmUrl, autoResize: true, cursorBlink: true });
-    const tab: Tab = { label, button, pane, term, transcript: new Transcript(), pty: null };
+    const ready = term.init();
+    const tab: Tab = { label, item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
     this.#tabs.push(tab);
     // Show the first tab at once; later tabs open behind the selected one.
     this.select(i === 0 ? 0 : this.#selected());
-    await term.init();
+    await ready;
     try {
       if (t.host && !this.#setupSettled) {
         this.write(i, `${MSG.waitingForSetup}\n`);
         await this.#setup;
       }
+      if (tab.closed) return;
       const { cols, rows } = term;
       const pty = await this.#vm.spawn(t.host ? SEEDSH : undefined, t.host ? [t.host] : [], {
         user: t.host ? "root" : "seed",
@@ -115,6 +135,11 @@ export class Terminals {
         term: "xterm-256color",
       });
       tab.pty = pty;
+      // Closed while the session was starting.
+      if (tab.closed) {
+        void pty.close().catch(() => {});
+        return;
+      }
       // A write to a session that has ended fails; the tab already says it ended.
       term.onData = (data) => void pty.write(data).catch(() => {});
       term.onBinary = (data) => void pty.write(data).catch(() => {});
@@ -129,6 +154,30 @@ export class Terminals {
     } catch {
       this.#ended(tab);
     }
+  }
+
+  /**
+   * Closes tab `i`: hangs up its session, removes the tab and, if it was
+   * shown, shows the tab after it, or else the one before. Its transcript is
+   * kept for Export.
+   */
+  close(i: number): void {
+    const tab = this.#tabs[i];
+    if (!tab || tab.closed) return;
+    const next = this.#neighbour(i);
+    const wasSelected = tab.button.getAttribute("aria-selected") === "true";
+    tab.closed = true;
+    tab.transcript.add(new TextEncoder().encode(`\r\n${MSG.terminalClosed}\r\n`));
+    void tab.pty?.close().catch(() => {});
+    tab.item.remove();
+    tab.pane.remove();
+    void tab.ready.then(
+      () => tab.term.destroy(),
+      () => {},
+    );
+    if (!wasSelected) return;
+    if (next === undefined) this.#add.focus();
+    else this.select(next);
   }
 
   select(i: number): void {
@@ -146,7 +195,7 @@ export class Terminals {
     const tab = this.#tabs[i];
     if (!tab) return;
     const bytes = new TextEncoder().encode(text.replace(/\r?\n/g, "\r\n"));
-    tab.term.write(bytes);
+    if (!tab.closed) tab.term.write(bytes);
     tab.transcript.add(bytes);
   }
 
@@ -157,6 +206,16 @@ export class Terminals {
   /** Marks every tab as ended (the machine stopped). */
   endAll(): void {
     for (const t of this.#tabs) this.#ended(t);
+  }
+
+  #openIndices(): number[] {
+    return this.#tabs.flatMap((t, i) => (t.closed ? [] : [i]));
+  }
+
+  /** The open tab after `i`, or else the one before; undefined if `i` is the only one. */
+  #neighbour(i: number): number | undefined {
+    const open = this.#openIndices();
+    return open.find((j) => j > i) ?? open.filter((j) => j < i).pop();
   }
 
   #selected(): number {
@@ -170,7 +229,7 @@ export class Terminals {
     let tail = "";
     for (;;) {
       const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true as const }));
-      if (done || !value) return;
+      if (done || !value || tab.closed) return;
       tab.term.write(value);
       tab.transcript.add(value);
       const text = tail + decoder.decode(value, { stream: true });
@@ -183,16 +242,32 @@ export class Terminals {
   }
 
   #ended(tab: Tab): void {
-    if (tab.button.classList.contains("ended")) return;
+    if (tab.closed || tab.button.classList.contains("ended")) return;
     tab.button.classList.add("ended");
     this.write(this.#tabs.indexOf(tab), `\n${MSG.sessionEnded}\n`);
   }
 
+  /** The tab list's keys: arrows move between tabs, Delete closes the focused one. */
   #arrows(e: KeyboardEvent): void {
+    const at = this.#tabs.findIndex((t) => t.button === e.target);
+    if (e.key === "Delete" && at >= 0) {
+      e.preventDefault();
+      const next = this.#neighbour(at);
+      this.close(at);
+      if (next === undefined) {
+        this.#add.focus();
+      } else {
+        this.select(next);
+        this.#tabs[next].button.focus();
+      }
+      return;
+    }
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const n = this.#tabs.length;
+    const open = this.#openIndices();
+    const n = open.length;
     if (n === 0) return;
-    const next = (this.#selected() + (e.key === "ArrowRight" ? 1 : n - 1)) % n;
+    const k = open.indexOf(this.#selected());
+    const next = open[(k + (e.key === "ArrowRight" ? 1 : n - 1)) % n];
     this.select(next);
     this.#tabs[next].button.focus();
   }

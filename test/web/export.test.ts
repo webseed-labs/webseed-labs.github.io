@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SiteManifest } from "../../site/build.ts";
 import type { SiteServer } from "../../site/serve.ts";
+import { MSG } from "../../site/client/messages.ts";
 import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
 
 let server: SiteServer;
@@ -50,5 +51,28 @@ test("Export downloads the student's work, packed in the guest", { timeout: 240_
   assert.equal(meta.build, site.build);
   assert.match(meta.note, /not tamper-proof/);
   assert.equal(await page.locator("#export").isDisabled(), false);
+  await page.close();
+});
+
+test("a closed terminal's transcript stays in Export", { timeout: 240_000 }, async () => {
+  const page = await chrome.context.newPage();
+  await page.goto(`${server.url}/labs/hello/`);
+  await waitForReady(page);
+  await page.getByRole("button", { name: MSG.newTerminal }).click();
+  await waitForText(page, "#pane-1", /seed@VM:~\$ /);
+  await typeLine(page, 1, "echo CLOSED-$((3*3))");
+  await waitForText(page, "#pane-1", /CLOSED-9/);
+  await page.getByRole("button", { name: MSG.closeTerminal("seed@VM (2)") }).click();
+  assert.equal(await page.locator("#tab-1").count(), 0);
+
+  const [download] = await Promise.all([page.waitForEvent("download", { timeout: 120_000 }), page.locator("#export").click()]);
+  const tgz = join(dir, "closed.tar.gz");
+  await download.saveAs(tgz);
+  const out = join(dir, "closed");
+  mkdirSync(out);
+  execFileSync("tar", ["-xzf", tgz, "-C", out]);
+  const text = readFileSync(join(out, "transcripts", "02-seed@vm-2.txt"), "utf8");
+  assert.match(text, /CLOSED-9/);
+  assert.ok(text.includes(MSG.terminalClosed), "the transcript says the tab was closed");
   await page.close();
 });

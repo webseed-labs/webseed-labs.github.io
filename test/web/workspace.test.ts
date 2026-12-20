@@ -48,6 +48,30 @@ test("a crypto lab boots to a shell as seed that runs commands", { timeout: 240_
   }
 });
 
+test("closing a terminal tab hangs up its shell and shows its neighbour", { timeout: 240_000 }, async () => {
+  const { page, stop } = await openLab("secret-key-encryption");
+  try {
+    await page.getByRole("button", { name: MSG.newTerminal }).click();
+    await waitForText(page, "#pane-2", /seed@VM:~\$ /);
+    await typeLine(page, 2, "exec sleep 4242");
+    await page.getByRole("button", { name: MSG.closeTerminal("seed@VM (3)") }).click();
+    assert.equal(await page.locator("#tab-2, #pane-2").count(), 0);
+    assert.equal(await page.locator("#tab-1").getAttribute("aria-selected"), "true");
+    // The closed tab's shell got SIGHUP, and the program it ran went with it.
+    await waitForText(page, "#pane-0", /seed@VM:~\$ /);
+    await typeLine(page, 0, "sleep 1; echo SLEEPERS=$(pgrep -cf 'sleep 4242')");
+    await waitForText(page, "#pane-0", /SLEEPERS=0/);
+    // Delete closes the focused tab too.
+    await page.locator("#tab-1").focus();
+    await page.keyboard.press("Delete");
+    assert.deepEqual(await page.locator("#tabs [role=tab]").allTextContents(), ["seed@VM"]);
+    assert.equal(await page.locator("#tab-0").getAttribute("aria-selected"), "true");
+  } finally {
+    stop();
+    await page.close();
+  }
+});
+
 test("a network lab opens a root shell on each host", { timeout: 240_000 }, async () => {
   const { page, stop } = await openLab("tcp-attacks");
   try {
