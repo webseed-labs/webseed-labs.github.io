@@ -59,4 +59,25 @@ print(round(200 / (time.time() - t), 1))'`, { timeoutMs: 300_000 });
     const out = await sh(m.vm, "cd /tmp && printf 'int main(void) { return 0; }\\n' > g.c && gcc -g -o g g.c && gdb -batch -ex 'break main' -ex run -ex 'info registers pc' ./g 2>&1", { timeoutMs: 300_000 });
     assert.match(out, /Breakpoint 1, main/);
   });
+
+  test("md5collgen makes a collision in under 5 minutes", { timeout: 1_200_000 }, async () => {
+    // SEED's static build, on the disk. Spec S5: each collision under 5 minutes.
+    const times: number[] = [];
+    for (let i = 1; i <= 3; i++) {
+      const r = await run(
+        m.vm,
+        `cd /tmp && rm -rf mc${i} && mkdir mc${i} && cd mc${i} && head -c 64 /dev/urandom > prefix.bin && md5collgen -p prefix.bin -o a.bin b.bin >/dev/null && md5sum a.bin b.bin && cmp -s a.bin b.bin; echo cmp=$?`,
+        { timeoutMs: 600_000 },
+      );
+      assert.equal(r.exitCode, 0, r.stderr);
+      const sums = [...r.stdout.matchAll(/^([0-9a-f]{32})  /gm)].map((x) => x[1]);
+      assert.equal(sums.length, 2, r.stdout);
+      assert.equal(sums[0], sums[1], "the two files have the same md5");
+      assert.match(r.stdout, /cmp=1/, "the two files differ");
+      console.log(`md5collgen run ${i}: ${(r.ms / 1000).toFixed(1)} s`);
+      times.push(r.ms);
+    }
+    record("s5", "md5collgen", { ms: times });
+    for (const t of times) assert.ok(t < 300_000, `md5collgen took ${Math.round(t / 1000)} s`);
+  });
 });

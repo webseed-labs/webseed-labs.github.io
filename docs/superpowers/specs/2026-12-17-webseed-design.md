@@ -139,16 +139,17 @@ Each client module has one job:
 A single disk, `seed.erofs`, shared by every lab. It holds unkernel's stock Debian 13 with these additions:
 
 - Packages from `disk/packages.txt`:
-  - build-essential, gdb, python3-pycryptodome, python3-scapy
-  - openssl, zsh, tcpdump, netcat-openbsd, iproute2, iptables
-  - bind9, dnsutils, an inetd with telnetd
-  - apache2 with mod_ssl, php, mariadb-server
-  - firefox-esr
+  - Compiling and debugging: build-essential, gdb, libssl-dev
+  - Python for attack scripts: python3-pycryptodome, python3-scapy, python3-flask, python3-socks
+  - SEED's handout tools: openssl, zsh, xxd, nano, ent, hexedit (SEED's `bless` is not in Debian 13)
+  - Networking: iproute2, iptables, tcpdump, netcat-openbsd, telnet, an inetd with telnetd, libpcap-dev, mtr-tiny, conntrack, iputils-arping, openssh client and server
+  - DNS and web servers: bind9, bind9-utils, bind9-dnsutils, apache2
+  - Later, with the web labs (M4): apache2 with mod_ssl, php, mariadb-server, and firefox-esr
 - User `seed`, password `dees` as in SEED, with passwordless sudo. Lab paths in SEED's handouts (`/home/seed/...`) therefore stay the same. unkernel's own `user` account stays.
-- Programs that `provision.sh` builds inside the guest from pinned sources:
-  - a Shellshock-vulnerable bash, installed as `/bin/bash_shellshock` as in SEED
-  - `md5collgen`
-- SEED's lab data that SEED keeps inside Docker images: the Elgg site, the SQL Injection app and its database, and BIND zone files. `provision.sh` downloads the image layers inside the guest with `curl` from the registry, with no Docker. The image tags are recorded in `disk.json`.
+- Programs Debian 13 lacks, each pinned by sha256 in `provision.sh`:
+  - SEED's own static arm64 `md5collgen` (installed as `/usr/local/bin/md5collgen`) and Shellshock-vulnerable bash 4.3 (`/bin/bash_shellshock`), downloaded from SEED's repository at the pinned commit
+  - Debian 12's `rsh-redone` 85-4 client and server (for the Mitnick lab), because Debian 13 has no rsh server
+- SEED's lab data that SEED keeps inside Docker images: the Elgg site and the SQL Injection app and its database (web labs, M4). The DNS labs' BIND configurations and zone files come from SEED's repository (`lab-setup/ubuntu20.04-docker-images/seed-dns-arm/`) in the labs' own bundles, so only the web labs' data remains to come from SEED's images. `provision.sh` downloads the image layers inside the guest with `curl` from the registry, with no Docker. The image tags are recorded in `disk.json`.
 - Small helpers in `/usr/local` (section 7): `seedsh`, `seedhosts`, and the shell library `/usr/local/lib/seed/lab.sh` that every `setup.sh` sources.
 - Shell defaults for `seed` and `root`: history appended after every command (`PROMPT_COMMAND='history -a'`), so Export always has it.
 - No services enabled. unkernel's Debian has no systemd, so nothing runs at boot unless a lab's `setup.sh` starts it.
@@ -176,6 +177,8 @@ Measured on 2026-12-18: `seed.erofs` is 206,675,968 bytes (about 207 MB, id `see
 
 Rebuilt on 2026-12-19 with `seed`'s uid fixed at 1001: 206,675,968 bytes, id `seed-a79523ce53a5`.
 
+Rebuilt on 2026-12-20 for the crypto, software and network labs (DNS and web servers, network tools, SEED's `md5collgen` and `bash_shellshock`, `rsh-redone`): 228,220,928 bytes (about 228 MB), id `seed-f731bedb2a51`.
+
 Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
 
 ### 5.4 Fidelity costs of Debian 13
@@ -196,6 +199,18 @@ Found while building the pilot labs (2026-12-18):
 - The guest's DNS resolver is unreachable from network namespaces. Labs whose services do reverse lookups (telnet) list their hosts in `/etc/hosts`, or logins stall for about 20 s.
 - `ss state syn-recv` does not work on this kernel and falls back to `/proc` (with an RTNETLINK message).
 - The `hostname` command prints `unkernel`, not `VM`.
+
+Found while planning the crypto, software and network labs (2026-12-20):
+
+- SEED's `bless` hex editor is not in Debian 13, so the disk has `hexedit`.
+- Debian 13 has no rsh server, so the disk installs Debian 12's `rsh-redone` 85-4 packages.
+- `dnsutils` is now `bind9-dnsutils`.
+- The kernel has no loadable modules. In a network namespace, iptables (nf_tables) has the filter, nat, mangle and raw tables; `MASQUERADE`, `DNAT`, `SNAT`, `LOG` and `REJECT`; and the `icmp`, `conntrack`, `state`, `limit` and `statistic` matches. It lacks the `string`, `multiport`, `iprange`, `mac` and `owner` matches, the `TTL` and `CT`/`NOTRACK` targets, `tc` netem, ipip and gre tunnels, and SYN cookies.
+- `/dev/net/tun` works in a namespace, for TUN and TAP devices.
+- A new namespace starts with `ip_forward=0`, `accept_redirects=1`, `send_redirects=1` and `rp_filter=0`.
+- `/dev/random` never blocks, and `entropy_avail` reads 256. ASLR is off at boot.
+- A C program sends about 2 million raw IP packets a second.
+- SEED's DNS labs slow the router with `tc netem` so a spoofed reply can win the race. With no netem, those labs build the delay into their stand-in for the Internet's name servers.
 
 ## 6. Lab packages
 
@@ -335,7 +350,7 @@ Without the service worker (for example, a private window that disables it), the
 | Lab | Category | Status | Hosts | Notes |
 |---|---|---|---|---|
 | Secret-Key Encryption | crypto | faithful | none | |
-| MD5 Collision | crypto | faithful | none | `md5collgen` run time not yet measured (S5) |
+| MD5 Collision | crypto | faithful | none | `md5collgen` takes 24 to 158 s per collision in the guest, depending on the prefix (S5) |
 | RSA Public-Key Encryption | crypto | faithful | none | |
 | Hash Length Extension | crypto | faithful | address | Server bound to its handout address |
 | Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |
@@ -467,7 +482,7 @@ Reference solutions stay private because the site's repo must be public to be se
 - **S1 Disk (browser half, GitHub Pages):** pass, so S1 passes. The first deployment (2026-12-20, run from commit `d9dff14`) built the disk on GitHub's runner in 50 minutes, passed the VM and Chrome tests there, and published `https://webseed-labs.github.io/`. Measured from there in Chrome 159.0.8154.108, worker mode, on an unthrottled home connection about 30 ms from Pages: a first visit fetched 22.2 to 24.0 MB before the prompt in 92 to 94 requests (budget 40 MB; the crypto lab 22.5 MB), and the prompt came after 1.8 to 3.5 s (budget 15 s), including the one reload. A warm visit fetched 1.2 to 2.0 MB and reached the prompt in 0.7 to 0.8 s (budget 3 s). `setup.sh` took 1.0 to 1.3 s (budget 5 s), and a Check 0.06 to 0.36 s. Pages compresses the kernel and the page code, so a visit fetches about a quarter less than from the local server. The throttled run's setup miss did not appear on this connection, so the prefetch is not needed now; the throttled run stays as the check for slower links.
 - **S2 Namespaces:** pass, 4 of 4 (ping, `tcpdump` on the bridge, scapy spoofed echo, ARP poisoning), in 17.7 s.
 - **S4 Exploit path:** pass on all four conditions. Level 1's attack gave a root shell. With a non-executable stack, the same attack was stopped by a segmentation fault. With ASLR on, the stack buffer moved between runs and the same attack gave no shell (one attempt). With StackGuard on, the program aborted with "stack smashing detected". Caveat: under Debian's GCC 14 StackGuard is not on by default, so the lab's Task 7.a asks for `-fstack-protector-strong` (section 5.4). Reference solutions for the Secret-Key and TCP Attacks labs and for all four Buffer Overflow levels exist in a private repository and pass every Check.
-- **S5 Compute:** partial pass. Compile and scapy pass. `md5collgen`, which is part of the pass condition above, is not measured yet. `gcc` took 0.5 to 0.8 s for a lab program (budget 10 s). scapy's import took 6.0 s cold and 4.0 to 4.3 s warm. Scapy `send()` ran at about 140 packets/s with the ARP cache warm (`sendp` about 280/s). gdb breakpoints work. So Task 1.1 of the TCP lab would likely need many copies, or SEED's C program.
+- **S5 Compute:** pass. Compile and scapy pass. SEED's static `md5collgen` made three valid collisions on random 64-byte prefixes in 158.2 s, 23.7 s and 64.7 s (limit 300 s; 2026-12-20 on the new disk, 512 MiB, 2 CPUs). `gcc` took 0.5 to 0.8 s for a lab program (budget 10 s). scapy's import took 6.0 s cold and 4.0 to 4.3 s warm. Scapy `send()` ran at about 140 packets/s with the ARP cache warm (`sendp` about 280/s). gdb breakpoints work. So Task 1.1 of the TCP lab would likely need many copies, or SEED's C program.
 - **S3 Firefox:** not run. It belongs to M4.
 
 **M1: Platform and pilots.**

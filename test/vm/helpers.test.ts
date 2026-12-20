@@ -75,6 +75,26 @@ describe("lab.sh, seedsh and seedhosts on unkernel's Debian", { timeout: 900_000
     assert.match(toMain.stdout, /Connection refused/);
   });
 
+  test("seed_link gives a host a second interface, so it can route between two LANs", async () => {
+    await sh(m.vm, LIB + [
+      "seed_lan lk-a", "seed_lan lk-b",
+      "seed_host lk-r lk-a 10.77.1.1/24",
+      "seed_link lk-r eth1 lk-b 10.77.2.1/24",
+      "seed_link lk-r eth1 lk-b 10.77.2.1/24",
+      "seed_host lk-x lk-a 10.77.1.5/24 10.77.1.1",
+      "seed_host lk-y lk-b 10.77.2.5/24 10.77.2.1",
+      "ip netns exec lk-r sysctl -qw net.ipv4.ip_forward=1",
+    ].join("; "));
+    assert.equal(await sh(m.vm, "ip -n lk-r -4 -o addr show dev eth1 | awk '{print $4}'"), "10.77.2.1/24\n");
+    assert.match(await sh(m.vm, "ip -d link show v1-lk-r"), /master lk-b/);
+    // Stock Debian has no ping: a closed port's reset, routed through lk-r, shows the path works.
+    const across = await run(m.vm, "ip netns exec lk-x bash -c 'exec 3<>/dev/tcp/10.77.2.5/9' 2>&1");
+    assert.match(across.stdout, /Connection refused/);
+    const bad = await run(m.vm, LIB + "seed_link lk-r wlan0 lk-b 10.77.3.1/24");
+    assert.notEqual(bad.exitCode, 0);
+    assert.match(bad.stderr, /seed_link: wlan0 must be eth1 to eth9/);
+  });
+
   test("seed_daemon starts once, in the host, and outlives setup", async () => {
     const start = LIB + "seed_daemon sleeper hosta /tmp sleep 1000";
     await sh(m.vm, start);

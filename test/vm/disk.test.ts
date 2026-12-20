@@ -74,6 +74,28 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
       "printf '#include <openssl/evp.h>\\nint main(void) { return EVP_aes_128_cbc() ? 0 : 1; }\\n' > e.c",
       "gcc -o e e.c -lcrypto && ./e",
     ].join(" && "), { timeoutMs: 180_000 });
+
+  test("has the tools the crypto, software and network labs use", async () => {
+    await sh(m.vm, "for c in apache2ctl a2enmod a2ensite named named-checkconf rndc dig ent hexedit mtr conntrack arping ssh sshd rsh md5collgen bash_shellshock curl sudo watch sysctl; do command -v $c >/dev/null || { echo missing $c; exit 1; }; done");
+    await sh(m.vm, "test -x /usr/sbin/in.rshd && test -x /bin/bash_shellshock");
+    await sh(m.vm, "python3 -c 'import flask, socks'", { timeoutMs: 180_000 });
+    await sh(m.vm, "test -e /usr/share/zoneinfo/America/New_York && test -d /etc/ssl/certs");
+    await sh(m.vm, [
+      "cd /tmp",
+      "printf '#include <pcap.h>\\nint main(void) { return pcap_lib_version() ? 0 : 1; }\\n' > p.c",
+      "gcc -o p p.c -lpcap && ./p",
+    ].join(" && "), { timeoutMs: 180_000 });
+    assert.equal(
+      (await sh(m.vm, "sha256sum /usr/local/bin/md5collgen /usr/bin/bash_shellshock | cut -d' ' -f1")),
+      "695cb15c167b89f566bba67ad6e9ff19c6d8ed30639099b346db309c54795f74\n948ad02d04396a8928545f3d18b392b78e34d96bdf23594f5a751a7fd160a650\n",
+    );
+  });
+
+  test("bash_shellshock is vulnerable to Shellshock, and Debian's bash is not", async () => {
+    const probe = (bash: string) => `env x='() { :;}; echo VULNERABLE' ${bash} -c 'echo ran'`;
+    assert.equal(await sh(m.vm, probe("/bin/bash_shellshock")), "VULNERABLE\nran\n");
+    assert.equal(await sh(m.vm, probe("/bin/bash")), "ran\n");
+  });
   });
 
   test("has the helpers", async () => {
@@ -91,6 +113,8 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
   test("starts no services at boot", async () => {
     assert.equal(await sh(m.vm, "pgrep -x inetd || true"), "");
     assert.doesNotMatch(await sh(m.vm, "ls /etc/rc2.d"), /^S\d\dopenbsd-inetd$/m);
+    assert.equal(await sh(m.vm, "pgrep -x apache2 || pgrep -x named || pgrep -x sshd || true"), "");
+    assert.doesNotMatch(await sh(m.vm, "cat /etc/inetd.conf"), /^(shell|login)\s/m);
   });
 
   test("writes shell history after every command", async () => {

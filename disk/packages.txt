@@ -36,3 +36,32 @@ login
 
 # For pack.sh
 erofs-utils
+
+# Already in unkernel's Debian image; listed because the labs rely on them
+ca-certificates
+curl
+procps
+sudo
+tzdata
+
+# Crypto labs
+python3-flask   # Hash Length Extension's server
+ent             # Pseudo Random Number Generation
+hexedit         # MD5 Collision: SEED's bless is not in Debian 13
+
+# Web servers: PKI and Shellshock (and later the web labs)
+apache2
+
+# DNS labs: BIND 9.20 and dig
+bind9
+bind9-utils
+bind9-dnsutils
+
+# Network labs
+libpcap-dev     # Sniffing and Spoofing: the C sniffers
+mtr-tiny        # ICMP Redirect
+conntrack       # Firewall Exploration, Task 3
+iputils-arping  # VPN Tunneling, Task 9
+openssh-client  # Firewall Evasion
+openssh-server
+python3-socks   # Firewall Evasion: PySocks

@@ -70,6 +70,25 @@ seed_host() {
 	[ -z "$gw" ] || ip -n "$name" route replace default via "$gw"
 }
 
+# seed_link NAME DEV BRIDGE ADDR/PREFIX: one more interface for host NAME, for
+# a router on a second LAN: DEV (eth1 to eth9) in the host, on BRIDGE. Its main
+# end is vN-NAME (DEV ethN). seed_host makes eth0.
+seed_link() {
+	local name=$1 dev=$2 br=$3 addr=$4 peer
+	case $dev in
+	eth[1-9]) ;;
+	*)
+		echo "seed_link: $dev must be eth1 to eth9" >&2
+		return 1
+		;;
+	esac
+	peer=v${dev#eth}-$name
+	ip link show "$peer" >/dev/null 2>&1 || ip link add "$peer" type veth peer name "$dev" netns "$name"
+	ip link set "$peer" master "$br" up
+	ip -n "$name" link set "$dev" up
+	ip -n "$name" -4 -o addr show dev "$dev" | grep -F " $addr " >/dev/null || ip -n "$name" addr add "$addr" dev "$dev"
+}
+
 # seed_daemon NAME HOST DIR COMMAND...: start COMMAND once per boot, in HOST's
 # namespace ("-": the main one), in DIR, in a session of its own so it
 # outlives setup.sh. Output is appended to /var/log/seed/NAME.log, and the pid

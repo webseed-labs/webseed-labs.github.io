@@ -45,10 +45,40 @@ printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
 chmod 755 /usr/sbin/policy-rc.d
 mapfile -t packages < <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$src/packages.txt")
 apt-get -o Acquire::Retries=5 install -y --no-install-recommends "${packages[@]}"
+# Programs Debian 13 does not have, each pinned by its sha256:
+# - SEED's own static arm64 builds, from SEED's repository at the commit the
+#   labs come from: md5collgen (MD5 Collision) and the Shellshock-vulnerable
+#   bash 4.3 (Shellshock), at the paths SEED's handouts use.
+# - rsh-redone 85-4 (Mitnick), from Debian 12, because Debian 13 dropped it.
+#   Its packages come from the same snapshot.debian.org date as the rest.
+seed_commit=8b961448e7929ff175ded62d9b557a3dcb9c9510
+fetch() { # URL SHA256 FILE
+	curl -fsSL --retry 5 -o "$3" "$1"
+	echo "$2  $3" | sha256sum -c --quiet - || {
+		echo "provision: $1 does not match its sha256" >&2
+		exit 1
+	}
+}
+dl=$(mktemp -d)
+fetch "https://raw.githubusercontent.com/seed-labs/seed-labs/$seed_commit/category-crypto/Crypto_MD5_Collision/Labsetup-arm/md5collgen" \
+	695cb15c167b89f566bba67ad6e9ff19c6d8ed30639099b346db309c54795f74 "$dl/md5collgen"
+fetch "https://raw.githubusercontent.com/seed-labs/seed-labs/$seed_commit/category-software/Shellshock/Labsetup-arm/image_www/bash_shellshock" \
+	948ad02d04396a8928545f3d18b392b78e34d96bdf23594f5a751a7fd160a650 "$dl/bash_shellshock"
+install -m 0755 "$dl/md5collgen" /usr/local/bin/md5collgen
+install -m 0755 "$dl/bash_shellshock" /usr/bin/bash_shellshock
+rsh=https://snapshot.debian.org/archive/debian/$snapshot/pool/main/r/rsh-redone
+fetch "$rsh/rsh-redone-client_85-4_arm64.deb" c3576cd49f26d8e02381f10f494befd4e9fc3a3a3a3432a9c580053435bf46cc "$dl/rsh-redone-client.deb"
+fetch "$rsh/rsh-redone-server_85-4_arm64.deb" 22afeb60bba3fa705f79bf627c40a48ca205541ff5143d5454ae031c956609cc "$dl/rsh-redone-server.deb"
+dpkg -i "$dl/rsh-redone-client.deb" "$dl/rsh-redone-server.deb"
+rm -rf "$dl"
 # inetutils-telnetd adds its inetd.conf line disabled ("#<off>#"); the network
 # labs need it. update-inetd also tries to start inetd, so policy-rc.d stays
 # until after it.
 update-inetd --enable telnet
+# rsh-redone-server adds rshd and rlogind to inetd.conf. Only the Mitnick lab
+# wants them, and its setup.sh runs an inetd with its own configuration.
+update-inetd --disable shell
+update-inetd --disable login
 rm -f /usr/sbin/policy-rc.d
 # Disabling one service can renumber the others' links, so this goes by name.
 for service in $(started); do
