@@ -351,7 +351,7 @@ Without the service worker (for example, a private window that disables it), the
 |---|---|---|---|---|
 | Secret-Key Encryption | crypto | faithful | none | |
 | MD5 Collision | crypto | faithful | none | `md5collgen` takes 7 to 158 s per collision in the guest, depending on the prefix (S5). `hexedit` replaces bless. Checks on Tasks 1 and 3 are extras; Task 4 is covered by Task 3's. |
-| RSA Public-Key Encryption | crypto | faithful | none | |
+| RSA Public-Key Encryption | crypto | adapted | address | Task 6 uses a local `openssl s_server` for `www.example.org` at `10.9.0.80`, with a three-level RSA chain made by `build.sh`. Checks on Tasks 1 to 4 read answer files in `~/lab`, which SEED does not ask for. |
 | Hash Length Extension | crypto | faithful | address | Server bound to its handout address |
 | Padding Oracle | crypto | faithful | address | Oracle server on ports 5000 and 6000 |
 | PKI | crypto | adapted | address | Apache HTTPS for `www.bank32.com`. Browser steps use `curl` in the guest, so the lab stays light. |

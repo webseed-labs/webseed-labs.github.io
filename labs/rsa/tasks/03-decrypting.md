@@ -1,0 +1,18 @@
+The public and private keys in this task are the same as in Task 2. Decrypt the ciphertext `C` below, and convert the result back to a plain ASCII string.
+
+```
+C = 8C0F971DF2F3672B28811407E2DABBE1DA0FEBBBDFC7DCB67396567EA1E2493F
+```
+
+This `python3` command converts a hex string back to a plain ASCII string:
+
+```
+$ python3 -c 'print(bytes.fromhex("4120746f702073656372657421").decode("utf-8"))'
+A top secret!
+```
+
+Write the plaintext, as text, to `~/lab/task3.txt`.
+
+**Check:** passes when `~/lab/task3.txt` holds the right plaintext. A newline at the end does not matter.
+
+> **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task.

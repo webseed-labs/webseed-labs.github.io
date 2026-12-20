@@ -1,0 +1,27 @@
+{
+  "id": "rsa",
+  "title": "RSA Public-Key Encryption and Signature Lab",
+  "category": "crypto",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_RSA/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Your files are in `~/lab`: SEED's `bn_sample.c` and its Makefile. Build the sample with `cd ~/lab && make`.",
+        "Write each answer for Tasks 1 to 4 to the file the task names, so Check can test it.",
+        "Task 6's web site is `www.example.org`. It is a local stand-in, because this machine has no Internet.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Deriving the private key", "check": true },
+    { "id": "02", "title": "Encrypting a message", "check": true },
+    { "id": "03", "title": "Decrypting a message", "check": true },
+    { "id": "04", "title": "Signing a message", "check": true },
+    { "id": "05", "title": "Verifying a signature", "check": false },
+    { "id": "06", "title": "Manually verifying an X.509 certificate", "check": false }
+  ]
+}
