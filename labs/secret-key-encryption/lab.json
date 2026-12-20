@@ -5,7 +5,25 @@
   "status": "faithful",
   "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Encryption/",
   "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
-  "terminals": [{ "label": "seed@VM" }, { "label": "seed@VM (2)" }],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Your files are in `~/lab`: the ciphertext, `freq.py`, the pictures and `words.txt`.",
+        "Start with Task 1: `cd ~/lab && ./freq.py`",
+        "Show a picture in the terminal with `seedview FILE.bmp`.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "seed@VM (2)",
+      "welcome": [
+        "A second terminal, for work side by side.",
+        "In Task 6.3, talk to the encryption oracle here with `nc 10.9.0.80 3000`, and work out your next plaintext in the other terminal.",
+        "Ctrl+C leaves the oracle."
+      ]
+    }
+  ],
   "tasks": [
     { "id": "01", "title": "Frequency analysis", "check": false },
     { "id": "02", "title": "Encryption using different ciphers and modes", "check": false },

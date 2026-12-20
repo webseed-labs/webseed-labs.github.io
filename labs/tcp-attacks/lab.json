@@ -6,10 +6,33 @@
   "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/TCP_Attacks/",
   "vm": { "memoryMiB": 1024, "cpus": 2, "browser": false },
   "terminals": [
-    { "label": "seed@VM" },
-    { "label": "victim", "host": "victim" },
-    { "label": "user1", "host": "user1" },
-    { "label": "user2", "host": "user2" }
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic.",
+        "Watch telnet traffic: `sudo tcpdump -i seednet -n tcp port 23`",
+        "The other tabs are root shells on the hosts; `seedhosts` lists them.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "victim",
+      "host": "victim",
+      "welcome": [
+        "A root shell on the victim, `10.9.0.5`. It runs a telnet server.",
+        "Task 1 starts here: `sysctl net.ipv4.tcp_max_syn_backlog`"
+      ]
+    },
+    {
+      "label": "user1",
+      "host": "user1",
+      "welcome": ["A root shell on `user1`, `10.9.0.6`.", "Telnet to the victim as `seed`, password `dees`: `telnet 10.9.0.5`"]
+    },
+    {
+      "label": "user2",
+      "host": "user2",
+      "welcome": ["A root shell on `user2`, `10.9.0.7`.", "Telnet to the victim as `seed`, password `dees`: `telnet 10.9.0.5`"]
+    }
   ],
   "tasks": [
     { "id": "01", "title": "SYN flooding attack", "check": true },

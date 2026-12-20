@@ -5,7 +5,25 @@
   "status": "faithful",
   "seed": "https://seedsecuritylabs.org/Labs_20.04/Software/Buffer_Overflow_Server_ARM64/",
   "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
-  "terminals": [{ "label": "seed@VM" }, { "label": "seed@VM (2)" }],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the attacker's machine, `10.9.0.1`. The servers for levels 1 to 4 are at `10.9.0.5` to `10.9.0.8`, port 9090.",
+        "Your files are in `~/lab`: `shellcode/`, `attack-code/` and `server-code/`.",
+        "Start with Task 1: `cd ~/lab/shellcode`",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "seed@VM (2)",
+      "welcome": [
+        "A second attacker terminal, also `10.9.0.1`.",
+        "Watch what a server prints: `tail -f /var/log/seed/bof-server-1.log`",
+        "From Task 2 on, catch the reverse shell here: `nc -nv -l 9090`"
+      ]
+    }
+  ],
   "tasks": [
     { "id": "01", "title": "Get familiar with the shellcode", "check": false },
     { "id": "02", "title": "Level-1 attack", "check": true },

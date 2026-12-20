@@ -9,6 +9,7 @@ import type { Terminal } from "../../src/lab/manifest.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { Transcript } from "./transcript.ts";
+import { welcomeBanner } from "./welcome.ts";
 
 const SEEDSH = "/usr/local/bin/seedsh";
 /** A shell prompt at the end of the output: "seed@VM:~$ " or "root@victim:~# ". */
@@ -32,6 +33,8 @@ export class Terminals {
   #doc: Document;
   #vm: WorkerKernel;
   #wasmUrl: string;
+  /** The lab's title, for the welcome boxes. */
+  #title: string;
   #tabsEl: HTMLElement;
   #panesEl: HTMLElement;
   #add: HTMLButtonElement;
@@ -43,10 +46,11 @@ export class Terminals {
   #setup: Promise<void> = Promise.resolve();
   #setupSettled = true;
 
-  constructor(doc: Document, vm: WorkerKernel, wasmUrl: string) {
+  constructor(doc: Document, vm: WorkerKernel, wasmUrl: string, title: string) {
     this.#doc = doc;
     this.#vm = vm;
     this.#wasmUrl = wasmUrl;
+    this.#title = title;
     this.#tabsEl = doc.getElementById("tabs")!;
     this.#panesEl = doc.getElementById("panes")!;
     this.#panesEl.replaceChildren();
@@ -120,6 +124,10 @@ export class Terminals {
     // Show the first tab at once; later tabs open behind the selected one.
     this.select(i === 0 ? 0 : this.#selected());
     await ready;
+    if (t.welcome && !tab.closed) {
+      // Screen only: the box is not the student's work, so the transcript leaves it out.
+      term.write(new TextEncoder().encode(welcomeBanner({ title: this.#title, label, lines: t.welcome, cols: term.cols })));
+    }
     try {
       if (t.host && !this.#setupSettled) {
         this.write(i, `${MSG.waitingForSetup}\n`);

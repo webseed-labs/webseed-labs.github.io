@@ -28,6 +28,8 @@ test("Export downloads the student's work, packed in the guest", { timeout: 240_
   const page = await chrome.context.newPage();
   await page.goto(`${server.url}/labs/hello/`);
   await waitForReady(page);
+  // The lab's welcome box comes before the prompt, and stays out of the transcript (below).
+  await waitForText(page, "#pane-0", /WebSeed · Hello \(test fixture\) · seed@VM[\s\S]*› Say hello with echo hello\.[\s\S]*seed@VM:~\$ /);
   await typeLine(page, 0, "echo 42 > ~/lab/answer.txt; echo EXPORT-$((2*3))");
   await waitForText(page, "#pane-0", /EXPORT-6/);
   await page.locator('[data-check="01"] button').click();
@@ -44,6 +46,7 @@ test("Export downloads the student's work, packed in the guest", { timeout: 240_
   assert.equal(readFileSync(join(out, "lab", "answer.txt"), "utf8"), "42\n");
   assert.match(readFileSync(join(out, "transcripts", "01-seed@vm.txt"), "utf8"), /EXPORT-6/);
   assert.doesNotMatch(readFileSync(join(out, "transcripts", "01-seed@vm.txt"), "utf8"), /\x1b/);
+  assert.doesNotMatch(readFileSync(join(out, "transcripts", "01-seed@vm.txt"), "utf8"), /Say hello with/);
   assert.equal(JSON.parse(readFileSync(join(out, "checks.json"), "utf8"))["01"].passed, true);
   const meta = JSON.parse(readFileSync(join(out, "meta.json"), "utf8"));
   assert.equal(meta.lab, "hello");

@@ -1,0 +1,61 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { welcomeBanner } from "../site/client/welcome.ts";
+
+const ANSI = /\x1b\[[0-9;]*m/g;
+/** The banner as it looks on screen: one string per row, colours removed. */
+const rows = (s: string) => s.replace(ANSI, "").split("\r\n").filter((r) => r !== "");
+
+const lab = {
+  title: "Buffer Overflow Attack Lab (ARM64)",
+  label: "seed@VM",
+  lines: ["The attacker's machine, `10.9.0.1`.", "Start with Task 1: `cd ~/lab/shellcode`"],
+};
+
+test("frames the lab's title and lines in a rounded box", () => {
+  const r = rows(welcomeBanner({ ...lab, cols: 100 }));
+  assert.match(r[0], /^╭─+╮$/);
+  assert.match(r.at(-1)!, /^╰─+╯$/);
+  for (const row of r.slice(1, -1)) assert.match(row, /^│ .* │$/);
+  assert.ok(new Set(r.map((row) => row.length)).size === 1, "every row is as wide as the box");
+  const text = r.join("\n");
+  assert.match(text, /WebSeed/);
+  assert.match(text, /Buffer Overflow Attack Lab \(ARM64\)/);
+  assert.match(text, /seed@VM/);
+  assert.match(text, /› The attacker's machine, 10\.9\.0\.1\./);
+  assert.match(text, /› Start with Task 1: cd ~\/lab\/shellcode/);
+});
+
+test("fits the box to its text, not to a wide terminal", () => {
+  const r = rows(welcomeBanner({ ...lab, cols: 200 }));
+  assert.ok(r[0].length < 80, `box is ${r[0].length} wide`);
+});
+
+test("colours what is written in backticks, and drops the backticks", () => {
+  const raw = welcomeBanner({ ...lab, cols: 100 });
+  // A colour starts right before the command, and nothing but the command follows until the colour ends.
+  assert.match(raw, /Start with Task 1: \x1b\[[0-9;]*mcd ~\/lab\/shellcode\x1b\[/);
+  assert.match(raw, /machine, \x1b\[[0-9;]*m10\.9\.0\.1\x1b\[/);
+  assert.doesNotMatch(raw.replace(ANSI, ""), /`/);
+});
+
+test("wraps a long line inside a narrow terminal", () => {
+  const long = "Watch what a server prints with `tail -f /var/log/seed/bof-server-1.log` while you attack it from the other terminal.";
+  const r = rows(welcomeBanner({ ...lab, lines: [long], cols: 44 }));
+  for (const row of r) assert.ok(row.length <= 44, `"${row}" is wider than 44`);
+  const words = r.slice(1, -1).map((row) => row.slice(2, -2).trim()).join(" ").replace(/^.*?›\s*/, "");
+  assert.match(words.replace(/\s+/g, " "), /Watch what a server prints with tail -f \/var\/log\/seed\/bof-server-1\.log while you attack it from the other terminal\./);
+});
+
+test("a terminal too narrow for a box gets the lines without one", () => {
+  const r = rows(welcomeBanner({ ...lab, cols: 24 }));
+  assert.ok(!r.some((row) => /[╭╰│]/.test(row)), "no box");
+  for (const row of r) assert.ok(row.length <= 24, `"${row}" is wider than 24`);
+  assert.match(r.join(" "), /WebSeed/);
+});
+
+test("control characters in the text are dropped", () => {
+  const r = welcomeBanner({ ...lab, title: "Evil\x1b]0;title\x07 lab", lines: ["a\x1b[2Jb"], cols: 80 });
+  // Only the banner's own colours and row ends remain.
+  assert.doesNotMatch(r.replace(ANSI, "").replace(/\r\n/g, ""), /[\x00-\x1f\x7f-\x9f]/);
+});

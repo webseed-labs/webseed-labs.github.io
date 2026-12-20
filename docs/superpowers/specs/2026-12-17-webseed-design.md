@@ -238,6 +238,7 @@ Each lab is a directory `labs/<id>/`. `site/build.ts` turns it into `bundle.json
 - `status`: `faithful` (same tasks as SEED) or `adapted` (tasks changed or removed; the page says which).
 - `vm.memoryMiB`: the smallest amount that meets the budgets, from section 10's table.
 - `terminals[].host`: optional, names a network namespace. That tab opens `seedsh <host>`.
+- `terminals[].welcome`: optional, 1 to 8 lines of plain text, each up to 200 characters. Before the tab's first prompt, the page shows them in a box headed by the lab's title and the tab's label: what the tab is for, and where to start. Text in backticks is coloured as a command. The box is not part of the Export transcript. Lines must not give away a task's answer.
 - `vm.browser: true` adds the Firefox pane and needs `memoryMiB` of at least 2048.
 - Task files are found by id (`tasks/<id>-*.md`) and checks by id (`checks/<id>.sh`).
 

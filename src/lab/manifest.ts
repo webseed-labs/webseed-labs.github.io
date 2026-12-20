@@ -8,6 +8,8 @@ export interface Terminal {
   label: string;
   /** A network namespace: the tab opens `seedsh <host>`. */
   host?: string;
+  /** Lines shown in a box before the tab's first prompt: what the tab is for, and where to start. `code` is coloured. */
+  welcome?: string[];
 }
 
 export interface Task {
@@ -38,6 +40,9 @@ const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 /** The main end of a host's veth is "v-<host>", which must fit Linux's 15 characters. */
 const HOST = /^[a-z][a-z0-9-]{0,11}$/;
 const TASK_ID = /^[0-9]{2}$/;
+const WELCOME_LINES = 8;
+/** A welcome line: printable text only, since the page adds its own colours. */
+const WELCOME_LINE = /^[^\x00-\x1f\x7f-\x9f]{1,200}$/;
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -85,10 +90,21 @@ export function parseManifest(value: unknown): LabManifest {
     terminals.forEach((t: unknown, i) => {
       const at = `terminals[${i}]`;
       if (!isObject(t)) return bad(at, "must be an object");
-      known(t, ["label", "host"], `${at}.`);
+      known(t, ["label", "host", "welcome"], `${at}.`);
       if (!isText(t.label)) bad(`${at}.label`, "must be a non-empty string");
       if (t.host !== undefined && (typeof t.host !== "string" || !HOST.test(t.host))) {
         bad(`${at}.host`, "must be a namespace name: a lowercase letter, then up to 11 lowercase letters, digits or hyphens");
+      }
+      if (t.welcome !== undefined) {
+        if (!Array.isArray(t.welcome) || t.welcome.length === 0 || t.welcome.length > WELCOME_LINES) {
+          bad(`${at}.welcome`, `must be a list of 1 to ${WELCOME_LINES} lines`);
+        } else {
+          t.welcome.forEach((line: unknown, j) => {
+            if (typeof line !== "string" || !WELCOME_LINE.test(line) || line.trim() === "") {
+              bad(`${at}.welcome[${j}]`, "must be plain text of 1 to 200 characters, without control characters");
+            }
+          });
+        }
       }
     });
   }

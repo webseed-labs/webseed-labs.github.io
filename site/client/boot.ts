@@ -174,7 +174,7 @@ async function main(): Promise<void> {
     if (document.visibilityState === "hidden") save();
   });
   addEventListener("pagehide", save);
-  const t = new Terminals(document, vm, config.termWasm);
+  const t = new Terminals(document, vm, config.termWasm, config.title);
   terms = t;
   wireExport({
     ui,

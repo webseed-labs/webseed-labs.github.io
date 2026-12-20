@@ -5,7 +5,7 @@
   "status": "adapted",
   "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Encryption/",
   "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
-  "terminals": [{ "label": "seed@VM" }],
+  "terminals": [{ "label": "seed@VM", "welcome": ["Say hello with `echo hello`."] }],
   "tasks": [
     { "id": "01", "title": "Say hello", "check": true },
     { "id": "02", "title": "Look around", "check": false }
