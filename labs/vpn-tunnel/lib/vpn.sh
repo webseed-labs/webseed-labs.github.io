@@ -76,10 +76,11 @@ vpn_sniff_start() {
 	return 0
 }
 
-# vpn_ping HOST: three echo requests of a size picked at random from HOST to 192.168.60.5. Passes
-# only if a reply came back and host1 saw a request of that size.
+# vpn_ping HOST [noreply]: three echo requests of a size picked at random from HOST to 192.168.60.5.
+# Passes only if a reply came back (unless "noreply") and host1 saw a request of that size.
+# Returns 1 for no reply, 2 for no request at host1.
 vpn_ping() {
-	local host=$1 size out got
+	local host=$1 need=${2:-reply} size out got
 	size=$((100 + RANDOM % 800))
 	out=$(mktemp)
 	vpn_sniff_start "$out" $((size + 28))
@@ -87,7 +88,7 @@ vpn_ping() {
 	sleep 0.3
 	kill "$VPN_SNIFFER" 2>/dev/null || true
 	wait "$VPN_SNIFFER" 2>/dev/null || true
-	if [ "$got" = 0 ]; then
+	if [ "$got" = 0 ] && [ "$need" = reply ]; then
 		rm -f "$out"
 		return 1
 	fi

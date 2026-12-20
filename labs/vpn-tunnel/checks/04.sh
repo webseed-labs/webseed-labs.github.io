@@ -1,12 +1,12 @@
 #!/bin/bash
-# Task 4: client can ping 192.168.60.5, through a tunnel (a TUN device on client, and plain
-# forwarding in router blocked while this runs), and host1 sees the request.
+# Task 4: client's route to 192.168.60.5 leaves through a TUN device, plain forwarding in router
+# is blocked while this runs, and host1 itself receives the echo request. SEED's Task 4 does not
+# expect a reply yet (the return path is Task 5), so a reply is neither required nor a failure.
 . /opt/seed/lab/lib/vpn.sh
 vpn_need_tun client 192.168.60.5 "client"
 vpn_guard router
-vpn_ping client
+vpn_ping client noreply
 case $? in
-0) echo "client pinged 192.168.60.5 through the tunnel." ;;
-1) fail "client's ping to 192.168.60.5 got no reply. Is the tunnel running at both ends, and can the reply find its way back?" ;;
-*) fail "client got a reply, but host1 never received the request, so the packets did not travel through a tunnel to host1." ;;
+0) echo "host1 received client's ping through the tunnel." ;;
+*) fail "host1 never received client's ping. Is the tunnel running at both ends, and does client send packets for 192.168.60.0/24 into it?" ;;
 esac

@@ -182,6 +182,19 @@ describe("VPN Tunneling lab", { timeout: 1_200_000 }, () => {
     }
   });
 
+  test("a TUN route to a device nobody reads does not pass Check 04, and a missing reply is not what fails it", async () => {
+    try {
+      await sh(m.vm, "ip netns exec client ip tuntap add dev tunx mode tun; ip netns exec client ip link set tunx up; ip netns exec client ip route add 192.168.60.0/24 dev tunx");
+      const r = await runCheck(m, "04");
+      assert.equal(r.passed, false, "check 04 passed with a dead TUN");
+      assert.match(r.hint, /host1 never received/, r.hint);
+      assert.ok(r.ms < 10_000, `check 04 took ${r.ms} ms`);
+      assert.equal((await rules("router")).trim(), "-P FORWARD ACCEPT");
+    } finally {
+      await sh(m.vm, "ip netns exec client ip link del tunx || true");
+    }
+  });
+
   test("a Check removes rules a killed Check left behind", async () => {
     await sh(m.vm, "ip netns exec router iptables -I FORWARD -i eth0 -o eth1 -m comment --comment webseed-vpn-1 -j DROP");
     assert.match(await rules("router"), /webseed-vpn-1/);

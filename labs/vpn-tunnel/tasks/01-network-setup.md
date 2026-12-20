@@ -19,4 +19,4 @@ Inside a host, you only see the packets going in and out of that host. In the `s
 - Host U should not be able to communicate with Host V.
 - Run `tcpdump` on the router, and sniff the traffic on each of the networks. Show that you can capture packets.
 
-> **Differs from SEED:** There is nothing to download or start: the lab is already running. The interface names inside the hosts are `eth0` (and `eth1` on `router` and `crouter`); in the `seed@VM` tab the bridges are named `seednet`, `lan60` and `lan50`. This task has no Check.
+> **Differs from SEED:** There is nothing to download or start: the lab is already running. The interface names inside the hosts are `eth0` (and `eth1` on `router` and `crouter`); in the `seed@VM` tab the bridges are named `seednet`, `lan60` and `lan50`. This task has no Check. SEED's network figure is left out: the hosts and addresses are listed in the lab introduction.

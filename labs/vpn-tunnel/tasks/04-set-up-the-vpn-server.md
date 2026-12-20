@@ -10,4 +10,4 @@ Before running the modified `tun_server.py`, IP forwarding needs to be enabled. 
 
 > **Differs from SEED:** SEED enables forwarding with a Compose `sysctls` entry; here the lab's setup does it. Use `tcpdump` on `host1` where SEED suggests Wireshark.
 >
-> **Check:** The Check follows Task 5, when the replies come back. It passes when `client` can `ping 192.168.60.5`, the route to `192.168.60.5` on `client` leaves through a TUN interface, and `host1` itself receives the request. Run your client and server first. While the Check runs, `router` drops packets it would forward directly between `10.9.0.0/24` and `192.168.60.0/24`, so a plain route does not pass. It needs the whole tunnel, so it is the same test as Task 5's ping.
+> **Check:** The Check passes when the route to `192.168.60.5` on `client` leaves through a TUN interface and `host1` itself receives a ping from `client`. As in SEED, the replies do not need to come back yet: that is Task 5. Run your client and server first. While the Check runs, `router` drops packets it would forward directly between `10.9.0.0/24` and `192.168.60.0/24`, so a plain route does not pass.
