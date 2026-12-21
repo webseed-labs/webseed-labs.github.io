@@ -6,8 +6,9 @@
 # 10.9.0.5, and the attacker's site (www.attacker32.com) at 10.9.0.105 from
 # the student's /home/seed/lab/attacker. SEED's Elgg files and the defence
 # site are installed only the first time, so the student's edits survive. The
-# lab's Apache configuration (lib/webseed-csrf.conf) logs Elgg's actions with
-# their session cookie, in a log only root can read, for Checks 02 and 03.
+# lab's Apache configuration (lib/webseed-csrf.conf) logs every request with
+# its cookies, when it starts and ends, in logs only root can read, for Checks
+# 02 and 03.
 set -euo pipefail
 . /usr/local/lib/seed/lab.sh
 . /usr/local/lib/seed/web.sh
@@ -46,6 +47,15 @@ chmod o+x /home/seed "$SEED_HOME"
 [ ! -d "$SEED_HOME/attacker" ] || chmod o+rx "$SEED_HOME/attacker"
 a2ensite -q apache_defense apache_attacker >/dev/null
 install -d -m 0700 /var/log/seed-csrf
+# The Checks' logs hold the victims' session cookies: root's only, so made
+# before Apache opens them, and emptied when they grow large (no Check runs
+# while setup does).
+for f in /var/log/seed-csrf/requests.log /var/log/seed-csrf/actions.log; do
+	[ -e "$f" ] || install -m 0600 /dev/null "$f"
+	chmod 600 "$f"
+	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
+done
+a2enmod -q log_forensic >/dev/null
 install -m 0644 "$L/webseed-csrf.conf" /etc/apache2/conf-available/webseed-csrf.conf
 a2enconf -q webseed-csrf >/dev/null
 seed_apache_php

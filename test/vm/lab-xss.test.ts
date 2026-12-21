@@ -12,6 +12,7 @@ import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 const URL = "http://www.seed-server.com";
 const ELGG = "/var/www/elgg/vendor/elgg/elgg";
 const LOG = "/var/log/seed-xss/actions.log";
+const REQUESTS = "/var/log/seed-xss/requests.log";
 const FILES = ["apache_csp.conf", "csp/index.html", "csp/phpindex.php", "csp/script_area4.js", "csp/script_area5.js", "csp/script_area6.js", "elgg.sql"];
 const NAMES = ["www.seed-server.com", "www.example32a.com", "www.example32b.com", "www.example32c.com", "www.example60.com", "www.example70.com"];
 const ALL = ["01", "02", "03", "04", "05", "06", "07"];
@@ -149,11 +150,14 @@ with Victim(deadline=25) as v:
     assert.match(await seed("curl -s -m 10 http://www.example70.com/script_area6.js"), /area6/);
   });
 
-  test("the action log is root's: seed can neither read nor write it", async () => {
-    assert.equal((await sh(m.vm, "stat -c '%U %a' /var/log/seed-xss")).trim(), "root 700");
+  test("the Checks' logs are root's: seed can neither read nor write them", async () => {
+    assert.equal(await sh(m.vm, `stat -c '%U %a' /var/log/seed-xss ${REQUESTS} ${LOG}`), "root 700\nroot 600\nroot 600\n");
     assert.match(await sh(m.vm, `cat ${LOG}`), /^\d+\twww\.seed-server\.com\t302\t[0-9a-f]{32}\tPOST \/action\/login HTTP\/1\.1$/m);
-    const r = await run(m.vm, `cat ${LOG}; echo x >> ${LOG}`, { user: "seed" });
-    assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/);
+    assert.match(await sh(m.vm, `cat ${REQUESTS}`), /^\+[^|]+\|POST \/action\/login HTTP\/1\.1\|/m);
+    for (const f of [LOG, REQUESTS]) {
+      const r = await run(m.vm, `cat ${f}; echo x >> ${f}`, { user: "seed" });
+      assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/, f);
+    }
   });
 
   test("Checks 04 to 06 reset what they read: the expected changes made directly in the database do not pass them", async () => {

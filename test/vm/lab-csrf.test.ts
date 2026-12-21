@@ -1,5 +1,6 @@
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ const ATTACKER = "http://www.attacker32.com";
 const ELGG = "/var/www/elgg/vendor/elgg/elgg";
 const CSRF_PHP = `${ELGG}/engine/classes/Elgg/Security/Csrf.php`;
 const LOG = "/var/log/seed-csrf/actions.log";
+const REQUESTS = "/var/log/seed-csrf/requests.log";
 const FILES = ["attacker/addfriend.html", "attacker/editprofile.html", "attacker/index.html", "attacker/testing.html", "elgg.sql"];
 const ALL = ["02", "03", "04"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6); Check 04 has the usual 5 s. */
@@ -94,6 +96,8 @@ describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 }, () => 
     assert.equal(await seed(`curl -s -m 10 ${ATTACKER}/new.html`), "<p>new page</p>\n");
     await seed("rm ~/lab/attacker/new.html");
     assert.match(await seed(`curl -s -m 10 -o /dev/null -w '%{http_code}' ${ATTACKER}/new.html`), /^404$/);
+    // It answers to its address too.
+    assert.equal(await seed("curl -s -m 10 http://10.9.0.105/ | cmp - ~/lab/attacker/index.html && echo same"), "same\n");
     const placed = [
       ["elgg/Csrf.php", CSRF_PHP],
       ["elgg/ajax.js", `${ELGG}/views/default/core/js/ajax.js`],
@@ -173,16 +177,42 @@ print(cookie)
       const cookie = r.stdout.trim();
       assert.match(cookie, /^[0-9a-f]{32}$/);
       assert.match(await sh(m.vm, `cat ${LOG}`), new RegExp(`^\\d+\\twww\\.seed-server\\.com\\t302\\t${cookie}\\t-\\tGET /action/webseed/probe HTTP/1\\.1$`, "m"));
+      // The request log has it from its start, with its cookie, and its end.
+      const started = (await sh(m.vm, `cat ${REQUESTS}`)).match(new RegExp(`^\\+([^|]+)\\|GET /action/webseed/probe HTTP/1\\.1\\|.*\\|Cookie:Elgg=${cookie}(\\||$)`, "m"));
+      assert.ok(started, "the probe's start in the request log");
+      assert.match(await sh(m.vm, `cat ${REQUESTS}`), new RegExp(`^-${started[1]}$`, "m"));
     } finally {
       await seed("rm -f ~/lab/attacker/probe.html");
     }
   });
 
-  test("the action log is root's: seed can neither read nor write it", async () => {
-    assert.equal((await sh(m.vm, "stat -c '%U %a' /var/log/seed-csrf")).trim(), "root 700");
+  test("the Checks' logs are root's: seed can neither read nor write them, not even through the attacker's site", async () => {
+    assert.equal(
+      await sh(m.vm, `stat -c '%U %a' /var/log/seed-csrf ${REQUESTS} ${LOG}`),
+      "root 700\nroot 600\nroot 600\n",
+    );
     assert.match(await sh(m.vm, `cat ${LOG}`), /^\d+\twww\.seed-server\.com\t302\t[0-9a-f]{32}\t-\tPOST \/action\/login HTTP\/1\.1$/m);
-    const r = await run(m.vm, `cat ${LOG}; echo x >> ${LOG}`, { user: "seed" });
-    assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/);
+    assert.match(await sh(m.vm, `cat ${REQUESTS}`), /^\+[^|]+\|POST \/action\/login HTTP\/1\.1\|/m);
+    for (const f of [LOG, REQUESTS]) {
+      const r = await run(m.vm, `cat ${f}; echo x >> ${f}`, { user: "seed" });
+      assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/, f);
+    }
+    // A cookie in both logs; then, in ~/lab/attacker, links to them and to each file Apache has open, and a PHP page that reads them all.
+    const secret = randomBytes(16).toString("hex");
+    await sh(m.vm, `curl -s -o /dev/null -b 'Elgg=${secret}' ${URL}/action/webseed/probe`);
+    assert.equal((await sh(m.vm, `cat ${LOG} ${REQUESTS} | grep -c ${secret}`)).trim(), "2");
+    const php = `<?php foreach (glob("/proc/self/fd/*") as $f) echo @file_get_contents($f); echo @file_get_contents("${LOG}"), @file_get_contents("${REQUESTS}");\n`;
+    await page("read.php", php);
+    await seed(`cd ~/lab/attacker && for n in $(seq 0 40); do ln -s /proc/self/fd/$n fd$n; done && ln -s ${LOG} actions && ln -s ${REQUESTS} requests`);
+    try {
+      const got = await seed(`for f in $(seq -f fd%g 0 40) actions requests read.php; do curl -s -m 2 -w ' %{http_code}\\n' ${ATTACKER}/$f; done`);
+      assert.ok(!got.includes(secret), "the attacker's site gave out a log");
+      // No link is followed, and PHP does not run there: the page comes back as it is.
+      assert.equal((got.match(/ 403$/gm) ?? []).length, 43);
+      assert.equal(await seed(`curl -s -m 2 ${ATTACKER}/read.php`), php);
+    } finally {
+      await seed("cd ~/lab/attacker && rm -f fd* actions requests read.php");
+    }
   });
 
   test("Checks 02 and 03 reset what they read: the expected changes made directly in the database do not pass them", async () => {
@@ -228,6 +258,33 @@ print(cookie)
     }
   });
 
+  test("an honest save that has written the words but is still running when Check 03 reads fails it", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await page("editprofile.html", probe());
+    // Elgg stores her brief description first, then each tag (in its own row): with 60 tags, the request
+    // runs on for seconds after the words are in the database.
+    const tags = Array.from({ length: 60 }, (_, i) => `tag${i + 1}`).join(", ");
+    try {
+      // As Alice, once the Check has put its made-up text on her profile (so after its visit started):
+      // one save of her Edit Profile form, with the words in her brief description and the tags.
+      const stop = await background(
+        "slow-save",
+        `python3 /tmp/honest.py alice seedalice after /profile/alice 'WebSeed check' form /profile/alice/edit briefdescription 'Samy is my Hero' interests '${tags}'`,
+        90,
+      );
+      try {
+        assert.equal(await check("03", "while Alice's own slow save runs"), OVERLAP);
+      } finally {
+        await sh(m.vm, "for i in $(seq 120); do grep -q '^form ' /tmp/slow-save.out && break; sleep 0.5; done");
+        assert.match(await stop(), /^form 200$/m);
+      }
+      assert.equal(await sql("SELECT count(*) FROM elgg_annotations WHERE entity_guid = @alice AND name = 'profile:interests'"), "60\n");
+      assert.equal(await sql("SELECT value FROM elgg_annotations WHERE entity_guid = @alice AND name = 'profile:briefdescription'"), "Samy is my Hero\n");
+    } finally {
+      await skeletons();
+    }
+  });
+
   test("Checks 02 and 03 say when Elgg got an action with no session cookie, or the page is missing", async () => {
     await page("addfriend.html", probe('crossorigin="anonymous"'));
     try {
@@ -248,7 +305,7 @@ print(cookie)
     }
   });
 
-  test("Check 04 puts Alice's display name back, and fails for a countermeasure that also turns down Elgg's own forms", async () => {
+  test("Check 04 puts Alice's display name back, and fails for a countermeasure that also turns down Elgg's own forms, or does not check the token", async () => {
     await sql("UPDATE elgg_metadata SET value = 'Alice \\\\ O''Neil \"x\"' WHERE entity_guid = @alice AND name = 'name'");
     assert.equal(await check("04", "with Alice renamed"), STILL_OFF);
     assert.equal(await sql("SELECT value FROM elgg_metadata WHERE entity_guid = @alice AND name = 'name'"), "Alice \\\\ O'Neil \"x\"\n");
@@ -269,6 +326,12 @@ print(cookie)
       assert.equal(
         await check("04", "with profile edits turned down"),
         "Elgg turned down a change to Alice's profile sent with her own valid __elgg_token and __elgg_ts too, so the site no longer works for her.\nTurn the countermeasure on so that Elgg still takes requests that carry the right tokens.",
+      );
+      // The tokens wanted, but not checked.
+      await validate("if (!\\$request->getParam(\"__elgg_token\") or !\\$request->getParam(\"__elgg_ts\")) { throw new CsrfException(\"webseed test\"); } return;");
+      assert.equal(
+        await check("04", "with the tokens wanted but not checked"),
+        "Elgg accepted a change to Alice's profile sent with a made-up __elgg_token (and her own __elgg_ts), so its countermeasure does not check the secret token.\nPHP uses a changed file within two seconds: if you have just changed one, run the Check again.",
       );
     } finally {
       await sh(m.vm, `cp /tmp/Csrf.php ${CSRF_PHP} && sleep 2.5`);

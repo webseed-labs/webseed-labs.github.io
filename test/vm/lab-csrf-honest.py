@@ -1,12 +1,15 @@
 """Honest use of Elgg, as a browser does it, for the lab's tests:
 
-    python3 honest.py USER PASSWORD link PAGE ITEM        follows the link of PAGE's menu item ITEM
-    python3 honest.py USER PASSWORD form PAGE FIELD TEXT  saves PAGE's form that has the field FIELD,
-                                                          with TEXT in that field
+    python3 honest.py USER PASSWORD link PAGE ITEM
+        follows the link of PAGE's menu item ITEM
+    python3 honest.py USER PASSWORD form PAGE FIELD TEXT [FIELD TEXT ...]
+        saves PAGE's form that has the first FIELD, with each TEXT in its FIELD
+    python3 honest.py USER PASSWORD after WAIT SEEN form PAGE FIELD TEXT [FIELD TEXT ...]
+        waits until the page WAIT shows the text SEEN, then saves the form once
 
 It logs in through Elgg's login form, then does it again and again until it
-is stopped, and prints the HTTP status of the first time. Forms are sent with
-every field they have, as Firefox sends them.
+is stopped (once, after "after"), and prints the HTTP status of the first
+time. Forms are sent with every field they have, as Firefox sends them.
 """
 import html.parser
 import http.cookiejar
@@ -85,23 +88,35 @@ def login(user, password):
     send(form, fill)
 
 
-user, password, what = sys.argv[1:4]
+user, password, *args = sys.argv[1:]
+wait = None
+if args[0] == "after":
+    wait, args = args[1:3], args[3:]
+what = args[0]
 login(user, password)
+while wait:
+    with web.open(U + wait[0], timeout=30) as r:
+        if wait[1] in r.read().decode():
+            break
+    time.sleep(0.1)
 i = 0
 while True:
     i += 1
     if what == "link":
-        with web.open(Page(sys.argv[4]).links[sys.argv[5]], timeout=30) as r:
+        with web.open(Page(args[1]).links[args[2]], timeout=30) as r:
             r.read()
             status = r.status
     else:
-        name, text = sys.argv[5:7]
-        form = next(f for f in Page(sys.argv[4]).forms if any(n == name for n, _, _ in f["fields"]))
+        texts = dict(zip(args[2::2], args[3::2]))
+        form = next(f for f in Page(args[1]).forms if any(n == args[2] for n, _, _ in f["fields"]))
 
         def edit(fields):
-            next(f for f in fields if f[0] == name)[1] = text
+            for f in fields:
+                f[1] = texts.get(f[0], f[1])
 
         status = send(form, edit)
     if i == 1:
         print(what, status, flush=True)
+    if wait:
+        break
     time.sleep(0.3)

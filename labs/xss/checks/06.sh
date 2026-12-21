@@ -12,9 +12,10 @@
 # friend and his profile holds a copy of hers (each field of hers that is not
 # empty holds just the same in his), so it would spread from him too: SEED's
 # DOM and Link approaches both do this. Each change must come with an action
-# sent with the session the Check logged that user in with, which Elgg did
-# not answer with an error status, and no one else may use Elgg meanwhile
-# (the lab's action log, which Apache writes as root).
+# sent with the session the Check logged that user in with, and no one else
+# may use Elgg meanwhile (the lab's request log, which Apache writes as root
+# the moment it has read a request, so it has actions still running too; the
+# Check starts once the actions running then have ended).
 #
 # Both visits use one tab (one cookie jar, with each user's Elgg cookie in
 # turn), so Boby's page loads Elgg's scripts from the cache. The Check ends
@@ -30,10 +31,12 @@ logins = {u: xss.login_soon(u) for u in ("alice", "boby")}
 step, loaded, cookies = 1, True, {}
 try:
     with Victim(deadline=xss.deadline()) as v:
-        xss.sql(xss.unfriend(BOBY, xss.SAMY) + xss.reset_profile("alice", "boby") + xss.RESET_SITE_NAME, timeout=v.left())
         tab = v.tab()
         cookies = {u: wait(v.left()) for u, wait in logins.items()}
-        mark = xss.log_mark()
+        # Once no action is running: from here on, every action on the site is in
+        # the log the Check reads, from the moment it starts.
+        mark = xss.log_mark(v.left)
+        xss.sql(xss.unfriend(BOBY, xss.SAMY) + xss.reset_profile("alice", "boby") + xss.RESET_SITE_NAME, timeout=v.left())
         now = lambda: xss.state(["alice", "boby"], timeout=v.left(), friend=(BOBY, xss.SAMY))
         # 1. Alice on Samy's profile.
         tab.set_cookie(xss.HOST, "Elgg", cookies["alice"])
@@ -44,7 +47,6 @@ try:
             step = 2
             # Only Alice's profile fields may be left to act for Boby.
             xss.sql(xss.clear_page("alice", since=xss.EPOCH), timeout=v.left())
-            mark2 = xss.log_mark()
             tab.set_cookie(xss.HOST, "Elgg", cookies["boby"])
             loaded = xss.load(tab, xss.SITE + "/profile/alice", v.left)
 
@@ -52,10 +54,10 @@ try:
                 p, friend = now()
                 return friend and xss.copied(p["alice"][0], p["boby"][0])
 
-            xss.until(tab, lambda: xss.acted(xss.actions(mark2), cookies["boby"]) and done(), 5, v.left)
+            xss.until(tab, lambda: xss.acted(xss.actions(mark), cookies["boby"]) and done(), 5, v.left)
             p, friend = now()
             boby_changed, boby_copy = xss.changed("boby", p["boby"]), xss.copied(p["alice"][0], p["boby"][0])
-            by_visit = xss.acted(xss.actions(mark2), cookies["boby"])
+            by_visit = xss.acted(xss.actions(mark), cookies["boby"])
         else:
             alice_changed = xss.changed("alice", now()[0]["alice"])
         log = xss.actions(mark)

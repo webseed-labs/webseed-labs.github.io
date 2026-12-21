@@ -1,13 +1,14 @@
 #!/bin/bash
 # Task 4: with curl, as Alice (logged in through Elgg's login form), the Check
-# sends her Edit Profile form twice, with the form's own action and hidden
-# fields and a new made-up display name each time: first with the form's
-# secret token and timestamp (__elgg_token and __elgg_ts, from her own edit
-# page), then without them. Passes if her name is the first one afterwards:
-# Elgg took the edit with the tokens (the site still works) and turned down
-# the one without (its countermeasure is on). Her display name is put back at
-# the end. Elgg's answers must all come within 4 s of the Check's start, and
-# the database's within 5 s, so it ends within 5 s.
+# sends her Edit Profile form three times, with the form's own action and
+# hidden fields and a new made-up display name each time: first with the
+# form's secret token and timestamp (__elgg_token and __elgg_ts, from her own
+# edit page), then with a made-up token instead of hers, then without either.
+# Passes if her name is the first one afterwards: Elgg took the edit with her
+# tokens (the site still works) and turned down the other two (its
+# countermeasure is on, and checks the token). Her display name is put back
+# at the end. Elgg's answers must all come within 4 s of the Check's start,
+# and the database's within 5 s, so it ends within 5 s.
 set -uo pipefail
 ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((t / 1000)); }
 end=$(($(ms) + 4000))
@@ -88,10 +89,20 @@ save() {
 	for f in "$@"; do args+=(--data-urlencode "$f"); done
 	get "$action" "${args[@]}"
 }
-mark=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
+# Her tokens, with a made-up __elgg_token as long as hers.
+wrong=()
+for f in "${tokens[@]}"; do
+	if [[ $f == __elgg_token=* ]]; then
+		f=${f%%=*}=$(od -An -N96 -tx1 /dev/urandom | tr -d ' \n' | head -c $((${#f} - 13)))
+	fi
+	wrong+=("$f")
+done
+mark=$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')
 with="With ${mark:0:8}"
-without="Without ${mark:8:8}"
+made_up="Made-up token ${mark:8:8}"
+without="Without ${mark:16:8}"
 save "$with" "${tokens[@]}" "${others[@]}"
+save "$made_up" "${wrong[@]}" "${others[@]}"
 save "$without" "${others[@]}"
 if ! saved; then
 	echo "The Check could not read Alice's profile from Elgg's database (mysql -u root -pdees elgg_seed). Run the Check again."
@@ -102,6 +113,10 @@ now=$(db "SELECT HEX(value) $NAME; $(printf "$PUT_BACK" "$before")") && restored
 hex() { printf %s "$1" | od -An -tx1 | tr -d ' \n' | tr a-f A-F; }
 case $now in
 "$(hex "$with")") exit 0 ;;
+"$(hex "$made_up")")
+	echo "Elgg accepted a change to Alice's profile sent with a made-up __elgg_token (and her own __elgg_ts), so its countermeasure does not check the secret token."
+	echo "PHP uses a changed file within two seconds: if you have just changed one, run the Check again."
+	;;
 "$(hex "$without")")
 	echo "Elgg accepted a change to Alice's profile sent without the secret token and timestamp (__elgg_token and __elgg_ts), so its countermeasure is still off."
 	echo "PHP uses a changed file within two seconds: if you have just changed one, run the Check again."

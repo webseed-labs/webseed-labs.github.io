@@ -1,6 +1,6 @@
 """The CSRF lab's victim Checks (as root, in the lab machine): SEED's Elgg
-users, the state the Checks reset and read, the lab's log of Elgg's actions
-(lib/webseed-csrf.conf), and the Checks' time.
+users, the state the Checks reset and read, the lab's log of the requests its
+sites get (lib/webseed-csrf.conf), and the Checks' time.
 
     import sys; sys.path.insert(0, "/opt/seed/lab/lib")
     import csrf         # first, so that the Check's time counts from here
@@ -13,11 +13,13 @@ guid_two). Elgg caches none of them between requests, so a change made here
 shows on the next request.
 """
 import os
+import re
 import secrets
 import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 
 START = time.monotonic()
 sys.path.insert(0, "/usr/local/lib/seed")
@@ -32,7 +34,10 @@ ATTACKER = "http://www.attacker32.com"
 USERS = {"alice": ("seedalice", "Alice"), "samy": ("seedsamy", "Samy")}
 # Every query starts with this: @alice and @samy are their guids.
 AS_USERS = "".join(f"SET @{u} = (SELECT entity_guid FROM elgg_metadata WHERE name = 'username' AND value = '{u}' LIMIT 1);" for u in USERS)
-ACTIONS = "/var/log/seed-csrf/actions.log"
+# Every request to the lab's sites, written by Apache (mod_log_forensic) the
+# moment it has read the request, before anything acts on it: "+ID|request
+# line|header:value|...", and "-ID" when the request ends (lib/webseed-csrf.conf).
+REQUESTS = "/var/log/seed-csrf/requests.log"
 # Elgg 3.3's profile fields (mod/profile/start.php); fields an admin defines
 # are admin_defined_profile_<n>. Never "name" or "username".
 PROFILE_FIELDS = ("description", "briefdescription", "location", "interests", "skills", "contactemail", "phone", "mobile", "website", "twitter")
@@ -148,65 +153,169 @@ def is_friend(timeout: float) -> bool:
     return query(f"SELECT count(*) {FRIEND}", timeout) != [["0"]]
 
 
+def unset(name: str, text: str) -> str:
+    """SQL that removes the text `text` (from marker()) from Alice's profile
+    field `name`, where it is just that text."""
+    return (f"DELETE FROM elgg_annotations WHERE entity_guid = @alice AND name = 'profile:{name}' AND value = '{text}';"
+            f"DELETE FROM elgg_metadata WHERE entity_guid = @alice AND name = '{name}' AND value = '{text}';")
+
+
 def field(name: str, timeout: float, drop: str = None) -> list:
     """Alice's profile field `name` as Elgg shows it: (value, access_id) of each
     of its values. With `drop` (a text from marker()), the field's values that
     are just that text are removed afterwards, in the same call."""
     q = f"SELECT value, access_id FROM elgg_annotations WHERE entity_guid = @alice AND name = 'profile:{name}';"
     if drop is not None:
-        q += (f"DELETE FROM elgg_annotations WHERE entity_guid = @alice AND name = 'profile:{name}' AND value = '{drop}';"
-              f"DELETE FROM elgg_metadata WHERE entity_guid = @alice AND name = '{name}' AND value = '{drop}';")
+        q += unset(name, drop)
     return [tuple(r) for r in query(q, timeout)]
 
 
-def log_mark() -> int:
-    """Where the action log ends now: actions() reads what comes after."""
-    try:
-        return os.path.getsize(ACTIONS)
-    except OSError:
-        return 0
+# How far back log_mark() looks for actions still running (bytes of
+# REQUESTS): far more than anyone sends while a Check runs.
+LOOKBACK = 4 << 20
+# How long log_mark() waits, at most, for actions still running to end.
+SETTLE = 3.0
 
 
-def actions(mark: int) -> list:
-    """Elgg's actions on the site since `mark`: (HTTP status, session cookie,
-    persistent login cookie, request line) each ("-" for a cookie the request
-    did not carry). Apache writes the log, as root; it escapes what a request
-    could use to forge a line."""
+class Request:
+    """A request in REQUESTS: its request line, the site it asked for (as Apache
+    finds the site: the URL's host, else the Host header, in lower case, without
+    a port), and the session cookies (Elgg) and persistent login cookies
+    (elggperm, "Remember me") it was sent with."""
+
+    __slots__ = ("id", "line", "host", "elgg", "perm")
+
+    def __init__(self, rid: str, line: str, host: str, elgg: set, perm: set):
+        self.id, self.line, self.host, self.elgg, self.perm = rid, line, host, elgg, perm
+
+
+def _unescape(s: str) -> str:
+    """mod_log_forensic's escapes (%XX) undone."""
+    return re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), s)
+
+
+def _is_action(line: str) -> bool:
+    """True for an Elgg action however its URL is written: any request but GET,
+    HEAD and OPTIONS, and any whose URL says "action" (in any case) once
+    decoded. Elgg decodes a URL once; this decodes it until nothing changes."""
+    method, _, rest = line.partition(" ")
+    target = rest.rsplit(" HTTP/", 1)[0]
+    for _ in range(5):
+        decoded = urllib.parse.unquote(target)
+        if decoded == target:
+            break
+        target = decoded
+    return method.upper() not in ("GET", "HEAD", "OPTIONS") or "action" in target.lower()
+
+
+def _action(text: str):
+    """The Request of a "+" line (text after the "+"), if it is an action."""
+    fields = text.split("|")
+    line = _unescape(fields[1]) if len(fields) > 1 else ""
+    if not _is_action(line):
+        return None
+    elgg, perm, host = set(), set(), ""
+    for header in fields[2:]:
+        name, _, value = header.partition(":")
+        name = _unescape(name).strip().lower()
+        if name == "host":
+            host = _unescape(value)
+        if name != "cookie":
+            continue
+        # As PHP reads cookies, and more: names and values URL-decoded.
+        for part in re.split("[;,]", _unescape(value)):
+            k, eq, v = part.partition("=")
+            k, v = urllib.parse.unquote(k).strip(), urllib.parse.unquote(v).strip()
+            if eq and k == "Elgg":
+                elgg.add(v)
+            elif eq and k == "elggperm":
+                perm.add(v)
+    url = re.match(r"(?i)\S+\s+https?://([^/?#\s]*)", line)
+    host = (url.group(1) if url else host).split(":")[0].strip().lower().rstrip(".")
+    return Request(fields[0], line, host, elgg, perm)
+
+
+def _lines(start: int):
+    """The whole lines of REQUESTS from byte `start` on (from its start, if it
+    is shorter now), and the byte where the last of them ends."""
     try:
-        with open(ACTIONS, "rb") as f:
-            if os.fstat(f.fileno()).st_size < mark:
-                mark = 0  # a new log
-            f.seek(mark)
-            data = f.read()
+        with open(REQUESTS, "rb") as f:
+            size = os.fstat(f.fileno()).st_size
+            if size < start:
+                start = 0  # a new log
+            f.seek(start)
+            data = f.read(size - start)
     except OSError:
-        return []
-    out = []
-    for line in data.decode("utf-8", "replace").splitlines():
-        parts = line.split("\t")
-        if len(parts) == 6 and parts[1] == HOST:
-            out.append((parts[2], parts[3], parts[4], parts[5]))
-    return out
+        return [], 0
+    end = data.rfind(b"\n") + 1
+    return data[:end].decode("utf-8", "replace").splitlines(), start + end
+
+
+def _running():
+    """Where REQUESTS ends now, and the actions in it that have not ended."""
+    try:
+        start = max(0, os.path.getsize(REQUESTS) - LOOKBACK)
+    except OSError:
+        start = 0
+    lines, end = _lines(start)
+    if start:
+        lines = lines[1:]  # it may begin within a line
+    started, ended = {}, set()
+    for line in lines:
+        if line.startswith("+"):
+            r = _action(line[1:])
+            if r:
+                started[r.id] = r
+        elif line.startswith("-"):
+            ended.add(line[1:])
+    return end, [r for i, r in started.items() if i not in ended]
+
+
+def log_mark(left) -> tuple:
+    """Waits until no action is running on the lab's sites (at most SETTLE
+    seconds, leaving the Victim's time left() at least 5 s), then marks where
+    REQUESTS ends. actions() reads the actions that start after the mark, and
+    those still running at it."""
+    end = time.monotonic() + max(0.0, min(SETTLE, left() - 5.0))
+    while True:
+        mark, running = _running()
+        if not running or time.monotonic() >= end:
+            return mark, running
+        time.sleep(0.05)
+
+
+def actions(mark: tuple) -> list:
+    """The actions on the lab's sites since `mark` (from log_mark()): the
+    Requests still running at the mark, then those that started after it,
+    whether they have ended or not. Apache writes REQUESTS as root, when it has
+    read a request and before anything acts on it, so an action that changed
+    anything before this call is in it. It escapes what a request could use to
+    forge a line or a field."""
+    start, running = mark
+    lines, _ = _lines(start)
+    return list(running) + [r for r in (_action(line[1:]) for line in lines if line.startswith("+")) if r]
 
 
 def acted(entries: list, cookie: str) -> bool:
-    """True if an action was sent with the session cookie `cookie` and Elgg did
-    not answer it with an error status. That is not proof that it succeeded
-    (Elgg redirects a form's action, 302, whether it did or refused it): what
-    the action did, the Checks read from the database. Changes made there
-    directly with mysql (SEED's root password) are out of scope, like sudo."""
-    return any(c == cookie and s.isdigit() and 200 <= int(s) < 400 for s, c, _, _ in entries)
+    """True if an action was sent with the session cookie `cookie`, and no
+    other. That is not proof that it did anything (Elgg redirects a form's
+    action, 302, whether it did or refused it): what the action did, the
+    Checks read from the database. Changes made there directly with mysql
+    (SEED's root password) are out of scope, like sudo."""
+    return any(r.elgg == {cookie} for r in entries)
 
 
 def anonymous(entries: list) -> bool:
-    """True if an action reached Elgg with no session cookie and no persistent
-    login cookie: Elgg does not know who sent it, so it acts for nobody."""
-    return any(c == "-" and p == "-" for _, c, p, _ in entries)
+    """True if an action reached Elgg's site with no session cookie and no
+    persistent login cookie: Elgg does not know who sent it, so it acts for
+    nobody."""
+    return any(r.host == HOST and not r.elgg and not r.perm for r in entries)
 
 
 def others(entries: list, cookies) -> bool:
-    """True if someone else used Elgg: an action with a cookie, but no session
-    cookie of the Check's (`cookies`)."""
-    return any(c not in cookies and not (c == "-" and p == "-") for _, c, p, _ in entries)
+    """True if someone else used Elgg: an action with a cookie, but not just
+    session cookies of the Check's (`cookies`)."""
+    return any((r.elgg or r.perm) and not (r.elgg and r.elgg <= set(cookies)) for r in entries)
 
 
 OVERLAP = ("Someone used Elgg while the Check ran (for example, added a friend or saved a profile), so the Check cannot tell what its own visit did.\n"

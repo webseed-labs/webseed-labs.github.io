@@ -3,15 +3,16 @@
 # back) and gives her brief description a made-up text (removed again at the
 # end, if it is still there); then Alice, logged in, opens
 # http://www.attacker32.com/editprofile.html in a victim tab of the student's
-# Firefox (victim.py). Passes if afterwards her brief description
-# says the handout's "Samy is my Hero" (in any case), where everybody can see
-# it, while the only Elgg actions on the site since her login that carried a
-# session were sent with the session the Check logged her in with, and Elgg
-# answered one of them without an error status (the lab's action log, which
-# Apache writes as root). So neither an earlier change nor anyone's use of
-# Elgg while the Check runs can pass it. (A change made directly with mysql,
-# whose root password is SEED's, is out of scope, like sudo.) The Check ends
-# within csrf.BUDGET seconds of its start.
+# Firefox (victim.py). Passes if afterwards her brief description says the
+# handout's "Samy is my Hero" (in any case), where everybody can see it, while
+# every Elgg action that carried a session, from her login until the Check's
+# last read, came from the session the Check logged her in with, and one did.
+# The lab's request log, which Apache writes as root, has each request the
+# moment Apache has read it, so it also has actions still running; the Check
+# starts after the actions running then have ended. So neither an earlier
+# change nor anyone's use of Elgg while the Check runs can pass it. (A change
+# made directly with mysql, whose root password is SEED's, is out of scope,
+# like sudo.) The Check ends within csrf.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
@@ -26,22 +27,33 @@ if missing:
     sys.exit(1)
 alice = csrf.login_soon("alice")
 said = lambda values: any(PHRASE.lower() in v.lower() for v, _ in values)
+# The made-up text while it may be in her profile; the Check removes it at the
+# end, within the second it keeps for that.
+made_up = None
 try:
-    with Victim(deadline=csrf.deadline()) as v:
+    with Victim(deadline=csrf.deadline(reserve=1.0)) as v:
         tab = v.tab()
         cookie = alice(v.left())
-        # From here on, every action on the site is in the log the Check reads.
-        mark = csrf.log_mark()
+        # Once no action is running: from here on, every action on the site is in
+        # the log the Check reads, from the moment it starts.
+        mark = csrf.log_mark(v.left)
         made_up = csrf.marker()
         csrf.query(csrf.reset_profile() + csrf.set_field("briefdescription", made_up), timeout=v.left())
         tab.set_cookie(csrf.HOST, "Elgg", cookie)
         tab.goto(URL, wait="none")
         csrf.until(tab, lambda: csrf.acted(csrf.actions(mark), cookie) and said(csrf.field("briefdescription", v.left())), 8, v.left)
         brief = csrf.field("briefdescription", v.left(), drop=made_up)
+        made_up = None  # removed by that read
         log = csrf.actions(mark)
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)
+finally:
+    if made_up:
+        try:
+            csrf.query(csrf.unset("briefdescription", made_up), timeout=1.0)
+        except RuntimeError:
+            pass
 by_visit, other = csrf.acted(log, cookie), csrf.others(log, {cookie})
 public = all(a == csrf.ACCESS_PUBLIC for _, a in brief)
 if said(brief) and public and by_visit and not other:

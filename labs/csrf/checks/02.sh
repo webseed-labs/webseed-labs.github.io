@@ -2,13 +2,15 @@
 # Task 2: Alice, logged in, opens http://www.attacker32.com/addfriend.html in a
 # victim tab of the student's Firefox (victim.py), after the Check has removed
 # any friendship between her and Samy. Passes if Samy is her friend
-# afterwards, while the only Elgg actions on the site since her login that
-# carried a session were sent with the session the Check logged her in with,
-# and Elgg answered one of them without an error status (the lab's action
-# log, which Apache writes as root). So neither an earlier friendship nor
-# anyone's use of Elgg while the Check runs can pass it. (A change made
-# directly with mysql, whose root password is SEED's, is out of scope, like
-# sudo.) The Check ends within csrf.BUDGET seconds of its start.
+# afterwards, while every Elgg action that carried a session, from her login
+# until the Check's last read, came from the session the Check logged her in
+# with, and one did. The lab's request log, which Apache writes as root, has
+# each request the moment Apache has read it, so it also has actions still
+# running; the Check starts after the actions running then have ended. So
+# neither an earlier friendship nor anyone's use of Elgg while the Check runs
+# can pass it. (A change made directly with mysql, whose root password is
+# SEED's, is out of scope, like sudo.) The Check ends within csrf.BUDGET
+# seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
@@ -25,8 +27,9 @@ try:
     with Victim(deadline=csrf.deadline()) as v:
         tab = v.tab()
         cookie = alice(v.left())
-        # From here on, every action on the site is in the log the Check reads.
-        mark = csrf.log_mark()
+        # Once no action is running: from here on, every action on the site is in
+        # the log the Check reads, from the moment it starts.
+        mark = csrf.log_mark(v.left)
         csrf.query(f"DELETE {csrf.FRIENDSHIPS}", timeout=v.left())
         tab.set_cookie(csrf.HOST, "Elgg", cookie)
         tab.goto(URL, wait="none")

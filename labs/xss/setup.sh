@@ -6,8 +6,9 @@
 # and www.example70.com from /var/www/csp. This machine is also the attacker,
 # 10.9.0.1. SEED's Elgg files, the CSP site and its Apache configuration are
 # installed only the first time, so the student's edits survive. The lab's
-# Apache configuration (lib/webseed-xss.conf) logs Elgg's actions with their
-# session cookie, in a log only root can read, for Checks 04 to 06.
+# Apache configuration (lib/webseed-xss.conf) logs every request with its
+# cookies, when it starts and ends, in logs only root can read, for Checks 04
+# to 06.
 set -euo pipefail
 . /usr/local/lib/seed/lab.sh
 . /usr/local/lib/seed/web.sh
@@ -42,6 +43,15 @@ fi
 [ -e /etc/apache2/sites-available/apache_csp.conf ] || install -m 0644 "$L/apache_csp.conf" /etc/apache2/sites-available/apache_csp.conf
 a2ensite -q apache_csp >/dev/null
 install -d -m 0700 /var/log/seed-xss
+# The Checks' logs hold the victims' session cookies: root's only, so made
+# before Apache opens them, and emptied when they grow large (no Check runs
+# while setup does).
+for f in /var/log/seed-xss/requests.log /var/log/seed-xss/actions.log; do
+	[ -e "$f" ] || install -m 0600 /dev/null "$f"
+	chmod 600 "$f"
+	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
+done
+a2enmod -q log_forensic >/dev/null
 install -m 0644 "$L/webseed-xss.conf" /etc/apache2/conf-available/webseed-xss.conf
 a2enconf -q webseed-xss >/dev/null
 seed_apache_php

@@ -1,13 +1,15 @@
 #!/bin/bash
 # Task 4: the Check removes Samy from Alice's friends; then Alice, logged in,
 # opens Samy's profile in a victim tab of the student's Firefox (victim.py).
-# Passes if Samy is her friend afterwards, while the only Elgg actions on the
-# site since her login were sent with the session the Check logged her in
-# with, and Elgg answered one of them without an error status (the lab's
-# action log, which Apache writes as root). So neither an earlier friendship
-# nor the student's own use of Elgg while the Check runs can pass it. (A
-# change made directly with mysql, whose root password is SEED's, is out of
-# scope, like sudo.) The Check ends within xss.BUDGET seconds of its start.
+# Passes if Samy is her friend afterwards, while every Elgg action from her
+# login until the Check's last read came from the session the Check logged her
+# in with, and one did (the lab's request log, which Apache writes as root the
+# moment it has read a request, so it has actions still running too; the
+# Check starts once the actions running then have ended). So neither an
+# earlier friendship nor the student's own use of Elgg while the Check runs
+# can pass it. (A change made directly with mysql, whose root password is
+# SEED's, is out of scope, like sudo.) The Check ends within xss.BUDGET
+# seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
@@ -19,11 +21,13 @@ alice = xss.login_soon("alice")
 loaded = True
 try:
     with Victim(deadline=xss.deadline()) as v:
-        xss.sql(xss.unfriend(ALICE, xss.SAMY), timeout=v.left())
         tab = v.tab()
         cookie = alice(v.left())
+        # Once no action is running: from here on, every action on the site is in
+        # the log the Check reads, from the moment it starts.
+        mark = xss.log_mark(v.left)
+        xss.sql(xss.unfriend(ALICE, xss.SAMY), timeout=v.left())
         tab.set_cookie(xss.HOST, "Elgg", cookie)
-        mark = xss.log_mark()
         loaded = xss.load(tab, xss.SITE + "/profile/samy", v.left)
         is_friend = lambda: xss.state([], timeout=v.left(), friend=(ALICE, xss.SAMY))[1]
         xss.until(tab, lambda: xss.acted(xss.actions(mark), cookie) and is_friend(), 4, v.left)
