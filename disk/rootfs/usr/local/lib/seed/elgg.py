@@ -87,7 +87,7 @@ def _login(user, password, host, end):
     # Elgg sends a logged-in user to a page with a logout link.
     cookie = next((c.value for c in jar if c.name == "Elgg"), None)
     if cookie is None or "/action/logout" not in page:
-        raise RuntimeError(f"Elgg did not log {user} in")
+        raise RuntimeError(f"Elgg did not log {user} in. Check that {user} can still log in to the site with the lab's password, then run the Check again.")
     return cookie
 
 
@@ -103,7 +103,8 @@ def sql(query: str, db: str = "elgg_seed", timeout: float = 20.0) -> list[list[s
     except OSError as e:
         raise RuntimeError(_details("The Check could not reach the site's database. Run the Check again.", e)) from None
     if r.returncode != 0:
-        raise RuntimeError(f"SQL error: {r.stderr.strip()}")
+        error = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
+        raise RuntimeError(_details("The site's database did not answer the Check's question. Check that the site is running, then run the Check again.", error))
     return [[_unescape(v) for v in line.split("\t")] for line in r.stdout.splitlines()]
 
 

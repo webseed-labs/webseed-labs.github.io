@@ -10,19 +10,26 @@ student's own Firefox (started by seed-browser with --remote-debugging-port).
         t.goto("http://www.seed-server.com/profile/samy")
         title = t.eval("document.title")
 
-The with block returns within `deadline` seconds of Victim(), whatever happens
-in it (the page stops a Check at 30 s): every call stops early enough to leave
-time for the cleanup, and v.left() is the time left for calls, so give it to
-anything else slow in the block (elgg.login(..., timeout=v.left())).
+The with block returns within `deadline` seconds of Victim() (the page stops a
+Check at 30 s), provided everything slow in it takes timeout=v.left(): every
+call stops early enough to leave time for the cleanup, and v.left() is the time
+left for calls, so give it to anything else slow in the block
+(elgg.login(..., timeout=v.left()), elgg.sql(..., timeout=v.left())). If the
+block's own code runs past that, the cleanup takes its reserved time (up to
+3 s) from then on.
 
 Firefox allows one BiDi session at a time, and a session that is not ended
 blocks every later one until Firefox restarts. So a Victim takes a lock, always
-removes what it made and ends its session, and when it finds Firefox stuck
-anyway it restarts Firefox. Every error is a VictimError, whose message is a
+removes what it made and ends its session. If Firefox does not answer the
+cleanup in time, a detached helper keeps the connection open until Firefox has
+ended the session, for up to 60 s (meanwhile Checks find the browser busy);
+after that, or when a Check finds a session left open anyway, it restarts
+Firefox ("stuck"). Every error is a VictimError, whose message is a
 hint for the student (with a "Details:" line for teachers, when useful).
 
 `python3 victim.py wait SECONDS` is `seed-browser wait`: it exits 0 once
-Firefox can open a BiDi session, and marks it ready (READY) for Checks.
+Firefox can open a BiDi session, and marks it ready (READY) for Checks. A
+Victim that finds Firefox running but not marked starts one, unless one runs.
 """
 import atexit
 import fcntl
@@ -39,7 +46,8 @@ LOCK = "/run/seed/victim.lock"
 # session (seed-browser start, stop and restart remove it).
 READY = "/run/seed/firefox-ready"
 SEED_BROWSER = "/usr/local/bin/seed-browser"
-RESTART_LOG = "/var/log/seed/seed-browser.log"
+# seed-browser's own output when run detached (root's, so not in seed's home).
+SEED_BROWSER_LOG = "/var/log/seed/seed-browser.log"
 # Closing the WebSocket (close_timeout 0.2 s), kept free at the end.
 CLOSE_S = 0.3
 
@@ -141,16 +149,50 @@ def _lock():
     return fd
 
 
-def _restart_firefox():
-    """seed-browser restart, detached: in a session of its own, without our files
+def _seed_browser(*args):
+    """seed-browser ARGS, detached: in a session of its own, without our files
     (the victim lock is close-on-exec), not waited for."""
     try:
-        os.makedirs(os.path.dirname(RESTART_LOG), exist_ok=True)
-        with open(RESTART_LOG, "ab") as log:
-            subprocess.Popen([SEED_BROWSER, "restart"], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+        os.makedirs(os.path.dirname(SEED_BROWSER_LOG), exist_ok=True)
+        with open(SEED_BROWSER_LOG, "ab") as log:
+            subprocess.Popen([SEED_BROWSER, *args], stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                              start_new_session=True, close_fds=True)
     except OSError:
         pass
+
+
+def _restart_firefox():
+    """seed-browser restart, detached. The marker goes first, so that a Check
+    run before the restart has stopped Firefox does not restart it again."""
+    try:
+        os.unlink(READY)
+    except OSError:
+        pass
+    _seed_browser("restart")
+
+
+def _waiter_running():
+    """True while a seed-browser wait runs (victim.py wait)."""
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        if any(a.endswith(b"/victim.py") and args[i + 1 : i + 2] == [b"wait"] for i, a in enumerate(args)):
+            return True
+    return False
+
+
+def _starting():
+    """The "starting" hint, once a seed-browser wait runs to mark Firefox ready:
+    a Victim never waits for Firefox itself, but the wait seed-browser start
+    left may have given up (a slow start) or died."""
+    if not _waiter_running():
+        _seed_browser("wait", "180")
+    return VictimError(STARTING)
 
 
 class _Bidi:
@@ -170,6 +212,7 @@ class _Bidi:
             proxy=None,
         )
         self.n = 0
+        self.closed = False  # set by Victim._quiet when the connection turns out closed
 
     def send(self, method, params):
         self.n += 1
@@ -229,7 +272,7 @@ class Victim:
         if self._lock is None:
             self._closed = True
             # seed-browser wait holds the lock while it opens Firefox's first session.
-            raise VictimError(STARTING if firefox_running() and ready_pid() is None else BUSY)
+            raise _starting() if firefox_running() and ready_pid() is None else VictimError(BUSY)
         _open_victims.add(self)
         try:
             if not firefox_running():
@@ -237,7 +280,7 @@ class Victim:
             if ready_pid() is None:
                 # A session asked for while Firefox starts is answered only once it
                 # has started (about 20 s), maybe after this Check has ended.
-                raise VictimError(STARTING)
+                raise _starting()
             self._open(port)
         except BaseException:
             self._cleanup()
@@ -388,7 +431,7 @@ class Victim:
                     if self._contexts:
                         self._quiet(b, [("browser.removeUserContext", {"userContext": uc}) for uc in self._contexts], half)
                     pending = not self._quiet(b, [("session.end", {})], stop)
-                if pending:
+                if pending and not b.closed:
                     handed = _linger(b, self._lock, self._session is None)
         finally:
             if b is not None and not handed:
@@ -404,7 +447,10 @@ class Victim:
         try:
             ids = [b.send(method, params) for method, params in commands]
             return b.recv(until, ids + ([asked] if asked is not None else []))
-        except (_Timeout, ConnectionClosed, OSError, ValueError):
+        except (ConnectionClosed, OSError):
+            b.closed = True  # nothing to hand to a helper: Firefox has dropped the session's connection
+            return {}
+        except (_Timeout, ValueError):
             return {}
 
 
@@ -576,6 +622,7 @@ def _probe(port, end):
                 m = b.recv(time.monotonic() + 10, [want])[want]
                 if m.get("type") == "success":
                     b.recv(time.monotonic() + 5, [b.send("session.end", {})])
+                    return "ready"  # late, but Firefox has just opened a session
             except (_Timeout, ConnectionClosed, OSError):
                 pass
             return "failed"

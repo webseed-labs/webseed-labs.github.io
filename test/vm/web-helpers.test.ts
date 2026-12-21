@@ -48,6 +48,10 @@ const VHOST = "<VirtualHost *:80>\n\tServerName www.web-test.com\n\tDocumentRoot
 const OTHER_VHOST = "<VirtualHost *:80>\n\tServerName www.web-other.com\n\tDocumentRoot /var/www/web-other\n</VirtualHost>\n";
 const READY = "/run/seed/firefox-ready";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A seed-browser wait, before (bash) and after (python) its exec; the brackets keep the pattern from matching the shell that runs it. */
+const WAITER = "'[s]eed-browser wait|[v]ictim\\.py wait '";
+/** Waits up to `seconds` for the readiness marker. */
+const markerWithin = (seconds: number) => `for i in $(seq ${seconds * 10}); do test -s ${READY} && exit 0; sleep 0.1; done; exit 1`;
 
 /** Runs Python with the victim library imported; returns its stdout. */
 async function py(m: Vm, script: string, timeoutMs = 60_000): Promise<string> {
@@ -221,8 +225,9 @@ attempt(lambda: login("alice", "seedalice", host=f"127.0.0.1:{s.getsockname()[1]
 attempt(lambda: login("alice", "seedalice", host="127.0.0.1:9", timeout=2))
 attempt(lambda: login("alice", "seedalice", host="www.web-test.com", timeout=2))
 attempt(lambda: sql("select sleep(5)", db="t", timeout=1))
+attempt(lambda: sql("select nonsense from nowhere", db="t"))
 `);
-    const [hung, refused, missing, slowSql] = out.trim().split("\n").map((l) => JSON.parse(l) as [string, number]);
+    const [hung, refused, missing, slowSql, badSql] = out.trim().split("\n").map((l) => JSON.parse(l) as [string, number]);
     assert.match(hung[0], /^The site http:\/\/127\.0\.0\.1:\d+\/ did not answer in time\. Check that it is running, then run the Check again\.$/);
     console.log(`elgg.login(timeout=2) against a server that never answers: RuntimeError after ${hung[1]} s`);
     assert.ok(hung[1] >= 1.9 && hung[1] < 2.2, `login gave up after ${hung[1]} s`);
@@ -231,6 +236,7 @@ attempt(lambda: sql("select sleep(5)", db="t", timeout=1))
     for (const [hint] of [refused, missing]) assert.ok(hint.split("\n")[1].length <= 200, hint);
     assert.equal(slowSql[0], "The site's database did not answer in time. Run the Check again.");
     assert.ok(slowSql[1] < 1.5, `sql gave up after ${slowSql[1]} s`);
+    assert.match(badSql[0], /^The site's database did not answer the Check's question\. Check that the site is running, then run the Check again\.\nDetails: ERROR 1146 \(42S02\) at line 1: Table 't\.nowhere' doesn't exist$/);
   });
 
   test("seed-browser starts Firefox once, with WebSeed's and the lab's preferences, and marks it ready", async () => {
@@ -239,8 +245,10 @@ attempt(lambda: sql("select sleep(5)", db="t", timeout=1))
     assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
     const t0 = performance.now();
     await sh(m.vm, "seed-browser start --headless");
-    // Until a wait has opened a session, a Check says Firefox is starting, at once, and opens none.
     const started = await firefoxPid(m);
+    // The wait that start left gives up (killed here, as if it had timed out on a slow machine).
+    await sh(m.vm, `for i in $(seq 20); do pkill -f ${WAITER}; sleep 0.1; done; ! pgrep -f ${WAITER}`);
+    // Until a wait has opened a session, a Check says Firefox is starting, at once, opens none, and starts a wait.
     const [hint, took] = (
       await py(m, `
 t0 = time.monotonic()
@@ -254,8 +262,10 @@ print(time.monotonic() - t0)
     console.log(`Victim() right after seed-browser start: the "starting" hint after ${Number(took).toFixed(3)} s`);
     assert.equal(hint, STARTING);
     assert.ok(Number(took) < 1, `took ${took} s`);
+    await sh(m.vm, `for i in $(seq 50); do pgrep -f ${WAITER} >/dev/null && exit 0; sleep 0.1; done; exit 1`);
+    await sh(m.vm, markerWithin(150), { timeoutMs: 160_000 });
+    console.log(`headless Firefox: start to marked ready (by the Check's wait) in ${Math.round(performance.now() - t0)} ms`);
     await sh(m.vm, "seed-browser wait 120", { timeoutMs: 150_000 });
-    console.log(`headless Firefox: start to wait done in ${Math.round(performance.now() - t0)} ms`);
     assert.equal(await sh(m.vm, "seed-browser status"), "running\n");
     const userJs = await sh(m.vm, "cat /home/seed/.mozilla/webseed/user.js");
     if (!FROM_DISK) assert.ok(userJs.startsWith(readFileSync(join(ROOTFS, "usr/local/lib/seed/firefox/user.js"), "utf8")));
@@ -269,6 +279,11 @@ print(time.monotonic() - t0)
     assert.equal(pid, started); // not restarted: the early Victim left no session open
     assert.equal(await sh(m.vm, `cat ${READY}`), `${pid}\n`);
     await sh(m.vm, "seed-browser start --headless");
+    assert.equal(await firefoxPid(m), pid);
+    assert.equal(await sh(m.vm, `cat ${READY}`), `${pid}\n`);
+    // A start while Firefox runs unmarked starts a wait, which marks it again.
+    await sh(m.vm, `rm ${READY}; seed-browser start --headless`);
+    await sh(m.vm, markerWithin(30), { timeoutMs: 40_000 });
     assert.equal(await firefoxPid(m), pid);
     assert.equal(await sh(m.vm, `cat ${READY}`), `${pid}\n`);
   });
@@ -398,7 +413,7 @@ with Victim() as v:
 
   test("a session left open makes the next Victim restart Firefox", async () => {
     const before = await firefoxPid(m);
-    const [opened, stuckHint, stuckTook] = (
+    const [opened, stuckHint, stuckTook, markerLeft] = (
       await py(m, `
 from websockets.sync.client import connect
 ws = connect("ws://127.0.0.1:9222/session", proxy=None)
@@ -411,10 +426,13 @@ try:
 except VictimError as e:
     print(e)
 print(round(time.monotonic() - t0, 2))
+import os
+print(os.path.exists("${READY}"))
 `)
     ).split("\n");
     console.log(`stuck session: the hint after ${stuckTook} s (the restart runs detached)`);
-    assert.deepEqual([opened, stuckHint], ["success", STUCK]);
+    // The marker is gone at once, so that a Check before the restart has stopped Firefox does not restart it again.
+    assert.deepEqual([opened, stuckHint, markerLeft], ["success", STUCK, "False"]);
     assert.ok(Number(stuckTook) < 3, `the stuck hint took ${stuckTook} s`);
     // The restart runs detached: Firefox stops, starts again, and its wait marks it ready.
     await sh(m.vm, `for i in $(seq 300); do p=$(pgrep -x firefox-esr) && [ "$p" != ${before} ] && exit 0; sleep 0.1; done; exit 1`, { timeoutMs: 60_000 });
@@ -451,7 +469,7 @@ print(time.monotonic() - t0)
     console.log(`Victim(deadline=5), a page that never loads: left() ${left} s after tab(), the with block returned after ${Number(took).toFixed(2)} s`);
     assert.ok(Number(left) > 0 && Number(left) <= 3.75, `left() ${left}`);
     assert.equal(hint, TIMEOUT);
-    assert.ok(Number(took) <= 5.5, `took ${took} s`);
+    assert.ok(Number(took) <= 5.0, `took ${took} s`);
     assert.equal(
       await py(m, `
 with Victim() as v:
@@ -510,7 +528,7 @@ print(round(time.monotonic() - t0, 1))
     ).split("\n");
     console.log(`Elgg login and a victim visit to a profile: ${took} s`);
     assert.equal(users, '[["49", "admin"], ["56", "alice"], ["57", "boby"], ["58", "charlie"], ["59", "samy"]]');
-    assert.equal(refused, "Elgg did not log alice in");
+    assert.equal(refused, "Elgg did not log alice in. Check that alice can still log in to the site with the lab's password, then run the Check again.");
     assert.equal(page, "Samy : Elgg For SEED Labs True");
   });
 
@@ -555,7 +573,22 @@ with Victim() as v:
   });
 
   test("seed-browser stop ends Firefox, and a Victim says so", async () => {
-    await sh(m.vm, "seed-browser stop");
+    // Firefox stops during a visit: the Victim says so, and hands no closed socket to a helper.
+    assert.equal(
+      await py(m, `
+import subprocess
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    subprocess.run(["/usr/local/bin/seed-browser", "stop"], check=True)
+    try:
+        t.eval("document.title")
+    except VictimError as e:
+        print(e)
+`),
+      `${NOT_RUNNING}\n`,
+    );
+    assert.equal(await sh(m.vm, "pgrep -f '[v]ictim.py linger' || true"), "");
     assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
     assert.equal(await sh(m.vm, "pgrep -x 'firefox-esr|crashhelper' || true"), "");
     assert.equal(await sh(m.vm, `test -e ${READY} || echo gone`), "gone\n");

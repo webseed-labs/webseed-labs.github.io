@@ -15,12 +15,17 @@
 # Checks use Firefox only once /run/seed/firefox-ready names it: start removes
 # the marker and leaves a detached "seed-browser wait" running, which writes it
 # once Firefox can open a BiDi session (about 30 s after a first start). stop
-# and restart remove it.
+# and restart remove it. A start while Firefox runs unmarked, or a Check that
+# finds it so, starts a wait again (unless one runs).
+#
+# Firefox's output goes to seed's log (written as seed); seed-browser's own
+# output as root, when detached, to /var/log/seed/seed-browser.log.
 set -uo pipefail
 
 LIB=/usr/local/lib/seed
 PROFILE=/home/seed/.mozilla/webseed
 LOG=/home/seed/.mozilla/webseed.log
+ROOT_LOG=/var/log/seed/seed-browser.log
 LAB_PREFS=/opt/seed/lab/lib/firefox.js
 STATE=/run/seed
 READY=$STATE/firefox-ready
@@ -46,10 +51,28 @@ as_seed() {
 	setpriv --reuid=seed --regid=seed --init-groups --reset-env env LANG=C.UTF-8 "$@"
 }
 
+# The detached wait that marks Firefox ready for Checks (victim.py), unless one
+# runs; in a session of its own, without the lock's fd.
+start_wait() {
+	pgrep -f '/victim\.py wait ' >/dev/null && return 0
+	mkdir -p "${ROOT_LOG%/*}"
+	setsid "$0" wait 180 </dev/null >>"$ROOT_LOG" 2>&1 9>&- &
+}
+
+# True if the marker names a running Firefox.
+marked() {
+	local pid
+	pid=$(cat "$READY" 2>/dev/null) || return 1
+	firefox_pids | grep -x "$pid" >/dev/null
+}
+
 start() {
 	local mode=window cmd i
 	[ "${1:-}" != --headless ] || mode=headless
-	[ -z "$(firefox_pids)" ] || return 0
+	if [ -n "$(firefox_pids)" ]; then
+		marked || start_wait
+		return 0
+	fi
 	rm -f "$READY"
 	echo "$mode" >"$STATE/firefox.mode"
 	local prefs=("$LIB/firefox/user.js")
@@ -79,14 +102,13 @@ start() {
 	# second start does not start a second Firefox.
 	for i in $(seq 150); do
 		if [ -n "$(firefox_pids)" ]; then
-			# The wait that marks Firefox ready for Checks, detached like Firefox.
-			setsid "$0" wait 180 </dev/null >>"$LOG" 2>&1 9>&- &
+			start_wait
 			return 0
 		fi
 		kill -0 $! 2>/dev/null || break
 		sleep 0.1
 	done
-	tail -n 20 "$LOG" >&2
+	as_seed tail -n 20 "$LOG" >&2
 	die "Firefox did not start"
 }
 
