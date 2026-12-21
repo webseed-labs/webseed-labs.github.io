@@ -144,16 +144,17 @@ A single disk, `seed.erofs`, shared by every lab. It holds unkernel's stock Debi
   - SEED's handout tools: openssl, zsh, xxd, nano, ent, hexedit (SEED's `bless` is not in Debian 13)
   - Networking: iproute2, iptables, tcpdump, netcat-openbsd, telnet, an inetd with telnetd, libpcap-dev, mtr-tiny, conntrack, iputils-arping, openssh client and server
   - DNS and web servers: bind9, bind9-utils, bind9-dnsutils, apache2
-  - Later, with the web labs (M4): apache2 with mod_ssl, php, mariadb-server, and firefox-esr
+  - Web labs (M4): firefox-esr with fonts-dejavu-core and fontconfig, and no Mesa: Firefox draws in software into shared memory, so the disk has no GL drivers. libapache2-mod-php8.4 and PHP 8.4 (cli, mysql, gd, mbstring, xml, curl, zip, intl, opcache); mariadb-server and mariadb-client (SEED's MySQL); python3-websockets, because the Checks' victim speaks WebDriver BiDi
 - User `seed`, password `dees` as in SEED, with passwordless sudo. Lab paths in SEED's handouts (`/home/seed/...`) therefore stay the same. unkernel's own `user` account stays.
 - Programs Debian 13 lacks, each pinned by sha256 in `provision.sh`:
   - SEED's own static arm64 `md5collgen` (installed as `/usr/local/bin/md5collgen`) and Shellshock-vulnerable bash 4.3 (`/bin/bash_shellshock`), downloaded from SEED's repository at the pinned commit
   - Debian 12's `rsh-redone` 85-4 client and server (for the Mitnick lab), because Debian 13 has no rsh server
-- SEED's lab data that SEED keeps inside Docker images: the Elgg site and the SQL Injection app and its database (web labs, M4). The DNS labs' BIND configurations and zone files come from SEED's repository (`lab-setup/ubuntu20.04-docker-images/seed-dns-arm/`) in the labs' own bundles, so only the web labs' data remains to come from SEED's images. `provision.sh` downloads the image layers inside the guest with `curl` from the registry, with no Docker. The image tags are recorded in `disk.json`.
+- SEED's lab data that SEED keeps only inside a Docker image: the Elgg site (Elgg 3.3.3) of the XSS and CSRF labs, at `/var/www/elgg` as SEED's arm64 image `handsonsecurity/seed-elgg:original-arm` has it. `disk/images.json` names the image, its manifest and the layer by sha256 digest. At build, `disk/images.sh` (run by `provision.sh`) fetches that layer from Docker Hub inside the guest with `curl`, with no Docker, checks its sha256, and unpacks only `var/www/elgg`. It then applies `disk/elgg/php84.diff`, the three small fixes Elgg needs on PHP 8.4 (section 5.4). Labs write only their own changed files over the tree; the root is an overlay, so the tree costs a lab's data disk nothing. `disk.json` records the image, manifest and layer. The DNS labs' BIND configurations and zone files come from SEED's repository (`lab-setup/ubuntu20.04-docker-images/seed-dns-arm/`) in the labs' own bundles. SQL Injection's app and database are in SEED's repository too (`Labsetup-arm/`), so Elgg is the only data that comes from SEED's images.
+- Apache on its default event MPM, without PHP. Installing `libapache2-mod-php8.4` switches Apache to the prefork MPM with PHP, and `provision.sh` switches it back, so the labs that already use Apache (PKI, Shellshock) get the Apache they were tested with. The web labs switch to prefork with PHP in their own `setup.sh`.
 - Small helpers in `/usr/local` (section 7): `seedsh`, `seedhosts`, and the shell library `/usr/local/lib/seed/lab.sh` that every `setup.sh` sources.
 - Shell defaults for `seed` and `root`: history appended after every command (`PROMPT_COMMAND='history -a'`), so Export always has it.
-- No services enabled. unkernel's Debian has no systemd, so nothing runs at boot unless a lab's `setup.sh` starts it.
-- Firefox's profile created in advance, so its first start skips profile creation.
+- No services enabled. unkernel's Debian has no systemd, so nothing runs at boot unless a lab's `setup.sh` starts it. MariaDB keeps the data directory its package made, `/var/lib/mysql`.
+- No Firefox profile made at build. A web lab's profile is `/home/seed/.mozilla/webseed` on the lab's data disk: `seed-browser` writes its `user.js` before each start, and Firefox makes the rest at its first start. A profile made in advance is not needed: the first start already meets its budget (the window came 20 to 24 s after setup, against 90 s).
 
 ### 5.2 Build
 
@@ -161,13 +162,13 @@ The whole build runs inside unkernel (R1, R2). Node is only the host that runs u
 
 1. `build.ts` boots unkernel's Debian image under Node, with a scratch data disk and `net: directBackend()`. This is the only time a guest has a network.
 2. It mounts `disk/` read-only at `/opt/build` and runs `provision.sh` as root in the guest. That script installs packages, creates the user, builds the pinned sources and fetches SEED's lab data.
-3. It boots the same disks again with `kw.root=initramfs`, so the changes on the data disk are not in use, and runs `pack.sh` in the guest. The script drops the build's run-time state from the changes (apt lists and caches, machine id, `resolv.conf`), mounts a read-only overlay of the changes and the Debian image, without unkernel's own runtime layer, and runs `mkfs.erofs` (compressed, label `kwroot`, `/usr/lib/kw-distro` = `seed`, `/usr/lib/kw-image` = build id), writing to a host mount.
-4. `pack.sh` also lists the installed package versions (`dpkg-query`). `build.ts` writes `disk.json`: size, sha256, unkernel version, Debian snapshot date, build id, and SEED image tags.
+3. It boots the same disks again with `kw.root=initramfs`, so the changes on the data disk are not in use, and runs `pack.sh` in the guest. The script drops the build's run-time state from the changes (apt lists and caches, machine id, `resolv.conf`), mounts a read-only overlay of WebSeed's helpers (`disk/rootfs`, installed by `pack.sh` as a layer of their own), the changes and the Debian image, without unkernel's own runtime layer, and runs `mkfs.erofs` (compressed, label `kwroot`, `/usr/lib/kw-distro` = `seed`, `/usr/lib/kw-image` = build id), writing to a host mount.
+4. `pack.sh` also lists the installed package versions (`dpkg-query`). `build.ts` writes `disk.json`: size, sha256, unkernel version, Debian snapshot date, build id, and SEED's image layers (`images`).
 
 Pins that make rebuilds repeatable:
 - The unkernel npm version. The SDK on the page and the Debian disk used for the build come from the same release.
 - apt sources point at `snapshot.debian.org` for a fixed date: the date of unkernel's Debian image, read from the image's own `debian.sources`.
-- Hashes for every downloaded source.
+- Hashes for every downloaded source, and SEED's image layers by digest.
 
 `deploy.yml`'s `disk` job computes the build's input id (`node scripts/disk-id.ts`). When no release `disk-<id>` exists, it runs `node disk/build.ts` and publishes `seed.erofs` and `disk.json` as that release. The `site` job downloads the release, runs the VM and Chrome tests, and copies the disk into the Pages artifact, named by its sha256. A maintainer can run `node disk/build.ts` locally but never needs to.
 
@@ -178,6 +179,10 @@ Measured on 2026-12-18: `seed.erofs` is 206,675,968 bytes (about 207 MB, id `see
 Rebuilt on 2026-12-19 with `seed`'s uid fixed at 1001: 206,675,968 bytes, id `seed-a79523ce53a5`.
 
 Rebuilt on 2026-12-20 for the crypto, software and network labs (DNS and web servers, network tools, SEED's `md5collgen` and `bash_shellshock`, `rsh-redone`): 228,220,928 bytes (about 228 MB), id `seed-f731bedb2a51`.
+
+Rebuilt on 2026-12-21 for the web labs (Firefox ESR, PHP 8.4, MariaDB and SEED's Elgg tree, with no Mesa): 445,091,840 bytes (about 445 MB), id `seed-1f5f0c4933a3`. The disk test now allows up to 500 MB. The S3 spike's disk, which also had Mesa and LLVM, was 474 MB. The build took 77 minutes on an M3 Pro: about 10 for provisioning and 67 for packing, nearly all of it `mkfs.erofs` at zstd level 15. `disk.json` gains `images`: for each SEED image layer that `provision.sh` unpacks, the image, its manifest and layer digests, the layer's size and the paths taken from it. A lab that never touches `/var/www/elgg` or Firefox never fetches them, so the crypto and network labs still read about 10 MB of disk before the prompt (10,142,720 bytes, against 9,729,024 before).
+
+WebSeed's helpers (`disk/rootfs`) are installed by `pack.sh`, not `provision.sh`. `pack.sh` copies them into a layer of their own on top of the packed view: programs in `/usr/local/bin` 0755, other files 0644, all owned by root, and directories that Debian or `provision.sh` already has keep their owner, mode and time. The provisioning stamp leaves the helpers out and the disk's id still covers them, so a change to a helper reruns only the pack boot: 63 to 67 minutes in two measured runs, instead of 77. Tests of the helpers mount `disk/rootfs` over a built disk, as `test/vm/helpers.test.ts` does, and need no rebuild.
 
 Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
 
@@ -218,6 +223,12 @@ Found while building the Local DNS Attack lab (2026-12-21):
 - BIND 9.20.30 (Debian 13) does not cache the Authority section (extraneous NS records) of a positive answer received over UDP unless the answer is "secured": it carries a DNS cookie option whose first 8 bytes are the query's client cookie and has at least 8 more bytes after them (or it came over TCP). It caches no Additional record of such an answer, even with the cookie (measured: only the Authority NS). The cause is ISC BIND 9.20.15's fix for CVE-2025-40778: "named no longer accepts DNAME records or extraneous NS records in the AUTHORITY section unless these are received via spoofing-resistant transport (TCP, UDP with DNS cookies, TSIG, or SIG(0))". SEED's Tasks 3 to 5 spoof such sections without a cookie, and work on BIND 9.16; a BIND update that checks cookies differently is the likely reason if this lab stops working. The lab's Differs boxes say what the reply needs; the cookie is in the sniffed query.
 - With `query-source port 33333`, BIND 9.20 sometimes answers SERVFAIL ("address in use") to the first lookups after a pause, when several fetches start at once (about 1 in 10 after `rndc flush` and a pause, with Scapy sniffing). The lab sets `servfail-ttl 0`, so asking again works at once, and does one lookup in `setup.sh`.
 - `named` needs the address a view's `match-destinations` names on an interface it listens on; a `127.0.0.x` address must be added to `lo` first.
+
+Found while planning the web labs (2026-12-21):
+
+- PHP 8.4 makes `mysqli` throw an exception on an SQL error (the default since PHP 8.1), where SEED's code, written for PHP 7, checks the return value and prints the error. Without a change, a broken query in SQL Injection ends in a blank HTTP 500 page, not SEED's error text. The SQL Injection lab sets the old error mode in a PHP prepend file, so students see SEED's page.
+- Elgg 3.3.3 was written for PHP 7 and needs three small fixes on PHP 8.4, kept as `disk/elgg/php84.diff` (15 changed lines). Elgg's `ErrorHandler.php`: PHP 8 no longer passes `$errcontext` to an error handler, and a deprecation that `error_reporting` masks must not reach Elgg's logger, which is still being built at that point. Doctrine DBAL's `PDOConnection::query()` and `PDOStatement::fetchAll()` and `setFetchMode()` must have PHP 8's PDO signatures. With them, the Elgg pages and actions checked while planning (login, profiles, friends, members, blogs, profile edit) answer without PHP errors.
+- Installing `libapache2-mod-php8.4` switches Apache from the event MPM to prefork. The disk switches it back (section 5.1), and the web labs switch to prefork with PHP in their own `setup.sh`.
 - `rndc status` prints "boot time" and "last configured" in whole seconds, and they can differ by one when named starts across a second boundary.
 
 ## 6. Lab packages

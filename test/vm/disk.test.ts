@@ -2,7 +2,7 @@ import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { diskPath } from "../../src/paths.ts";
+import { ROOT, diskPath } from "../../src/paths.ts";
 import { bootVm, run, sh, type Vm } from "../../src/vm/boot.ts";
 
 /** A w x h 24-bit BMP; pixels[y][x] = [r, g, b], top row first. */
@@ -52,7 +52,8 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
   test("is within the size estimate", () => {
     const mb = statSync(diskPath()).size / 1e6;
     console.log(`seed.erofs: ${mb.toFixed(1)} MB`);
-    assert.ok(mb <= 350, `${mb} MB`);
+    // 445 MB with the web labs' Firefox, PHP, MariaDB and Elgg (2026-12-21); the Pages artifact must stay under 1 GB (spec 5.3).
+    assert.ok(mb <= 500, `${mb} MB`);
   });
 
   test("has the seed account, password dees, with sudo", async () => {
@@ -99,8 +100,13 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
   });
 
   test("has the helpers", async () => {
-    assert.equal(await sh(m.vm, "stat -c %a /usr/local/bin/seedsh /usr/local/bin/seedhosts /usr/local/bin/seedview"), "755\n755\n755\n");
-    await sh(m.vm, "test -r /usr/local/lib/seed/lab.sh && test -r /usr/local/lib/seed/hostrc");
+    assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /usr/local/bin/seedsh /usr/local/bin/seedhosts /usr/local/bin/seedview"), "755 root:root\n".repeat(3));
+    assert.equal(
+      await sh(m.vm, "cd /usr/local/lib/seed && stat -c '%a %U:%G' . lab.sh hostrc prompt.sh"),
+      "755 root:root\n" + "644 root:root\n".repeat(3),
+    );
+    // pack.sh puts the helpers in a layer of their own: the directories they share with Debian keep Debian's owner and mode.
+    assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /usr /usr/local /usr/local/bin /usr/local/lib"), "755 root:root\n".repeat(4));
   });
 
   test("seedview shows a BMP in colour", async () => {
@@ -113,7 +119,8 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
   test("starts no services at boot", async () => {
     assert.equal(await sh(m.vm, "pgrep -x inetd || true"), "");
     assert.doesNotMatch(await sh(m.vm, "ls /etc/rc2.d"), /^S\d\dopenbsd-inetd$/m);
-    assert.equal(await sh(m.vm, "pgrep -x apache2 || pgrep -x named || pgrep -x sshd || true"), "");
+    assert.doesNotMatch(await sh(m.vm, "ls /etc/rc2.d"), /^S\d\d(apache2|mariadb|named|ssh)$/m);
+    assert.equal(await sh(m.vm, "pgrep -x apache2 || pgrep -x named || pgrep -x sshd || pgrep -x mariadbd || true"), "");
     assert.doesNotMatch(await sh(m.vm, "cat /etc/inetd.conf"), /^(shell|login)\s/m);
   });
 
@@ -150,5 +157,73 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
     assert.equal((await sh(m.vm, "ls /etc/apt/sources.list.d")).trim(), "debian.sources");
     assert.equal(await sh(m.vm, "ls -A /opt"), "");
     assert.equal(await sh(m.vm, "ls /var/tmp"), "");
+  });
+});
+
+/** The files disk/elgg/php84.diff changes, with the lines it adds and removes. */
+function elggFixes(): { file: string; added: string[]; removed: string[] }[] {
+  const files: { file: string; added: string[]; removed: string[] }[] = [];
+  for (const line of readFileSync(join(ROOT, "disk", "elgg", "php84.diff"), "utf8").split("\n")) {
+    const target = /^\+\+\+ b(\/\S+)/.exec(line);
+    if (target) files.push({ file: target[1], added: [], removed: [] });
+    else if (line.startsWith("--- ")) continue;
+    else if (line.startsWith("+")) files.at(-1)!.added.push(line.slice(1));
+    else if (line.startsWith("-")) files.at(-1)!.removed.push(line.slice(1));
+  }
+  return files;
+}
+
+describe("web labs", { timeout: 900_000 }, () => {
+  let m: Vm;
+  before(async () => {
+    m = await bootVm({ memoryMiB: 2048, cpus: 2 });
+  });
+  after(async () => {
+    await m?.stop();
+  });
+
+  test("has Firefox ESR 153, PHP 8.4, MariaDB 11.8 and Python's websockets", async () => {
+    assert.match(await sh(m.vm, "firefox-esr --version", { timeoutMs: 120_000 }), /^Mozilla Firefox 153\./);
+    assert.match(await sh(m.vm, "php -v"), /^PHP 8\.4\./);
+    assert.match(await sh(m.vm, "mariadbd --version 2>/dev/null"), /\b11\.8\./);
+    await sh(m.vm, "python3 -c 'import websockets'", { timeoutMs: 120_000 });
+  });
+
+  test("has no Mesa: Firefox draws in software", async () => {
+    assert.notEqual((await run(m.vm, "dpkg -s libgl1-mesa-dri")).exitCode, 0);
+  });
+
+  test("has SEED's Elgg 3.3.3 with the PHP 8.4 fixes", async () => {
+    // version.php reads the release from Elgg's composer.json.
+    assert.equal(await sh(m.vm, `php -r 'require "/var/www/elgg/vendor/elgg/elgg/version.php"; echo $release;'`), "3.3.3");
+    const fixes = elggFixes();
+    assert.equal(fixes.length, 3);
+    for (const { file, added, removed } of fixes) {
+      await sh(m.vm, `php -l ${file}`);
+      const lines = (await sh(m.vm, `cat ${file}`)).split("\n");
+      for (const l of added) assert.ok(lines.includes(l), `${file} lacks the line ${JSON.stringify(l)}`);
+      for (const l of removed) assert.ok(!lines.includes(l), `${file} still has the line ${JSON.stringify(l)}`);
+    }
+    assert.ok(fixes.some((f) => f.added.includes("    public function query($query = null, $fetchMode = null, ...$fetchModeArgs)")));
+  });
+
+  test("keeps Apache on the event MPM, without PHP", async () => {
+    const mods = await sh(m.vm, "apache2ctl -M 2>/dev/null");
+    assert.match(mods, /^ mpm_event_module /m);
+    assert.doesNotMatch(mods, /php_module/);
+    await sh(m.vm, "test -f /etc/apache2/mods-available/php8.4.load");
+  });
+
+  test("has unkernel's Wayland launcher and relay", async () => {
+    const out = await sh(m.vm, "/usr/lib/kw/wlandr --version");
+    assert.match(out, /^wlandr 0\.1\.0-261208-e72f4c9$/m);
+    assert.match(out, /^features: .*\blink-on-demand\b/m);
+    await sh(m.vm, "test -x /usr/lib/kw/bin/wland");
+  });
+
+  test("disk.json records SEED's image layers", () => {
+    const meta = JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8"));
+    const images = JSON.parse(readFileSync(join(ROOT, "disk", "images.json"), "utf8")).map(({ patch: _, ...image }: Record<string, unknown>) => image);
+    assert.deepEqual(meta.images, images);
   });
 });

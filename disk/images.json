@@ -1,0 +1,10 @@
+[
+  {
+    "image": "handsonsecurity/seed-elgg:original-arm",
+    "manifest": "sha256:8a43da99c9af1b7fffb2d53f5870034acad532032e9e2f5d9a3f4a9cf22596f2",
+    "layer": "sha256:218b9e076e8a71fd17588024016253abc5834f3570492a9e112b2f504e46d220",
+    "size": 74347462,
+    "paths": ["var/www/elgg"],
+    "patch": "elgg/php84.diff"
+  }
+]

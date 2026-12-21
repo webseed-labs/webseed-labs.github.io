@@ -45,6 +45,16 @@ printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
 chmod 755 /usr/sbin/policy-rc.d
 mapfile -t packages < <(sed 's/#.*//; s/[[:space:]]//g; /^$/d' "$src/packages.txt")
 apt-get -o Acquire::Retries=5 install -y --no-install-recommends "${packages[@]}"
+# Installing libapache2-mod-php8.4 switches Apache to the prefork MPM with PHP.
+# Apache stays on its default, the event MPM, so the labs that already use it
+# (PKI, Shellshock) get the Apache they were tested with. The web labs switch
+# to prefork with PHP in their own setup.sh.
+a2dismod -q -f php8.4 mpm_prefork && a2enmod -q mpm_event
+mods=$(apache2ctl -M)
+if ! grep -F mpm_event_module <<<"$mods" >/dev/null || grep -F php_module <<<"$mods" >/dev/null; then
+	echo "provision: Apache must load mpm_event_module and not php_module" >&2
+	exit 1
+fi
 # Programs Debian 13 does not have, each pinned by its sha256:
 # - SEED's own static arm64 builds, from SEED's repository at the commit the
 #   labs come from: md5collgen (MD5 Collision) and the Shellshock-vulnerable
@@ -71,6 +81,11 @@ fetch "$rsh/rsh-redone-client_85-4_arm64.deb" c3576cd49f26d8e02381f10f494befd4e9
 fetch "$rsh/rsh-redone-server_85-4_arm64.deb" 22afeb60bba3fa705f79bf627c40a48ca205541ff5143d5454ae031c956609cc "$dl/rsh-redone-server.deb"
 dpkg -i "$dl/rsh-redone-client.deb" "$dl/rsh-redone-server.deb"
 rm -rf "$dl"
+# SEED's Elgg site (the XSS and CSRF labs' server), as SEED's arm64 image has
+# it (spec 5.1): images.sh fetches the image's layer from Docker Hub by digest
+# and unpacks /var/www/elgg. It then applies elgg/php84.diff, the three small
+# fixes Elgg 3.3.3 needs to run on PHP 8.4.
+bash "$src/images.sh" "$src/images.json"
 # inetutils-telnetd adds its inetd.conf line disabled ("#<off>#"); the network
 # labs need it. update-inetd also tries to start inetd, so policy-rc.d stays
 # until after it.
@@ -108,16 +123,10 @@ echo 'seed:dees' | chpasswd
 printf 'seed ALL=(ALL:ALL) NOPASSWD: ALL\n' >/etc/sudoers.d/seed
 chmod 440 /etc/sudoers.d/seed
 
-# 4. WebSeed's helpers.
-(cd "$src/rootfs" && find . -type f) | while IFS= read -r f; do
-	case $f in
-	./usr/local/bin/*) mode=0755 ;;
-	*) mode=0644 ;;
-	esac
-	install -D -o root -g root -m "$mode" "$src/rootfs/$f" "/${f#./}"
-done
+# WebSeed's helpers (disk/rootfs) are not installed here: pack.sh adds them in
+# the second boot, so changing them does not rerun this script.
 
-# 5. Shell history written after every command, so Export always has it.
+# 4. Shell history written after every command, so Export always has it.
 if ! grep '^# WebSeed: history' /etc/bash.bashrc >/dev/null; then
 	cat >>/etc/bash.bashrc <<'EOF'
 # WebSeed: history is written after every command, so Export always has it.
@@ -131,7 +140,7 @@ esac
 EOF
 fi
 
-# 6. SEED's prompt. unkernel's /etc/profile.d/kw-prompt.sh sets "~ ⇒ " and wins
+# 5. SEED's prompt. unkernel's /etc/profile.d/kw-prompt.sh sets "~ ⇒ " and wins
 #    over Debian's: /etc/bash.bashrc ends by sourcing it (in non-login shells,
 #    through /usr/lib/kw/shrc), and /etc/profile sources it after bash.bashrc.
 #    It also sets LANG, so keep the file and swap only its PS1 line.

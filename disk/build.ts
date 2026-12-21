@@ -1,12 +1,14 @@
 // Builds out/disk/seed.erofs inside unkernel (spec 5.2); Node only hosts the
 // guest. Boot 1 installs SEED's tools on unkernel's Debian (provision.sh, with
-// a network). Boot 2 (kw.root=initramfs) packs Debian plus those changes
-// (pack.sh). Boot 1 is skipped while its inputs are unchanged.
+// a network). Boot 2 (kw.root=initramfs) packs Debian plus those changes plus
+// WebSeed's helpers from disk/rootfs (pack.sh). Boot 1 is skipped while its
+// inputs (provisionStamp()) are unchanged; the helpers are not among them.
 // Usage: node disk/build.ts [--force]
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { nodeFs } from "unkernel/node";
+import { saveDataDisk } from "../src/lab/persist.ts";
 import { OUT, ROOT } from "../src/paths.ts";
 import { bootVm, debianImage, newDataDisk, sh, stream } from "../src/vm/boot.ts";
 import { diskId, provisionStamp, unkernelVersion } from "./id.ts";
@@ -48,7 +50,7 @@ async function main() {
     try {
       const code = await stream(m.vm, "bash", ["/opt/build/provision.sh"]);
       if (code !== 0) throw new Error(`provision.sh failed (exit ${code})\n${m.console()}`);
-      if (!(await m.vm.sync({ timeout: 300_000 }))) throw new Error("the data disk did not flush");
+      if (!(await saveDataDisk(m.vm, { guestMs: 300_000, flushMs: 300_000 }))) throw new Error("the data disk did not flush");
     } finally {
       await m.stop();
     }
@@ -81,6 +83,10 @@ async function main() {
   if (!snapshot) throw new Error("cannot read the Debian snapshot date from the image");
   if (!base) throw new Error("cannot read the base image id");
 
+  // SEED's image layers that provision.sh unpacked (spec 5.1), for provenance.
+  const images = (JSON.parse(readFileSync(join(DISK, "images.json"), "utf8")) as Record<string, unknown>[]).map(
+    ({ patch: _, ...image }) => image,
+  );
   const file = join(DEST, "seed.erofs");
   const meta = {
     file: "seed.erofs",
@@ -90,6 +96,7 @@ async function main() {
     unkernel: unkernelVersion(),
     debian: base,
     snapshot,
+    images,
     built: new Date().toISOString(),
   };
   writeFileSync(join(DEST, "disk.json"), `${JSON.stringify(meta, null, 2)}\n`);
