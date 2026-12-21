@@ -65,3 +65,27 @@ iputils-arping  # VPN Tunneling, Task 9
 openssh-client  # Firewall Evasion
 openssh-server
 python3-socks   # Firewall Evasion: PySocks
+
+# Web labs (Plan 4): the S3 spike set, trimmed after the spike
+firefox-esr
+fonts-dejavu-core
+fontconfig
+libegl1
+libegl-mesa0
+libgles2
+libgl1-mesa-dri
+libgbm1
+libwayland-egl1
+mariadb-server
+mariadb-client
+libapache2-mod-php8.4
+php8.4-cli
+php8.4-mysql
+php8.4-gd
+php8.4-mbstring
+php8.4-xml
+php8.4-curl
+php8.4-zip
+php8.4-intl
+php8.4-opcache
+python3-websockets
