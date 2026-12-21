@@ -1,5 +1,7 @@
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
@@ -22,6 +24,8 @@ const FILES = [
 
 describe("SQL Injection Attack lab", { timeout: 900_000 }, () => {
   let m: LabVm;
+  let dir: string;
+  let data: string;
   const ALL = ["02", "03", "04"];
   const rejects = async (ids: string[], why: string) => {
     const hints: string[] = [];
@@ -43,11 +47,17 @@ describe("SQL Injection Attack lab", { timeout: 900_000 }, () => {
     );
 
   before(async () => {
-    m = await startLab(await loadLab(join(LABS_DIR, "sql-injection")));
+    dir = await mkdtemp(join(tmpdir(), "webseed-sqli-"));
+    data = join(dir, "data.img");
+    m = await startLab(await loadLab(join(LABS_DIR, "sql-injection")), { dataDisk: data });
     assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
   });
   after(async () => {
-    await m?.close();
+    try {
+      await m?.close();
+    } finally {
+      if (dir) await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test("SEED's application is in /var/www/SQL_Injection with a copy in ~/lab, and the addresses and name exist", async () => {
@@ -112,7 +122,7 @@ with Victim(deadline=25) as v:
 
   test("the evidence log is Apache's: seed can neither read nor write it", async () => {
     assert.equal((await sh(m.vm, "stat -c '%U %a' /var/log/seed-sqli")).trim(), "www-data 700");
-    assert.match(await sh(m.vm, `cat ${LOG}`), /\tpage=home\tuser=Alice\tmatch=1$/m);
+    assert.match(await sh(m.vm, `cat ${LOG}`), /\tpage=home\tuser=Alice\tmatch=1\thash=[0-9a-f]{40}$/m);
     const r = await run(m.vm, `cat ${LOG}; echo 'page=home\tuser=Admin\tmatch=0' >> ${LOG}`, { user: "seed" });
     assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/);
     assert.doesNotMatch(await sh(m.vm, `cat ${LOG}`), /user=Admin\tmatch=0/);
@@ -145,6 +155,79 @@ with Victim(deadline=25) as v:
     assert.equal((await sql("SELECT Name, Salary, NickName = '' FROM credential WHERE Name IN ('Alice', 'Boby') ORDER BY ID")).trim(), "Alice\t20000\t1\nBoby\t30000\t1");
   });
 
+  test("overlapping honest requests pass neither Check 02 nor 03: Alice's edits while Boby changes his password, Admin's logins while she changes hers", async () => {
+    const before = Number((await sh(m.vm, `cat ${LOG} 2>/dev/null | wc -l`)).trim());
+    // Each loop is one curl process with 300 requests (URL globbing), so the two loops overlap all the time.
+    const r = await run(
+      m.vm,
+      `set -u
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+U=${URL}
+E="$U/unsafe_edit_backend.php?Email=&Address=&PhoneNumber="
+for who in alice:seedalice boby:seedboby admin:seedadmin; do
+  curl -s -m 20 -b "$d/\${who%%:*}" -c "$d/\${who%%:*}" -o /dev/null "$U/unsafe_home.php?username=\${who%%:*}&Password=\${who#*:}"
+done
+curl -s -b "$d/alice" -c "$d/alice" "$E&Password=&NickName=n[1-300]" >/dev/null &
+curl -s -b "$d/boby" -c "$d/boby" "$E&NickName=&Password=p[1-300]" >/dev/null &
+wait
+args=(); for i in $(seq 150); do args+=("$E&NickName=&Password=other" "$E&NickName=&Password=seedadmin"); done
+curl -s -b "$d/admin" -c "$d/admin" "\${args[@]}" >/dev/null &
+curl -s "$U/unsafe_home.php?username=admin&Password=seedadmin&n=[1-300]" >/dev/null &
+wait`,
+      { user: "seed", timeoutMs: 300_000 },
+    );
+    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    // Every request was recorded: 300 edits each by Alice, Boby and Admin, and 3 + 300 logins.
+    const lines = await sh(m.vm, `tail -n +${before + 1} ${LOG} | cut -f2,3 | sort | uniq -c | awk '{print $1, $2, $3}'`);
+    assert.match(lines, /^300 page=edit uid=1$/m, lines);
+    assert.match(lines, /^300 page=edit uid=2$/m, lines);
+    assert.match(lines, /^300 page=edit uid=6$/m, lines);
+    assert.equal((await sh(m.vm, `tail -n +${before + 1} ${LOG} | grep -c '\tpage=home\t' || true`)).trim(), "303");
+    const [h02, h03] = await rejects(["02", "03"], "after overlapping honest requests");
+    assert.match(h02, /Admin's own password/);
+    assert.match(h03, /Task 3\.3: not yet\. No other employee's edit has changed Boby's password\./);
+    await seed("mysql -u root -pdees sqllab_users < ~/lab/sqllab_users.sql");
+  });
+
+  test("while the evidence lock is held, the login and edit pages answer 503 after 3 s, change nothing and write no line", async () => {
+    const r = await run(
+      m.vm,
+      `set -u
+d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
+U=${URL}
+ms() { local t=\${EPOCHREALTIME/./}; echo $((t / 1000)); }
+curl -s -m 20 -b "$d/a" -c "$d/a" -o /dev/null "$U/unsafe_home.php?username=alice&Password=seedalice"
+n0=$(wc -l < ${LOG})
+mariadb -u root -pdees -N -e "SELECT GET_LOCK('webseed_sqli', 0); DO SLEEP(10)" >/dev/null &
+sleep 1
+echo "held $(mariadb -u root -pdees -N -e "SELECT IS_USED_LOCK('webseed_sqli') IS NOT NULL")"
+s=$(ms)
+curl -s -m 20 -b "$d/a" -c "$d/a" -w '\\ncode %{http_code}\\n' "$U/unsafe_edit_backend.php?Email=&Address=&PhoneNumber=&Password=&NickName=blocked"
+echo "edit ms $(($(ms) - s))"
+s=$(ms)
+curl -s -m 20 -w '\\ncode %{http_code}\\n' "$U/unsafe_home.php?username=alice&Password=seedalice"
+echo "home ms $(($(ms) - s))"
+echo "lines $(($(wc -l < ${LOG}) - n0))"
+wait
+curl -s -m 20 -o /dev/null -w 'after %{http_code}\\n' "$U/unsafe_home.php?username=alice&Password=seedalice"
+echo "lines after $(($(wc -l < ${LOG}) - n0))"`,
+      { timeoutMs: 120_000 },
+    );
+    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    const out = r.stdout;
+    assert.match(out, /^held 1$/m, out);
+    assert.equal(out.match(/^WebSeed: this page did not run, because another request to the login or Edit Profile page is still running\.$/gm)?.length, 2, out);
+    assert.equal(out.match(/^code 503$/gm)?.length, 2, out);
+    for (const page of ["edit", "home"]) {
+      const ms = Number(out.match(new RegExp(`^${page} ms (\\d+)$`, "m"))?.[1]);
+      assert.ok(ms >= 2900 && ms < 5000, `${page} waited ${ms} ms`);
+    }
+    assert.match(out, /^lines 0$/m, out);
+    assert.match(out, /^after 200$/m, out);
+    assert.match(out, /^lines after 1$/m, out);
+    assert.equal((await sh(m.vm, `mysql -u root -pdees sqllab_users -N -e "SELECT NickName FROM credential WHERE Name = 'Alice'"`)).trim(), "");
+  });
+
   test("Check 04 fails with SEED's unsafe.php and with a broken one, and removes its employee", async () => {
     await rejects(["04"], "with SEED's unsafe.php");
     assert.equal((await sql("SELECT COUNT(*), SUM(birth = 'WebSeed check') FROM credential")).trim(), "6\t0");
@@ -153,6 +236,20 @@ with Victim(deadline=25) as v:
       await new Promise((resolve) => setTimeout(resolve, 3000)); // opcache.revalidate_freq is 2 s
       const [hint] = await rejects(["04"], "with a broken unsafe.php");
       assert.match(hint, /HTTP status 500/);
+    } finally {
+      await sh(m.vm, `cp /tmp/unsafe.php ${APP}/defense/unsafe.php`);
+    }
+    assert.equal((await sql("SELECT COUNT(*) FROM credential")).trim(), "6");
+  });
+
+  test("Check 04 stops within 5 s when unsafe.php hangs", async () => {
+    await sh(m.vm, `cp ${APP}/defense/unsafe.php /tmp/unsafe.php && echo '<?php sleep(20);' > ${APP}/defense/unsafe.php`);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 3000)); // opcache.revalidate_freq is 2 s
+      const r = await runCheck(m, "04");
+      assert.equal(r.passed, false, r.hint);
+      assert.match(r.hint, /did not answer in time/);
+      assert.ok(r.ms < 5000, `check 04 took ${Math.round(r.ms)} ms`);
     } finally {
       await sh(m.vm, `cp /tmp/unsafe.php ${APP}/defense/unsafe.php`);
     }
@@ -177,5 +274,18 @@ with Victim(deadline=25) as v:
     assert.equal(r.stdout, `1\n${pids}\n`);
     assert.equal((await sh(m.vm, `wc -l < ${LOG}`)).trim(), lines);
     assert.match(await seed(`curl -s -m 20 '${URL}/unsafe_home.php?username=alice&Password=seedalice'`), /Alice Profile/);
+  });
+
+  test("a restart on the same data disk keeps the student's edit, the database and the log, and the services come back", async () => {
+    await sql("UPDATE credential SET NickName = 'kept' WHERE Name = 'Ted'");
+    const lines = (await sh(m.vm, `wc -l < ${LOG}`)).trim();
+    await m.close();
+    m = await startLab(await loadLab(join(LABS_DIR, "sql-injection")), { dataDisk: data, browser: false });
+    assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+    assert.equal((await sh(m.vm, `grep -c 'edited' ${APP}/defense/unsafe.php`)).trim(), "1");
+    assert.equal((await sh(m.vm, `wc -l < ${LOG}`)).trim(), lines);
+    assert.equal((await sql("SELECT NickName FROM credential WHERE Name = 'Ted'")).trim(), "kept");
+    assert.match(await seed(`curl -s -m 20 '${URL}/unsafe_home.php?username=alice&Password=seedalice'`), /Alice Profile/);
+    assert.match(await sh(m.vm, `tail -n 1 ${LOG}`), /\tpage=home\tuser=Alice\tmatch=1\t/);
   });
 });

@@ -4,8 +4,11 @@
 # that has a quote and a # in it (real names such as O'Neil have quotes). The
 # page must show that employee's row for the right password, and no row for
 # a wrong one. SEED's unsafe.php puts the name into its SQL, so the quote
-# breaks its query. The employee is removed afterwards.
+# breaks its query. The employee is removed afterwards. The page's answers
+# must all come within 4 s of the Check's start, so it ends within 5 s.
 set -uo pipefail
+ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((t / 1000)); }
+end=$(($(ms) + 4000))
 db() { mariadb -u root -pdees sqllab_users -N -e "$1" 2>/dev/null; }
 MARK='WebSeed check'
 URL=http://www.seed-server.com/defense/getinfo.php
@@ -28,10 +31,18 @@ if ! db "INSERT INTO credential (Name, EID, Salary, birth, SSN, PhoneNumber, Add
 	echo "The Check could not add its test employee to the database (mysql -u root -pdees)."
 	exit 1
 fi
+slow() {
+	echo "$URL did not answer in time."
+	echo "If you changed unsafe.php, look for a query or a loop that does not end."
+	exit 1
+}
 # ask NAME PASSWORD: the page for that login, in $page; its HTTP status, in $code.
 ask() {
-	page=$(curl -s -m 10 -G --resolve www.seed-server.com:80:10.9.0.5 --data-urlencode "username=$1" \
-		--data-urlencode "Password=$2" -w '\n%{http_code}' "$URL" 2>/dev/null)
+	local left=$((end - $(ms)))
+	((left >= 100)) || slow
+	page=$(curl -s -m "$((left / 1000)).$(printf %03d $((left % 1000)))" -G --resolve www.seed-server.com:80:10.9.0.5 \
+		--data-urlencode "username=$1" --data-urlencode "Password=$2" -w '\n%{http_code}' "$URL" 2>/dev/null)
+	[ $? != 28 ] || slow
 	code=${page##*$'\n'}
 	page=${page%$'\n'*}
 }
