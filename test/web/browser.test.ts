@@ -1,6 +1,7 @@
 // A web lab's Browser tab (spec 8.4) on the browser fixture lab: the lab
 // machine's Firefox, shown through wland. One page boots the lab and the
-// tests run in order on it; the last visits a lab without a browser.
+// tests run in order on it, until its machine is stopped; the last visits a
+// lab without a browser.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
@@ -62,9 +63,11 @@ async function clickFirefox(fraction: number): Promise<void> {
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * fraction);
 }
 
-const status = () => page.locator("#pane-browser .firefox");
+/** The pane's line about Firefox is hidden (its own hidden attribute: the pane may be hidden too). */
+const lineHidden = () => page.locator("#pane-browser .firefox").evaluate((e) => (e as HTMLElement).hidden);
+const buttonHidden = () => page.locator("#pane-browser .firefox button").evaluate((e) => (e as HTMLElement).hidden);
 
-test("first visit: the Browser tab, then Firefox's window within 90 s of setup, then its page", { timeout: 360_000 }, async () => {
+test("first visit: the Browser tab, then Firefox's window within 90 s of setup, then its page; the terminal keeps the keys", { timeout: 360_000 }, async () => {
   page = await chrome.context.newPage();
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") console.log(`[page ${m.type()}] ${m.text()}`);
@@ -80,11 +83,12 @@ test("first visit: the Browser tab, then Firefox's window within 90 s of setup, 
   assert.equal(await page.locator("#tab-0").getAttribute("aria-selected"), "true");
 
   await waitForReady(page);
-  await page.locator("#tab-browser").click();
+  // The Browser tab is not clicked in this test: Firefox's window maps while the terminal is shown.
   await waitForText(page, "#pane-browser .firefox p", new RegExp(`^${MSG.browser.starting}$`), 10_000);
-  // Back to the terminal: the window maps while a terminal is shown (test 2 checks the keys).
-  await page.locator("#tab-0").click();
   const window = await waitForMarks(MARK.firefoxWindow, 1, FIRST_WINDOW_MS + 30_000);
+  // A window that maps takes wland's keyboard; with the terminal shown, keys still go to the terminal.
+  await typeLine(page, 0, "echo focus-$((2*21))");
+  await waitForText(page, "#pane-0", /focus-42/);
   const [setupDone] = await marks(MARK.setupDone);
   const [start] = await marks(MARK.firefoxStart);
   measured.firstWindowMs = window - setupDone;
@@ -94,7 +98,11 @@ test("first visit: the Browser tab, then Firefox's window within 90 s of setup, 
   const titled = Date.now();
   await waitForTitle(/^Fixture page\b/, TITLE_MS);
   measured.firstTitleAfterWindowMs = Date.now() - titled;
-  assert.equal(await status().isHidden(), true, "the pane's line is gone");
+  assert.equal(await lineHidden(), true, "the pane's line is gone");
+  // Had the line reached Firefox (its address bar, then Enter), it would show another page now.
+  await page.waitForTimeout(2_000);
+  assert.match((await page.locator("#tab-browser").getAttribute("title")) ?? "", /^Fixture page\b/);
+  assert.equal(await page.locator("#tab-browser").getAttribute("aria-selected"), "false", "the Browser tab was never shown");
 });
 
 test("input: Firefox gets the keys only while the Browser tab is shown", { timeout: 120_000 }, async () => {
@@ -135,7 +143,9 @@ test("Firefox closed: the pane says so, and Start Firefox brings a window back",
   await waitForMarks(MARK.firefoxGone, 1, 15_000);
   await page.locator("#tab-browser").click();
   await waitForText(page, "#pane-browser .firefox p", new RegExp(`^${MSG.browser.closed}$`), 15_000);
+  // The button shows once seed-browser says Firefox has stopped (not a Check's restart).
   const button = page.locator("#pane-browser .firefox button");
+  await button.waitFor({ state: "visible", timeout: 15_000 });
   assert.equal(await button.textContent(), MSG.browser.start);
   const windows = (await marks(MARK.firefoxWindow)).length;
   const clicked = await page.evaluate(() => performance.now());
@@ -144,8 +154,33 @@ test("Firefox closed: the pane says so, and Start Firefox brings a window back",
   measured.restartWindowMs = window - clicked;
   console.log(`Start Firefox: window ${Math.round(window - clicked)} ms after the click`);
   assert.ok(window - clicked <= LATER_WINDOW_MS, `Firefox's window ${window - clicked} ms after Start Firefox`);
-  assert.equal(await status().isHidden(), true);
+  assert.equal(await lineHidden(), true);
   await waitForTitle(/^Fixture page\b/, TITLE_MS);
+});
+
+test("the machine stops with Firefox's window up: the pane says so, with no button", { timeout: 120_000 }, async () => {
+  assert.equal(await lineHidden(), true, "Firefox's window is up");
+  // Whether Start Firefox ever shows from here on. The window goes first (the relay's link drops),
+  // then the machine: neither may offer the button.
+  await page.evaluate(() => {
+    const w = window as unknown as { buttonShown: boolean };
+    const button = document.querySelector("#pane-browser .firefox button") as HTMLElement;
+    w.buttonShown = false;
+    new MutationObserver(() => {
+      if (!button.hidden) w.buttonShown = true;
+    }).observe(button, { attributes: true });
+  });
+  // -f: the machine goes at once, with Firefox still running (a plain poweroff stops it first).
+  await typeLine(page, 0, "echo dees | sudo -S poweroff -f");
+  await waitForText(page, "#state", new RegExp(`^${MSG.state.stopped}$`), 60_000);
+  await waitForText(page, "#pane-browser .firefox p", new RegExp(`^${MSG.browser.stopped}$`), 10_000);
+  // Nothing after the stop changes it (wland's windows go as it is disposed; no status polls).
+  await page.waitForTimeout(3_000);
+  assert.equal(await page.locator("#pane-browser .firefox p").textContent(), MSG.browser.stopped);
+  assert.equal(await lineHidden(), false);
+  assert.equal(await buttonHidden(), true, "no Start Firefox");
+  assert.equal(await page.evaluate(() => (window as unknown as { buttonShown: boolean }).buttonShown), false, "Start Firefox never showed");
+  assert.equal(await page.locator("#tab-browser").getAttribute("title"), null);
 });
 
 test("requests: no GL renderer ever, and the Browser tab's code only on a web lab's page", { timeout: 240_000 }, async () => {

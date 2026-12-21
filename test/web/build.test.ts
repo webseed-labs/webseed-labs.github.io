@@ -48,8 +48,14 @@ test("the client, the stylesheet and wland's wasm are named by their content, an
   assert.ok(m.browserChunks.length > 0, "the Browser tab is a chunk of its own");
   for (const url of [...m.appChunks, ...m.browserChunks]) assert.match(url, /^\/chunk-[\w-]+-[A-Z0-9]{8}\.js$/, url);
   assert.ok(m.browserChunks.some((u) => u.startsWith("/chunk-browser-")), "browser.ts names its chunk");
-  // The always-loaded code does not hold wland: only the Browser tab's chunks do.
-  for (const url of [m.app, ...m.appChunks]) assert.doesNotMatch(readFileSync(file(SITE, url), "utf8"), /createStreamLink|kwshm/, url);
+  // wland's JavaScript (seen by error strings of its client and engine, which minification keeps)
+  // is in the Browser tab's chunks, and not in the code every lab page loads.
+  const WLAND = ["createWland: options.container is required", "createEngine: options.link is required"];
+  const text = (urls: string[]) => urls.map((u) => readFileSync(file(SITE, u), "utf8")).join("\n");
+  for (const s of WLAND) {
+    assert.ok(text(m.browserChunks).includes(s), `the Browser tab's chunks have "${s}"`);
+    assert.ok(!text([m.app, ...m.appChunks]).includes(s), `the always-loaded code has "${s}"`);
+  }
   assert.ok(existsSync(file(SITE, `${m.wland.dir}LICENSE`)), "wland's licence");
 });
 

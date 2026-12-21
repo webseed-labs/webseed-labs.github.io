@@ -21,6 +21,12 @@ const SEED_BROWSER = "/usr/local/bin/seed-browser";
 const COMMAND_MS = 90_000;
 /** While Firefox has no window, how often the pane asks whether it runs. */
 const WATCH_MS = 5_000;
+/** The first ask after a window went: long enough for a Firefox that closed its last window to exit. */
+const GONE_MS = 2_000;
+/** After failed asks, the next waits twice as long, up to this. */
+const WATCH_MAX_MS = 30_000;
+/** Failed asks in a row after which the pane offers the button anyway. */
+const WATCH_FAILURES = 3;
 /** A Firefox that runs this long without a window is offered a restart. */
 const NO_WINDOW_MS = 180_000;
 
@@ -49,12 +55,12 @@ function shmSource(vm: WorkerKernel): HandleSource<ShmFile> {
       if (h.kind !== "kwshm") throw new Error(`a ${h.kind} buffer handle: the relay must run with --buffers kwshm`);
       const f = await shm.openId(h.id);
       if (f.size !== h.size) {
-        void f.close();
+        void f.close().catch(() => {});
         throw new Error("a shared-memory buffer of the wrong size");
       }
       return f;
     },
-    close: (f) => void f.close(),
+    close: (f) => void f.close().catch(() => {}),
     view(f, offset, length) {
       if (!f.inPlace) return null;
       try {
@@ -71,8 +77,8 @@ function shmSource(vm: WorkerKernel): HandleSource<ShmFile> {
 
 /**
  * The pane's line about Firefox, over wland's container while Firefox has no
- * window: waiting for setup, starting, closed (with Start Firefox), failed, or
- * stopped with the machine.
+ * window: waiting for setup, starting, closed (Start Firefox once seed-browser
+ * says it has stopped), failed, or stopped with the machine.
  */
 type State = "waiting" | "starting" | "window" | "closed" | "stopped";
 
@@ -118,7 +124,10 @@ export class BrowserPane {
     });
     void vm.exited.then(() => {
       pane.#set("stopped");
-      pane.#wl?.dispose();
+      // Disposing drops every window (and says so to #windowsChanged, which ignores it now).
+      const wl = pane.#wl;
+      pane.#wl = null;
+      wl?.dispose();
     });
     return pane;
   }
@@ -156,7 +165,7 @@ export class BrowserPane {
         return;
       }
       // Running: its window maps in a few seconds, or it went before it had one.
-      if (this.#state === "starting") this.#watchFrom(Date.now());
+      if (this.#state === "starting") this.#watchFrom(Date.now(), WATCH_MS);
     } catch (e) {
       if (!this.#gone()) this.#failed(cleanText(e instanceof Error ? e.message : String(e), 300));
     } finally {
@@ -175,7 +184,7 @@ export class BrowserPane {
 
   #windowsChanged(): void {
     const wl = this.#wl;
-    if (!wl) return;
+    if (!wl || this.#gone()) return;
     const list = wl.windows();
     for (const w of list) {
       if (this.#maximised.has(w.key)) continue;
@@ -188,11 +197,12 @@ export class BrowserPane {
       this.#set("window");
     } else if (list.length === 0 && this.#windows > 0) {
       performance.mark(MARK.firefoxGone);
-      // Closed by the student, killed, or restarted by a Check (victim.py): the watch tells which.
+      // Closed by the student, killed, or restarted by a Check (victim.py): the watch tells
+      // which, and the button waits for it (a click now would restart a Check's new Firefox).
       // During the page's own restart the pane keeps saying that Firefox is starting.
       if (!this.#starting) {
         this.#set("closed");
-        this.#watchFrom(Date.now());
+        this.#watchFrom(null, GONE_MS);
       }
     }
     this.#windows = list.length;
@@ -203,46 +213,70 @@ export class BrowserPane {
     if (!this.#shown && list.some((w) => w.focused)) wl.input.blur();
   }
 
-  /**
-   * While Firefox has no window: asks seed-browser whether it runs. Running
-   * means starting (after a start, or a restart by a Check); stopped means
-   * closed. A Firefox that runs for long without a window gets the button,
-   * which restarts it.
-   */
-  #watchFrom(since: number): void {
-    if (this.#watch !== null) clearTimeout(this.#watch);
-    const tick = async () => {
-      this.#watch = null;
-      if (this.#windows > 0 || this.#starting || (this.#state !== "starting" && this.#state !== "closed")) return;
-      let running: boolean;
-      try {
-        running = (await this.#run("status")).stdout.trim() === "running";
-      } catch {
-        return;
-      }
-      if (this.#windows > 0 || this.#starting || (this.#state !== "starting" && this.#state !== "closed")) return;
-      if (!running) {
-        this.#set("closed");
-        return;
-      }
-      if (Date.now() - since > NO_WINDOW_MS) {
-        this.#show(MSG.browser.noWindow, true);
-        this.#state = "closed";
-        return;
-      }
-      if (this.#state === "closed") this.#set("starting");
-      this.#watch = setTimeout(() => void tick(), WATCH_MS);
-    };
-    this.#watch = setTimeout(() => void tick(), this.#state === "closed" ? 2_000 : WATCH_MS);
+  /** Firefox has no window, and nothing of the page's is starting it: the watch asks seed-browser. */
+  #watching(): boolean {
+    return this.#windows === 0 && !this.#starting && (this.#state === "starting" || this.#state === "closed");
   }
 
-  #set(state: State): void {
+  /**
+   * While Firefox has no window: asks seed-browser whether it runs, until a
+   * window maps, the page starts Firefox itself, or the machine stops.
+   * Running means starting (after a start, or a restart by a Check); stopped
+   * means closed, with the button. A Firefox that runs for long without a
+   * window gets the button too, which restarts it. A failed ask is tried
+   * again later; after a few in a row the button shows anyway.
+   * `runningSince`: since when Firefox has run without a window, if known.
+   */
+  #watchFrom(runningSince: number | null, firstMs: number): void {
+    if (this.#watch !== null) clearTimeout(this.#watch);
+    let failures = 0;
+    const next = (ms: number) => {
+      this.#watch = setTimeout(() => void tick(), ms);
+    };
+    const tick = async () => {
+      this.#watch = null;
+      if (!this.#watching()) return;
+      let running: boolean | null = null;
+      try {
+        const r = await this.#run("status");
+        if (r.exitCode === 0) running = r.stdout.trim() === "running";
+      } catch {
+        // The answer is unknown: ask again.
+      }
+      if (!this.#watching()) return;
+      if (running === null) {
+        failures++;
+        if (failures >= WATCH_FAILURES) this.#button.hidden = false;
+        next(Math.min(WATCH_MS * 2 ** failures, WATCH_MAX_MS));
+        return;
+      }
+      failures = 0;
+      if (!running) {
+        runningSince = null;
+        this.#set("closed", true);
+      } else {
+        runningSince ??= Date.now();
+        if (Date.now() - runningSince > NO_WINDOW_MS) {
+          this.#state = "starting";
+          this.#show(MSG.browser.noWindow, true);
+        } else {
+          this.#set("starting");
+        }
+      }
+      next(WATCH_MS);
+    };
+    next(firstMs);
+  }
+
+  /** `button`: with "closed", Start Firefox shows. */
+  #set(state: State, button = false): void {
     this.#state = state;
     if (state === "window") this.#show(null);
     else if (state === "starting") this.#show(MSG.browser.starting);
-    else if (state === "closed") this.#show(MSG.browser.closed, true);
+    else if (state === "closed") this.#show(MSG.browser.closed, button);
     else if (state === "stopped") {
       if (this.#watch !== null) clearTimeout(this.#watch);
+      this.#watch = null;
       this.#tab.removeAttribute("title");
       this.#show(MSG.browser.stopped);
     }
