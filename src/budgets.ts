@@ -4,11 +4,16 @@ import type { Category } from "./lab/manifest.ts";
 /** Scales the time budgets for slower machines (CI): WEBSEED_BUDGET_SLACK=2 doubles them. */
 export const SLACK = Number(process.env.WEBSEED_BUDGET_SLACK ?? "1");
 
+/** What makes a Check a victim Check, with BUDGET.victimCheckMs: its checks/NN.sh imports the victim library. */
+export const VICTIM_CHECK_MARK = "from victim import";
+
 export const BUDGET = {
   fetchBeforePromptBytes: 40_000_000,
   promptWarmMs: 3_000,
   promptFirstMs: 15_000,
   checkMs: 5_000,
+  /** A Check that plays a victim in Firefox (its checks/NN.sh has VICTIM_CHECK_MARK): Plan 4 R4, decision 6. */
+  victimCheckMs: 25_000,
   /** A web lab's Firefox, from its start after setup until a Check can use it, on a first start (headless under Node). */
   firefoxFirstMs: 90_000,
   setupMs: { crypto: 5_000, software: 5_000, network: 10_000, web: 60_000 } as Record<Category, number>,

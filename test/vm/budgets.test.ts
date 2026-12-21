@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { BUDGET, SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK, VICTIM_CHECK_MARK } from "../../src/budgets.ts";
 import { MEMORY_BUDGET_MIB } from "../../src/lab/manifest.ts";
 import { loadLabs } from "../../src/lab/load.ts";
 import { record } from "../../src/measure.ts";
@@ -11,6 +11,9 @@ import { runCheck, startLab } from "../../src/vm/lab.ts";
 
 for (const lab of await loadLabs()) {
   const { id, category, vm, tasks } = lab.manifest;
+  const checkFile = (task: string) => new TextDecoder().decode(lab.files.find((f) => f.path === `checks/${task}.sh`)?.data);
+  // A Check that plays a victim in Firefox gets 25 s; every other Check 5 s.
+  const checkBudgetMs = (task: string) => (checkFile(task).includes(VICTIM_CHECK_MARK) ? BUDGET.victimCheckMs : BUDGET.checkMs) * SLACK;
   describe(`budgets: ${id}`, { timeout: 1_200_000 }, () => {
     test("meets spec section 10", async () => {
       assert.ok(vm.memoryMiB <= MEMORY_BUDGET_MIB[category]);
@@ -50,7 +53,7 @@ for (const lab of await loadLabs()) {
           assert.ok(first.firefoxReadyMs !== undefined, "startLab did not start Firefox");
           assert.ok(first.firefoxReadyMs <= BUDGET.firefoxFirstMs * SLACK, `Firefox was ready after ${Math.round(first.firefoxReadyMs)} ms`);
         }
-        for (const [task, ms] of Object.entries(checks)) assert.ok(ms <= BUDGET.checkMs * SLACK, `check ${task} took ${Math.round(ms)} ms`);
+        for (const [task, ms] of Object.entries(checks)) assert.ok(ms <= checkBudgetMs(task), `check ${task} took ${Math.round(ms)} ms`);
       } finally {
         await rm(dir, { recursive: true, force: true });
       }

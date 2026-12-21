@@ -11,3 +11,5 @@ install -D -m 0644 /opt/seed/lab/lib/index.html /var/www/fixture/index.html
 install -m 0644 /opt/seed/lab/lib/fixture.conf /etc/apache2/sites-available/fixture.conf
 a2ensite -q fixture >/dev/null
 seed_apache_php
+# Warm the page a victim visits (labs/README.md, "Web labs").
+curl -s -o /dev/null --max-time 30 http://www.fixture-site.com/

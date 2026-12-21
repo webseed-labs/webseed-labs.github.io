@@ -42,27 +42,40 @@ A web lab (category `web`, `vm: { "memoryMiB": 2048, "cpus": 2, "browser": true 
   - `seed_mariadb_db NAME FILE`: database `NAME` from SEED's SQL file, imported the first time only.
   - `seed_apache_php`: Apache on the prefork MPM with PHP 8.4 (the disk's Apache is on the event MPM, without PHP), small enough for the memory budget. PHP's errors go to `/var/log/apache2/error.log`, and `mysqli` reports errors as PHP 7 did, as SEED's code expects. Call it after the lab's sites are enabled; when Apache already runs, it reloads it.
   - `seed_elgg_site LIBDIR`: SEED's Elgg 3.3 (on the disk at `/var/www/elgg`) with the lab's `settings.php` and `apache_elgg.conf` from `LIBDIR`, and the data root `/var/elgg-data` from `LIBDIR/elgg_data.zip` the first time. The lab copies its own changed Elgg files from SEED's `Labsetup-arm/image_www/`, imports `elgg.sql` with `seed_mariadb_db elgg_seed …`, then calls `seed_apache_php`.
-- Firefox is not started by `setup.sh`: the page starts it when setup has finished, as `seed` with the profile `/home/seed/.mozilla/webseed` (`seed-browser start|stop|restart|wait|status`, as root). Each start writes the profile's `user.js`: WebSeed's preferences (offline and quiet), then the lab's `lib/firefox.js`, so the lab's lines win. Put the lab's home page there (`user_pref("browser.startup.homepage", "http://www.seed-server.com/");`) and any preference the handout asks students to set, with a "Differs from SEED" note, since a preference in `user.js` overrides the student's `about:config` at the next start.
-- A Check that needs a victim (a user who visits a page) uses `/usr/local/lib/seed/victim.py`: one WebDriver BiDi session in the student's own Firefox, in a background tab with its own cookie jar.
+- `setup.sh` ends by warming the site: one `curl -s -o /dev/null` of each page a victim Check visits (`http://www.seed-server.com/profile/samy`). Elgg builds its caches on the first request, and a victim Check's first visit after setup took 13.5 to 17.8 s of its 25 s (login included) on a cold site, 6 to 7.5 s on a warm one.
+- Firefox is not started by `setup.sh`: the page starts it when setup has finished, as `seed` with the profile `/home/seed/.mozilla/webseed` (`seed-browser start|stop|restart|wait|status`, as root). Each start writes the profile's `user.js`: WebSeed's preferences (offline and quiet), then the lab's `lib/firefox.js`, so the lab's lines win. Put the lab's home page there (`user_pref("browser.startup.homepage", "http://www.seed-server.com/");`) and any preference the handout asks students to set, with a "Differs from SEED" note, since a preference in `user.js` overrides the student's `about:config` at the next start. `start` leaves a `seed-browser wait` running that writes `/run/seed/firefox-ready` once Firefox can take a Check's session (about 30 s after a first start); until then a victim Check says Firefox is still starting, without touching it.
+- A Check that needs a victim (a user who visits a page) uses `/usr/local/lib/seed/victim.py`: one WebDriver BiDi session in the student's own Firefox, in a background tab with its own cookie jar. Write the Python in `checks/NN.sh` itself, as below: a Check whose file contains `from victim import` gets the victim Checks' time budget (25 s) in `test/vm/budgets.test.ts`, every other Check 5 s.
 
-  ```python
+  ```bash
+  #!/bin/bash
+  # A victim Check: Alice, logged in, visits Samy's profile; the Check then reads the database.
+  exec python3 -I - <<'PY'
   import sys
   sys.path.insert(0, "/usr/local/lib/seed")
   from victim import Victim, VictimError
   from elgg import login, sql
 
+  FRIEND = "FROM elgg_entity_relationships WHERE guid_one = 56 AND relationship = 'friend' AND guid_two = 59"
   try:
-      with Victim(deadline=25) as v:
+      with Victim(deadline=25) as v:  # returns within 25 s, its session ended, whatever happens in it
+          sql(f"DELETE {FRIEND}", timeout=v.left())  # reset what the Check reads
           tab = v.tab()
-          tab.set_cookie("www.seed-server.com", "Elgg", login("alice", "seedalice"))
+          tab.set_cookie("www.seed-server.com", "Elgg", login("alice", "seedalice", timeout=v.left()))
           tab.goto("http://www.seed-server.com/profile/samy")
           tab.wait(2)
-  except VictimError as e:
+          friends = sql(f"SELECT count(*) {FRIEND}", timeout=v.left())
+  except (VictimError, RuntimeError) as e:
       print(e)  # a hint for the student
       sys.exit(1)
+  if friends != [["1"]]:
+      print("Alice visited Samy's profile, but Samy is not her friend.")
+      sys.exit(1)
+  PY
   ```
 
-  `Tab` also has `cookies(domain)`, `eval(js)`, `click(x, y)` and `prompts`, the alerts and other prompts the page opened (each is accepted). Everything ends within the deadline: keep it at 25 s, since the page stops a Check at 30 s. One victim runs at a time; a Check that finds Firefox not running, busy or stuck says so and asks the student to run it again. `elgg.login()` logs in with `urllib` (faster than a victim on Elgg's login page), and `elgg.sql()` reads the database. A Check resets the state it reads (a profile field, a friendship) before its victim visit, so earlier visits and the student's own clicks cannot pass it.
+  The `with` block returns within the Victim's deadline, whatever happens in it, and its session is always ended: each call stops early enough to leave time for the cleanup (up to 3 s), and `v.left()` is the time left for calls, so give it as the `timeout` of anything else slow in the block (`elgg.login`, `elgg.sql`). If Firefox itself stops answering, the Victim still returns by its deadline, and a detached helper keeps its connection open until Firefox has ended the session (meanwhile another Check finds the browser busy). Python's start and imports take about a second, most of it inside the deadline (the first `Victim()` imports `websockets`), so this Check ends within about 26 s of its start in the worst case (measured 25.4 s with the site and Firefox both hanging), within the page's 30 s. Keep the deadline at 25 s.
+
+  `Tab` also has `cookies(domain)`, `eval(js)`, `click(x, y)`, `wait(seconds)` (lets the page's scripts run, bounded by the deadline) and `prompts`, the alerts and other prompts the tab opened, its frames' and pop-ups' included (each is accepted). Every error is a `VictimError` whose message is a hint for the student (a second line, `Details:`, is for teachers); `elgg.login()` and `elgg.sql()` raise `RuntimeError` the same way. Firefox does not answer an `eval` whose promise is still pending when the page navigates away: that call ends at the deadline, so let a page navigate with `tab.wait()` instead. One victim runs at a time; a Check that finds Firefox not running, starting, busy or stuck says so and asks the student to run it again. `elgg.login()` logs in with `urllib` (faster than a victim on Elgg's login page), and `elgg.sql()` reads the database. A Check resets the state it reads (a profile field, a friendship) before its victim visit, so earlier visits and the student's own clicks cannot pass it.
 - A visit that needs more than 25 s runs in two phases: the Check starts a detached visit (`setsid python3 …` with its own `Victim(deadline=90)`) that writes its result under `/var/lib/seed/<lab>/` (root, mode 700), and says "run this Check again in a minute"; the next run reads a result under 10 minutes old.
 - A Check that needs no victim uses `curl` from the Check (as root).
 

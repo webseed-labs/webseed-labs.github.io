@@ -227,7 +227,7 @@ describe("web labs", { timeout: 900_000 }, () => {
       await sh(m.vm, "cd /usr/local/lib/seed && stat -c '%a %U:%G' web.sh victim.py elgg.py webseed-prepend.php firefox firefox/user.js firefox/userChrome.css"),
       "644 root:root\n".repeat(4) + "755 root:root\n" + "644 root:root\n".repeat(2),
     );
-    await sh(m.vm, `python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/seed"); import victim, elgg'`, { timeoutMs: 120_000 });
+    await sh(m.vm, `python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/seed"); import victim, elgg; victim._load()'`, { timeoutMs: 120_000 }); // _load: websockets, imported by the first Victim
   });
 
   test("has unkernel's Wayland launcher and relay", async () => {

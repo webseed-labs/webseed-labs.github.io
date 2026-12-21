@@ -9,17 +9,20 @@
 # seed_addr). On the first start, the accounts of SEED's MySQL image: root and
 # seed, password dees, all privileges.
 seed_mariadb() {
-	local addr=$1 i auth=() d=/var/lib/mysql
+	local addr=$1 i auth=() d=/var/lib/mysql err
 	# A TLS certificate made once, as MySQL's image makes its own when it
 	# initialises: without one, MariaDB makes a new one at every start, which
 	# took 2 to 8 s of each start.
 	if [ ! -e "$d/webseed-key.pem" ] || [ ! -e "$d/webseed-cert.pem" ]; then
-		(umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+		if ! err=$(umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
 			-days 3650 -subj /CN=WebSeed-MariaDB -keyout "$d/webseed-key.pem.new" \
-			-out "$d/webseed-cert.pem.new" 2>/dev/null) || return 1
-		chown mysql:mysql "$d/webseed-key.pem.new" "$d/webseed-cert.pem.new"
-		mv -f "$d/webseed-key.pem.new" "$d/webseed-key.pem"
-		mv -f "$d/webseed-cert.pem.new" "$d/webseed-cert.pem"
+			-out "$d/webseed-cert.pem.new" 2>&1 >/dev/null); then
+			echo "seed: openssl could not make MariaDB's certificate: $(printf '%s\n' "$err" | tail -n 1)" >&2
+			return 1
+		fi
+		chown mysql:mysql "$d/webseed-key.pem.new" "$d/webseed-cert.pem.new" || return 1
+		mv -f "$d/webseed-key.pem.new" "$d/webseed-key.pem" || return 1
+		mv -f "$d/webseed-cert.pem.new" "$d/webseed-cert.pem" || return 1
 	fi
 	cat >/etc/mysql/webseed.cnf <<CNF
 [mysqld]
@@ -66,7 +69,7 @@ CNF
 	[ ! -e /var/lib/mysql/.webseed-users ] || return 0
 	# root@localhost has no password until this has run once (socket login).
 	mariadb -u root -e 'select 1' >/dev/null 2>&1 || auth=(-pdees)
-	mariadb -u root "${auth[@]}" <<'SQL'
+	mariadb -u root "${auth[@]}" <<'SQL' || return 1
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY 'dees';
 GRANT ALL ON *.* TO 'root'@'%' WITH GRANT OPTION;
 CREATE USER IF NOT EXISTS 'seed'@'%' IDENTIFIED BY 'dees';
@@ -84,8 +87,8 @@ SQL
 seed_mariadb_db() {
 	local name=$1 file=$2
 	[ ! -e "/var/lib/mysql/.webseed-db-$name" ] || return 0
-	mariadb -u root -pdees -e "DROP DATABASE IF EXISTS \`$name\`; CREATE DATABASE \`$name\`"
-	mariadb -u root -pdees "$name" <"$file"
+	mariadb -u root -pdees -e "DROP DATABASE IF EXISTS \`$name\`; CREATE DATABASE \`$name\`" || return 1
+	mariadb -u root -pdees "$name" <"$file" || return 1
 	touch "/var/lib/mysql/.webseed-db-$name"
 }
 
@@ -144,9 +147,11 @@ seed_elgg_site() {
 	install -m 0644 "$lib/apache_elgg.conf" /etc/apache2/sites-available/apache_elgg.conf
 	a2ensite -q apache_elgg >/dev/null
 	[ ! -e /var/elgg-data ] || return 0
-	tmp=$(mktemp -d /var/elgg-data.XXXXXX)
-	python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$lib/elgg_data.zip" "$tmp"
-	chown -R www-data:www-data "$tmp"
-	chmod 0755 "$tmp"
-	mv "$tmp" /var/elgg-data
+	tmp=$(mktemp -d /var/elgg-data.XXXXXX) || return 1
+	if ! python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$lib/elgg_data.zip" "$tmp" ||
+		! chown -R www-data:www-data "$tmp" || ! chmod 0755 "$tmp" || ! mv "$tmp" /var/elgg-data; then
+		rm -rf "$tmp"
+		echo "seed: cannot unpack $lib/elgg_data.zip into /var/elgg-data" >&2
+		return 1
+	fi
 }
