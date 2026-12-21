@@ -1,0 +1,26 @@
+{
+  "id": "sql-injection",
+  "title": "SQL Injection Attack Lab",
+  "category": "web",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Web/Web_SQL_Injection/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the lab machine. The web application, `www.seed-server.com`, is at `10.9.0.5`, and its MySQL database at `10.9.0.6`.",
+        "Firefox is in the Browser tab and opens the login page. `curl` works here too.",
+        "Open the database with `mysql -u root -pdees`. The site's code is in `/var/www/SQL_Injection`, with a copy in `~/lab/Code`.",
+        "Start with Task 1.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Get Familiar with SQL Statements", "check": false },
+    { "id": "02", "title": "SQL Injection Attack on SELECT Statement", "check": true },
+    { "id": "03", "title": "SQL Injection Attack on UPDATE Statement", "check": true },
+    { "id": "04", "title": "Countermeasure — Prepared Statement", "check": true }
+  ]
+}

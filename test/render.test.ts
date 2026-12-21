@@ -130,7 +130,7 @@ test("the home page lists the labs by category with their status and download si
   for (const lab of labs) assert.match(html, new RegExp(`<a href="/labs/${lab.manifest.id}/">`));
   assert.match(html, /<h3 id="cat-crypto">Cryptography<\/h3>/);
   assert.match(html, /<h3 id="cat-network">Network security<\/h3>/);
-  assert.doesNotMatch(html, /cat-web/, "no web labs yet");
+  assert.match(html, /<h3 id="cat-web">Web security<\/h3>/);
   assert.match(html, /A first visit downloads about 26 MB \(measured 2026-12-19\)/);
   assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
   assert.match(html, /<a href="\/licenses.html">/);
