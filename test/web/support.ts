@@ -11,6 +11,11 @@ import { serveSite, type SiteServer } from "../../site/serve.ts";
 export const SITE = join(OUT, "site");
 export const FIXTURE_SITE = join(OUT, "site-fixture");
 
+/** unkernel's GL renderer, as a URL path: no page loads it (spec 8.4). */
+export const VIRGL = /\/virgl\.(mjs|wasm)$/;
+/** The Browser tab's code and wland's wasm, as URL paths: only web lab pages load them. */
+export const BROWSER_CODE = /\/(chunk-browser-[\w-]+\.js|wland-[0-9a-f]{12}\.wasm)$/;
+
 export function startServer(dir: string): Promise<SiteServer> {
   if (!existsSync(join(dir, "build.json"))) {
     throw new Error(`${dir} is not built: run node site/build.ts (and --labs test/fixtures/labs --out out/site-fixture) first`);

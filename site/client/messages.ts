@@ -47,6 +47,18 @@ export const MSG = {
   waitingForSetup: "[This host starts when the lab's setup finishes.]",
   transcriptDropped: "[Earlier output was not kept: WebSeed keeps the last 2 MB of each terminal.]",
   check: { running: "Checking…", passed: "Passed", notYet: "Not yet", unfinished: "Check did not finish" },
+  /** A web lab's Browser tab (spec 8.4): the lab machine's Firefox. */
+  browser: {
+    tab: "Browser",
+    waiting: "Firefox starts when the lab's setup finishes.",
+    starting: "Starting Firefox… The first start takes about half a minute.",
+    closed: "Firefox has closed.",
+    noWindow: "Firefox has not opened its window.",
+    start: "Start Firefox",
+    failed: (details: string) => `Firefox did not start.\nDetails: ${details}`,
+    setupFailed: "Firefox did not start, because the lab's setup did not finish.",
+    stopped: "The lab machine has stopped, so Firefox has too.",
+  },
   exporting: "Exporting…",
   exportTooLarge: (detail: string) => `Export stopped: ${detail}\nDelete or move files you do not need from ~/lab, then try again.`,
   exportFailed: (reason: string) => `Export failed (${reason}).`,

@@ -10,12 +10,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Request } from "playwright-core";
-import { BUDGET, SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK, VICTIM_CHECK_MARK } from "../../src/budgets.ts";
 import { loadLabs } from "../../src/lab/load.ts";
 import { record } from "../../src/measure.ts";
 import { MARK, checkMeasure } from "../../site/client/marks.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { SITE, openChrome, startServer, waitForReady, type Chrome } from "./support.ts";
+import { BROWSER_CODE, SITE, VIRGL, openChrome, startServer, waitForReady, type Chrome } from "./support.ts";
 
 const REMOTE = process.env.WEBSEED_URL?.replace(/\/+$/, "");
 const THROTTLE = Boolean(process.env.WEBSEED_THROTTLE);
@@ -35,6 +35,9 @@ interface Visit {
   setupMs: number;
   /** The lab's first Check (it fails on a fresh lab, which does not matter for its time); null without checks. */
   checkMs: number | null;
+  checkId: string | null;
+  /** Every URL path the page and its worker asked for, during the whole visit. */
+  paths: string[];
 }
 
 async function visit(chrome: Chrome, base: string, id: string, server: SiteServer | null): Promise<Visit> {
@@ -46,7 +49,9 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
   // pending lookup is awaited before the totals are read. A local run takes its bytes and
   // requests from the server, and needs Chrome's sizes only for the disk's bytes.
   const pending: Promise<void>[] = [];
-  const onRequest = () => {
+  const paths: string[] = [];
+  const onRequest = (req: Request) => {
+    paths.push(new URL(req.url()).pathname);
     if (counting) requested++;
   };
   const onFinished = (req: Request) => {
@@ -64,7 +69,7 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
     );
   };
   chrome.context.on("requestfinished", onFinished);
-  if (!server) chrome.context.on("request", onRequest);
+  chrome.context.on("request", onRequest);
   server?.resetBytes();
   const page = await chrome.context.newPage();
   if (THROTTLE) await (await chrome.context.newCDPSession(page)).send("Network.emulateNetworkConditions", { offline: false, ...CONNECTION });
@@ -84,14 +89,15 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
       [MARK.setupStart, MARK.setupDone] as const,
     );
     let checkMs: number | null = null;
+    let checkId: string | null = null;
     const box = page.locator("[data-check]").first();
     if ((await box.count()) > 0) {
-      const checkId = (await box.getAttribute("data-check")) ?? "";
+      checkId = (await box.getAttribute("data-check")) ?? "";
       await box.locator("button").click();
       await page.waitForFunction((name) => performance.getEntriesByName(name).length > 0, checkMeasure(checkId), { timeout: 60_000 });
       checkMs = await page.evaluate((name) => performance.getEntriesByName(name)[0].duration, checkMeasure(checkId));
     }
-    return { bytes, requests, diskBytes, promptMs, setupMs, checkMs };
+    return { bytes, requests, diskBytes, promptMs, setupMs, checkMs, checkId, paths };
   } finally {
     chrome.context.off("requestfinished", onFinished);
     chrome.context.off("request", onRequest);
@@ -100,7 +106,10 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
 }
 
 for (const lab of await loadLabs()) {
-  const { id, category } = lab.manifest;
+  const { id, category, vm } = lab.manifest;
+  // A Check that plays a victim in Firefox gets 25 s; every other Check 5 s (as in test/vm/budgets.test.ts).
+  const checkFile = (task: string) => new TextDecoder().decode(lab.files.find((f) => f.path === `checks/${task}.sh`)?.data);
+  const checkBudgetMs = (task: string) => (checkFile(task).includes(VICTIM_CHECK_MARK) ? BUDGET.victimCheckMs : BUDGET.checkMs) * SLACK;
   describe(`browser budgets: ${id}`, { timeout: 900_000 }, () => {
     test("first and warm visits meet spec section 10", async () => {
       const server = REMOTE ? null : await startServer(SITE);
@@ -114,16 +123,19 @@ for (const lab of await loadLabs()) {
           promptFirstMs: BUDGET.promptFirstMs * SLACK,
           promptWarmMs: BUDGET.promptWarmMs * SLACK,
           setupMs: BUDGET.setupMs[category] * SLACK,
-          checkMs: BUDGET.checkMs * SLACK,
+          checkMs: first.checkId === null ? null : checkBudgetMs(first.checkId),
         };
-        record(NAME, id, { base, first, warm, budgets, ...(THROTTLE ? { throttle: CONNECTION } : {}) });
+        const row = (v: Visit) => ({ ...v, paths: undefined });
+        record(NAME, id, { base, first: row(first), warm: row(warm), budgets, ...(THROTTLE ? { throttle: CONNECTION } : {}) });
         if (REMOTE) assert.ok(first.diskBytes > 0, "Chrome reported no disk transfers, so the byte count would be too low");
         assert.ok(first.bytes <= budgets.bytes, `first visit fetched ${first.bytes} B before the prompt`);
         assert.ok(first.promptMs <= budgets.promptFirstMs, `first prompt after ${first.promptMs} ms`);
         assert.ok(warm.promptMs <= budgets.promptWarmMs, `warm prompt after ${warm.promptMs} ms`);
         for (const v of [first, warm]) {
           assert.ok(v.setupMs <= budgets.setupMs, `setup.sh took ${v.setupMs} ms`);
-          if (v.checkMs !== null) assert.ok(v.checkMs <= budgets.checkMs, `a Check took ${v.checkMs} ms`);
+          if (v.checkMs !== null && budgets.checkMs !== null) assert.ok(v.checkMs <= budgets.checkMs, `a Check took ${v.checkMs} ms`);
+          assert.deepEqual(v.paths.filter((p) => VIRGL.test(p)), [], "the page loaded unkernel's GL renderer");
+          if (!vm.browser) assert.deepEqual(v.paths.filter((p) => BROWSER_CODE.test(p)), [], "a lab without a browser loaded the Browser tab's code");
         }
       } finally {
         await chrome.close();

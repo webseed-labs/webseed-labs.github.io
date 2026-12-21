@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Fixture page</title></head>
+<head><meta charset="utf-8"><title>Fixture page</title>
+<!-- The box fills the top half of the page and the button the bottom half, so a test can click them without knowing Firefox's toolbar height. -->
+<style>#in, #go { position: fixed; left: 0; width: 100%; height: 50%; margin: 0; box-sizing: border-box; font-size: 2rem; } #in { top: 0; } #go { top: 50%; }</style>
+</head>
 <body>
 <p><input id="in" aria-label="Text"> <button id="go" onclick="document.title = document.getElementById('in').value">Go</button></p>
 </body>

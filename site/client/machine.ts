@@ -43,6 +43,9 @@ export function kernelOptions(p: MachinePlan): CreateKernelOptions & { worker: t
     },
     disks: p.dataDisk ? [{ kind: "data", template: "bundled", backend: "opfs", name: dataDiskName(p.config.id) }] : [],
     mounts: { [LAB_MOUNT]: { fs: p.tree, readOnly: true } },
+    // A web lab's Firefox draws in software into shared memory (vm.shm), which the
+    // Browser tab shows through wland: no GL, so the page never loads virgl (spec 8.4).
+    ...(p.config.vm.browser ? { shm: true } : {}),
     onProgress: p.onProgress,
     onDiskError: p.onDiskError,
     log: p.log,

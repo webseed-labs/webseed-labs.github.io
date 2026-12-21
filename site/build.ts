@@ -2,8 +2,8 @@
 // - the home, lab and licence pages;
 // - each lab's bundle;
 // - the disk, named by its sha256;
-// - the unkernel SDK and the terminal;
-// - the client.
+// - the unkernel SDK, the terminal and wland's wasm;
+// - the client, split so that only web labs load the Browser tab's code.
 // Lab programs are built in the guest first when they are stale
 // (buildPrebuilt), which boots unkernel under Node.
 // Usage: node site/build.ts [--labs DIR] [--out DIR]
@@ -26,6 +26,13 @@ export interface SiteManifest {
   sdk: { version: string; dir: string };
   wterm: { version: string; dir: string };
   app: string;
+  /** Chunks the client imports statically: every lab page loads them. */
+  appChunks: string[];
+  /** The Browser tab's chunks (browser.ts and wland's JavaScript): only web lab pages load them. */
+  browserChunks: string[];
+  wland: { version: string; dir: string };
+  /** wland's compositor, loaded by the Browser tab. */
+  wlandWasm: string;
   style: string;
   labs: Record<string, { page: string; bundle: string }>;
 }
@@ -108,11 +115,17 @@ async function buildWterm(out: string): Promise<SiteManifest["wterm"]> {
   return { version: v, dir: `/${dir}` };
 }
 
-/** The client: one module, with the SDK and the terminal left to the import map. */
-async function buildApp(out: string): Promise<string> {
+/**
+ * The client, with the SDK and the terminal left to the import map: the entry
+ * (app-<sha256-12>.js), the chunks it imports statically, and the Browser tab's
+ * chunks, which boot.ts imports dynamically for web labs only (spec 8.4).
+ */
+async function buildApp(out: string): Promise<Pick<SiteManifest, "app" | "appChunks" | "browserChunks">> {
   const result = await build({
-    entryPoints: [join(SITE, "client", "boot.ts")],
+    absWorkingDir: ROOT,
+    entryPoints: { app: join(SITE, "client", "boot.ts") },
     bundle: true,
+    splitting: true,
     format: "esm",
     minify: true,
     target: "es2022",
@@ -120,11 +133,49 @@ async function buildApp(out: string): Promise<string> {
     loader: { ".sh": "text" },
     write: false,
     outdir: out,
+    entryNames: "[name]",
+    chunkNames: "chunk-[name]-[hash]",
+    metafile: true,
     logLevel: "warning",
   });
-  if (result.outputFiles.length !== 1) throw new Error(`the client built to ${result.outputFiles.length} files, not 1`);
-  const js = result.outputFiles[0].contents;
-  return emit(out, `app-${hash(js)}.js`, js);
+  // The metafile names inputs and outputs relative to absWorkingDir.
+  const key = (path: string) => relative(ROOT, path).split(sep).join("/");
+  const outputs = result.metafile.outputs;
+  const outputOf = (entry: string) => {
+    const k = Object.keys(outputs).find((o) => outputs[o].entryPoint === key(join(SITE, "client", entry)));
+    if (!k) throw new Error(`the client's build has no output for ${entry}`);
+    return k;
+  };
+  const entry = outputOf("boot.ts");
+  const browser = outputOf("browser.ts");
+  const closure = (k: string, seen = new Set<string>()): Set<string> => {
+    for (const i of outputs[k].imports) {
+      if (i.kind === "import-statement" && !i.external && !seen.has(i.path)) {
+        seen.add(i.path);
+        closure(i.path, seen);
+      }
+    }
+    return seen;
+  };
+  const always = closure(entry);
+  const lazy = [browser, ...closure(browser)].filter((k) => k !== entry && !always.has(k));
+  const url = (k: string) => `/${relative(out, join(ROOT, k)).split(sep).join("/")}`;
+  let app = "";
+  for (const f of result.outputFiles) {
+    // Nothing imports the entry, so it can take a name of its own.
+    if (key(f.path) === entry) app = emit(out, `app-${hash(f.contents)}.js`, f.contents);
+    else emit(out, relative(out, f.path), f.contents);
+  }
+  return { app, appChunks: [...always].map(url), browserChunks: lazy.map(url) };
+}
+
+/** wland's compositor, named by its sha256, and its licence (MPL-2.0 for the wasm, MIT for the JavaScript). */
+function copyWland(out: string): Pick<SiteManifest, "wland" | "wlandWasm"> {
+  const v = version("wland");
+  const dir = `vendor/wland-${v}/`;
+  copy(join(MODULES, "wland", "LICENSE"), out, `${dir}LICENSE`);
+  const wasm = readFileSync(join(MODULES, "wland", "dist", "wland.wasm"));
+  return { wland: { version: v, dir: `/${dir}` }, wlandWasm: emit(out, `wland-${hash(wasm)}.wasm`, wasm) };
 }
 
 function measured(): Record<string, Download> {
@@ -150,7 +201,8 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   const disk = await copyDisk(out);
   const sdk = copySdk(out);
   const wterm = await buildWterm(out);
-  const app = await buildApp(out);
+  const { app, appChunks, browserChunks } = await buildApp(out);
+  const { wland, wlandWasm } = copyWland(out);
   const css = readFileSync(join(SITE, "style.css"));
   const style = emit(out, `style-${hash(css)}.css`, css);
   copy(join(SITE, "sw.js"), out, "sw.js");
@@ -160,25 +212,25 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     const json = JSON.stringify(makeBundle(lab, prebuiltFiles(lab)));
     bundles.set(lab.manifest.id, emit(out, `labs/${lab.manifest.id}/bundle-${hash(json)}.json`, json));
   }
-  const buildId = hash([disk.sha256, app, style, ...bundles.values()].join("\n"));
+  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, wlandWasm, style, ...bundles.values()].join("\n"));
 
   const assets: PageAssets = {
     styles: [style, `${wterm.dir}wterm.css`],
     app,
     importMap: { "unkernel/web": `${sdk.dir}web.mjs`, "@wterm/dom": `${wterm.dir}wterm.js` },
-    preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`],
+    preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`, ...appChunks],
   };
   const pages: SiteManifest["labs"] = {};
   for (const lab of labs) {
     const id = lab.manifest.id;
     const bundle = bundles.get(id)!;
-    const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId });
+    const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm });
     pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets)), bundle };
   }
   emit(out, "index.html", renderHome(labs, [style], measured()));
-  emit(out, "licenses.html", renderLicenses([style], { sdk, wterm }));
+  emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }));
 
-  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, style, labs: pages };
+  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages };
   emit(out, "build.json", `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }

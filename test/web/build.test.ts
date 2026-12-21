@@ -5,9 +5,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { BUDGET } from "../../src/budgets.ts";
-import { loadLabs } from "../../src/lab/load.ts";
+import { LABS_DIR, loadLabs } from "../../src/lab/load.ts";
 import { record } from "../../src/measure.ts";
-import { diskPath } from "../../src/paths.ts";
+import { ROOT, diskPath } from "../../src/paths.ts";
 import type { SiteManifest } from "../../site/build.ts";
 import { FIXTURE_SITE, SITE } from "./support.ts";
 
@@ -40,11 +40,17 @@ test("the disk is named by its sha256 and matches disk.json", () => {
   assert.equal(statSync(file(SITE, m.disk.url)).size, meta.size);
 });
 
-test("the client and the stylesheet are named by their content", () => {
+test("the client, the stylesheet and wland's wasm are named by their content, and the client's chunks by esbuild's hash", () => {
   const m = manifest(SITE);
-  for (const url of [m.app, m.style]) {
-    assert.match(url, new RegExp(`-${sha(readFileSync(file(SITE, url))).slice(0, 12)}\\.(js|css)$`), url);
+  for (const url of [m.app, m.style, m.wlandWasm]) {
+    assert.match(url, new RegExp(`-${sha(readFileSync(file(SITE, url))).slice(0, 12)}\\.(js|css|wasm)$`), url);
   }
+  assert.ok(m.browserChunks.length > 0, "the Browser tab is a chunk of its own");
+  for (const url of [...m.appChunks, ...m.browserChunks]) assert.match(url, /^\/chunk-[\w-]+-[A-Z0-9]{8}\.js$/, url);
+  assert.ok(m.browserChunks.some((u) => u.startsWith("/chunk-browser-")), "browser.ts names its chunk");
+  // The always-loaded code does not hold wland: only the Browser tab's chunks do.
+  for (const url of [m.app, ...m.appChunks]) assert.doesNotMatch(readFileSync(file(SITE, url), "utf8"), /createStreamLink|kwshm/, url);
+  assert.ok(existsSync(file(SITE, `${m.wland.dir}LICENSE`)), "wland's licence");
 });
 
 test("the SDK is the browser half only, with its licences", () => {
@@ -68,13 +74,23 @@ test("every relative import in the SDK and the terminal resolves within the site
   }
 });
 
-test("each lab page's own code is within its budget", async () => {
-  const m = manifest(SITE);
-  const gz = (url: string) => gzipSync(readFileSync(file(SITE, url)), { level: 9 }).length;
-  for (const lab of await loadLabs()) {
-    const id = lab.manifest.id;
-    const bytes = gz(m.labs[id].page) + gz(m.style) + gz(m.app);
-    record("page-code", id, { bytes, budget: BUDGET.pageCodeBytes[lab.manifest.category] });
-    assert.ok(bytes <= BUDGET.pageCodeBytes[lab.manifest.category], `${id}: ${bytes} B`);
+test("each lab page's own code is within its budget, a web lab's with the Browser tab's code and wland's wasm", async () => {
+  const sites = [
+    { dir: SITE, labs: LABS_DIR, key: (id: string) => id },
+    { dir: FIXTURE_SITE, labs: join(ROOT, "test", "fixtures", "labs"), key: (id: string) => `fixture:${id}` },
+  ];
+  for (const site of sites) {
+    const m = manifest(site.dir);
+    const gz = (url: string) => gzipSync(readFileSync(file(site.dir, url)), { level: 9 }).length;
+    const sum = (urls: string[]) => urls.reduce((n, u) => n + gz(u), 0);
+    const always = gz(m.style) + gz(m.app) + sum(m.appChunks);
+    const browser = sum(m.browserChunks) + gz(m.wlandWasm);
+    for (const lab of await loadLabs(site.labs)) {
+      const { id, category, vm } = lab.manifest;
+      const parts = { page: gz(m.labs[id].page), always, browser: vm.browser ? browser : 0 };
+      const bytes = parts.page + parts.always + parts.browser;
+      record("page-code", site.key(id), { bytes, ...parts, budget: BUDGET.pageCodeBytes[category] });
+      assert.ok(bytes <= BUDGET.pageCodeBytes[category], `${id}: ${bytes} B`);
+    }
   }
 });

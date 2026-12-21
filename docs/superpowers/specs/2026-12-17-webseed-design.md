@@ -128,7 +128,7 @@ Each client module has one job:
 |---|---|---|
 | `boot.ts` | Support check, isolation, tab lock, `createKernel`, progress, `setup.sh` | SDK |
 | `terminals.ts` | Terminal tabs, one `vm.spawn()` session each | SDK, `@wterm/dom` |
-| `browser.ts` | Shows the guest Firefox's window for web labs. Loaded only by web labs. | SDK, `wland` |
+| `browser.ts` | The Browser tab: shows the guest Firefox's window for web labs. A chunk of its own (with wland's JavaScript), loaded only by web labs, which also load wland's compositor as `wland-<sha256-12>.wasm`. | SDK, `wland` |
 | `tasks.ts` | Check buttons and stored results | `vm.exec()` |
 | `export.ts` | Asks the guest to build the export archive and offers it as a download | `vm.exec()` |
 
@@ -330,10 +330,14 @@ Terminals use `@wterm/dom` (Apache-2.0), the terminal unkernel's own page uses.
 ### 8.4 Browser pane (web labs)
 
 Firefox ESR runs in the guest (R1) and appears as a window through wland (`wland` npm package, MPL-2.0 AND MIT, the version pinned by the unkernel release). Its relay `/usr/lib/kw/wlandr` already ships in unkernel's Debian disk.
-- The kernel gets `gl: true, gpu: true`, so Firefox renders through the page's WebGL2.
+- No GL (Plan 4, decision 2): the kernel gets only `shm: true`. Firefox draws in software into `wl_shm` buffers, which the relay names by their id in shared memory (`--buffers kwshm`) and the page reads in place (`vm.shm`), so the page never loads unkernel's GL renderer (`virgl.mjs`, `virgl.wasm`). Measured: as fast as with GL, and 70 to 120 MiB lighter in the guest.
+- Firefox starts through the guest's own `wland` launcher (Plan 4, decision 3): `seed-browser start`, run as root by the page once setup succeeds, runs `wland firefox-esr --no-remote --profile /home/seed/.mozilla/webseed --remote-debugging-port 9222` as `seed`. The launcher starts the relay, which dials the page on vsock port 1023 when Firefox connects. The relay outlives Firefox: `seed-browser stop` and `restart` (and a Check's restart) leave the one relay running, and the next start uses it again. The page needs no `kernel` or `cmdline` option. Nothing waits for the window: the terminals and Checks work at once.
+- The Browser tab comes after the terminal tabs. New windows are maximised to the pane. Keys go to Firefox only while the Browser tab is shown (wland's keyboard focus is dropped otherwise, also when a window maps while a terminal is shown). The tab's tooltip is Firefox's window title.
+- The pane says how Firefox is doing until its first window maps: "Firefox starts when the lab's setup finishes.", then "Starting Firefox… The first start takes about half a minute.". When the last window closes, it says "Firefox has closed." with a button, Start Firefox, which runs `seed-browser start`, or `restart` if `seed-browser status` says Firefox still runs without a window. While Firefox runs without a window (a Check restarting it, Plan 4 decision 6), the pane says it is starting. A failed start shows seed-browser's error with the same button. Marks `webseed:firefox-start`, `webseed:firefox-window` and `webseed:firefox-gone` time it.
 - Sites resolve through the guest's `/etc/hosts`. The victim and attacker sites are therefore separate sites to Firefox, and XSS, CSRF and SameSite behave as in SEED.
 - Student payloads run inside the guest's Firefox, never in the student's own browser.
-- `browser.ts` and the GL renderer load only on web lab pages.
+- `browser.ts`, wland's JavaScript and `wland.wasm` load only on web lab pages; no page loads the GL renderer.
+- Measured (2026-12-21, M3 Pro, Chrome 159 headless, the browser fixture lab, 2048 MiB, 2 CPUs): Firefox's window 18.9 to 19.3 s after setup on a first start (budget 90 s), and its page's title 6.1 s later; 16.7 s after setup on a reload (budget 30 s); 15.2 to 16.7 s after Start Firefox, `seed-browser start` or `restart`, or a Check's restart, in the same boot. A web lab's page code is 126 KB gzip (budget 150 KB): 13.4 KB loaded by every lab page, 39.3 KB for the Browser chunk and 71.9 KB for `wland.wasm`. The first visit fetched 31.0 MB before the prompt (budget 40 MB). With Firefox up, the guest used 294 MiB of 1992.
 
 ### 8.5 Check
 
@@ -435,7 +439,7 @@ How the design meets them:
 - **Prefetch boot reads.** If S1 shows boot reads above budget, `pack.sh` writes unkernel's distro header, so the files read at boot arrive in one streamed request. unkernel's own disks do this.
 - **Cache forever, safely.** Content-hashed names for the disk, SDK and client bundle.
 - **Start nothing by default.** No services run at boot. Each lab starts only its own daemons.
-- **Keep the page small.** No UI framework, no web fonts, one client bundle. Web-only code (wland, the GL renderer) loads only on web lab pages.
+- **Keep the page small.** No UI framework, no web fonts, one client bundle. Web-only code (the Browser tab and wland) loads only on web lab pages, and no page loads the GL renderer.
 - **Run the kernel off the page's thread.** It runs in a worker with 2 CPUs, so the page stays responsive.
 - **Size memory per lab.** No lab gets more than its budget.
 - **Prepare Firefox.** Its profile is created at build time.

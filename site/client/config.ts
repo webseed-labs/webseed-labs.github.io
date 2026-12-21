@@ -18,6 +18,8 @@ export interface PageConfig {
   termWasm: string;
   /** Identifies this build of the site (Export's meta.json). */
   build: string;
+  /** URL of wland's wasm (wland-<hash>.wasm), for labs with vm.browser only. */
+  wlandWasm?: string;
 }
 
 export const CONFIG_ID = "webseed-config";

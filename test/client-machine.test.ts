@@ -41,3 +41,12 @@ test("without isolation it asks for one CPU; without a data disk it has no disks
   assert.deepEqual(o.disks, []);
   assert.equal(dataDiskName("x"), "seed-x");
 });
+
+test("a browser lab gets the shared memory Firefox's window is drawn into, and no GL", () => {
+  const browser: PageConfig = { ...config, id: "browser", category: "web", vm: { memoryMiB: 2048, cpus: 2, browser: true } };
+  const o = kernelOptions({ ...base, config: browser, isolated: true, dataDisk: true });
+  assert.equal(o.shm, true);
+  // Firefox draws in software (Plan 4 decision 2) and starts through the guest's wland launcher (decision 3).
+  for (const k of ["gl", "gpu", "kernel", "cmdline"]) assert.equal(k in o, false, `no ${k}`);
+  assert.equal("shm" in kernelOptions({ ...base, isolated: true, dataDisk: true }), false, "other labs get no shared memory");
+});

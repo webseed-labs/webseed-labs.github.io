@@ -1,9 +1,10 @@
 // WebSeed's lab page (spec 4): support, isolation, the tab lock, storage, the
-// lab machine, its terminals and setup.
+// lab machine, its terminals and setup, and a web lab's Browser tab.
 import { checkSupport, createKernel, DiskInUseError, dataDiskInfo, opfsAvailable, resetDataDisk, type WorkerKernel } from "unkernel/web";
 import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { saveDataDisk } from "../../src/lab/persist.ts";
+import type { BrowserPane } from "./browser.ts";
 import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { wireExport } from "./export.ts";
@@ -65,6 +66,27 @@ async function runSetup(vm: WorkerKernel, terms: Terminals): Promise<boolean> {
   await save();
   terms.write(0, `\n${cleanText(r.stdout + r.stderr, 64 * 1024)}\n`);
   return false;
+}
+
+/**
+ * A web lab's Browser tab (spec 8.4), shown after the terminal tabs, with wland
+ * listening for Firefox's window. Never in the way of the terminals: if its
+ * code cannot load, the pane says so and the lab goes on.
+ */
+async function openBrowser(vm: WorkerKernel, t: Terminals, code: Promise<typeof import("./browser.ts")>): Promise<BrowserPane | null> {
+  const pane = t.showBrowserTab();
+  if (!pane || !config.wlandWasm) return null;
+  try {
+    const { BrowserPane } = await code;
+    const browser = await BrowserPane.open(vm, { pane, tab: document.getElementById("tab-browser")!, wasm: config.wlandWasm });
+    t.onBrowserShow((on) => browser.show(on));
+    return browser;
+  } catch (e) {
+    console.error(e);
+    const text = pane.querySelector(".firefox p");
+    if (text) text.textContent = MSG.browser.failed(reason(e));
+    return null;
+  }
 }
 
 /** The page after the machine is gone: terminals ended, Checks and Export off. */
@@ -132,6 +154,9 @@ async function main(): Promise<void> {
     ui.banner(MSG.elsewhere);
     return;
   }
+  // A web lab's Browser tab code (and wland's) loads while the machine boots.
+  const browserCode = config.vm.browser ? import("./browser.ts") : null;
+  browserCode?.catch(() => {});
   // The lab's files download while the storage plan is made. A failure waits for its await below.
   const bundle = fetchBundle(config.bundle);
   bundle.catch(() => {});
@@ -206,14 +231,19 @@ async function main(): Promise<void> {
 
   ui.state(MSG.state.settingUp);
   const setup = runSetup(vm, t);
-  const [, ok] = await Promise.all([t.openAll(config.terminals, setup), setup]);
+  const opening = t.openAll(config.terminals, setup);
+  const browser = browserCode ? openBrowser(vm, t, browserCode) : Promise.resolve(null);
+  const [, ok] = await Promise.all([opening, setup]);
   if (stopped || aborted) return;
   if (ok) {
     ui.state(MSG.state.ready);
     checks.enable(vm);
+    // Firefox starts now; nothing waits for its window.
+    void browser.then((b) => b?.start({ fresh: true }));
   } else {
     ui.state(MSG.state.setupFailed);
     ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(storage.opfs) });
+    void browser.then((b) => b?.setupFailed());
   }
 }
 

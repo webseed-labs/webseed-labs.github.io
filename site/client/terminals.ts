@@ -1,7 +1,8 @@
 // The terminal tabs (spec 8.3). Each tab is one vm.spawn() session: a login
 // shell as seed, or `seedsh <host>` as root for a host tab. A `+` opens
 // another seed shell; a tab's × (or Delete on the tab) closes it and hangs up
-// its session. A closed tab's transcript stays for Export.
+// its session. A closed tab's transcript stays for Export. A web lab's Browser
+// tab (spec 8.4) stays after the terminal tabs.
 import { WTerm } from "@wterm/dom";
 import type { Pty, WorkerKernel } from "unkernel/web";
 import { cleanText } from "../../src/lab/check.ts";
@@ -14,6 +15,15 @@ import { welcomeBanner } from "./welcome.ts";
 const SEEDSH = "/usr/local/bin/seedsh";
 /** A shell prompt at the end of the output: "seed@VM:~$ " or "root@victim:~# ". */
 const PROMPT = /[$#] $/;
+
+/** A web lab's Browser tab, rendered hidden by site/render.ts. */
+interface BrowserTab {
+  item: HTMLElement;
+  button: HTMLButtonElement;
+  pane: HTMLElement;
+  shown: boolean;
+  onShow: (on: boolean) => void;
+}
 
 interface Tab {
   label: string;
@@ -45,6 +55,7 @@ export class Terminals {
   #prompted = false;
   #setup: Promise<void> = Promise.resolve();
   #setupSettled = true;
+  #browser: BrowserTab | null = null;
 
   constructor(doc: Document, vm: WorkerKernel, wasmUrl: string, title: string) {
     this.#doc = doc;
@@ -53,7 +64,13 @@ export class Terminals {
     this.#title = title;
     this.#tabsEl = doc.getElementById("tabs")!;
     this.#panesEl = doc.getElementById("panes")!;
-    this.#panesEl.replaceChildren();
+    const button = doc.getElementById("tab-browser") as HTMLButtonElement | null;
+    const pane = doc.getElementById("pane-browser");
+    if (button?.parentElement && pane) {
+      this.#browser = { item: button.parentElement, button, pane, shown: false, onShow: () => {} };
+      button.addEventListener("click", () => this.selectBrowser());
+    }
+    this.#panesEl.replaceChildren(...(this.#browser ? [this.#browser.pane] : []));
     this.#add = doc.createElement("button");
     this.#add.type = "button";
     this.#add.className = "add";
@@ -65,7 +82,7 @@ export class Terminals {
       void this.open({ label: "seed@VM" }, `seed@VM (${this.#shells + 1})`);
       this.select(i);
     });
-    this.#tabsEl.replaceChildren(this.#add);
+    this.#tabsEl.replaceChildren(...(this.#browser ? [this.#browser.item] : []), this.#add);
     this.#tabsEl.addEventListener("keydown", (e) => this.#arrows(e));
   }
 
@@ -107,7 +124,7 @@ export class Terminals {
     item.className = "tab";
     item.setAttribute("role", "presentation");
     item.append(button, close);
-    this.#tabsEl.insertBefore(item, this.#add);
+    this.#tabsEl.insertBefore(item, this.#browser?.item ?? this.#add);
     const pane = this.#doc.createElement("div");
     pane.className = "pane";
     pane.id = `pane-${i}`;
@@ -122,7 +139,8 @@ export class Terminals {
     const tab: Tab = { label, item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
     this.#tabs.push(tab);
     // Show the first tab at once; later tabs open behind the selected one.
-    this.select(i === 0 ? 0 : this.#selected());
+    if (this.#browser?.shown) this.selectBrowser();
+    else this.select(i === 0 ? 0 : this.#selected());
     await ready;
     if (t.welcome && !tab.closed) {
       // Screen only: the box is not the student's work, so the transcript leaves it out.
@@ -184,8 +202,9 @@ export class Terminals {
       () => {},
     );
     if (!wasSelected) return;
-    if (next === undefined) this.#add.focus();
-    else this.select(next);
+    if (next !== undefined) this.select(next);
+    else if (this.#browserVisible()) this.selectBrowser();
+    else this.#add.focus();
   }
 
   select(i: number): void {
@@ -195,7 +214,49 @@ export class Terminals {
       t.button.tabIndex = on ? 0 : -1;
       t.pane.hidden = !on;
     });
+    const b = this.#browser;
+    if (b && this.#tabs[i]) {
+      b.button.setAttribute("aria-selected", "false");
+      b.button.tabIndex = -1;
+      b.pane.hidden = true;
+      if (b.shown) {
+        b.shown = false;
+        b.onShow(false);
+      }
+    }
     this.#tabs[i]?.term.focus();
+  }
+
+  /** Shows the Browser tab, after the terminal tabs; returns its pane (null if the lab has none). */
+  showBrowserTab(): HTMLElement | null {
+    if (!this.#browser) return null;
+    this.#browser.item.hidden = false;
+    return this.#browser.pane;
+  }
+
+  /** Calls `onShow` whenever the Browser tab is shown or hidden, and now with whether it is shown. */
+  onBrowserShow(onShow: (on: boolean) => void): void {
+    if (!this.#browser) return;
+    this.#browser.onShow = onShow;
+    onShow(this.#browser.shown);
+  }
+
+  /** Shows the Browser tab's pane. */
+  selectBrowser(): void {
+    const b = this.#browser;
+    if (!b) return;
+    for (const t of this.#tabs) {
+      t.button.setAttribute("aria-selected", "false");
+      t.button.tabIndex = -1;
+      t.pane.hidden = true;
+    }
+    b.button.setAttribute("aria-selected", "true");
+    b.button.tabIndex = 0;
+    b.pane.hidden = false;
+    if (!b.shown) {
+      b.shown = true;
+      b.onShow(true);
+    }
   }
 
   /** Writes text (from the page, not from a shell) into tab `i`, and into its transcript. */
@@ -214,6 +275,10 @@ export class Terminals {
   /** Marks every tab as ended (the machine stopped). */
   endAll(): void {
     for (const t of this.#tabs) this.#ended(t);
+  }
+
+  #browserVisible(): boolean {
+    return this.#browser !== null && !this.#browser.item.hidden;
   }
 
   #openIndices(): number[] {
@@ -263,7 +328,7 @@ export class Terminals {
       const next = this.#neighbour(at);
       this.close(at);
       if (next === undefined) {
-        this.#add.focus();
+        (this.#browser?.shown ? this.#browser.button : this.#add).focus();
       } else {
         this.select(next);
         this.#tabs[next].button.focus();
@@ -271,12 +336,18 @@ export class Terminals {
       return;
     }
     if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    const open = this.#openIndices();
-    const n = open.length;
+    // The Browser tab, if shown, comes after the terminal tabs.
+    const order: (number | "browser")[] = [...this.#openIndices(), ...(this.#browserVisible() ? ["browser" as const] : [])];
+    const n = order.length;
     if (n === 0) return;
-    const k = open.indexOf(this.#selected());
-    const next = open[(k + (e.key === "ArrowRight" ? 1 : n - 1)) % n];
-    this.select(next);
-    this.#tabs[next].button.focus();
+    const k = order.indexOf(this.#browser?.shown ? "browser" : this.#selected());
+    const next = order[(k + (e.key === "ArrowRight" ? 1 : n - 1)) % n];
+    if (next === "browser") {
+      this.selectBrowser();
+      this.#browser!.button.focus();
+    } else {
+      this.select(next);
+      this.#tabs[next].button.focus();
+    }
   }
 }

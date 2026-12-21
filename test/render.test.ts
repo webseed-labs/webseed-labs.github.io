@@ -17,6 +17,7 @@ const urls = {
   disk: { url: "/disk/seed-0123456789abcdef.erofs", sha256: "0123456789abcdef".repeat(4) },
   termWasm: "/vendor/wterm-0.6.1/wterm.wasm",
   build: "b1",
+  wlandWasm: "/wland-0123456789ab.wasm",
 };
 
 test("esc escapes the five HTML characters", () => {
@@ -96,6 +97,24 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.match(html, /Wenliang Du/);
   assert.match(html, new RegExp(`<a href="${lab.manifest.seed.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}">`));
   assert.match(html, /adapted this lab/, "the fixture's status is adapted");
+  // Not a web lab: no Browser tab, and no wland.
+  assert.equal(config.wlandWasm, undefined);
+  assert.doesNotMatch(html, /tab-browser|pane-browser|wland/);
+});
+
+test("a web lab's page has a Browser tab and pane, and its configuration names wland's wasm", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/browser"));
+  const config = labConfig(lab, urls);
+  assert.equal(config.wlandWasm, "/wland-0123456789ab.wasm");
+  const html = renderLabPage(lab, config, assets);
+  // Hidden until the page has opened the terminals (site/client/terminals.ts).
+  assert.match(
+    html,
+    /<span class="tab" role="presentation" hidden><button type="button" role="tab" id="tab-browser" aria-controls="pane-browser" aria-selected="false" tabindex="-1">Browser<\/button><\/span>/,
+  );
+  assert.match(html, /<div class="pane browser" id="pane-browser" role="tabpanel" aria-labelledby="tab-browser" hidden>/);
+  const json = html.match(new RegExp(`<script type="application/json" id="${CONFIG_ID}">(.*?)</script>`))?.[1];
+  assert.deepEqual(JSON.parse(json ?? "{}"), config);
 });
 
 test("every real lab renders, with every task's text", async () => {
@@ -117,10 +136,18 @@ test("the home page lists the labs by category with their status and download si
   assert.match(html, /<a href="\/licenses.html">/);
 });
 
-test("the licences page links the SDK's and the terminal's licence files", () => {
-  const html = renderLicenses(["/style-abc.css"], { sdk: { version: "0.3.0", dir: "/sdk/0.3.0/" }, wterm: { version: "0.6.1", dir: "/vendor/wterm-0.6.1/" } });
-  for (const href of ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE"]) {
-    assert.match(html, new RegExp(`href="${href}"`));
-  }
+test("the licences page links the SDK's, the terminal's and wland's licence files", () => {
+  const html = renderLicenses(["/style-abc.css"], {
+    sdk: { version: "0.3.0", dir: "/sdk/0.3.0/" },
+    wterm: { version: "0.6.1", dir: "/vendor/wterm-0.6.1/" },
+    wland: { version: "0.1.0-261208-e72f4c9", dir: "/vendor/wland-0.1.0-261208-e72f4c9/" },
+  });
+  const files = ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE", "/vendor/wland-0.1.0-261208-e72f4c9/LICENSE"];
+  for (const href of files) assert.match(html, new RegExp(`href="${href}"`));
   assert.match(html, /CC BY-NC-SA 4.0/);
+  // wland.wasm is MPL-2.0, so the page says where its source is; wland's JavaScript is MIT.
+  assert.match(html, /wland<\/a> 0\.1\.0-261208-e72f4c9/);
+  assert.match(html, /href="https:\/\/github\.com\/pithings\/wland"/);
+  assert.match(html, /<code>wland\.wasm<\/code>[^<]*Mozilla Public License 2\.0/);
+  assert.match(html, /JavaScript[^<]*MIT/);
 });

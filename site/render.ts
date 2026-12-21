@@ -6,6 +6,7 @@ import { Marked, type Token } from "marked";
 import type { Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
+import { MSG } from "./client/messages.ts";
 
 export interface PageAssets {
   /** Stylesheet URLs, in order. */
@@ -27,6 +28,7 @@ export interface Download {
 export interface LicenseLinks {
   sdk: { version: string; dir: string };
   wterm: { version: string; dir: string };
+  wland: { version: string; dir: string };
 }
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -107,12 +109,13 @@ ${o.body}
 `;
 }
 
-/** The page configuration for a lab, given the URLs the build chose. */
+/** The page configuration for a lab, given the URLs the build chose. Only a web lab's names wland's wasm. */
 export function labConfig(
   lab: Lab,
-  urls: { bundle: string; disk: { url: string; sha256: string }; termWasm: string; build: string },
+  urls: { bundle: string; disk: { url: string; sha256: string }; termWasm: string; build: string; wlandWasm: string },
 ): PageConfig {
   const m = lab.manifest;
+  const { wlandWasm, ...rest } = urls;
   return {
     id: m.id,
     title: m.title,
@@ -120,7 +123,24 @@ export function labConfig(
     vm: m.vm,
     terminals: m.terminals,
     checks: m.tasks.filter((t) => t.check).map((t) => t.id),
-    ...urls,
+    ...rest,
+    ...(m.vm.browser ? { wlandWasm } : {}),
+  };
+}
+
+/**
+ * A web lab's Browser tab and its pane, hidden: the page shows the tab once it
+ * has opened the terminals, and keeps it after them (site/client/terminals.ts).
+ * The pane holds wland's container and a line saying how Firefox is doing.
+ */
+function browserTab(): { label: string; tab: string; pane: string } {
+  return {
+    label: "Terminals and browser",
+    tab: `<span class="tab" role="presentation" hidden><button type="button" role="tab" id="tab-browser" aria-controls="pane-browser" aria-selected="false" tabindex="-1">${esc(MSG.browser.tab)}</button></span>`,
+    pane: `<div class="pane browser" id="pane-browser" role="tabpanel" aria-labelledby="tab-browser" hidden>
+<div class="wl"></div>
+<div class="firefox" role="status"><p>${esc(MSG.browser.waiting)}</p><button type="button" hidden>${esc(MSG.browser.start)}</button></div>
+</div>`,
   };
 }
 
@@ -145,6 +165,7 @@ ${taskMarkdown(lab, t.id)}${check}
     m.status === "adapted"
       ? `<p class="note">WebSeed has adapted this lab: some of SEED's tasks are changed or left out, and the "Differs from SEED" notes say which.</p>`
       : "";
+  const browser = m.vm.browser ? browserTab() : { label: "Terminals", tab: "", pane: "" };
   const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
   const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
 ${preload}
@@ -170,9 +191,9 @@ ${labMarkdown(lab, "intro.md")}
 ${tasks}
 </article>
 <section class="workspace" aria-label="Workspace">
-<div class="tabs" id="tabs" role="tablist" aria-label="Terminals"></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}</div>
 <div class="panes" id="panes">
-<p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p>
+<p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p>${browser.pane ? `\n${browser.pane}` : ""}
 </div>
 </section>
 </main>`;
@@ -229,7 +250,7 @@ ${sections}
 }
 
 export function renderLicenses(styles: string[], links: LicenseLinks): string {
-  const { sdk, wterm } = links;
+  const { sdk, wterm, wland } = links;
   const body = `<main class="prose">
 <h1>Licences</h1>
 <p><a href="/">WebSeed</a>'s own code is under the MIT licence.</p>
@@ -240,6 +261,7 @@ export function renderLicenses(styles: string[], links: LicenseLinks): string {
 <li>unkernel ${esc(sdk.version)}, under MIT and GPL-2.0: <a href="${esc(sdk.dir)}LICENSE">LICENSE</a>, <a href="${esc(sdk.dir)}LICENSE-MIT">LICENSE-MIT</a> and <a href="${esc(sdk.dir)}THIRD-PARTY.md">third-party notices</a>.</li>
 <li>The disk holds Debian 13 packages, each under its own licence. Inside the lab machine, <code>/usr/share/doc/PACKAGE/copyright</code> gives each package's terms.</li>
 <li>The terminal is <a href="https://wterm.dev/">wterm</a> ${esc(wterm.version)}, under the Apache License 2.0: <a href="${esc(wterm.dir)}LICENSE">LICENSE</a>.</li>
+<li>Web labs show the lab machine's Firefox through <a href="https://github.com/pithings/wland">wland</a> ${esc(wland.version)}. Its compositor, <code>wland.wasm</code>, is under the Mozilla Public License 2.0, and its source is at <a href="https://github.com/pithings/wland">github.com/pithings/wland</a>. Its JavaScript is under the MIT licence. Both texts: <a href="${esc(wland.dir)}LICENSE">LICENSE</a>.</li>
 </ul>
 </main>`;
   return page({ title: "Licences · WebSeed", styles, bodyClass: "licences", body });
