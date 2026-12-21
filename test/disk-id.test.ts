@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { diskId, provisionStamp } from "../disk/id.ts";
 import { ROOT, diskPath } from "../src/paths.ts";
@@ -19,33 +20,41 @@ test("it matches the id of the disk built from these inputs", { skip: !existsSyn
 
 // Boot 1 (provision.sh) reruns only when its own inputs change; WebSeed's helpers
 // (disk/rootfs) are installed by the pack boot, so they name the disk but not boot 1.
-const DISK = join(ROOT, "disk");
+// These tests change a copy of disk/ in a temporary directory, never the repository's.
+function withDiskCopy(f: (dir: string) => void) {
+  const dir = mkdtempSync(join(tmpdir(), "disk-id-"));
+  try {
+    cpSync(join(ROOT, "disk"), dir, { recursive: true });
+    f(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a copy of disk/ has the id of disk/", () => {
+  withDiskCopy((dir) => {
+    assert.equal(diskId(dir), diskId());
+    assert.equal(provisionStamp(dir), provisionStamp());
+  });
+});
 
 test("a helper changes the disk id but not the provisioning stamp", () => {
-  const before = { id: diskId(), provision: provisionStamp() };
-  const extra = join(DISK, "rootfs", "usr", "local", "lib", "seed", "disk-id-test.tmp");
-  writeFileSync(extra, "# a temporary file of test/disk-id.test.ts\n");
-  try {
-    assert.notEqual(diskId(), before.id);
-    assert.equal(provisionStamp(), before.provision);
-  } finally {
-    rmSync(extra, { force: true });
-  }
-  assert.equal(diskId(), before.id);
+  withDiskCopy((dir) => {
+    const before = { id: diskId(dir), provision: provisionStamp(dir) };
+    writeFileSync(join(dir, "rootfs", "usr", "local", "lib", "seed", "disk-id-test.tmp"), "# a temporary file of test/disk-id.test.ts\n");
+    assert.notEqual(diskId(dir), before.id);
+    assert.equal(provisionStamp(dir), before.provision);
+  });
 });
 
 for (const name of ["images.sh", "images.json", "elgg/php84.diff"]) {
   test(`${name} changes both the disk id and the provisioning stamp`, () => {
-    const before = { id: diskId(), provision: provisionStamp() };
-    const file = join(DISK, name);
-    const original = readFileSync(file);
-    writeFileSync(file, Buffer.concat([original, Buffer.from("\n")]));
-    try {
-      assert.notEqual(diskId(), before.id);
-      assert.notEqual(provisionStamp(), before.provision);
-    } finally {
-      writeFileSync(file, original);
-    }
-    assert.equal(provisionStamp(), before.provision);
+    withDiskCopy((dir) => {
+      const before = { id: diskId(dir), provision: provisionStamp(dir) };
+      const file = join(dir, name);
+      writeFileSync(file, Buffer.concat([readFileSync(file), Buffer.from("\n")]));
+      assert.notEqual(diskId(dir), before.id);
+      assert.notEqual(provisionStamp(dir), before.provision);
+    });
   });
 }

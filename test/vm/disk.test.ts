@@ -190,7 +190,13 @@ describe("web labs", { timeout: 900_000 }, () => {
   });
 
   test("has no Mesa: Firefox draws in software", async () => {
-    assert.notEqual((await run(m.vm, "dpkg -s libgl1-mesa-dri")).exitCode, 0);
+    const installed = await run(m.vm, "dpkg-query -W -f '${db:Status-Abbrev}${Package}\\n' libgl1-mesa-dri libegl-mesa0 libglx-mesa0 libgbm1 2>/dev/null | grep '^ii' || true");
+    assert.equal(installed.stdout.trim(), "");
+  });
+
+  test("has MariaDB's packaged data directory", async () => {
+    assert.equal((await sh(m.vm, "stat -c %U /var/lib/mysql")).trim(), "mysql");
+    await sh(m.vm, "test -d /var/lib/mysql/mysql");
   });
 
   test("has SEED's Elgg 3.3.3 with the PHP 8.4 fixes", async () => {
@@ -201,6 +207,7 @@ describe("web labs", { timeout: 900_000 }, () => {
     for (const { file, added, removed } of fixes) {
       await sh(m.vm, `php -l ${file}`);
       const lines = (await sh(m.vm, `cat ${file}`)).split("\n");
+      assert.ok(lines.some((l) => l.includes("WebSeed:")), `${file} has no WebSeed: comment`);
       for (const l of added) assert.ok(lines.includes(l), `${file} lacks the line ${JSON.stringify(l)}`);
       for (const l of removed) assert.ok(!lines.includes(l), `${file} still has the line ${JSON.stringify(l)}`);
     }

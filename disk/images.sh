@@ -9,11 +9,11 @@ set -euo pipefail
 list=$1
 dir=$(dirname "$list")
 
-# One tab-separated line per entry: repository, layer digest, patch (or "-"), paths.
+# One tab-separated line per entry: repository, layer digest, size, patch (or "-"), paths.
 lines=$(python3 -c '
 import json, sys
 for e in json.load(open(sys.argv[1])):
-    print("\t".join([e["image"].rsplit(":", 1)[0], e["layer"], e.get("patch") or "-", *e["paths"]]))
+    print("\t".join([e["image"].rsplit(":", 1)[0], e["layer"], str(e["size"]), e.get("patch") or "-", *e["paths"]]))
 ' "$list")
 mapfile -t entries <<<"$lines"
 
@@ -21,7 +21,7 @@ dl=$(mktemp -d)
 trap 'rm -rf "$dl"' EXIT
 for entry in "${entries[@]}"; do
 	IFS=$'\t' read -r -a f <<<"$entry"
-	repo=${f[0]} layer=${f[1]} patch=${f[2]} paths=("${f[@]:3}")
+	repo=${f[0]} layer=${f[1]} size=${f[2]} patch=${f[3]} paths=("${f[@]:4}")
 	echo "images: $repo $layer"
 	token=$(curl -fsSL --retry 5 "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$repo:pull" |
 		python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')
@@ -29,6 +29,12 @@ for entry in "${entries[@]}"; do
 	# only to the registry itself.
 	curl -fsSL --retry 5 -H "Authorization: Bearer $token" -o "$dl/layer.tgz" \
 		"https://registry-1.docker.io/v2/$repo/blobs/$layer"
+	# images.json also records the manifest digest ("manifest"), for provenance;
+	# the layer digest and size are what is verified.
+	if [ "$(stat -c %s "$dl/layer.tgz")" != "$size" ]; then
+		echo "images: the layer $layer of $repo is not $size bytes" >&2
+		exit 1
+	fi
 	echo "${layer#sha256:}  $dl/layer.tgz" | sha256sum -c --quiet - || {
 		echo "images: the layer $layer of $repo does not match its sha256" >&2
 		exit 1

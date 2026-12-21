@@ -1,35 +1,38 @@
 --- a/var/www/elgg/vendor/doctrine/dbal/lib/Doctrine/DBAL/Driver/PDOConnection.php	2020-01-04 12:56:21.000000000 +0000
 +++ b/var/www/elgg/vendor/doctrine/dbal/lib/Doctrine/DBAL/Driver/PDOConnection.php	2026-12-21 04:27:55.524441125 +0000
-@@ -67,7 +67,7 @@
+@@ -67,7 +67,8 @@
      /**
       * {@inheritdoc}
       */
 -    public function query()
++    // WebSeed: PHP 8.4 declares PDO::query() with arguments
 +    public function query($query = null, $fetchMode = null, ...$fetchModeArgs)
      {
          $args = func_get_args();
  
 --- a/var/www/elgg/vendor/doctrine/dbal/lib/Doctrine/DBAL/Driver/PDOStatement.php	2020-01-04 12:56:21.000000000 +0000
 +++ b/var/www/elgg/vendor/doctrine/dbal/lib/Doctrine/DBAL/Driver/PDOStatement.php	2026-12-21 04:28:12.400502209 +0000
-@@ -47,8 +47,10 @@
+@@ -47,8 +47,11 @@
      /**
       * {@inheritdoc}
       */
 -    public function setFetchMode($fetchMode, $arg2 = null, $arg3 = null)
 +    public function setFetchMode($fetchMode, ...$rest)
      {
++        // WebSeed: PHP 8.4 declares PDOStatement::setFetchMode() with variadic arguments
 +        $arg2 = $rest[0] ?? null;
 +        $arg3 = $rest[1] ?? null;
          $fetchMode = $this->convertFetchMode($fetchMode);
  
          // This thin wrapper is necessary to shield against the weird signature
-@@ -145,8 +147,10 @@
+@@ -145,8 +148,11 @@
      /**
       * {@inheritdoc}
       */
 -    public function fetchAll($fetchMode = null, $fetchArgument = null, $ctorArgs = null)
 +    public function fetchAll($fetchMode = null, ...$rest)
      {
++        // WebSeed: PHP 8.4 declares PDOStatement::fetchAll() with variadic arguments
 +        $fetchArgument = $rest[0] ?? null;
 +        $ctorArgs = $rest[1] ?? null;
          $args = func_get_args();
@@ -44,7 +47,7 @@
 -	public function __invoke($errno, $errmsg, $filename, $linenum, $vars) {
 +	public function __invoke($errno, $errmsg, $filename, $linenum, $vars = []) {
 +		if (!(error_reporting() & $errno)) {
-+			return true; // PHP 8: deprecations/notices masked by error_reporting must not reach the logger
++			return true; // WebSeed: PHP 8: deprecations/notices masked by error_reporting must not reach the logger
 +		}
  		$error = date("Y-m-d H:i:s (T)") . ": \"$errmsg\" in file $filename (line $linenum)";
  

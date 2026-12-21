@@ -49,7 +49,8 @@ apt-get -o Acquire::Retries=5 install -y --no-install-recommends "${packages[@]}
 # Apache stays on its default, the event MPM, so the labs that already use it
 # (PKI, Shellshock) get the Apache they were tested with. The web labs switch
 # to prefork with PHP in their own setup.sh.
-a2dismod -q -f php8.4 mpm_prefork && a2enmod -q mpm_event
+a2dismod -q -f php8.4 mpm_prefork
+a2enmod -q mpm_event
 mods=$(apache2ctl -M)
 if ! grep -F mpm_event_module <<<"$mods" >/dev/null || grep -F php_module <<<"$mods" >/dev/null; then
 	echo "provision: Apache must load mpm_event_module and not php_module" >&2
