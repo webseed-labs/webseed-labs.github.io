@@ -9,6 +9,8 @@ export const BUDGET = {
   promptWarmMs: 3_000,
   promptFirstMs: 15_000,
   checkMs: 5_000,
+  /** A web lab's Firefox, from its start after setup until a Check can use it, on a first start (headless under Node). */
+  firefoxFirstMs: 90_000,
   setupMs: { crypto: 5_000, software: 5_000, network: 10_000, web: 60_000 } as Record<Category, number>,
   /** Spike S5: compiling a lab program. */
   compileMs: 10_000,

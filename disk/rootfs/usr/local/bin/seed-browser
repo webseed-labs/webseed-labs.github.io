@@ -1,0 +1,120 @@
+#!/bin/bash
+# seed-browser: the student's Firefox in a web lab, run as seed with WebDriver
+# BiDi on 127.0.0.1:9222, where Checks play a victim (victim.py). Run as root.
+#
+#   seed-browser start [--headless]   start Firefox, unless it runs: a window
+#                                     on the page (through wland), or headless
+#   seed-browser stop                 stop it
+#   seed-browser restart              stop it, then start it as it last started
+#   seed-browser wait [SECONDS]       exit 0 once Checks can use it (default 120)
+#   seed-browser status               print running or stopped
+#
+# Each start writes the profile's user.js: WebSeed's preferences
+# (/usr/local/lib/seed/firefox/user.js), then the lab's lib/firefox.js.
+set -uo pipefail
+
+LIB=/usr/local/lib/seed
+PROFILE=/home/seed/.mozilla/webseed
+LOG=/home/seed/.mozilla/webseed.log
+LAB_PREFS=/opt/seed/lab/lib/firefox.js
+STATE=/run/seed
+PORT=9222
+
+die() {
+	echo "seed-browser: $*" >&2
+	exit 1
+}
+
+# Firefox's main processes (not zombies).
+firefox_pids() {
+	ps -C firefox-esr -o pid=,stat= | awk '$2 !~ /^Z/ {print $1}'
+}
+
+# as_seed COMMAND...: COMMAND as seed, with seed's own environment.
+as_seed() {
+	setpriv --reuid=seed --regid=seed --init-groups --reset-env env LANG=C.UTF-8 "$@"
+}
+
+start() {
+	local mode=window cmd i
+	[ "${1:-}" != --headless ] || mode=headless
+	[ -z "$(firefox_pids)" ] || return 0
+	echo "$mode" >"$STATE/firefox.mode"
+	local prefs=("$LIB/firefox/user.js")
+	[ ! -f "$LAB_PREFS" ] || prefs+=("$LAB_PREFS")
+	# Written as seed, in seed's home. A profile left by a page that was closed
+	# while Firefox ran keeps its locks: Firefox no longer runs, so remove them.
+	as_seed bash -c 'set -e
+		p=$1 css=$2
+		shift 2
+		mkdir -p "$p/chrome"
+		cat "$@" >"$p/user.js.new"
+		mv -f "$p/user.js.new" "$p/user.js"
+		cp "$css" "$p/chrome/userChrome.css"
+		rm -f "$p/lock" "$p/.parentlock"' \
+		seed-browser "$PROFILE" "$LIB/firefox/userChrome.css" "${prefs[@]}" || die "cannot write the profile $PROFILE"
+	cmd=(firefox-esr --no-remote --profile "$PROFILE" --remote-debugging-port "$PORT")
+	if [ "$mode" = headless ]; then
+		cmd=(firefox-esr --headless "${cmd[@]:1}")
+	else
+		cmd=(/usr/lib/kw/bin/wland "${cmd[@]}")
+	fi
+	# In a session of its own, so it outlives the caller; without the lock's fd.
+	setsid setpriv --reuid=seed --regid=seed --init-groups --reset-env env LANG=C.UTF-8 bash -c 'exec "$@" >"$0" 2>&1' "$LOG" "${cmd[@]}" </dev/null >/dev/null 2>&1 9>&- &
+	# Wait until Firefox's process exists (wland starts its relay first), so a
+	# second start does not start a second Firefox.
+	for i in $(seq 150); do
+		[ -z "$(firefox_pids)" ] || return 0
+		kill -0 $! 2>/dev/null || break
+		sleep 0.1
+	done
+	tail -n 20 "$LOG" >&2
+	die "Firefox did not start"
+}
+
+stop() {
+	local i
+	pkill -x 'firefox-esr|crashhelper'
+	for i in $(seq 100); do
+		[ -n "$(firefox_pids)" ] || return 0
+		sleep 0.1
+	done
+	pkill -KILL -x 'firefox-esr|crashhelper'
+	for i in $(seq 50); do
+		[ -n "$(firefox_pids)" ] || return 0
+		sleep 0.1
+	done
+	die "Firefox did not stop"
+}
+
+case ${1:-} in
+start | stop | restart)
+	[ "$(id -u)" = 0 ] || die "run me as root"
+	mkdir -p "$STATE"
+	# One start, stop or restart at a time.
+	exec 9>"$STATE/firefox.lock"
+	flock -w 60 9 || die "another seed-browser start, stop or restart is still running"
+	case $1 in
+	start) start "${2:-}" ;;
+	stop) stop ;;
+	restart)
+		mode=$(cat "$STATE/firefox.mode" 2>/dev/null) || mode=window
+		stop
+		if [ "$mode" = headless ]; then start --headless; else start; fi
+		;;
+	esac
+	;;
+wait)
+	[ "$(id -u)" = 0 ] || die "run me as root"
+	[[ ${2:-120} =~ ^[0-9]+$ ]] || die "wait takes a number of seconds"
+	# Takes the victim lock while it opens a session, as a Check does.
+	exec python3 -I "$LIB/victim.py" wait "${2:-120}"
+	;;
+status)
+	if [ -n "$(firefox_pids)" ]; then echo running; else echo stopped; fi
+	;;
+*)
+	sed -n '5,10s/^# \{0,1\}//p' "$0" >&2
+	exit 2
+	;;
+esac

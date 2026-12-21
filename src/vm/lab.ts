@@ -6,18 +6,20 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
-import { PtyError, nodeFs } from "unkernel/node";
+import { PtyError, nodeFs, type MountsOption } from "unkernel/node";
 import { bundleToTree, makeBundle } from "../lab/bundle.ts";
 import { CHECK_TIMEOUT_MS, TIMEOUT_HINT, checkCommand, checkHint, type CheckResult } from "../lab/check.ts";
 export type { CheckResult } from "../lab/check.ts";
 import { byPath, type Lab, type LabFile } from "../lab/load.ts";
 import { saveDataDisk } from "../lab/persist.ts";
 import { OUT, diskPath } from "../paths.ts";
-import { bootVm, newDataDisk, run, stream, type RunResult, type Vm } from "./boot.ts";
+import { bootVm, newDataDisk, run, sh, stream, type RunResult, type Vm } from "./boot.ts";
 
 export const PREBUILT_DIR = join(OUT, "prebuilt");
 
 const BUILD_TIMEOUT_MS = 20 * 60_000;
+/** seed-browser wait's limit for Firefox to start (the budget is 90 s, spec 10). */
+const FIREFOX_WAIT_S = 120;
 
 export interface LabVm extends Vm {
   lab: Lab;
@@ -25,6 +27,8 @@ export interface LabVm extends Vm {
   setup: RunResult;
   /** The data disk image. A temporary one is deleted by close(). */
   dataDisk: string;
+  /** For a lab with vm.browser: from "seed-browser start --headless" to Firefox ready for a Check (seed-browser wait). */
+  firefoxReadyMs?: number;
   /** Syncs the data disk, stops the machine, and deletes a temporary data disk. */
   close(): Promise<void>;
 }
@@ -131,8 +135,25 @@ export async function runCheck(m: Vm, id: string): Promise<CheckResult> {
   return { passed: r.exitCode === 0, hint: checkHint(r.stdout, r.stderr), ms: performance.now() - t0 };
 }
 
-/** Boots the lab as the page does: its bundle mounted, then setup.sh. */
-export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Promise<LabVm> {
+/** Starts the student's Firefox headless, as the page starts its window after setup; resolves with the ms until a Check can use it. */
+export async function startFirefox(m: Vm): Promise<number> {
+  const t0 = performance.now();
+  await sh(m.vm, "seed-browser start --headless");
+  await sh(m.vm, `seed-browser wait ${FIREFOX_WAIT_S}`, { timeoutMs: (FIREFOX_WAIT_S + 30) * 1000 });
+  return performance.now() - t0;
+}
+
+export interface StartLabOptions {
+  /** The data disk image (made if missing). Default: a temporary one. */
+  dataDisk?: string;
+  /** For a lab with vm.browser: start Firefox after setup (default true). */
+  browser?: boolean;
+  /** More host directories to mount, for tests that put helpers over the disk's. */
+  mounts?: MountsOption;
+}
+
+/** Boots the lab as the page does: its bundle mounted, then setup.sh, then Firefox for a browser lab. */
+export async function startLab(lab: Lab, opts: StartLabOptions = {}): Promise<LabVm> {
   const bundle = makeBundle(lab, prebuiltFiles(lab));
   let temp: string | undefined;
   let dataDisk = opts.dataDisk;
@@ -147,7 +168,7 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
       memoryMiB: lab.manifest.vm.memoryMiB,
       cpus: lab.manifest.vm.cpus,
       dataDisk,
-      mounts: { "/opt/seed/lab": { fs: bundleToTree(bundle), readOnly: true } },
+      mounts: { ...opts.mounts, "/opt/seed/lab": { fs: bundleToTree(bundle), readOnly: true } },
     });
   } catch (e) {
     if (temp) await rm(temp, { recursive: true, force: true });
@@ -171,6 +192,10 @@ export async function startLab(lab: Lab, opts: { dataDisk?: string } = {}): Prom
     const setup = await runSetup(m);
     // As the page does: what setup wrote (the student's ~/lab copy) is saved at once, so a stop soon after keeps it.
     await saveDataDisk(m.vm, { guestMs: 30_000, flushMs: 30_000 });
+    // As the page does once setup has succeeded; headless here, since Node has no compositor.
+    if (lab.manifest.vm.browser && opts.browser !== false && setup.exitCode === 0) {
+      return { ...m, lab, setup, dataDisk, close, firefoxReadyMs: await startFirefox(m) };
+    }
     return { ...m, lab, setup, dataDisk, close };
   } catch (e) {
     await close().catch(() => {});

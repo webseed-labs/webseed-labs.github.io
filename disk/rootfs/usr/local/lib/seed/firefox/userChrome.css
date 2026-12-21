@@ -1,0 +1,3 @@
+/* WebSeed: hide the remote-control stripes and robot that Firefox shows when it runs with --remote-debugging-port (Checks use it to play a victim). */
+.urlbar-background, #urlbar-background, #urlbar[remotecontrol] .urlbar-background { background-image: none !important; }
+#remote-control-box, #remote-control-icon { display: none !important; }

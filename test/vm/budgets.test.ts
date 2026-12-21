@@ -35,6 +35,7 @@ for (const lab of await loadLabs()) {
           promptWarmMs: warm.promptMs,
           setupFirstMs: first.setup.ms,
           setupWarmMs: warm.setup.ms,
+          ...(vm.browser ? { firefoxFirstMs: first.firefoxReadyMs, firefoxWarmMs: warm.firefoxReadyMs } : {}),
           checks,
         };
         console.log(id, row);
@@ -45,6 +46,10 @@ for (const lab of await loadLabs()) {
         assert.ok(first.setup.ms <= BUDGET.setupMs[category] * SLACK, `setup.sh took ${Math.round(first.setup.ms)} ms`);
         assert.equal(warm.setup.exitCode, 0, `warm setup.sh failed: ${warm.setup.stdout}${warm.setup.stderr}`);
         assert.ok(warm.setup.ms <= BUDGET.setupMs[category] * SLACK, `warm setup.sh took ${Math.round(warm.setup.ms)} ms`);
+        if (vm.browser) {
+          assert.ok(first.firefoxReadyMs !== undefined, "startLab did not start Firefox");
+          assert.ok(first.firefoxReadyMs <= BUDGET.firefoxFirstMs * SLACK, `Firefox was ready after ${Math.round(first.firefoxReadyMs)} ms`);
+        }
         for (const [task, ms] of Object.entries(checks)) assert.ok(ms <= BUDGET.checkMs * SLACK, `check ${task} took ${Math.round(ms)} ms`);
       } finally {
         await rm(dir, { recursive: true, force: true });

@@ -221,6 +221,15 @@ describe("web labs", { timeout: 900_000 }, () => {
     await sh(m.vm, "test -f /etc/apache2/mods-available/php8.4.load");
   });
 
+  test("has the web labs' helpers", async () => {
+    assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /usr/local/bin/seed-browser"), "755 root:root\n");
+    assert.equal(
+      await sh(m.vm, "cd /usr/local/lib/seed && stat -c '%a %U:%G' web.sh victim.py elgg.py webseed-prepend.php firefox firefox/user.js firefox/userChrome.css"),
+      "644 root:root\n".repeat(4) + "755 root:root\n" + "644 root:root\n".repeat(2),
+    );
+    await sh(m.vm, `python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/seed"); import victim, elgg'`, { timeoutMs: 120_000 });
+  });
+
   test("has unkernel's Wayland launcher and relay", async () => {
     const out = await sh(m.vm, "/usr/lib/kw/wlandr --version");
     assert.match(out, /^wlandr 0\.1\.0-261208-e72f4c9$/m);

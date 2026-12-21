@@ -33,6 +33,39 @@ A lab is `labs/<id>/` (spec section 6):
 - Per-host files: `ip netns exec` (which `seedsh`, `seed_daemon` and host terminals use) mounts `/etc/netns/<host>/<file>` over `/etc/<file>` for that host. Use it when a host needs its own `hosts` or `resolv.conf`. Everything else is one file system shared by all hosts: give a host's servers their own paths, such as `/srv/<host>/`.
 - `checks/NN.sh` and `lib/`: a Check runs as root with a 30 s timeout. Exit 0 means passed; otherwise its first 20 lines are the hint. It tests the outcome the task asks for (a file's content, a server's log, a host's state), never how the student got there, and its hint says what is missing without saying how to do it. Every Check must fail on a fresh lab (the smoke test enforces this).
 
+### Web labs
+
+A web lab (category `web`, `vm: { "memoryMiB": 2048, "cpus": 2, "browser": true }`) runs SEED's servers as plain processes and the student's Firefox ESR in the lab machine, shown in the page's Browser tab.
+
+- `setup.sh` sources `/usr/local/lib/seed/web.sh` after `lab.sh`. Its helpers are idempotent, like `lab.sh`'s:
+  - `seed_mariadb ADDR`: MariaDB on `ADDR:3306` (make the address first with `seed_addr`), with SEED's accounts: `root` and `seed`, password `dees`, all privileges, over the socket and over TCP.
+  - `seed_mariadb_db NAME FILE`: database `NAME` from SEED's SQL file, imported the first time only.
+  - `seed_apache_php`: Apache on the prefork MPM with PHP 8.4 (the disk's Apache is on the event MPM, without PHP), small enough for the memory budget. PHP's errors go to `/var/log/apache2/error.log`, and `mysqli` reports errors as PHP 7 did, as SEED's code expects. Call it after the lab's sites are enabled; when Apache already runs, it reloads it.
+  - `seed_elgg_site LIBDIR`: SEED's Elgg 3.3 (on the disk at `/var/www/elgg`) with the lab's `settings.php` and `apache_elgg.conf` from `LIBDIR`, and the data root `/var/elgg-data` from `LIBDIR/elgg_data.zip` the first time. The lab copies its own changed Elgg files from SEED's `Labsetup-arm/image_www/`, imports `elgg.sql` with `seed_mariadb_db elgg_seed …`, then calls `seed_apache_php`.
+- Firefox is not started by `setup.sh`: the page starts it when setup has finished, as `seed` with the profile `/home/seed/.mozilla/webseed` (`seed-browser start|stop|restart|wait|status`, as root). Each start writes the profile's `user.js`: WebSeed's preferences (offline and quiet), then the lab's `lib/firefox.js`, so the lab's lines win. Put the lab's home page there (`user_pref("browser.startup.homepage", "http://www.seed-server.com/");`) and any preference the handout asks students to set, with a "Differs from SEED" note, since a preference in `user.js` overrides the student's `about:config` at the next start.
+- A Check that needs a victim (a user who visits a page) uses `/usr/local/lib/seed/victim.py`: one WebDriver BiDi session in the student's own Firefox, in a background tab with its own cookie jar.
+
+  ```python
+  import sys
+  sys.path.insert(0, "/usr/local/lib/seed")
+  from victim import Victim, VictimError
+  from elgg import login, sql
+
+  try:
+      with Victim(deadline=25) as v:
+          tab = v.tab()
+          tab.set_cookie("www.seed-server.com", "Elgg", login("alice", "seedalice"))
+          tab.goto("http://www.seed-server.com/profile/samy")
+          tab.wait(2)
+  except VictimError as e:
+      print(e)  # a hint for the student
+      sys.exit(1)
+  ```
+
+  `Tab` also has `cookies(domain)`, `eval(js)`, `click(x, y)` and `prompts`, the alerts and other prompts the page opened (each is accepted). Everything ends within the deadline: keep it at 25 s, since the page stops a Check at 30 s. One victim runs at a time; a Check that finds Firefox not running, busy or stuck says so and asks the student to run it again. `elgg.login()` logs in with `urllib` (faster than a victim on Elgg's login page), and `elgg.sql()` reads the database. A Check resets the state it reads (a profile field, a friendship) before its victim visit, so earlier visits and the student's own clicks cannot pass it.
+- A visit that needs more than 25 s runs in two phases: the Check starts a detached visit (`setsid python3 …` with its own `Victim(deadline=90)`) that writes its result under `/var/lib/seed/<lab>/` (root, mode 700), and says "run this Check again in a minute"; the next run reads a result under 10 minutes old.
+- A Check that needs no victim uses `curl` from the Check (as root).
+
 ### Tests
 
 - `test/vm/lab-<id>.test.ts` (public): the student's files are present; SEED's programs build and run as the handout says; every service answers at its handout address; each Check rejects plausible wrong outcomes. A public test never makes a real lab's Check pass.

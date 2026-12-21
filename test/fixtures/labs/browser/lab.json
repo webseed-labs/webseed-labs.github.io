@@ -1,0 +1,10 @@
+{
+  "id": "browser",
+  "title": "Browser (test fixture)",
+  "category": "web",
+  "status": "adapted",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Web/Web_XSS_Elgg/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [{ "label": "seed@VM", "welcome": ["The Browser tab shows Firefox in the lab machine."] }],
+  "tasks": [{ "id": "01", "title": "Use the browser", "check": false }]
+}
