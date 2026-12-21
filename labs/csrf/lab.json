@@ -1,0 +1,27 @@
+{
+  "id": "csrf",
+  "title": "Cross-Site Request Forgery (CSRF) Attack Lab",
+  "category": "web",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Web/Web_CSRF_Elgg/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the lab machine. Elgg, `www.seed-server.com`, and the defence site, `www.example32.com`, are at `10.9.0.5`, and Elgg's MySQL database at `10.9.0.6`.",
+        "The attacker's site, `www.attacker32.com`, is at `10.9.0.105`. It serves the files in `~/lab/attacker`: edit them there.",
+        "Firefox is in the Browser tab and opens Elgg. The accounts and passwords are in the instructions.",
+        "Start with Task 1.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Observing HTTP Request", "check": false },
+    { "id": "02", "title": "CSRF Attack using GET Request", "check": true },
+    { "id": "03", "title": "CSRF Attack using POST Request", "check": true },
+    { "id": "04", "title": "Enabling Elgg's Countermeasure", "check": true },
+    { "id": "05", "title": "Experimenting with the SameSite Cookie Method", "check": false }
+  ]
+}
