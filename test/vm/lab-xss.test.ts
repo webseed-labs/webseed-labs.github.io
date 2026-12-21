@@ -1,0 +1,306 @@
+import { describe, test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { run, sh } from "../../src/vm/boot.ts";
+import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
+
+const URL = "http://www.seed-server.com";
+const ELGG = "/var/www/elgg/vendor/elgg/elgg";
+const LOG = "/var/log/seed-xss/actions.log";
+const FILES = ["apache_csp.conf", "csp/index.html", "csp/phpindex.php", "csp/script_area4.js", "csp/script_area5.js", "csp/script_area6.js", "elgg.sql"];
+const NAMES = ["www.seed-server.com", "www.example32a.com", "www.example32b.com", "www.example32c.com", "www.example60.com", "www.example70.com"];
+const ALL = ["01", "02", "03", "04", "05", "06", "07"];
+/** The victim Checks' budget (spec 10, Plan 4 decision 6). */
+const VICTIM_MS = 25_000;
+/** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */
+const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "lab-xss-honest.py"));
+const OVERLAP =
+  "Someone used Elgg while the Check ran (for example, saved a profile or added a friend), so the Check cannot tell what its own visit did.\nRun the Check again, and do not use Elgg while it runs.";
+
+/**
+ * Bash, as seed: logs USER (password PASS) in to Elgg with curl, with the cookie jar $j, and
+ * defines tokens PAGE (prints the form tokens of an Elgg page as URL parameters).
+ */
+const elggLogin = (user: string, pass: string) => `set -u
+U=${URL}
+j=$(mktemp)
+tokens() { curl -s -b "$j" -c "$j" "$U$1" | grep -o 'name="__elgg_t[a-z]*" value="[^"]*"' | sed 's/name="\\([^"]*\\)" value="\\([^"]*\\)"/\\1=\\2/' | sort -u | paste -sd'&'; }
+curl -s -o /dev/null -b "$j" -c "$j" --data "$(tokens /login)&username=${user}&password=${pass}" "$U/action/login"
+`;
+
+describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
+  let m: LabVm;
+  let dir: string;
+  let data: string;
+  const check = async (id: string, why: string) => {
+    const r = await runCheck(m, id);
+    console.log(`check ${id} ${why}: ${r.passed ? "passed" : "failed"} in ${Math.round(r.ms)} ms`);
+    assert.equal(r.passed, false, `check ${id} ${why}: ${r.hint}`);
+    assert.ok(r.hint.length > 0 && r.hint.split("\n").length <= 20, `check ${id} hint ${why}`);
+    assert.ok(r.ms < VICTIM_MS + 2_000, `check ${id} took ${Math.round(r.ms)} ms`);
+    return r.hint;
+  };
+  const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
+  const sql = (q: string) => sh(m.vm, `mysql -u root -pdees elgg_seed -N -e "${q}"`);
+  /** Starts a bash script as seed in the background for at most `s` seconds; returns a function that stops it. */
+  const background = async (name: string, script: string, s: number) => {
+    await sh(m.vm, `cat > /tmp/${name}.sh && chown seed /tmp/${name}.sh`, { input: script });
+    await sh(m.vm, `setsid timeout ${s} setpriv --reuid=seed --regid=seed --init-groups bash /tmp/${name}.sh </dev/null >/tmp/${name}.out 2>&1 & echo $! >/tmp/${name}.pid`);
+    return () => sh(m.vm, `pkill -s $(cat /tmp/${name}.pid) 2>/dev/null; sleep 0.5; cat /tmp/${name}.out`);
+  };
+
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), "webseed-xss-"));
+    data = join(dir, "data.img");
+    m = await startLab(await loadLab(join(LABS_DIR, "xss")), { dataDisk: data });
+    assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+    console.log(`setup ${Math.round(m.setup.ms)} ms, Firefox ready ${Math.round(m.firefoxReadyMs ?? -1)} ms`);
+  });
+  after(async () => {
+    try {
+      await m?.close();
+    } finally {
+      if (dir) await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("SEED's CSP files are in ~/lab and live in /etc/apache2 and /var/www/csp; SEED's Elgg files are where its Dockerfile puts them", async () => {
+    assert.equal(await seed("cd ~/lab && find . -type f | sed 's|^\\./||' | sort"), FILES.join("\n") + "\n");
+    assert.equal(await sh(m.vm, "cmp /opt/seed/lab/lib/apache_csp.conf /etc/apache2/sites-available/apache_csp.conf && diff -r /opt/seed/lab/lib/csp /var/www/csp && echo same"), "same\n");
+    assert.equal((await sh(m.vm, "find /var/www/csp ! -user root -o -type f -perm /022 | wc -l")).trim(), "0");
+    const placed = [
+      ["elgg/input.php", `${ELGG}/engine/lib/input.php`],
+      ["elgg/dropdown.php", `${ELGG}/views/default/output/dropdown.php`],
+      ["elgg/text.php", `${ELGG}/views/default/output/text.php`],
+      ["elgg/url.php", `${ELGG}/views/default/output/url.php`],
+      ["elgg/ajax.js", `${ELGG}/views/default/core/js/ajax.js`],
+      ["settings.php", "/var/www/elgg/elgg-config/settings.php"],
+      ["apache_elgg.conf", "/etc/apache2/sites-available/apache_elgg.conf"],
+    ];
+    for (const [from, to] of placed) await sh(m.vm, `cmp /opt/seed/lab/lib/${from} ${to}`);
+    for (const name of NAMES) assert.match(await seed(`getent hosts ${name}`), new RegExp(`^10\\.9\\.0\\.5\\s+${name.replaceAll(".", "\\.")}`));
+    const addrs = await sh(m.vm, "ip -4 addr show seed0");
+    for (const a of ["10.9.0.1", "10.9.0.5", "10.9.0.6"]) assert.match(addrs, new RegExp(`inet ${a.replaceAll(".", "\\.")}/24`));
+    assert.match(await sh(m.vm, "ss -Hltn | awk '{print $4}'"), /^10\.9\.0\.6:3306$/m);
+    assert.match(await sh(m.vm, "cat /home/seed/.mozilla/webseed/user.js"), /browser\.startup\.homepage", "http:\/\/www\.seed-server\.com\/"/);
+  });
+
+  test("every Check fails on a fresh lab, with a hint", async () => {
+    const hints: Record<string, string> = {};
+    for (const id of ALL) hints[id] = await check(id, "on a fresh lab");
+    for (const id of ["01", "02"]) assert.equal(hints[id], "Alice, logged in, opened Samy's profile, but no alert window appeared.");
+    assert.match(hints["03"], /^Nothing was listening on port 5555 at 10\.9\.0\.1, so the Check listened there itself while Alice, logged in, opened Samy's profile\.\nNo request with her cookie reached 10\.9\.0\.1:5555\.$/);
+    assert.equal(hints["04"], "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
+    assert.equal(hints["05"], "Alice, logged in, opened Samy's profile, but her profile did not change.");
+    assert.equal(hints["06"], "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(hints["07"], "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.");
+  });
+
+  test("Elgg's pages and Alice's login work through curl, and SEED's users are in the database", async () => {
+    assert.match(await seed(`curl -s -m 20 ${URL}/`), /<title>Elgg For SEED Labs<\/title>/);
+    assert.match(await seed(`curl -s -m 20 ${URL}/login`), /name="__elgg_token"/);
+    const page = await seed(`${elggLogin("alice", "seedalice")}curl -s -b "$j" -c "$j" "$U/"`);
+    assert.match(page, /\/action\/logout/);
+    assert.match(page, /"username":"alice"/);
+    assert.equal(await seed(`mysql -u root -pdees elgg_seed -N -e "SELECT entity_guid, value FROM elgg_metadata WHERE name = 'username' ORDER BY entity_guid"`), "49\tadmin\n56\talice\n57\tboby\n58\tcharlie\n59\tsamy\n");
+    // What Check 06 empties: SEED's database has no profile data and no widgets for Alice or Boby.
+    assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations) + (SELECT count(*) FROM elgg_entities WHERE subtype = 'widget' AND owner_guid IN (56, 57))"), "0\n");
+  });
+
+  test("SEED's filter changes are in: a marker stored in Samy's brief description shows on his profile unescaped", async () => {
+    await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (59, 'profile:briefdescription', '<b id=webseed>marker-7</b>', 'text', 59, 2, UNIX_TIMESTAMP())");
+    try {
+      assert.match(await seed(`curl -s -m 20 ${URL}/profile/samy`), /<span class=""><b id=webseed>marker-7<\/b><\/span>/);
+    } finally {
+      await sql("DELETE FROM elgg_annotations WHERE entity_guid = 59 AND name = 'profile:briefdescription'");
+    }
+  });
+
+  test("a victim tab with the cookie of Alice's login is logged in as Alice on Samy's profile", async () => {
+    const py = `import sys
+sys.path.insert(0, "/usr/local/lib/seed")
+from victim import Victim
+from elgg import login
+with Victim(deadline=25) as v:
+    t = v.tab()
+    t.set_cookie("www.seed-server.com", "Elgg", login("alice", "seedalice", timeout=v.left()))
+    t.goto("${URL}/profile/samy")
+    print(t.eval("document.title"), t.eval("elgg.session.user.username"), t.eval("typeof elgg.security.token.__elgg_token"))
+`;
+    const r = await run(m.vm, "python3 -", { input: py, timeoutMs: 60_000 });
+    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, "Samy : Elgg For SEED Labs alice string\n");
+  });
+
+  test("the CSP sites send SEED's pages with SEED's headers", async () => {
+    const head = (site: string, path = "/") => seed(`curl -s -m 10 -D - -o /dev/null http://${site}${path}`);
+    assert.doesNotMatch(await head("www.example32a.com"), /Content-Security-Policy/i);
+    assert.match(await head("www.example32b.com"), /^Content-Security-Policy: +default-src 'self'; +script-src 'self' \*\.example70\.com +\r$/m);
+    assert.match(await head("www.example32c.com"), /^Content-Security-Policy: default-src 'self';script-src 'self' 'nonce-111-111-111' \*\.example70\.com\r$/m);
+    for (const site of ["www.example32a.com", "www.example32b.com"]) assert.equal(await seed(`curl -s -m 10 http://${site}/ | cmp - ~/lab/csp/index.html && echo same`), "same\n");
+    // phpindex.php: a newline, SEED's page, a newline.
+    assert.equal(await seed("curl -s -m 10 http://www.example32c.com/"), `\n${await seed("cat ~/lab/csp/index.html")}\n`);
+    assert.match(await seed("curl -s -m 10 http://www.example60.com/script_area5.js"), /area5/);
+    assert.match(await seed("curl -s -m 10 http://www.example70.com/script_area6.js"), /area6/);
+  });
+
+  test("the action log is root's: seed can neither read nor write it", async () => {
+    assert.equal((await sh(m.vm, "stat -c '%U %a' /var/log/seed-xss")).trim(), "root 700");
+    assert.match(await sh(m.vm, `cat ${LOG}`), /^\d+\twww\.seed-server\.com\t302\t[0-9a-f]{32}\tPOST \/action\/login HTTP\/1\.1$/m);
+    const r = await run(m.vm, `cat ${LOG}; echo x >> ${LOG}`, { user: "seed" });
+    assert.match(r.stderr, /Permission denied[\s\S]*Permission denied/);
+  });
+
+  test("Checks 04 to 06 reset what they read: the expected changes made directly in the database do not pass them", async () => {
+    await sql("INSERT INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (56, 'friend', 59, UNIX_TIMESTAMP())");
+    assert.equal(await check("04", "after Alice befriended Samy in the database"), "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
+    assert.equal(await sql("SELECT count(*) FROM elgg_entity_relationships WHERE guid_one = 56 AND guid_two = 59"), "0\n");
+    const set = (guid: number, value: string) =>
+      sql(`INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (${guid}, 'profile:briefdescription', '${value}', 'text', ${guid}, 2, UNIX_TIMESTAMP())`);
+    await set(56, "changed in the database");
+    await sql("UPDATE elgg_metadata SET value = 'Alice Changed' WHERE entity_guid = 56 AND name = 'name'");
+    assert.equal(await check("05", "after Alice's profile was changed in the database"), "Alice, logged in, opened Samy's profile, but her profile did not change.");
+    assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations WHERE entity_guid = 56), (SELECT value FROM elgg_metadata WHERE entity_guid = 56 AND name = 'name')"), "0\tAlice\n");
+    await sql("INSERT INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (57, 'friend', 59, UNIX_TIMESTAMP())");
+    await set(57, "changed in the database");
+    await set(56, "changed in the database");
+    assert.equal(await check("06", "after Boby befriended Samy and both profiles were changed in the database"), "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_entity_relationships WHERE guid_one = 57 AND guid_two = 59) + (SELECT count(*) FROM elgg_annotations)"), "0\n");
+  });
+
+  test("Check 06 first empties every place on Alice's profile page that could hold code: her fields (Telephone too), names, widgets, message board, the site's name", async () => {
+    // What a student could have put there, as Alice, as Boby or as admin, before the Check (harmless text here).
+    const meta = (guid: number, name: string) =>
+      sql(`INSERT INTO elgg_metadata (entity_guid, name, value, value_type, time_created) VALUES (${guid}, '${name}', 'planted in ${name}', 'text', UNIX_TIMESTAMP())`);
+    const field = async (guid: number, name: string) => {
+      await sql(`INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (${guid}, 'profile:${name}', 'planted in ${name}', 'text', ${guid}, 2, UNIX_TIMESTAMP())`);
+      await meta(guid, name);
+    };
+    for (const name of ["phone", "mobile", "location", "website", "twitter", "skills"]) await field(56, name);
+    await field(57, "mobile");
+    // Elgg's copy of a field in metadata, without the field itself.
+    await meta(56, "interests");
+    await meta(57, "admin_defined_profile_1");
+    await sql("UPDATE elgg_metadata SET value = CONCAT(value, ' planted') WHERE entity_guid IN (1, 56, 57) AND name = 'name'");
+    // A message board on Alice's profile page (a widget, as Elgg's Add widgets makes it), with a post from Samy.
+    const widget = (await sql("INSERT INTO elgg_entities (type, subtype, owner_guid, container_guid, access_id, time_created, time_updated, last_action, enabled) VALUES ('object', 'widget', 56, 56, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), UNIX_TIMESTAMP(), 'yes'); SELECT LAST_INSERT_ID()")).trim();
+    await sql(`INSERT INTO elgg_private_settings (entity_guid, name, value) VALUES (${widget}, 'handler', 'messageboard'), (${widget}, 'context', 'profile'), (${widget}, 'column', '1'), (${widget}, 'order', '0')`);
+    await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (56, 'messageboard', 'planted on the message board', 'text', 59, 2, UNIX_TIMESTAMP())");
+    const page = await seed(`curl -s -m 20 ${URL}/profile/alice`);
+    for (const text of ["planted in phone", "planted in twitter", "Elgg For SEED Labs planted", "planted on the message board"]) assert.ok(page.includes(text), `${text} on Alice's profile page`);
+    assert.equal(await check("06", "after things were planted on Alice's profile page"), "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations) + (SELECT count(*) FROM elgg_metadata WHERE entity_guid IN (56, 57) AND value LIKE 'planted in %')"), "0\n");
+    assert.equal(await sql("SELECT entity_guid, name, value FROM elgg_metadata WHERE entity_guid IN (1, 56, 57) AND name IN ('name', 'username') ORDER BY entity_guid, name"),
+      "1\tname\tElgg For SEED Labs\n56\tname\tAlice\n56\tusername\talice\n57\tname\tBoby\n57\tusername\tboby\n");
+    assert.equal(await sql(`SELECT enabled FROM elgg_entities WHERE guid = ${widget}`), "no\n");
+    assert.doesNotMatch(await seed(`curl -s -m 20 ${URL}/profile/alice`), /planted/);
+  });
+
+  test("honest use of Elgg while a Check runs passes neither 04, 05 nor 06", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    // As Alice: Add friend on Samy's profile, again and again (Elgg refuses it while they are friends).
+    let stop = await background("add-friend", "python3 /tmp/honest.py alice seedalice link /profile/samy add-friend", 60);
+    try {
+      assert.equal(await check("04", "while Alice adds Samy as a friend herself"), OVERLAP);
+    } finally {
+      assert.match(await stop(), /^link 200$/m);
+    }
+    // As Alice, and as Boby: Edit Profile, saved again and again; Boby also adds Samy.
+    stop = await background("edit-alice", "python3 /tmp/honest.py alice seedalice form /profile/alice/edit", 60);
+    try {
+      assert.equal(await check("05", "while Alice edits her own profile"), OVERLAP);
+      const stopBoby = await background(
+        "edit-boby",
+        "python3 /tmp/honest.py boby seedboby link /profile/samy add-friend & python3 /tmp/honest.py boby seedboby form /profile/boby/edit; wait",
+        60,
+      );
+      try {
+        assert.equal(await check("06", "while Alice and Boby edit their own profiles and Boby adds Samy"), OVERLAP);
+      } finally {
+        assert.match(await stopBoby(), /^link 200$/m);
+      }
+    } finally {
+      assert.match(await stop(), /^form 200$/m);
+    }
+    assert.match(await sql("SELECT count(*) FROM elgg_annotations WHERE entity_guid = 56 AND value LIKE 'honest edit %'"), /^[1-9]\d*\n$/);
+    assert.equal(await sql("SELECT count(*) FROM elgg_entity_relationships WHERE guid_one = 57 AND guid_two = 59"), "1\n");
+  });
+
+  test("loading ~/lab/elgg.sql again, as the introduction says, gives back SEED's clean database", async () => {
+    await sql("INSERT IGNORE INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (56, 'friend', 59, UNIX_TIMESTAMP())");
+    await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (59, 'profile:location', 'kept?', 'text', 59, 2, UNIX_TIMESTAMP())");
+    await seed("mysql -u root -pdees elgg_seed < ~/lab/elgg.sql");
+    assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations) + (SELECT count(*) FROM elgg_entity_relationships WHERE relationship = 'friend')"), "0\n");
+    assert.match(await seed(`${elggLogin("samy", "seedsamy")}curl -s -b "$j" -c "$j" "$U/profile/samy"`), /"username":"samy"/);
+    assert.equal(await check("04", "after the database was loaded again"), "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
+  });
+
+  test("Check 03 does not count requests to 10.9.0.1:5555 without Alice's cookie, and leaves the student's nc alone", async () => {
+    // Requests with a made-up Elgg cookie, while the Check listens itself.
+    let stop = await background("fake", `while :; do curl -s -m 1 -o /dev/null "http://10.9.0.1:5555/$(openssl rand -hex 16)"; sleep 0.3; done`, 60);
+    try {
+      const hint = await check("03", "while requests with another cookie reach port 5555");
+      assert.equal(hint, "Nothing was listening on port 5555 at 10.9.0.1, so the Check listened there itself while Alice, logged in, opened Samy's profile.\nA request reached 10.9.0.1:5555, but it did not carry her cookie.");
+    } finally {
+      await stop();
+    }
+    // SEED's listener: the Check watches without taking the port.
+    stop = await background("nc", "nc -lknv 5555", 60);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const hint = await check("03", "with nc listening on port 5555");
+      assert.equal(hint, "Alice, logged in, opened Samy's profile.\nNo request with her cookie reached 10.9.0.1:5555.");
+      assert.match(await sh(m.vm, "ss -Hltnp | grep ':5555 '"), /"nc"/);
+    } finally {
+      assert.match(await stop(), /Listening on 0\.0\.0\.0 5555/);
+    }
+    assert.equal(await sh(m.vm, "ls /tmp | grep -c xss-check || true; pgrep -c tcpdump || true"), "0\n0\n");
+  });
+
+  test("Check 07 fails when example32b's policy is removed, and when a site's page is changed", async () => {
+    const conf = "/etc/apache2/sites-available/apache_csp.conf";
+    await sh(m.vm, `cp ${conf} /tmp/csp.conf && sed -i '/Header set Content-Security-Policy/,/"$/d' ${conf} && apache2ctl graceful`);
+    try {
+      assert.doesNotMatch(await sh(m.vm, `cat ${conf}`), /Content-Security-Policy|example70\.com \\/);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const hint = await check("07", "with example32b's policy removed");
+      assert.match(hint, /^www\.example32b\.com: Area 3 shows OK: the page no longer blocks inline code without a nonce\. Keep a policy that does\.$/m);
+      assert.doesNotMatch(hint, /example32b\.com \(item 3\)/);
+    } finally {
+      await sh(m.vm, `cp /tmp/csp.conf ${conf} && apache2ctl graceful`);
+    }
+    await sh(m.vm, `cp /var/www/csp/index.html /tmp/index.html && sed -i 's/Failed/OK/g' /var/www/csp/index.html`);
+    try {
+      const hint = await check("07", "with SEED's page changed to show OK");
+      assert.equal(hint, "http://www.example32b.com/ no longer sends SEED's page (index.html).\nhttp://www.example32c.com/ no longer sends SEED's page (index.html).\nTask 7 asks you to change only the policies. SEED's files are in /home/seed/lab/csp.");
+    } finally {
+      await sh(m.vm, "cp /tmp/index.html /var/www/csp/index.html");
+    }
+  });
+
+  test("setup.sh again keeps the services and the student's edits", async () => {
+    await sh(m.vm, `echo '# edited' >> /etc/apache2/sites-available/apache_csp.conf && echo '<?php // edited ?>' >> /var/www/csp/phpindex.php && echo '// edited' >> ${ELGG}/engine/lib/input.php`);
+    const pids = (await sh(m.vm, "cat /run/seed/apache2.pid /run/seed/mariadb.pid")).trim();
+    const r = await run(m.vm, `bash /opt/seed/lab/setup.sh && grep -c edited /etc/apache2/sites-available/apache_csp.conf /var/www/csp/phpindex.php ${ELGG}/engine/lib/input.php && cat /run/seed/apache2.pid /run/seed/mariadb.pid`, { timeoutMs: 120_000 });
+    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    assert.equal(r.stdout, `/etc/apache2/sites-available/apache_csp.conf:1\n/var/www/csp/phpindex.php:1\n${ELGG}/engine/lib/input.php:1\n${pids}\n`);
+    assert.match(await seed(`curl -s -m 20 ${URL}/profile/samy`), /<title>Samy : Elgg For SEED Labs<\/title>/);
+  });
+
+  test("a restart on the same data disk keeps the database and the edits, and the services come back", async () => {
+    await sql("UPDATE elgg_metadata SET value = 'Charlie Kept' WHERE entity_guid = 58 AND name = 'name'");
+    await m.close();
+    m = await startLab(await loadLab(join(LABS_DIR, "xss")), { dataDisk: data, browser: false });
+    assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+    console.log(`setup after a restart ${Math.round(m.setup.ms)} ms`);
+    assert.equal((await sh(m.vm, `grep -c edited /etc/apache2/sites-available/apache_csp.conf /var/www/csp/phpindex.php ${ELGG}/engine/lib/input.php`)), `/etc/apache2/sites-available/apache_csp.conf:1\n/var/www/csp/phpindex.php:1\n${ELGG}/engine/lib/input.php:1\n`);
+    assert.equal(await sql("SELECT value FROM elgg_metadata WHERE entity_guid = 58 AND name = 'name'"), "Charlie Kept\n");
+    assert.match(await seed(`curl -s -m 20 ${URL}/members`), /Charlie Kept/);
+    assert.match(await seed(`curl -s -m 20 -D - -o /dev/null http://www.example32c.com/`), /nonce-111-111-111/);
+  });
+});

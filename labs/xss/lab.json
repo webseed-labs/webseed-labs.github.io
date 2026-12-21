@@ -1,0 +1,30 @@
+{
+  "id": "xss",
+  "title": "Cross-Site Scripting (XSS) Attack Lab",
+  "category": "web",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Web/Web_XSS_Elgg/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the lab machine, and the attacker at `10.9.0.1`. Elgg, `www.seed-server.com`, is at `10.9.0.5`, and its MySQL database at `10.9.0.6`.",
+        "The CSP sites `www.example32a.com`, `www.example32b.com`, `www.example32c.com`, `www.example60.com` and `www.example70.com` are at `10.9.0.5` too.",
+        "Firefox is in the Browser tab and opens Elgg. Log in as `samy`, password `seedsamy`; the other accounts are in the instructions.",
+        "Start with the Preparation task.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "00", "title": "Preparation: Getting Familiar with the \"HTTP Header Live\" tool", "check": false },
+    { "id": "01", "title": "Posting a Malicious Message to Display an Alert Window", "check": true },
+    { "id": "02", "title": "Posting a Malicious Message to Display Cookies", "check": true },
+    { "id": "03", "title": "Stealing Cookies from the Victim's Machine", "check": true },
+    { "id": "04", "title": "Becoming the Victim's Friend", "check": true },
+    { "id": "05", "title": "Modifying the Victim's Profile", "check": true },
+    { "id": "06", "title": "Writing a Self-Propagating XSS Worm", "check": true },
+    { "id": "07", "title": "Defeating XSS Attacks Using CSP", "check": true }
+  ]
+}
