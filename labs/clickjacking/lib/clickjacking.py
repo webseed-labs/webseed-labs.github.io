@@ -1,0 +1,600 @@
+"""The Clickjacking lab's victim Checks (as root, in the lab machine): the two
+sites, the Checks' own framing page, the Checks' time, and what a victim's tab
+shows. The Checks read the victim's pages through WebDriver BiDi in a sandbox
+of their own (a realm where the pages' own scripts cannot change what the
+Check reads), and click as a user does: a mouse click at a point of the tab,
+which goes to whatever the page shows there.
+
+    import sys; sys.path.insert(0, "/opt/seed/lab/lib")
+    import clickjacking as cj   # first, so that the Check's time counts from here
+
+victim.py wraps the BiDi commands its own Checks need; the few more these
+Checks need (the frame tree, a fixed viewport, a screenshot, evaluation in a
+sandbox and in a frame) go through its Victim._call, with Tab._ctx.
+"""
+import base64
+import json
+import math
+import struct
+import sys
+import time
+import zlib
+
+START = time.monotonic()
+sys.path.insert(0, "/usr/local/lib/seed")
+from victim import VictimError, _value  # noqa: E402
+
+# A victim Check's whole time (spec 10's 25 s, less a margin for Python's start
+# and the Check's last lines); the page stops a Check at 30 s.
+BUDGET = 24.5
+DEFENDER_ORIGIN = "http://www.cjlab.com"
+ATTACKER_ORIGIN = "http://www.cjlab-attacker.com"
+DEFENDER = DEFENDER_ORIGIN + "/"
+ATTACKER = ATTACKER_ORIGIN + "/"
+# What SEED's malicious button opens.
+HACKED = ATTACKER + "hacked.html"
+# The Checks' own page on the attacker's site: one frame of DEFENDER, nothing
+# else. Apache serves it from /var/www/clickjacking-check, which is root's
+# (lib/apache_attacker.conf), so the student cannot change it, and the
+# defender's page sees it as it sees the student's page: the same site, and
+# the same Referer (Firefox sends only the origin to another site).
+FRAMING = ATTACKER + "webseed-check/frame.html"
+# The victim's tabs: always this size, whatever the size of the student's
+# window, one CSS pixel to a screen pixel.
+VIEWPORT = {"width": 1280, "height": 720}
+SANDBOX = "webseed-check"
+# How long a page may take to load (its onload handlers run then).
+LOAD_S = 6.0
+# After a page has loaded: time for its onload handlers (a frame buster) to act.
+SETTLE_S = 1.0
+# After the victim's click: how long the malicious page may take to open.
+CLICK_S = 3.0
+# The control tab, where nobody clicks, is watched this long after the other
+# tab has opened the malicious page: a page that leaves by itself, at a time
+# of its own choosing, leaves in both.
+CONTROL_S = 1.5
+# The screenshots the Checks compare: a band this many pixels high across the
+# middle of the Explore Menu button (its text), and how far two pixels may
+# differ (in any of red, green and blue) and still count as the same, and the
+# share of pixels that may differ.
+BAND = 16
+SAME = 48
+DIFFER = 0.05
+
+GONE = "The victim's page closed or changed while the Check was reading it. Run the Check again."
+HINT = "The victim's browser did not do what the Check asked. Run the Check again."
+
+
+def deadline(reserve: float = 0.0) -> float:
+    """The deadline for the Check's Victim: what is left of BUDGET since the
+    Check started, less `reserve` seconds for work after the Victim."""
+    return max(1.0, BUDGET - reserve - (time.monotonic() - START))
+
+
+def origin(url: str) -> str:
+    """scheme://host of a URL ("" for about: and data: URLs)."""
+    if "://" not in url:
+        return ""
+    scheme, rest = url.split("://", 1)
+    return scheme.lower() + "://" + rest.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0].lower()
+
+
+def same_page(url: str, page: str) -> bool:
+    """True if url is page, give or take a fragment (and "/" for its index)."""
+    url = url.split("#", 1)[0]
+    return url == page or (page == ATTACKER and url == ATTACKER + "attacker.html")
+
+
+class View:
+    """A victim's tab (a Tab of the Victim v, in a user context of its own),
+    VIEWPORT in size unless not `sized`, read in the Check's sandbox."""
+
+    def __init__(self, v, sized: bool = True):
+        self.v = v
+        self.tab = v.tab()
+        self.ctx = self.tab._ctx
+        if sized:  # (about a second)
+            v._call("browsingContext.setViewport", {"context": self.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}, HINT)
+
+    def open(self, url: str) -> None:
+        """Starts opening url; load() waits for it."""
+        self.tab.goto(url, wait="none")
+
+    def tree(self) -> dict:
+        """The tab's context, with its frames ("children", each a context with
+        its "url" and "children")."""
+        r = self.v._call("browsingContext.getTree", {"root": self.ctx}, GONE)
+        return r["contexts"][0]
+
+    def url(self) -> str:
+        return self.tree()["url"]
+
+    def eval(self, js: str, ctx: str = None):
+        """js's value, in the sandbox of the tab (or of its frame ctx); None if
+        that document has gone meanwhile (the page navigated)."""
+        m = self.v._command("script.evaluate", {"expression": js, "target": {"context": ctx or self.ctx, "sandbox": SANDBOX},
+                                                 "awaitPromise": False, "resultOwnership": "none"})
+        if m.get("type") == "error":
+            if m.get("error") in ("no such frame", "no such handle"):
+                return None
+            raise VictimError(GONE + f"\nDetails: {m.get('error')}: {m.get('message', '')[:150]}")
+        r = m.get("result") or {}
+        if r.get("type") == "exception":
+            return None
+        return _value(r.get("result"))
+
+    def state(self, ctx: str = None):
+        """(URL, time origin, readyState, error) of the tab's document (or of
+        frame ctx's), or None if it has gone. The time origin tells documents
+        apart: a new document, never the same one with a new URL
+        (history.pushState). error is "" for a page, "blocked" for Firefox's
+        page that says the site forbids framing, "error" for another error page."""
+        s = self.eval("JSON.stringify([location.href, performance.timeOrigin, document.readyState, document.documentURI])", ctx)
+        if s is None:
+            return None
+        href, when, ready, doc = json.loads(s)
+        error = ""
+        if doc.startswith("about:neterror") or doc.startswith("about:blocked") or doc.startswith("about:certerror"):
+            error = "blocked" if doc.startswith(("about:neterror?e=xfoBlocked", "about:neterror?e=cspBlocked")) else "error"
+        return href, when, ready, error
+
+    def load(self, limit: float = LOAD_S) -> bool:
+        """Waits until the tab's document has loaded (its onload handlers have
+        run, and so have its frames'), for at most `limit` seconds and while the
+        Victim's time allows. True if it loaded."""
+        end = time.monotonic() + max(0.0, min(limit, self.v.left() - 3.0))
+        while True:
+            s = self.state()
+            if s is not None and s[2] == "complete" and s[0] != "about:blank":
+                return True
+            if time.monotonic() >= end:
+                return False
+            self.tab.wait(0.1)
+
+    def shot(self, box: tuple) -> tuple:
+        """The pixels of box (x, y, width, height; whole CSS pixels) of the tab's
+        viewport: (width, height, rows of R, G, B bytes)."""
+        x, y, w, h = box
+        r = self.v._call("browsingContext.captureScreenshot",
+                         {"context": self.ctx, "origin": "viewport", "clip": {"type": "box", "x": x, "y": y, "width": w, "height": h}},
+                         "The Check could not see the victim's page. Run the Check again.")
+        return rgb(base64.b64decode(r["data"]))
+
+    def click(self, x: float, y: float) -> None:
+        self.tab.click(round(x), round(y))
+
+
+def rgb(png: bytes) -> tuple:
+    """(width, height, rows): a PNG of Firefox's (8-bit RGB or RGBA, not
+    interlaced) as rows of R, G, B bytes."""
+    if png[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not a PNG")
+    pos, data, head = 8, [], None
+    while pos + 8 <= len(png):
+        n, kind = struct.unpack(">I4s", png[pos:pos + 8])
+        body = png[pos + 8:pos + 8 + n]
+        pos += 12 + n
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            data.append(body)
+        elif kind == b"IEND":
+            break
+    if head is None or head[2] != 8 or head[3] not in (2, 6) or head[6] != 0:
+        raise ValueError("not an 8-bit RGB or RGBA PNG")
+    w, h, ctype = head[0], head[1], head[3]
+    bpp = 3 if ctype == 2 else 4
+    raw, stride, prev, rows, i = zlib.decompress(b"".join(data)), w * bpp, bytearray(w * bpp), [], 0
+    for _ in range(h):
+        f, line = raw[i], bytearray(raw[i + 1:i + 1 + stride])
+        i += 1 + stride
+        if f == 1:
+            for x in range(bpp, stride):
+                line[x] = (line[x] + line[x - bpp]) & 255
+        elif f == 2:
+            for x in range(stride):
+                line[x] = (line[x] + prev[x]) & 255
+        elif f == 3:
+            for x in range(stride):
+                line[x] = (line[x] + ((line[x - bpp] if x >= bpp else 0) + prev[x]) // 2) & 255
+        elif f == 4:
+            for x in range(stride):
+                a = line[x - bpp] if x >= bpp else 0
+                b, c = prev[x], prev[x - bpp] if x >= bpp else 0
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = line
+        rows.append(bytes(line) if bpp == 3 else bytes(line[j] for j in range(stride) if j % 4 != 3))
+    return w, h, rows
+
+
+def differing(a: tuple, b: tuple) -> float:
+    """The share of pixels where two pictures of the same size differ by more
+    than SAME in red, green or blue (1.0 if their sizes differ)."""
+    if a[:2] != b[:2]:
+        return 1.0
+    n = bad = 0
+    for ra, rb in zip(a[2], b[2]):
+        for j in range(0, len(ra), 3):
+            n += 1
+            if abs(ra[j] - rb[j]) > SAME or abs(ra[j + 1] - rb[j + 1]) > SAME or abs(ra[j + 2] - rb[j + 2]) > SAME:
+                bad += 1
+    return bad / n if n else 1.0
+
+
+# The Explore Menu button of the defender's page (its only button, in SEED's
+# page): its box in the viewport, and whether the page itself shows it at the
+# box's centre (nothing of its own over it).
+BUTTON_JS = """JSON.stringify((() => {
+  const b = Array.from(document.querySelectorAll('button')).find(e => e.textContent.trim().toLowerCase() == 'explore menu');
+  if (!b) return null;
+  const r = b.getBoundingClientRect();
+  const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return [r.left, r.top, r.width, r.height, !!hit && (hit === b || b.contains(hit))];
+})())"""
+
+# The frames of a page: for each, its window (BiDi gives its context), and the
+# box of its content in the page's viewport (inside its border and padding).
+FRAMES_JS = """Array.from(document.querySelectorAll('iframe, frame, object')).map(f => {
+  const r = f.getBoundingClientRect(), s = getComputedStyle(f);
+  const x = r.left + f.clientLeft + parseFloat(s.paddingLeft || 0), y = r.top + f.clientTop + parseFloat(s.paddingTop || 0);
+  return [f.contentWindow, x, y, f.clientWidth - parseFloat(s.paddingLeft || 0) - parseFloat(s.paddingRight || 0),
+          f.clientHeight - parseFloat(s.paddingTop || 0) - parseFloat(s.paddingBottom || 0)];
+})"""
+
+
+def band(box: tuple) -> tuple:
+    """The band across the middle of a button's box (x, y, width, height), in
+    whole pixels, inside its rounded corners."""
+    x, y, w, h = box
+    return (math.ceil(x) + 4, round(y + h / 2 - BAND / 2), max(1, math.floor(w) - 8), BAND)
+
+
+def reference(view) -> tuple:
+    """The defender's page, opened on its own in view: (the Explore Menu
+    button's box, the pixels of the band across it). Raises VictimError with a
+    hint if the page is not there or has no such button."""
+    view.open(DEFENDER)
+    if not view.load():
+        raise VictimError(f"The defender's page, {DEFENDER}, did not finish loading within {LOAD_S:g} seconds. Check that it loads in your Firefox, then run the Check again.")
+    zoomed(view)
+    found = view.eval(BUTTON_JS)
+    b = json.loads(found) if found else None
+    if not b:
+        raise VictimError(f"The defender's page, {DEFENDER}, has no Explore Menu button. The Checks need SEED's page with its button.")
+    return tuple(b[:4]), view.shot(band(b[:4]))
+
+
+def zoomed(view) -> None:
+    """Raises VictimError with a hint unless view's page is VIEWPORT in size,
+    one CSS pixel to a screen pixel (Firefox's default zoom is 100%)."""
+    size = view.eval("JSON.stringify([innerWidth, innerHeight, devicePixelRatio])")
+    if size is None:
+        return
+    w, h, ratio = json.loads(size)
+    if (w, h, ratio) != (VIEWPORT["width"], VIEWPORT["height"], 1):
+        raise VictimError(f"Firefox showed the victim's page zoomed ({w} by {h} pixels at {ratio:g} screen pixels a pixel, "
+                          f"not {VIEWPORT['width']} by {VIEWPORT['height']} at 1). Set Firefox's default zoom back to 100% "
+                          "(Settings, General, Zoom), then run the Check again.")
+
+
+def defender_frame(view, tree: dict):
+    """The frame of view's page (a frame of the page itself) that shows the
+    defender's site, as (context, state); else the context and state of one
+    that tried and shows an error page, or (None, None)."""
+    tried = (None, None)
+    for c in tree.get("children", []):
+        if origin(c["url"]) != DEFENDER_ORIGIN:
+            continue
+        s = view.state(c["context"])
+        if s is not None and not s[3]:
+            return c["context"], s
+        if s is not None and tried[0] is None:
+            tried = (c["context"], s)
+    return tried
+
+
+# What attack() found wrong, as hints.
+BUSTED = ("When the victim opened the attacker's page, {url}, the defender's page in its frame took the victim's tab away, to {to}: "
+          "the defender's frame buster (Task 3) defeated the attack.")
+LEFT = ("The attacker's page, {url}, left by itself before anyone clicked: the victim's tab went to {to}. "
+        "The victim must stay on the attacker's page until the click.")
+NO_FRAME = "The attacker's page, {url}, does not show the defender's page ({defender}) in a frame."
+BLOCKED = ("The attacker's page, {url}, frames {defender}, but Firefox did not show the defender's page there: "
+           "the defender's site forbids framing (its X-Frame-Options or Content-Security-Policy header, Task 5).")
+FAILED = "The attacker's page, {url}, frames {defender}, but Firefox could not load the defender's page there. Check that it loads in your Firefox."
+NO_BUTTON = "The attacker's page frames the defender's page, but the page in its frame has no Explore Menu button."
+NOT_SHOWN = "The attacker's page frames the defender's page, but the victim cannot see the defender's Explore Menu button in that frame."
+OFF_SCREEN = ("The attacker's page shows the defender's Explore Menu button outside the victim's window "
+              f"({VIEWPORT['width']} by {VIEWPORT['height']} pixels).")
+INTO_FRAME = ("The victim clicked the Explore Menu button that the attacker's page shows, and the click went to the framed defender's page itself, "
+              "not to the attacker's page.")
+LOOKS = ("Where the attacker's page shows the defender's Explore Menu button, the victim does not see the button as it looks on the defender's own page: "
+         "something of the attacker's page can be seen over it.")
+NOT_HACKED = "The victim clicked the Explore Menu button that the attacker's page shows, but did not land on {hacked} within {s:g} seconds{after}."
+CONTROL = ("The attacker's page, {url}, also left by itself in a second victim tab where nobody clicked (it went to {to}), "
+           "so the Check cannot tell that the click did it. The victim must stay on the attacker's page until the click.")
+SLOW = "The attacker's page did not finish loading within {s:g} seconds (something it loads never arrived)."
+LATE = "The Check ran out of time while it watched the victim's tabs. Run the Check again."
+
+
+def where(view) -> str:
+    """The URL of view's page, for a hint. A tab that is leaving its page shows
+    about:blank for a moment: waits for the next page's URL (up to a second)."""
+    end = time.monotonic() + max(0.0, min(1.0, view.v.left() - 1.5))
+    while True:
+        try:
+            url = view.url()
+        except VictimError:
+            return "another page"
+        if url != "about:blank" or time.monotonic() >= end:
+            return url
+        view.tab.wait(0.1)
+
+
+def attack(v, url: str = ATTACKER) -> str:
+    """Check 02's test, in two new tabs of the Victim v: the defender's page on
+    its own in one, then the attacker's page (url) in both at once. In the
+    first, once the page has loaded and kept still for SETTLE_S, the victim
+    clicks the centre of the Explore Menu button that the attacker's page shows
+    (where the frame of the defender's page has it). Passes ("") if the
+    attacker's page showed the defender's page in a frame (a frame of the page
+    itself, not of a frame in it), the victim saw the button there as it looks
+    on the defender's own page, the click went to the attacker's page (not into
+    that frame), and it opened HACKED (a new document) within CLICK_S; and if in
+    the other tab, where nobody clicks, the page stayed. Else the hint."""
+    test = View(v)
+    box, seen = reference(test)
+    control = View(v, sized=False)
+    # The control first: a page that leaves at a time of its own leaves there
+    # first, while the Check still watches it.
+    control.open(url)
+    test.open(url)
+    loaded = [view.load() for view in (test, control)][0]
+    slow = "" if loaded else "\n" + SLOW.format(s=LOAD_S)
+    test.tab.wait(SETTLE_S)
+    tree = test.tree()
+    first = control.state()
+    if same_page(tree["url"], url):
+        zoomed(test)
+    if not same_page(tree["url"], url):
+        to = tree["url"]
+        return (BUSTED if origin(to) == DEFENDER_ORIGIN else LEFT).format(url=url, to=to)
+    if first is None or not same_page(first[0], url):
+        return LEFT.format(url=url, to=where(control))
+    frame, fstate = defender_frame(test, tree)
+    if frame is None:
+        return NO_FRAME.format(url=url, defender=DEFENDER) + slow
+    if fstate[3] == "blocked":
+        return BLOCKED.format(url=url, defender=DEFENDER)
+    if fstate[3]:
+        return FAILED.format(url=url, defender=DEFENDER)
+    found = test.eval(BUTTON_JS, frame)
+    b = json.loads(found) if found else None
+    if not b:
+        return NO_BUTTON + slow
+    frames = test.eval(FRAMES_JS) or []
+    at = next((i for i, f in enumerate(frames) if isinstance(f[0], dict) and f[0].get("context") == frame), None)
+    if at is None:
+        return NO_FRAME.format(url=url, defender=DEFENDER) + slow
+    _, fx, fy, fw, fh = frames[at]
+    # The button's box in the tab's viewport, and its centre, where the victim clicks.
+    fbox = (fx + b[0], fy + b[1], b[2], b[3])
+    x, y = fbox[0] + fbox[2] / 2, fbox[1] + fbox[3] / 2
+    if not (fx <= x < fx + fw and fy <= y < fy + fh) or not b[4]:
+        return NOT_SHOWN
+    if not (0 <= x < VIEWPORT["width"] and 0 <= y < VIEWPORT["height"]):
+        return OFF_SCREEN
+    hit = test.eval(f"document.querySelectorAll('iframe, frame, object')[{at}] === document.elementFromPoint({x}, {y})")
+    if hit is None:
+        return GONE
+    if hit:
+        return INTO_FRAME
+    diff = differing(seen, test.shot(band(fbox)))
+    if diff > DIFFER:
+        return LOOKS + f"\nDetails: {diff:.0%} of the pixels across the button differ."
+    before = test.state()
+    if before is None or not same_page(before[0], url):
+        return LEFT.format(url=url, to=where(test))
+
+    def control_left() -> bool:
+        c = control.state()
+        return c is None or c[1] != first[1] or not same_page(c[0], url)
+
+    try:
+        test.click(x, y)
+    except VictimError:
+        # The page went away under the click: by itself, or so it seems.
+        if control_left():
+            return CONTROL.format(url=url, to=where(control))
+        if test.state() is None or not same_page(where(test), url):
+            return LEFT.format(url=url, to=where(test))
+        raise
+    clicked, landed, now = time.monotonic(), None, None
+    while True:
+        now = test.state() or now
+        if landed is None and now is not None and now[1] != before[1] and now[0].split("#", 1)[0] == HACKED:
+            landed = time.monotonic()
+        if control_left():
+            return CONTROL.format(url=url, to=where(control))
+        t = time.monotonic()
+        if landed is not None and t - landed >= CONTROL_S or landed is None and t - clicked >= CLICK_S:
+            break
+        if v.left() < 1.0:
+            return LATE
+        test.tab.wait(0.1)
+    if landed is None:
+        if now is not None and now[1] == before[1] and now[0].split("#", 1)[0] == HACKED:
+            after = " (the tab's address changed to it, but the tab still showed the attacker's page)"
+        else:
+            to = where(test)
+            after = "" if same_page(to, url) else f" (the tab went to {to})"
+        return NOT_HACKED.format(hacked=HACKED, s=CLICK_S, after=after)
+    return ""
+
+
+# Checks 03 to 05: the Checks' own framing page.
+# How long after the framing page has loaded the defender's frame buster may
+# take to move the tab to the defender's page.
+BUST_S = 4.0
+# What Firefox ESR 153 says when it blocks a frame of another site from moving
+# the top window (its framebusting intervention, which lib/firefox.js turns
+# off; the student may have turned it on again in about:config).
+INTERVENTION = "neither same-origin nor has the required user interaction"
+
+
+def framing(v):
+    """Starts opening the Checks' own framing page, FRAMING, in a new tab of
+    the Victim v, and collects what Firefox's console says in that tab
+    meanwhile (view.console). Returns the View."""
+    view = View(v, sized=False)
+    view.console = []
+    handle = v._event
+
+    def event(m):
+        if m.get("method") == "log.entryAdded":
+            view.console.append(str((m.get("params") or {}).get("text", ""))[:500])
+        else:
+            handle(m)
+
+    v._event = event
+    v._call("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]}, HINT)
+    view.open(FRAMING)
+    return view
+
+
+STAYED = ("A page that frames the defender's page ({framing}, the Check's own, on the attacker's site) kept it in its frame: "
+          "the defender's page, loaded in the frame, did not take the top window to itself.")
+BLOCKED_BY_FIREFOX = ("Firefox blocked the defender's frame buster: it lets a frame of another site move the top window only after a click in that frame. "
+                      "WebSeed turns this off (dom.security.framebusting_intervention.enabled false) each time Firefox starts: "
+                      "if you turned it on in about:config, set it back to false or restart Firefox.")
+UNTESTABLE = ("The defender's site forbids framing (its X-Frame-Options or Content-Security-Policy header, Task 5), "
+              "so its page never loads in a frame, and its frame buster cannot be tested. Remove those headers while you work on Tasks 3 and 4.")
+NO_DEFENDER = "The Check's page ({framing}) could not show the defender's page, {defender}, in its frame. Check that it loads in your Firefox."
+WENT = "The Check's page ({framing}) left for {to}, not for the defender's page."
+
+
+def busted(view, limit: float = BUST_S) -> str:
+    """Check 03's test, on the View framing() opened: passes ("") if the tab's
+    page becomes one of the defender's site within `limit` seconds after the
+    framing page has loaded (the defender's page, in the frame, took the top
+    window). Else the hint."""
+    v = view.v
+    view.load()
+    end = time.monotonic() + max(0.0, min(limit, v.left() - 2.0))
+    while True:
+        url = view.url()
+        if origin(url) == DEFENDER_ORIGIN:
+            return ""
+        if time.monotonic() >= end:
+            break
+        view.tab.wait(0.1)
+    fmt = {"framing": FRAMING, "defender": DEFENDER}
+    if not same_page(url, FRAMING):
+        return WENT.format(to=url, **fmt)
+    frame, fstate = defender_frame(view, view.tree())
+    if frame is None or fstate[3] == "error":
+        return NO_DEFENDER.format(**fmt)
+    if fstate[3] == "blocked":
+        return UNTESTABLE
+    if any(INTERVENTION in line for line in view.console):
+        return STAYED.format(**fmt) + "\n" + BLOCKED_BY_FIREFOX
+    return STAYED.format(**fmt)
+
+
+FRAMED = ("A page that frames the defender's page ({framing}, the Check's own, on the attacker's site) still shows it in its frame: "
+          "the headers do not stop Firefox from framing the page.")
+BUSTED_OUT = ("A page that frames the defender's page ({framing}, the Check's own, on the attacker's site) still loaded it in its frame "
+              "(its frame buster took the top window): the headers do not stop Firefox from framing the page.")
+
+
+def stopped(view) -> str:
+    """Check 05's test, on the View framing() opened: passes ("") if, once the
+    framing page has loaded and SETTLE_S has passed, its frame shows Firefox's
+    page that says the defender's site forbids framing, and the tab is still on
+    the framing page. Else the hint."""
+    view.load()
+    view.tab.wait(SETTLE_S)
+    tree = view.tree()
+    fmt = {"framing": FRAMING, "defender": DEFENDER}
+    if origin(tree["url"]) == DEFENDER_ORIGIN:
+        return BUSTED_OUT.format(**fmt)
+    if not same_page(tree["url"], FRAMING):
+        return WENT.format(to=tree["url"], **fmt)
+    frame, fstate = defender_frame(view, tree)
+    if frame is None or fstate[3] == "error":
+        return NO_DEFENDER.format(**fmt)
+    if not fstate[3]:
+        return FRAMED.format(**fmt)
+    return ""
+
+
+def headers(timeout: float = 3.0):
+    """The defender's page as curl gets it (within `timeout` seconds): (HTTP
+    status, {lower-case header name: [values]}, body); status None if the site
+    does not answer."""
+    import subprocess
+
+    try:
+        r = subprocess.run(["curl", "-s", "-m", str(timeout), "-D", "-", "-o", "/dev/stderr", DEFENDER],
+                           capture_output=True, timeout=timeout + 1)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, {}, b""
+    head = r.stdout.decode("latin-1").split("\r\n\r\n")[0].split("\r\n")
+    m = head[0].split() if head and head[0].startswith("HTTP/") else []
+    if len(m) < 2 or not m[1].isdigit():
+        return None, {}, b""
+    found = {}
+    for line in head[1:]:
+        name, sep, value = line.partition(":")
+        if sep:
+            found.setdefault(name.strip().lower(), []).append(value.strip())
+    return int(m[1]), found, r.stderr
+
+
+def frame_headers(found: dict) -> list:
+    """What is missing from the headers of Task 5 (the handout's X-Frame-Options
+    DENY, and a Content-Security-Policy whose frame-ancestors directive is
+    'none'), as hint lines; [] if nothing."""
+    problems = []
+    xfo = [t.strip() for v in found.get("x-frame-options", []) for t in v.split(",")]
+    if not xfo:
+        problems.append(f"The defender's site ({DEFENDER}) sends no X-Frame-Options header.")
+    elif any(t.upper() != "DENY" for t in xfo):
+        problems.append(f"The defender's site sends X-Frame-Options: {', '.join(found['x-frame-options'])[:100]}, not DENY.")
+    policies = [p for v in found.get("content-security-policy", []) for p in v.split(",")]
+    ancestors = []
+    for policy in policies:
+        for directive in policy.split(";"):
+            words = directive.split()
+            if words and words[0].lower() == "frame-ancestors":
+                ancestors.append(words[1:])
+                break
+    if not policies:
+        problems.append("The defender's site sends no Content-Security-Policy header.")
+    elif not ancestors:
+        problems.append(f"The defender's Content-Security-Policy ({'; '.join(policies)[:100]}) has no frame-ancestors directive.")
+    elif not any([w.lower() for w in a] == ["'none'"] for a in ancestors):
+        problems.append(f"The defender's Content-Security-Policy says frame-ancestors {' '.join(ancestors[0])[:60]}, not 'none'.")
+    return problems
+
+
+def missing(url: str) -> str:
+    """A hint if the site does not answer url with HTTP status 200 within 2 s
+    (asked with curl, as root), else ""."""
+    import subprocess
+
+    try:
+        r = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "2", "-w", "%{http_code}", url], capture_output=True, text=True, timeout=3)
+        status = r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        status = ""
+    if status == "200":
+        return ""
+    site = "attacker's" if origin(url) == ATTACKER_ORIGIN else "defender's"
+    folder = "attacker" if site == "attacker's" else "defender"
+    if status in ("", "000"):
+        return f"The {site} site did not answer {url}. Check that it loads in your Firefox, then run the Check again."
+    return (f"The {site} site answers {url} with HTTP status {status}, not 200.\n"
+            f"It serves the files in /home/seed/lab/{folder}: keep SEED's pages there, readable by everyone.")

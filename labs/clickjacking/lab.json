@@ -1,0 +1,28 @@
+{
+  "id": "clickjacking",
+  "title": "Clickjacking Attack Lab",
+  "category": "web",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Web/Web_Clickjacking_Cupcakes/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the lab machine. Alice's Cupcakes, `www.cjlab.com`, is at `10.9.0.5`; it serves the files in `~/lab/defender`.",
+        "The attacker's site, `www.cjlab-attacker.com`, is at `10.9.0.105`; it serves the files in `~/lab/attacker`. Edit the pages there.",
+        "The defender's Apache configuration is `/etc/apache2/sites-available/apache_defender.conf`: edit it with sudo, then run `sudo apache2ctl graceful`.",
+        "Firefox is in the Browser tab and opens Alice's Cupcakes.",
+        "Start with Task 1.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Copy that site!", "check": false },
+    { "id": "02", "title": "Let's Get Clickjacking!", "check": true },
+    { "id": "03", "title": "Bust That Frame!", "check": true },
+    { "id": "04", "title": "Attacker Countermeasure (Bust the Buster)", "check": true },
+    { "id": "05", "title": "The Ultimate Bust", "check": true }
+  ]
+}
