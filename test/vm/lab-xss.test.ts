@@ -31,6 +31,10 @@ const NOT_ALICE = "Alice, logged in, opened Samy's profile, but her profile did 
 const VISITING =
   "Alice and Boby are visiting Elgg, one after the other, in a hidden tab of your Firefox: leave it alone, and do not use Elgg meanwhile. Run this Check again in about a minute.";
 const STILL = /^Alice and Boby are still visiting Elgg \(about \d+ s more\): do not use Elgg meanwhile\. Run this Check again after that\.$/;
+const CSP_CONF = "/etc/apache2/sites-available/apache_csp.conf";
+const BROKEN = `When the lab last started, Apache could not read your edited apache_csp.conf: WebSeed put SEED's file back and kept yours as ${CSP_CONF}.broken.`;
+const FRESH_07 =
+  "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.";
 const BUSY =
   "The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\nLet your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.";
 
@@ -137,7 +141,7 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
     assert.equal(hints["04"], "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
     assert.equal(hints["05"], "Alice, logged in, opened Samy's profile, but her profile did not change.");
     assert.equal(hints["06"], NOT_ALICE);
-    assert.equal(hints["07"], "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.");
+    assert.equal(hints["07"], FRESH_07);
   });
 
   test("a Check whose victim's tab comes to the front says so; Check 06's visit stops at once", async () => {
@@ -433,15 +437,36 @@ with Victim(deadline=25) as v:
     assert.equal(r.exitCode, 0, r.stdout + r.stderr);
     assert.equal(r.stdout, `/etc/apache2/sites-available/apache_csp.conf:1\n/var/www/csp/phpindex.php:1\n${ELGG}/engine/lib/input.php:1\n${pids}\n`);
     assert.match(await seed(`curl -s -m 20 ${URL}/profile/samy`), /<title>Samy : Elgg For SEED Labs<\/title>/);
+    // An edit Apache cannot read (a misspelled directive, with a backslash): setup keeps it aside, puts SEED's file
+    // back, says so, and the sites answer.
+    await sh(m.vm, `printf '%s\\n' 'Bad\\Name on' >> ${CSP_CONF}`);
+    assert.notEqual((await run(m.vm, "apache2ctl configtest")).exitCode, 0);
+    const b = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+    assert.equal(b.exitCode, 0, b.stdout + b.stderr);
+    assert.match(b.stdout, /could not read \/etc\/apache2\/sites-available\/apache_csp\.conf .*your copy is \/etc\/apache2\/sites-available\/apache_csp\.conf\.broken/);
+    assert.match(await sh(m.vm, `cat ${CSP_CONF}.broken`), /^# edited\nBad\\Name on\n$/m);
+    assert.equal(await sh(m.vm, `tail -c $(stat -c %s /opt/seed/lab/lib/apache_csp.conf) ${CSP_CONF} | cmp - /opt/seed/lab/lib/apache_csp.conf && echo same`), "same\n");
+    assert.match(await sh(m.vm, `head -n 5 ${CSP_CONF}`), /^# WebSeed: .*\n[\s\S]*apache_csp\.conf\.broken/);
+    // Apache's words, in the note, without its backslashes (one at the end of the line would join the next line to the comment).
+    const said = await sh(m.vm, `sed -n 3p ${CSP_CONF}`);
+    assert.match(said, /^# this one\. Apache said: AH00526: Syntax error on line \d+ of \S+apache_csp\.conf: Invalid command 'BadName'/);
+    assert.doesNotMatch(said, /\\/);
+    await sh(m.vm, "apache2ctl configtest");
+    assert.match(await seed(`curl -s -m 20 -D - -o /dev/null http://www.example32b.com/`), /^Content-Security-Policy: /m);
+    assert.match(await seed(`curl -s -m 20 ${URL}/profile/samy`), /<title>Samy : Elgg For SEED Labs<\/title>/);
+    assert.equal(await check("07", "after setup put SEED's apache_csp.conf back"), `${FRESH_07}\n${BROKEN}`);
   });
 
-  test("a restart on the same data disk keeps the database and the edits, and the services come back", async () => {
+  test("a restart on the same data disk keeps the database and the edits, and the services come back, even after an edit Apache cannot read", async () => {
     await sql("UPDATE elgg_metadata SET value = 'Charlie Kept' WHERE entity_guid = 58 AND name = 'name'");
+    // The unreadable edit again, as the student may leave it when the lab stops.
+    await sh(m.vm, `cp ${CSP_CONF}.broken ${CSP_CONF}`);
     await m.close();
     m = await startLab(await loadLab(join(LABS_DIR, "xss")), { dataDisk: data, browser: false });
     assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
     console.log(`setup after a restart ${Math.round(m.setup.ms)} ms`);
-    assert.equal((await sh(m.vm, `grep -c edited /etc/apache2/sites-available/apache_csp.conf /var/www/csp/phpindex.php ${ELGG}/engine/lib/input.php`)), `/etc/apache2/sites-available/apache_csp.conf:1\n/var/www/csp/phpindex.php:1\n${ELGG}/engine/lib/input.php:1\n`);
+    assert.match(m.setup.stdout, /apache_csp\.conf\.broken/);
+    assert.equal((await sh(m.vm, `grep -c edited ${CSP_CONF}.broken /var/www/csp/phpindex.php ${ELGG}/engine/lib/input.php`)), `${CSP_CONF}.broken:1\n/var/www/csp/phpindex.php:1\n${ELGG}/engine/lib/input.php:1\n`);
     assert.equal(await sql("SELECT value FROM elgg_metadata WHERE entity_guid = 58 AND name = 'name'"), "Charlie Kept\n");
     assert.match(await seed(`curl -s -m 20 ${URL}/members`), /Charlie Kept/);
     assert.match(await seed(`curl -s -m 20 -D - -o /dev/null http://www.example32c.com/`), /nonce-111-111-111/);

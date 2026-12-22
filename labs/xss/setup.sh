@@ -5,7 +5,8 @@
 # turned off), and SEED's CSP sites www.example32a/b/c.com, www.example60.com
 # and www.example70.com from /var/www/csp. This machine is also the attacker,
 # 10.9.0.1. SEED's Elgg files, the CSP site and its Apache configuration are
-# installed only the first time, so the student's edits survive. The lab's
+# installed only the first time, so the student's edits survive (unless Apache
+# cannot read the edited configuration: see below). The lab's
 # Apache configuration (lib/webseed-xss.conf) logs every request with its
 # cookies, when it starts and ends, in logs only root can read, for Checks 04
 # to 06.
@@ -54,6 +55,29 @@ done
 a2enmod -q log_forensic status >/dev/null
 install -m 0644 "$L/webseed-xss.conf" /etc/apache2/conf-available/webseed-xss.conf
 a2enconf -q webseed-xss >/dev/null
+# A Task 7 edit of apache_csp.conf that Apache cannot read would keep Apache
+# from starting, and the lab with it: then the student's file is kept as
+# apache_csp.conf.broken, SEED's goes back with a note at its top, and setup
+# says so (Check 07 too). SEED's Header lines need mod_headers, and Apache's
+# checks need its run directories (seed_apache_php makes both too).
+site=/etc/apache2/sites-available/apache_csp.conf
+a2enmod -q headers >/dev/null
+install -d -o www-data -g www-data /run/apache2 /run/apache2/socks /run/lock/apache2
+if ! err=$(apache2ctl configtest 2>&1) && [[ $err == *apache_csp.conf* ]] && ! cmp -s "$L/apache_csp.conf" "$site"; then
+	# Two lines of it, on one line, without control characters or backslashes
+	# (one at the end of a line would join the next to the comment it is in).
+	err=$(printf '%s\n' "$err" | awk 'NF' | head -n 2 | tr '\n' ' ' | tr -d '\\' | tr -cd '[:print:]' | cut -c 1-200)
+	mv -f "$site" "$site.broken"
+	{
+		echo "# WebSeed: when the lab started, Apache could not read your edited copy of this"
+		echo "# file, so this is SEED's file again; yours is apache_csp.conf.broken, next to"
+		echo "# this one. Apache said: ${err:-an error}"
+		cat "$L/apache_csp.conf"
+	} >"$site.new"
+	chmod 0644 "$site.new"
+	mv -f "$site.new" "$site"
+	echo "WebSeed: Apache could not read $site (${err:-an error}), so the lab put SEED's file back to start its sites; your copy is $site.broken."
+fi
 seed_apache_php
 # Warm Elgg: the pages the Checks' victims visit, the files those pages name,
 # and the profile editor's script (Elgg builds each file the first time it is

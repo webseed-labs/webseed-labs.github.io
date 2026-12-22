@@ -6,8 +6,10 @@
 # (each page still has a policy that blocks inline code without a nonce),
 # and the sites still send SEED's page and scripts unchanged (as the Check
 # fetches them, within 6 s), so only a changed policy can pass it. The Check
-# ends within xss.BUDGET seconds of its start.
+# ends within xss.BUDGET seconds of its start. When setup had to put SEED's
+# apache_csp.conf back (setup.sh), a failing Check says so.
 exec python3 -I - <<'PY'
+import os
 import sys
 import threading
 import time
@@ -25,6 +27,14 @@ web = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 FETCHES_END = xss.START + 6
 FETCH_S = 2.0
 LATE = "late"
+BROKEN = "/etc/apache2/sites-available/apache_csp.conf.broken"
+
+
+def fail():
+    """Exits 1, saying first if setup put SEED's apache_csp.conf back."""
+    if os.path.exists(BROKEN):
+        print(f"When the lab last started, Apache could not read your edited apache_csp.conf: WebSeed put SEED's file back and kept yours as {BROKEN}.")
+    sys.exit(1)
 
 
 def get(url):
@@ -76,7 +86,7 @@ for name, url in scripts.items():
 if late:
     print("\n".join(late))
     print("Run the Check again. If it fails the same way, sudo apache2ctl configtest shows what is wrong with Apache's configuration.")
-    sys.exit(1)
+    fail()
 if problems:
     print("\n".join(problems))
     print("Task 7 asks you to change only the policies. SEED's files are in /home/seed/lab/csp.")
@@ -104,5 +114,5 @@ for site, (item, want) in SITES.items():
         problems.append(f"{site}: Area 3 shows {shown[2] or 'nothing'}: the page no longer blocks inline code without a nonce. Keep a policy that does.")
 if problems:
     print("\n".join(problems))
-    sys.exit(1)
+    fail()
 PY
