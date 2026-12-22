@@ -30,9 +30,9 @@ from victim import VictimError, _value  # noqa: E402
 # and the Check's last lines); the page stops a Check at 30 s.
 BUDGET = 24.5
 DEFENDER_ORIGIN = "http://www.cjlab.com"
-# The defender's site, by name and by address.
-DEFENDER_SITES = (DEFENDER_ORIGIN, "http://10.9.0.5")
 ATTACKER_ORIGIN = "http://www.cjlab-attacker.com"
+# The attacker's site, by name and by address.
+ATTACKER_SITES = (ATTACKER_ORIGIN, "http://10.9.0.105")
 DEFENDER = DEFENDER_ORIGIN + "/"
 ATTACKER = ATTACKER_ORIGIN + "/"
 # What SEED's malicious button opens.
@@ -314,15 +314,17 @@ FRAMES_JS = """Array.from(document.querySelectorAll('iframe, frame, object')).ma
 
 # Each document of the victim's tab, its frames' too (sandboxed or not),
 # reports each trusted press, release and click that reaches it to the Check,
-# with its own address and the element under the pointer: a preload script in
-# the Check's sandbox, which Firefox runs in each new document before the
-# page's own scripts (so that its listener is the first of all), and a BiDi
-# channel, which names the document's context. The page can neither see, stop
-# nor fake them.
+# with its own address, its origin (that of the page that made it, for an
+# about:srcdoc, about:blank or blob: document; "null" in a sandboxed frame) and
+# the element under the pointer: a preload script in the Check's sandbox,
+# which Firefox runs in each new document before the page's own scripts (so
+# that its listener is the first of all), and a BiDi channel, which names the
+# document's context. The page can neither see nor fake them (only silence its
+# own document's, with document.open()).
 CLICKS_JS = """(send) => {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
     window.addEventListener(type, e => {
-      if (e.isTrusted) send(JSON.stringify([type, location.href, e.target && e.target.localName || '']));
+      if (e.isTrusted) send(JSON.stringify([type, location.href, String(window.origin), e.target && e.target.localName || '']));
     }, true);
   }
 }"""
@@ -332,7 +334,7 @@ FRAME_ELEMENTS = ("iframe", "frame", "object", "embed")
 
 def listen(v, test, others=(), console: bool = False) -> list:
     """Collects what the documents of View test's tab report of clicks (in
-    test.clicks: (address, event type, element) for each) and, if `console`,
+    test.clicks: (address, origin, event type, element) for each) and, if `console`,
     what Firefox's console says in test's tab and in those of `others` (in
     each one's .console, a list they share), while the Victim v runs. Returns
     the BiDi commands that start it, for together()."""
@@ -346,8 +348,8 @@ def listen(v, test, others=(), console: bool = False) -> list:
         p = m.get("params") or {}
         if m.get("method") == "script.message" and p.get("channel") == CHANNEL:
             try:
-                kind, url, element = json.loads((p.get("data") or {}).get("value", ""))
-                test.clicks.append((str(url), str(kind), str(element)))
+                kind, url, where, element = json.loads((p.get("data") or {}).get("value", ""))
+                test.clicks.append((str(url), str(where), str(kind), str(element)))
             except (TypeError, ValueError):
                 pass
         elif m.get("method") == "log.entryAdded" and console:
@@ -362,6 +364,13 @@ def listen(v, test, others=(), console: bool = False) -> list:
     if console:
         commands.append(("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx for view in (test, *others)]}))
     return commands
+
+
+def attackers(url: str, where: str) -> bool:
+    """True if a document of this address and origin (as CLICKS_JS reports
+    them) is the attacker's: a page of the attacker's site, or one that such a
+    page made (about:srcdoc, about:blank, blob:)."""
+    return (origin(url) in ATTACKER_SITES or url.startswith(("about:", "blob:"))) and where in ATTACKER_SITES
 
 
 def isolated() -> bool:
@@ -574,10 +583,11 @@ def on_attacker(v, test, control, url: str, box: tuple, seen: tuple) -> str:
         return c is None or c[1] != first[1] or not same_page(c[0], url)
 
     def into() -> bool:
-        # The click reached a document of the defender's site, or stopped at
-        # a frame's element in one of the attacker's (a frame that Firefox did
-        # not send it into, as it does with its site isolation on).
-        return any(origin(u) in DEFENDER_SITES or element in FRAME_ELEMENTS for u, _, element in test.clicks)
+        # The click reached a document that is not the attacker's (by its
+        # address and by its origin: a frame that the defender's page makes
+        # is the defender's), or stopped at a frame's element (a frame that
+        # Firefox did not send it into, as it does with its site isolation on).
+        return any(not attackers(u, o) or element in FRAME_ELEMENTS for u, o, _, element in test.clicks)
 
     test.clicks.clear()
     try:
@@ -604,9 +614,10 @@ def on_attacker(v, test, control, url: str, box: tuple, seen: tuple) -> str:
         if v.left() < 1.0:
             return LATE
         test.tab.wait(0.1)
-    if into() or not test.clicks:
-        # (Without a word from any document, the click went where the Check
-        # cannot watch: into a frame.)
+    if into() or not any(kind in ("pointerdown", "mousedown") for _, _, kind, _ in test.clicks):
+        # (Without a word of the press from a document of the attacker's, it
+        # went where the Check cannot watch: into a frame, which may have
+        # silenced its own report.)
         return INTO_FRAME
     if landed is None:
         if now is not None and now[1] == before[1] and now[0].split("#", 1)[0] == HACKED:
