@@ -110,6 +110,12 @@ jobs:
           path: out/prebuilt
           # What prebuiltStamp (src/vm/lab.ts) hashes: the disk, each lab's build.sh, service/ and files/.
           key: prebuilt-${{ needs.disk.outputs.id }}-${{ hashFiles('labs/*/build.sh', 'labs/*/service/**', 'labs/*/files/**', 'src/vm/lab.ts') }}
+          # A change to one lab restores the last cache for the same disk, so
+          # build-labs.ts rebuilds only the labs whose stamp changed and the others
+          # keep their generated secrets and CAs (Padding Oracle's level-2 secret,
+          # the TLS and RSA CAs), which students' saved work depends on. A new disk
+          # still rebuilds every lab.
+          restore-keys: prebuilt-${{ needs.disk.outputs.id }}-
       - name: Build the lab programs (in the guest)
         run: node scripts/build-labs.ts
       - name: VM tests
