@@ -6,14 +6,14 @@ Check may run.
     import rebinding   # first, so that the Check's time counts from here
     sys.exit(rebinding.check())
 
-A first run starts a detached visit (`python3 rebinding.py visit ID`). Once it
-holds the victim lock, the visit sets the IoT device's temperature back to
+A first run starts a detached visit (`python3 rebinding.py visit ID`;
+twophase.py says how). Once it holds the victim lock, the visit sets the IoT device's temperature back to
 SEED's default (20), marks the IoT server's request log (only entries after
 the mark count), and flushes local-dns's cache; then a victim tab in the
 student's Firefox (victim.py) opens http://www.attacker32.com/ and stays there
 until the attack has worked, or for the rest of VISIT_S seconds. The next run
 of the Check reports how the visit went (a result is reported once, within
-FRESH_S); the run after that starts a new visit.
+twophase.FRESH_S); the run after that starts a new visit.
 
 The visit passes when all of these hold, so that only a real DNS rebinding of
 the victim's own visit passes, not a request made some other way:
@@ -45,7 +45,6 @@ proxy settings say.
 import json
 import os
 import re
-import secrets
 import socket
 import struct
 import subprocess
@@ -55,6 +54,7 @@ import time
 
 START = time.monotonic()
 sys.path.insert(0, "/usr/local/lib/seed")
+import twophase  # noqa: E402
 import victim  # noqa: E402
 from victim import Tab, Victim, VictimError  # noqa: E402
 
@@ -62,12 +62,6 @@ from victim import Tab, Victim, VictimError  # noqa: E402
 BUDGET = 24.5
 # The detached visit's whole time, from its Victim to the end of its cleanup.
 VISIT_S = 60.0
-# A visit's result is reported by the next run of the Check within this time.
-FRESH_S = 600.0
-STATE_DIR = "/var/lib/seed/dns-rebinding"
-STATE = STATE_DIR + "/visit.json"
-LOCK = STATE_DIR + "/check.lock"
-VISIT_LOG = "/var/log/seed/dns-rebinding-visit.log"
 IOT_LOG = "/var/log/seed/iot-requests.log"
 # The IoT log's size from which a visit empties it first (a page left open on the IoT device writes a line a second).
 LOG_MAX = 1 << 20
@@ -89,7 +83,7 @@ VISITING = "The victim is visiting the attacker's page in a hidden tab of your F
 NO_IOT = "The IoT server is not running. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_IOT_ANSWER = "The IoT server does not answer. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_DNS = "The local DNS server (local-dns) does not answer rndc. Run: sudo bash /opt/seed/lab/setup.sh"
-BUSY_CHECK = "This Check is already starting a visit. Run it again in a few seconds."
+STILL = "The victim is still visiting the attacker's page (about {left} s more). Run this Check again after that."
 WATCH_DNS = "In the seed@VM tab, dig www.attacker32.com shows what the local DNS server answers at any moment."
 
 
@@ -98,41 +92,17 @@ def deadline(reserve: float = 0.0) -> float:
     return max(0.0, BUDGET - reserve - (time.monotonic() - START))
 
 
-def boot_id() -> str:
-    with open("/proc/sys/kernel/random/boot_id") as f:
-        return f.read().strip()
-
-
-# --- state of the visit ---------------------------------------------------------------------------
-
-def load_state():
+def iot_running():
+    """None while the IoT server runs; else the hint that keeps the Check from starting a visit."""
     try:
-        with open(STATE) as f:
-            return json.load(f)
+        with open("/run/seed/iot.pid") as f:
+            os.kill(int(f.read()), 0)
     except (OSError, ValueError):
-        return None
+        return NO_IOT
+    return None
 
 
-def save_state(st) -> None:
-    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
-    os.chmod(STATE_DIR, 0o700)
-    tmp = STATE + ".new"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(st, f)
-    os.replace(tmp, STATE)
-
-
-def visit_alive(st) -> bool:
-    """True while the visit that st describes still runs (this boot, its own process)."""
-    if not st or st.get("boot") != boot_id():
-        return False
-    try:
-        with open(f"/proc/{int(st.get('pid', 0))}/cmdline", "rb") as f:
-            args = f.read().split(b"\0")
-    except (OSError, ValueError):
-        return False
-    return b"visit" in args and st["id"].encode() in args
+CHECK = twophase.Check("dns-rebinding", __file__, visit_s=VISIT_S, deadline=deadline, visiting=VISITING, still=STILL, ready=iot_running)
 
 
 # --- the lab's servers ----------------------------------------------------------------------------
@@ -505,20 +475,17 @@ def open_page(v: Victim, tab: Tab, w: Watch) -> None:
 
 def visit(vid: str) -> None:
     """The detached visit: python3 rebinding.py visit ID, started by check()."""
-    st = load_state()
-    if not st or st.get("id") != vid or st.get("state") != "starting":
-        return
-    # The visit alone writes the state from now on, until it is done (check() only reads it meanwhile).
-    st.update(pid=os.getpid())
-    save_state(st)
-    passed, hint, dns = False, None, None
+    CHECK.visit(vid, lambda visiting: _visit(vid, visiting))
+
+
+def _visit(vid: str, visiting) -> tuple:
+    """The victim's visit (the module's text says how): (passed, hint). Raises VictimError with a hint."""
     try:
         dns = DnsWatch()
         dns.start()
     except OSError as e:
-        st.update(state="done", passed=False, ended=time.time(), hint=f"The Check could not watch the local DNS server's replies. Run the Check again.\nDetails: {e}")
-        save_state(st)
-        return
+        return False, f"The Check could not watch the local DNS server's replies. Run the Check again.\nDetails: {e}"
+    passed, hint = False, None
     try:
         with Victim(deadline=VISIT_S) as v:
             ff = victim.ready_pid()
@@ -547,8 +514,7 @@ def visit(vid: str) -> None:
                                                      "browsingContext.navigationStarted"],
                                           "contexts": [tab._ctx]}, "The victim's browser did not let the Check watch its tab. Run the Check again.")
             open_page(v, tab, w)
-            st.update(state="visiting", ends=time.time() + v.left() + 3)
-            save_state(st)
+            visiting(v.left() + 3)
             retried, server_up = False, None
             while v.left() > 0:
                 tab.wait(0.5)
@@ -571,83 +537,15 @@ def visit(vid: str) -> None:
                     break
             # The student left the victim's tab alone (else the hint says so, in the run that reports the visit).
             v.untouched()
-    except VictimError as e:
-        passed, hint = False, str(e)
-    except Exception as e:  # the result must be written whatever happens
-        passed, hint = False, f"The Check's visit failed. Run the Check again.\nDetails: {type(e).__name__}: {e}"
     finally:
         dns.stop()
-    st.update(state="done", passed=passed, hint=hint or "The visit ended without a result. Run the Check again.", ended=time.time())
-    save_state(st)
+    return passed, hint
 
 
 # --- the Check ------------------------------------------------------------------------------------
 
-def _start(st_old) -> int:
-    """Phase 1: starts the visit (which resets what it reads), and says so."""
-    if not victim.firefox_running():
-        print(victim.NOT_RUNNING)
-        return 1
-    if victim.ready_pid() is None:
-        print(victim._starting())
-        return 1
-    try:
-        with open("/run/seed/iot.pid") as f:
-            os.kill(int(f.read()), 0)
-    except (OSError, ValueError):
-        print(NO_IOT)
-        return 1
-    vid = secrets.token_hex(8)
-    st = {"id": vid, "boot": boot_id(), "state": "starting", "created": time.time(), "reported": False}
-    save_state(st)
-    # From here the visit writes the state (its pid first); this run only reads it, until it is done.
-    with open(VISIT_LOG, "ab") as log:
-        os.chmod(VISIT_LOG, 0o600)
-        p = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "visit", vid], stdin=subprocess.DEVNULL, stdout=log,
-                             stderr=log, start_new_session=True, close_fds=True)
-    # Wait until the visit has opened the page (or could not), within the Check's time.
-    while deadline(0.5) > 0:
-        exited = p.poll() is not None
-        now = load_state() or {}
-        if now.get("id") != vid:
-            break
-        if now.get("state") == "visiting":
-            break
-        if now.get("state") == "done":
-            now["reported"] = True
-            save_state(now)
-            print(now.get("hint"))
-            return 1
-        if exited:
-            print("The Check's visit did not start. Run the Check again.")
-            return 1
-        time.sleep(0.2)
-    print(VISITING)
-    return 1
-
-
 def check() -> int:
-    import fcntl
-
-    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
-    fd = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        print(BUSY_CHECK)
-        return 1
-    st = load_state()
-    if st and st.get("state") in ("starting", "visiting") and visit_alive(st):
-        left = max(1, round(st.get("ends", time.time() + VISIT_S) - time.time()))
-        print(f"The victim is still visiting the attacker's page (about {left} s more). Run this Check again after that.")
-        return 1
-    if st and st.get("state") == "done" and not st.get("reported") and st.get("boot") == boot_id() \
-            and time.time() - st.get("ended", 0) < FRESH_S:
-        st["reported"] = True
-        save_state(st)
-        print(st.get("hint"))
-        return 0 if st.get("passed") else 1
-    return _start(st)
+    return CHECK.check()
 
 
 if __name__ == "__main__":

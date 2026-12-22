@@ -6,43 +6,34 @@ slow or busy machine (about 20 s on a fast one).
     import worm        # first, so that the Check's time counts from here
     sys.exit(worm.check())
 
-A first run starts a detached visit (`python3 worm.py visit ID`). Once it holds
-the victim lock, the visit marks the lab's request log, resets what it reads
-and plays both victims (checks/06.sh says how), all within VISIT_S seconds.
-The next run of the Check reports how the visit went (a result is reported
-once, within FRESH_S); the run after that starts a new visit. A visit whose
-tabs the student touches stops at once (victim.py's guard).
+A first run starts a detached visit (`python3 worm.py visit ID`; twophase.py
+says how). Once it holds the victim lock, the visit marks the lab's request
+log, resets what it reads and plays both victims (checks/06.sh says how), all
+within VISIT_S seconds. The next run of the Check reports how the visit went
+(a result is reported once, within twophase.FRESH_S); the run after that
+starts a new visit. A visit whose tabs the student touches stops at once
+(victim.py's guard).
 """
-import json
 import os
-import secrets
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import xss  # noqa: E402  (first: the Check's time counts from here)
-import victim  # noqa: E402  (xss puts /usr/local/lib/seed on the path)
-from victim import Victim, VictimError  # noqa: E402
+import twophase  # noqa: E402  (xss puts /usr/local/lib/seed on the path)
+from victim import Victim  # noqa: E402
 
 # The detached visit's whole time, from its Victim to its end.
 VISIT_S = 50.0
-# A visit's result is reported by the next run of the Check within this time.
-FRESH_S = 600.0
 # In the visit: how long a login may take, how long each victim's page may take
 # to load, and how long its scripts then have to act (Alice's, then Boby's).
 LOGIN_S = 20.0
 LOAD_S = 15.0
 ACT_S = (10.0, 12.0)
-STATE_DIR = "/var/lib/seed/xss"
-STATE = STATE_DIR + "/visit.json"
-LOCK = STATE_DIR + "/check.lock"
-VISIT_LOG = "/var/log/seed/xss-visit.log"
 
 VISITING = ("Alice and Boby are visiting Elgg, one after the other, in a hidden tab of your Firefox: leave it alone, and do not use Elgg meanwhile. "
             "Run this Check again in about a minute.")
 STILL = "Alice and Boby are still visiting Elgg (about {left} s more): do not use Elgg meanwhile. Run this Check again after that."
-BUSY_CHECK = "This Check is already starting a visit. Run it again in a few seconds."
 NOT_ALICE = "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby."
 
 
@@ -51,39 +42,7 @@ def deadline(reserve: float = 0.0) -> float:
     return max(0.0, xss.BUDGET - reserve - (time.monotonic() - xss.START))
 
 
-def boot_id() -> str:
-    with open("/proc/sys/kernel/random/boot_id") as f:
-        return f.read().strip()
-
-
-def load_state():
-    try:
-        with open(STATE) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return None
-
-
-def save_state(st) -> None:
-    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
-    os.chmod(STATE_DIR, 0o700)
-    tmp = STATE + ".new"
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(st, f)
-    os.replace(tmp, STATE)
-
-
-def visit_alive(st) -> bool:
-    """True while the visit that st describes still runs (this boot, its own process)."""
-    if not st or st.get("boot") != boot_id():
-        return False
-    try:
-        with open(f"/proc/{int(st.get('pid', 0))}/cmdline", "rb") as f:
-            args = f.read().split(b"\0")
-    except (OSError, ValueError):
-        return False
-    return b"visit" in args and st["id"].encode() in args
+CHECK = twophase.Check("xss", __file__, visit_s=VISIT_S, deadline=deadline, visiting=VISITING, still=STILL)
 
 
 # --- the visit ------------------------------------------------------------------------------------
@@ -179,87 +138,18 @@ def _victims(visiting) -> dict:
 
 def visit(vid: str) -> None:
     """The detached visit: python3 worm.py visit ID, started by check()."""
-    st = load_state()
-    if not st or st.get("id") != vid or st.get("state") != "starting":
-        return
-    # The visit alone writes the state from now on, until it is done (check() only reads it meanwhile).
-    st.update(pid=os.getpid())
-    save_state(st)
 
-    def visiting(left):
-        st.update(state="visiting", ends=time.time() + left + 1)
-        save_state(st)
+    def body(visiting):
+        try:
+            return verdict(_victims(lambda left: visiting(left + 1)))
+        except RuntimeError as e:
+            return False, str(e)
 
-    try:
-        passed, hint = verdict(_victims(visiting))
-    except (VictimError, RuntimeError) as e:
-        passed, hint = False, str(e)
-    except Exception as e:  # the result must be written whatever happens
-        passed, hint = False, f"The Check's visit failed. Run the Check again.\nDetails: {type(e).__name__}: {e}"
-    st.update(state="done", passed=passed, hint=hint, ended=time.time())
-    save_state(st)
-
-
-# --- the Check ------------------------------------------------------------------------------------
-
-def _report(st) -> int:
-    st["reported"] = True
-    save_state(st)
-    if st.get("hint"):
-        print(st["hint"])
-    return 0 if st.get("passed") else 1
-
-
-def _start() -> int:
-    """Phase 1: starts the visit (which resets what it reads), and says so."""
-    if not victim.firefox_running():
-        print(victim.NOT_RUNNING)
-        return 1
-    if victim.ready_pid() is None:
-        print(victim._starting())
-        return 1
-    vid = secrets.token_hex(8)
-    save_state({"id": vid, "boot": boot_id(), "state": "starting", "created": time.time(), "reported": False})
-    # From here the visit writes the state (its pid first); this run only reads it, until it is done.
-    os.makedirs(os.path.dirname(VISIT_LOG), exist_ok=True)
-    with open(VISIT_LOG, "ab") as log:
-        os.chmod(VISIT_LOG, 0o600)
-        p = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "visit", vid], stdin=subprocess.DEVNULL, stdout=log,
-                             stderr=log, start_new_session=True, close_fds=True)
-    # Wait until the visit has reset what it reads (or could not), within the Check's time.
-    while deadline(0.5) > 0:
-        exited = p.poll() is not None
-        now = load_state() or {}
-        if now.get("id") != vid or now.get("state") == "visiting":
-            break
-        if now.get("state") == "done":
-            return _report(now)
-        if exited:
-            print("The Check's visit did not start. Run the Check again.")
-            return 1
-        time.sleep(0.2)
-    print(VISITING)
-    return 1
+    CHECK.visit(vid, body)
 
 
 def check() -> int:
-    import fcntl
-
-    os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
-    fd = os.open(LOCK, os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        print(BUSY_CHECK)
-        return 1
-    st = load_state()
-    if st and st.get("state") in ("starting", "visiting") and visit_alive(st):
-        print(STILL.format(left=max(1, round(st.get("ends", time.time() + VISIT_S) - time.time()))))
-        return 1
-    if st and st.get("state") == "done" and not st.get("reported") and st.get("boot") == boot_id() \
-            and time.time() - st.get("ended", 0) < FRESH_S:
-        return _report(st)
-    return _start()
+    return CHECK.check()
 
 
 if __name__ == "__main__":

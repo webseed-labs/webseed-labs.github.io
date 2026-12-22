@@ -29,6 +29,8 @@ const OTHER_TAB =
   "Another tab opened as the Check's victim while the Check ran (a copy of the Check's tab, say, or one reopened after it was closed), so the Check cannot tell who acted as the victim. Leave the Check's tabs alone, then run the Check again.";
 const POPUP =
   "A page in the Check's victim tab opened another tab or window (a pop-up) while the Check ran. The Check plays the victim in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.";
+const DEVTOOLS =
+  "Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).";
 
 const HOME_PREF = 'user_pref("browser.startup.homepage", "http://www.web-test.com/");';
 const SITE = {
@@ -594,6 +596,93 @@ pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; rm -rf /tmp/ffchrome`,
     ]);
   });
 
+  test("untouched() fails once developer tools have had a tab of their own, not for the student's own toolbox (F12), docked or in a window", async () => {
+    // Victims in a second Firefox on a copy of seed's profile, with system access, whose chrome opens
+    // toolboxes as the student would: F12, or the toolbox's address typed in the address bar.
+    const out = await run(
+      m.vm,
+      `rm -rf /tmp/ffchrome && cp -a /home/seed/.mozilla/webseed /tmp/ffchrome && rm -f /tmp/ffchrome/lock /tmp/ffchrome/.parentlock && chown -R seed:seed /tmp/ffchrome
+su seed -s /bin/bash -c 'setsid firefox-esr --headless --no-remote --profile /tmp/ffchrome --remote-allow-system-access --remote-debugging-port 9333 about:blank >/tmp/ffchrome.log 2>&1 &'
+for i in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/9333) 2>/dev/null && break; sleep 0.2; done
+python3 - <<'PY'
+${PY}
+import victim
+# Once that Firefox can open a session (it answers one only once it has started).
+assert victim._probe(9333, time.monotonic() + 120) == "ready"
+def report(v):
+    try:
+        v.untouched()
+        print("untouched")
+    except VictimError as e:
+        print(json.dumps(str(e)))
+def chrome(v, js):
+    ctx = v._call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
+    r = v._call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
+    if r.get("type") != "success":
+        raise SystemExit(json.dumps(r))
+    return r["result"].get("value")
+TOOLS = 'const { require } = ChromeUtils.importESModule("resource://devtools/shared/loader/Loader.sys.mjs"); const { gDevTools } = require("devtools/client/framework/devtools");'
+STUDENT = "gBrowser.tabs.find(t => !t.hasAttribute('usercontextid'))"
+VICTIM = "gBrowser.tabs.find(t => t.hasAttribute('usercontextid'))"
+# As typed in the address bar: the toolbox's address, with a tab's browser id.
+TYPED = "gBrowser.addTrustedTab('about:devtools-toolbox?type=tab&id=' + %s.linkedBrowser.browserId, {inBackground: true})"
+# The student's own toolbox (F12), docked, then in a window of its own, with its console; the Check's tab left alone.
+with Victim(port=9333) as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    for host in ("bottom", "window"):
+        print(chrome(v, "(async () => { %s const tb = await gDevTools.showToolboxForTab(%s, {hostType: '%s', toolId: 'webconsole'}); return [tb.hostType, tb.currentToolId].join(' '); })()" % (TOOLS, STUDENT, host)))
+        t.wait(1)
+        print(json.dumps(["touched", v.touched]))
+        chrome(v, "(async () => { %s await gDevTools.closeToolboxForTab(%s); return 1; })()" % (TOOLS, STUDENT))
+    report(v)
+# The toolbox's address in a tab, for the Check's tab, left open.
+with Victim(port=9333) as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    chrome(v, "(() => { window.__tb = %s; return 1; })()" % (TYPED % VICTIM))
+    t.wait(1.5)
+    print(json.dumps(["touched", v.touched]))
+    report(v)
+    chrome(v, "gBrowser.removeTab(window.__tb); 1")
+# Opened and closed again while the Check reads nothing: its tab's events say so.
+with Victim(port=9333) as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    chrome(v, "(async () => { const tb = %s; await new Promise(r => setTimeout(r, 2000)); gBrowser.removeTab(tb); return 1; })()" % (TYPED % VICTIM))
+    print(json.dumps(["touched", v.touched]))
+    report(v)
+# Open before the Check started (for the student's own tab): the Check's read sees it.
+with Victim(port=9333) as v:
+    chrome(v, "(() => { window.__tb = %s; return 1; })()" % (TYPED % STUDENT))
+    v._pump(time.monotonic() + 2)
+with Victim(port=9333) as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    report(v)
+    chrome(v, "gBrowser.removeTab(window.__tb); 1")
+PY
+r=$?
+pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; rm -rf /tmp/ffchrome
+exit $r`,
+      { timeoutMs: 240_000 },
+    );
+    assert.equal(out.exitCode, 0, out.stdout + out.stderr);
+    const devtools = JSON.stringify(DEVTOOLS);
+    assert.deepEqual(out.stdout.trim().split("\n"), [
+      "bottom webconsole",
+      '["touched", false]',
+      "window webconsole",
+      '["touched", false]',
+      "untouched",
+      '["touched", true]',
+      devtools,
+      '["touched", true]',
+      devtools,
+      devtools,
+    ]);
+  });
+
   test("every failed call raises a VictimError with a plain hint, and the next Victim works", async () => {
     const contexts = await py(m, COUNT_CONTEXTS);
     const out = await py(m, `
@@ -817,6 +906,71 @@ with Victim() as v:
     );
   });
 
+  test("a seed-browser wait that gives up before a slow Firefox has answered its session leaves no session open", async () => {
+    // A slow start, as on a slow machine: Firefox answers a session.new only once it has started, here after
+    // the wait has given up (Firefox stopped and continued in turn while it starts, at about 40% of its speed).
+    await sh(m.vm, "seed-browser stop && seed-browser start --headless");
+    await sh(m.vm, `for i in $(seq 20); do pkill -f ${WAITER}; sleep 0.1; done; ! pgrep -f ${WAITER}`);
+    await sh(m.vm, "for i in $(seq 300); do (exec 3<>/dev/tcp/127.0.0.1/9222) 2>/dev/null && exit 0; sleep 0.1; done; exit 1", { timeoutMs: 40_000 });
+    const gaveUp = await py(
+      m,
+      `
+import os, signal, threading
+import victim
+def firefox_all():
+    pids = []
+    for p in os.listdir("/proc"):
+        try:
+            if p.isdigit() and open(f"/proc/{p}/cmdline", "rb").read().split(b"\\0")[0].endswith(b"firefox-esr"):
+                pids.append(int(p))
+        except OSError:
+            pass
+    return pids
+def each(sig):
+    for p in firefox_all():
+        try:
+            os.kill(p, sig)
+        except OSError:
+            pass
+stop = threading.Event()
+def slow():
+    t0 = time.monotonic()
+    while not stop.is_set() and time.monotonic() - t0 < 20:
+        each(signal.SIGSTOP)
+        time.sleep(0.15)
+        each(signal.SIGCONT)
+        time.sleep(0.1)
+    each(signal.SIGCONT)
+s = threading.Thread(target=slow)
+# Slowed from the wait's session.new on (before, the wait could not even connect in time).
+send = victim._Bidi.send
+def send_then_slow(self, method, params):
+    n = send(self, method, params)
+    if method == "session.new" and s.ident is None:
+        s.start()
+    return n
+victim._Bidi.send = send_then_slow
+victim.LATE_S = 1
+print(victim.wait_ready(2))
+if s.is_alive():
+    s.join()
+print(json.dumps(["slowed", s.ident is not None]))
+`,
+      90_000,
+    );
+    assert.equal(gaveUp, '1\n["slowed", true]\n');
+    await sh(m.vm, "seed-browser wait 150", { timeoutMs: 170_000 });
+    assert.equal(await sh(m.vm, "pgrep -f '[v]ictim.py linger' || true"), "");
+    assert.equal(
+      await py(m, `
+with Victim() as v:
+    v.tab()
+    print("tab")
+`),
+      "tab\n",
+    );
+  });
+
   test("seed-browser stop ends Firefox, and a Victim says so", async () => {
     // Firefox stops during a visit: the Victim says so, and hands no closed socket to a helper.
     assert.equal(
@@ -846,6 +1000,34 @@ except VictimError as e:
 `),
       `${NOT_RUNNING}\n`,
     );
+  });
+
+  test("seed-browser start fails when a directory stands where it writes user.js or userChrome.css, and replaces a link there with the file", async () => {
+    // Firefox is stopped (the test before). seed plants a directory in place of each file, which a copy into
+    // it would leave there: Firefox would start without WebSeed's preferences, or without the stylesheet
+    // that hides a Check's victim tabs.
+    const P = "/home/seed/.mozilla/webseed";
+    for (const file of ["chrome/userChrome.css", "user.js"]) {
+      await sh(m.vm, `rm -rf ${P}/${file} && mkdir -p ${P}/${file}/x`, { user: "seed" });
+      const r = await run(m.vm, "seed-browser start --headless");
+      assert.equal(r.exitCode, 1, `${file}: ${r.stdout}${r.stderr}`);
+      assert.match(r.stderr, /^seed-browser: cannot write the profile \/home\/seed\/\.mozilla\/webseed$/m, file);
+      assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n", file);
+      await sh(m.vm, `rm -rf ${P}/${file}`, { user: "seed" });
+    }
+    assert.equal(await sh(m.vm, `ls -A ${P} ${P}/chrome | grep -c '^\\.user' || true`), "0\n"); // no temporary file left
+    // Links to /dev/null (writes there are lost), for the files and for the name of an earlier temporary file.
+    await sh(m.vm, `cd ${P} && ln -sfn /dev/null chrome/userChrome.css && ln -sfn /dev/null user.js && ln -sfn /dev/null user.js.new`, { user: "seed" });
+    await sh(m.vm, "seed-browser start --headless");
+    try {
+      assert.equal(
+        await sh(m.vm, `cd ${P} && stat -c '%F %U %a' user.js chrome/userChrome.css`),
+        "regular file seed 644\nregular file seed 644\n",
+      );
+      await sh(m.vm, `cd ${P} && cmp chrome/userChrome.css /usr/local/lib/seed/firefox/userChrome.css && cat /usr/local/lib/seed/firefox/user.js /opt/seed/lab/lib/firefox.js | cmp - user.js`);
+    } finally {
+      await sh(m.vm, `seed-browser stop; rm -f ${P}/user.js.new`);
+    }
   });
 });
 

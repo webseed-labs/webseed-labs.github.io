@@ -10,7 +10,9 @@
 #   seed-browser status               print running or stopped
 #
 # Each start writes the profile's user.js: WebSeed's preferences
-# (/usr/local/lib/seed/firefox/user.js), then the lab's lib/firefox.js.
+# (/usr/local/lib/seed/firefox/user.js), then the lab's lib/firefox.js; and
+# its chrome/userChrome.css, which hides a Check's victim tabs. A start that
+# cannot write them as regular files fails.
 #
 # Checks use Firefox only once /run/seed/firefox-ready names it: start removes
 # the marker and leaves a detached "seed-browser wait" running, which writes it
@@ -77,16 +79,28 @@ start() {
 	echo "$mode" >"$STATE/firefox.mode"
 	local prefs=("$LIB/firefox/user.js")
 	[ ! -f "$LAB_PREFS" ] || prefs+=("$LAB_PREFS")
-	# Written as seed, in seed's home. A profile left by a page that was closed
+	# Written as seed, in seed's home. Each file goes to a new temporary file
+	# (mktemp: nothing there before), renamed over its name with mv -T: a
+	# directory in the way fails the start (mv -T does not move a file into
+	# it), and a link or anything else there is replaced, so the start ends
+	# with the regular file or fails. A profile left by a page that was closed
 	# while Firefox ran keeps its locks: Firefox no longer runs, so remove them.
 	# The log is seed's too, so root only ever appends to it.
 	as_seed bash -c 'set -e
 		p=$1 css=$2 log=$3
 		shift 3
+		t=
+		trap '\''[ -z "$t" ] || rm -f "$t"'\'' EXIT
 		mkdir -p "$p/chrome"
-		cat "$@" >"$p/user.js.new"
-		mv -f "$p/user.js.new" "$p/user.js"
-		cp "$css" "$p/chrome/userChrome.css"
+		t=$(mktemp "$p/.user.js.XXXXXX")
+		chmod 644 "$t"
+		cat "$@" >"$t"
+		mv -fT "$t" "$p/user.js"
+		t=$(mktemp "$p/chrome/.userChrome.css.XXXXXX")
+		chmod 644 "$t"
+		cat "$css" >"$t"
+		mv -fT "$t" "$p/chrome/userChrome.css"
+		t=
 		rm -f "$p/lock" "$p/.parentlock"
 		: >"$log"' \
 		seed-browser "$PROFILE" "$LIB/firefox/userChrome.css" "$LOG" "${prefs[@]}" || die "cannot write the profile $PROFILE"

@@ -34,12 +34,17 @@ student could still switch to one, or open another tab as the victim, and act
 by hand. Each document in the Victim's user contexts tells it when it is in
 front (visible), the Victim also reads that itself while a Check waits, and
 it notes every other tab that opens in them (a copy of its tab, or a pop-up of
-its page). untouched() fails once any of that has happened: call it before a
-Check reports a pass.
+its page). Developer tools in a tab of their own (about:devtools-toolbox,
+which can work in any tab, a hidden one too) count as well: the Victim notes
+every such address that a tab opens, has or closes in its time. untouched()
+fails once any of that has happened: call it before a Check reports a pass.
 
 `python3 victim.py wait SECONDS` is `seed-browser wait`: it exits 0 once
 Firefox can open a BiDi session, and marks it ready (READY) for Checks. A
 Victim that finds Firefox running but not marked starts one, unless one runs.
+A wait that gives up before Firefox has answered its session.new (a slow
+start) hands its connection to the same helper, which ends that session once
+Firefox opens it (up to WAIT_LINGER_S).
 """
 import atexit
 import fcntl
@@ -60,6 +65,12 @@ SEED_BROWSER = "/usr/local/bin/seed-browser"
 SEED_BROWSER_LOG = "/var/log/seed/seed-browser.log"
 # Closing the WebSocket (close_timeout 0.2 s), kept free at the end.
 CLOSE_S = 0.3
+# seed-browser wait: how long it still waits for a session.new that Firefox
+# has not answered by the wait's end; and, if that is not long enough (a slow
+# start: Firefox answers a session.new only once it has started), how long the
+# detached helper (_linger) then waits to end that session once it opens.
+LATE_S = 10.0
+WAIT_LINGER_S = 600.0
 
 BUSY = "Another Check is using the browser. Try again in a minute."
 NOT_RUNNING = "Firefox is not running. Open the Browser tab, wait for Firefox, then run the Check again."
@@ -74,10 +85,18 @@ OTHER_TAB = ("Another tab opened as the Check's victim while the Check ran (a co
              "was closed), so the Check cannot tell who acted as the victim. Leave the Check's tabs alone, then run the Check again.")
 POPUP = ("A page in the Check's victim tab opened another tab or window (a pop-up) while the Check ran. The Check plays the victim "
          "in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.")
+DEVTOOLS = ("Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check "
+            "cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).")
 
 PROMPT_OPENED = "browsingContext.userPromptOpened"
 CONTEXT_CREATED = "browsingContext.contextCreated"
+CONTEXT_DESTROYED = "browsingContext.contextDestroyed"
+NAVIGATION_STARTED = "browsingContext.navigationStarted"
 MESSAGE = "script.message"
+# The address of developer tools in a tab of their own, which work in the tab
+# that the address names (?type=tab&id=N: a browser id), hidden or not. The
+# toolbox that F12 opens is part of its tab's window, which BiDi does not list.
+TOOLBOX = "about:devtools-toolbox"
 
 # victim.py's own sandbox in the victim's pages: a realm of the Check's,
 # where the pages' scripts can neither see nor change what it reads.
@@ -312,6 +331,7 @@ class Victim:
         self._own = set()  # the top-level contexts of our tabs
         self._tops = {}  # every top-level context in our user contexts (ours, copies, popups) -> its originalOpener
         self._seen = set()  # top-level contexts in our user contexts that have been in front
+        self._devtools = False  # a tab has had a toolbox's address (TOOLBOX) while the Victim ran
         self._next_poll = 0.0
         self._closed = False
         self._lock = _lock()
@@ -360,7 +380,7 @@ class Victim:
                 raise VictimError(STUCK)
             raise _hint("Firefox did not let the Check use it. Run the Check again.", f"{m.get('error')}: {m.get('message')}")
         self._session = m["result"]["sessionId"]
-        self._call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED, MESSAGE]},
+        self._call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED, CONTEXT_DESTROYED, NAVIGATION_STARTED, MESSAGE]},
                    "Firefox did not let the Check use it. Run the Check again.")
 
     def __enter__(self):
@@ -417,23 +437,27 @@ class Victim:
     @property
     def touched(self) -> bool:
         """True once untouched() would fail, from what the Victim has seen so far."""
-        return bool(self._seen & self._own) or len(self._tops.keys() - self._own) > 0
+        return self._devtools or bool(self._seen & self._own) or len(self._tops.keys() - self._own) > 0
 
     def untouched(self) -> None:
-        """Raises a VictimError if, since this Victim's tabs were made, one of
-        them has been in front in the student's Firefox (TOUCHED: the student
-        switched to it, or closed the tab before it), or another tab has opened
-        in their user contexts, with the victim's cookies (OTHER_TAB: a copy of
-        a tab, or one reopened; POPUP: a pop-up that a page opened). The
-        student could have acted there as the victim. Call it before a Check
-        reports a pass. In the with block it also reads whether each tab is in
-        front now (from its sandbox, within a second); after it, what the
-        Victim saw while it ran."""
+        """Raises a VictimError if, while this Victim ran, a tab of Firefox's
+        has had developer tools of their own (DEVTOOLS: about:devtools-toolbox),
+        or since its tabs were made one of them has been in front in the
+        student's Firefox (TOUCHED: the student switched to it, or closed the
+        tab before it), or another tab has opened in their user contexts, with
+        the victim's cookies (OTHER_TAB: a copy of a tab, or one reopened;
+        POPUP: a pop-up that a page opened). The student could have acted there
+        as the victim. Call it before a Check reports a pass. In the with block
+        it also reads whether each tab is in front now (from its sandbox) and
+        every tab's address, within a second; after it, what the Victim saw
+        while it ran."""
         if not self._closed:
             try:
                 self._poll(self._ops_end)
             except (ConnectionClosed, OSError, ValueError):
                 pass  # what the Victim saw decides
+        if self._devtools:
+            raise VictimError(DEVTOOLS)
         if self._seen & self._own:
             raise VictimError(TOUCHED)
         others = [self._tops[c] for c in self._tops.keys() - self._own]
@@ -443,26 +467,36 @@ class Victim:
             raise VictimError(POPUP)
 
     def _poll(self, until):
-        """Reads whether each of our tabs not seen in front yet is in front now,
-        from its sandbox, by `until` and within a second (no answer: no news)."""
+        """Reads the address of every top-level tab, and whether each of our
+        tabs not seen in front yet is in front now (from its sandbox), by
+        `until` and within a second (no answer: no news)."""
         self._next_poll = time.monotonic() + POLL_S
         ctxs = sorted(self._own - self._seen)
-        if not ctxs:
-            return
+        tree = self._bidi.send("browsingContext.getTree", {"maxDepth": 0})
         ids = [self._bidi.send("script.evaluate", {"expression": "document.visibilityState", "target": {"context": c, "sandbox": SANDBOX},
                                                    "awaitPromise": False, "resultOwnership": "none"}) for c in ctxs]
         try:
-            got = self._bidi.recv(min(until, time.monotonic() + 1.0), ids, self._event)
+            got = self._bidi.recv(min(until, time.monotonic() + 1.0), [tree] + ids, self._event)
         except _Timeout:
             return
+        for c in (got[tree].get("result") or {}).get("contexts") or []:
+            self._address(c.get("url"))
         for c, i in zip(ctxs, ids):
             r = got[i].get("result") or {}
             if r.get("type") == "success" and _value(r.get("result")) not in ("hidden", None):
                 self._seen.add(c)
 
+    def _address(self, url):
+        """Notes a tab's address: a toolbox's (TOOLBOX) fails untouched()."""
+        if isinstance(url, str) and url.strip().lower().startswith(TOOLBOX):
+            self._devtools = True
+
     def _event(self, m):
         p = m.get("params") or {}
         ctx = p.get("context")
+        if m.get("method") in (CONTEXT_CREATED, CONTEXT_DESTROYED, NAVIGATION_STARTED):
+            # Any tab's address, as it opens, starts to load a page, or closes: the student's tabs too.
+            self._address(p.get("url"))
         if m.get("method") == MESSAGE:
             # Only our preload script, in our user contexts, sends on this channel:
             # any top-level document there that has been in front.
@@ -595,15 +629,18 @@ class Victim:
             return {}
 
 
-def _linger(b, lock, session_new_pending):
+def _linger(b, lock, session_new_pending, limit=60.0):
     """Firefox did not answer in time (it was not answering at all, measured):
     a session that Firefox has not ended yet stays open if the socket closes,
-    since Firefox then drops the commands it has not read. So a detached helper
-    keeps the socket open, and the victim lock held, until Firefox has ended
-    the session, and the Victim returns by its deadline. True if handed over."""
+    since Firefox then drops the commands it has not read; and a session.new
+    that Firefox has read but not answered yet (it answers once it has started)
+    opens a session later, which nobody then ends (measured on a slow start).
+    So a detached helper keeps the socket open, and the victim lock held, until
+    Firefox has ended the session (for up to `limit` s), and the Victim, or the
+    wait, returns by its deadline. True if handed over."""
     try:
         sock = b.ws.socket.fileno()
-        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "linger", str(sock), str(int(session_new_pending))],
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "linger", str(sock), str(int(session_new_pending)), "%g" % limit],
                          pass_fds=(sock, lock), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
         return True
@@ -621,8 +658,10 @@ def _masked_frame(text):
 def _linger_main(sock, session_new_pending, port=PORT, limit=60.0):
     """The helper of _linger: polls session.status on connections of its own
     until no session is open (or Firefox has stopped, or `limit` s), with the
-    Victim's socket open. A session.new answered after the Victim had gone is
-    ended through that socket, once session.status shows its session."""
+    socket of the Victim (or wait) open. A session.new answered after the
+    Victim had gone is ended through that socket, once session.status shows
+    its session; until then, no session open means the session.new has not
+    been answered yet, not that it is over."""
     _load()
     end = time.monotonic() + limit
     sent = not session_new_pending
@@ -634,11 +673,12 @@ def _linger_main(sock, session_new_pending, port=PORT, limit=60.0):
                 status = b.recv(time.monotonic() + 2, [want])[want].get("result", {})
             finally:
                 b.close()
-            if status.get("ready"):
+            if sent and status.get("ready"):
                 return
             if not sent and "already started" in status.get("message", ""):
                 os.write(sock, _masked_frame(json.dumps({"id": 1 << 30, "method": "session.end", "params": {}})))
                 sent = True
+                end = min(end, time.monotonic() + 60)  # (the session may be another client's, which this does not end)
         except (OSError, InvalidHandshake, _Timeout, ConnectionClosed):
             pass
         time.sleep(0.5)
@@ -735,13 +775,17 @@ def _value(rv):
     return v
 
 
-def _probe(port, end):
-    """One look at Firefox, under the victim lock: "ready" once it has opened
-    and ended a session, "later" if it cannot yet, or "failed"."""
+def _probe(port, end, lock=None):
+    """One look at Firefox, under the victim lock (`lock`, its fd): "ready"
+    once it has opened and ended a session, "later" if it cannot yet, or
+    "failed". A session.new not answered in time, or a session not ended in
+    time, goes to a detached helper with the connection and the lock (_linger),
+    which ends the session once Firefox has opened it."""
     try:
         b = _Bidi(port, min(end, time.monotonic() + 10))
     except (OSError, InvalidHandshake):
         return "later"
+    handed = False
     try:
         want = b.send("session.status", {})
         status = b.recv(min(end, time.monotonic() + 10), [want])[want].get("result", {})
@@ -758,26 +802,28 @@ def _probe(port, end):
         try:
             m = b.recv(end, [want])[want]
         except _Timeout:
-            # Not ready in time; if the session still comes, end it.
+            # Not ready in time: wait a little longer for the session, then end it (late, but Firefox has just
+            # opened a session). Firefox may still open it after that: the helper ends it then.
             try:
-                m = b.recv(time.monotonic() + 10, [want])[want]
-                if m.get("type") == "success":
-                    b.recv(time.monotonic() + 5, [b.send("session.end", {})])
-                    return "ready"  # late, but Firefox has just opened a session
-            except (_Timeout, ConnectionClosed, OSError):
-                pass
-            return "failed"
+                m = b.recv(time.monotonic() + LATE_S, [want])[want]
+            except _Timeout:
+                handed = lock is not None and _linger(b, lock, True, WAIT_LINGER_S)
+                return "failed"
         if m.get("type") == "error":
             if TOO_MANY in m.get("message", ""):
                 return "ready"  # as for "already started"
             print(f"seed-browser: {m.get('error')}: {m.get('message')}", file=sys.stderr)
             return "failed"
-        b.recv(time.monotonic() + 10, [b.send("session.end", {})])
+        try:
+            b.recv(time.monotonic() + 10, [b.send("session.end", {})])
+        except _Timeout:
+            handed = lock is not None and _linger(b, lock, False)
         return "ready"
     except (_Timeout, ConnectionClosed, OSError):
         return "later"
     finally:
-        b.close()
+        if not handed:
+            b.close()
 
 
 def wait_ready(limit: float, port: int = PORT) -> int:
@@ -808,7 +854,7 @@ def wait_ready(limit: float, port: int = PORT) -> int:
             time.sleep(0.2)  # another wait has a session: it writes READY
             continue
         try:
-            result = _probe(port, end)
+            result = _probe(port, end, lock)
             # Marked only if the Firefox seen before the probe still runs.
             if result == "ready" and min(pids) in firefox_pids():
                 _mark_ready(min(pids))
@@ -824,8 +870,8 @@ def wait_ready(limit: float, port: int = PORT) -> int:
 if __name__ == "__main__":
     if len(sys.argv) in (2, 3) and sys.argv[1] == "wait":
         sys.exit(wait_ready(float(sys.argv[2]) if len(sys.argv) == 3 else 120.0))
-    if len(sys.argv) == 4 and sys.argv[1] == "linger":
-        _linger_main(int(sys.argv[2]), sys.argv[3] == "1")
+    if len(sys.argv) in (4, 5) and sys.argv[1] == "linger":
+        _linger_main(int(sys.argv[2]), sys.argv[3] == "1", limit=float(sys.argv[4]) if len(sys.argv) == 5 else 60.0)
         sys.exit(0)
     print("usage: victim.py wait [SECONDS]", file=sys.stderr)
     sys.exit(2)
