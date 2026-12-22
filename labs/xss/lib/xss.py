@@ -80,15 +80,17 @@ def until(tab, test, limit: float, left) -> bool:
         tab.wait(0.3)
 
 
-def login_soon(user: str):
+def login_soon(user: str, timeout: float = None):
     """Starts logging `user` in (SEED's password), in the background, so that it
-    runs while the Victim opens. Returns a function wait(timeout) that returns
-    the session cookie, or raises the login's RuntimeError."""
+    runs while the Victim opens; the login may take `timeout` seconds (by
+    default 10, within the Check's time). Returns a function wait(timeout) that
+    returns the session cookie, or raises the login's RuntimeError."""
     box = {}
+    limit = min(10.0, deadline()) if timeout is None else timeout
 
     def run():
         try:
-            box["cookie"] = login(user, USERS[user][1], timeout=min(10.0, deadline()))
+            box["cookie"] = login(user, USERS[user][1], timeout=limit)
         except RuntimeError as e:
             box["error"] = e
 

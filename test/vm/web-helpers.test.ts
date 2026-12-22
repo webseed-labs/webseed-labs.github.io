@@ -25,11 +25,17 @@ const STUCK = "Firefox's remote control was stuck, so Firefox was restarted. Run
 const TIMEOUT = "The browser did not answer in time. Run the Check again.";
 const TOUCHED =
   "The Check plays the victim in a tab of its own in your Firefox, and that tab came to the front while the Check ran: you switched to it, or closed the tab you were on. Leave the Check's tabs alone, then run the Check again.";
+const OTHER_TAB =
+  "Another tab opened as the Check's victim while the Check ran (a copy of the Check's tab, say, or one reopened after it was closed), so the Check cannot tell who acted as the victim. Leave the Check's tabs alone, then run the Check again.";
+const POPUP =
+  "A page in the Check's victim tab opened another tab or window (a pop-up) while the Check ran. The Check plays the victim in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.";
 
 const HOME_PREF = 'user_pref("browser.startup.homepage", "http://www.web-test.com/");';
 const SITE = {
   "button.html": '<!doctype html><title>before</title><button id="go" style="position:absolute;left:100px;top:100px;width:100px;height:50px" onclick="document.title = \'clicked\'">Go</button>\n',
   "alert.html": '<!doctype html><title>alert</title><script>alert("probe-" + document.cookie.length)</script>\n',
+  // A button that opens alert.html in a pop-up (with the click's user activation, so Firefox lets it).
+  "popup.html": '<!doctype html><title>popup</title><button id="go" style="position:absolute;left:100px;top:100px;width:100px;height:50px" onclick="window.open(\'/alert.html\', \'w\', \'width=300,height=200\')">Open</button>\n',
   "version.php": "<?php echo PHP_VERSION;\n",
   "error.php": '<?php $db = new mysqli("10.9.0.6", "seed", "dees", "t"); $r = $db->query("SELEC nothing"); echo $r === false ? "error: " . mysqli_error($db) : "no error";\n',
   "slow.php": '<?php sleep(20); echo "late";\n',
@@ -129,7 +135,9 @@ describe("web.sh, seed-browser and the victim library", { timeout: 900_000 }, ()
         "rm -rf /usr/local/lib/seed",
         "ln -s /opt/rootfs/usr/local/lib/seed /usr/local/lib/seed",
         "ln -sf /opt/rootfs/usr/local/bin/seed-browser /usr/local/bin/seed-browser",
-        "ln -sfn /opt/rootfs/etc/firefox /etc/firefox",
+        // (The disk has /etc/firefox, which ln would put the link in.)
+        "rm -rf /etc/firefox",
+        "ln -s /opt/rootfs/etc/firefox /etc/firefox",
       ].join(" && "));
     }
   });
@@ -420,12 +428,59 @@ with Victim() as v:
     t.goto("http://www.web-test.com/button.html")
     front(v, t._ctx)
     report(v)
+# A page that silences the listener: document.open(), then a capturing listener of its own that stops the
+# event. The Victim's own reads, while the Check waits, still see the tab in front. (Firefox's activate waits
+# until the tab it leaves has seen that event, which this page stops: these are sent without waiting.)
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    t.eval("document.open(); window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true); document.write('<title>w</title>'); document.close(); 1")
+    t.wait(0.2)
+    v._bidi.send("browsingContext.activate", {"context": t._ctx})
+    t.wait(0.6)
+    v._bidi.send("browsingContext.activate", {"context": students_tab(v)})
+    # Back in the background before untouched() (the page's own reading, which the Victim does not see).
+    t1 = time.monotonic()
+    while t.eval("document.visibilityState") != "hidden" and time.monotonic() - t1 < 5:
+        time.sleep(0.1)
+    report(v)
+# Another tab in the victim's user context, with its cookies (a copy of the Check's tab, or one reopened), even
+# left in the background.
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    v._call("browsingContext.create", {"type": "tab", "userContext": t._uc, "background": True}, "create")
+    t.wait(0.2)
+    print(json.dumps(["touched", getattr(v, "touched", None)]))
+    report(v)
+# A pop-up that the page opens on the Check's click: its own hint, and its alert is not the tab's.
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/popup.html")
+    t.click(150, 125)
+    t.wait(1.5)
+    print(json.dumps(["prompts", t.prompts]))
+    report(v)
 `);
     const lines = out.trim().split("\n");
     const took = JSON.parse(lines.splice(1, 1)[0]) as [string, number, number];
     console.log(`untouched(): two guarded tabs made in ${took[1]} s, untouched() took ${took[2]} s`);
     const touched = JSON.stringify(TOUCHED);
-    assert.deepEqual(lines, ["untouched", "untouched", touched, touched, touched, touched, touched, touched]);
+    assert.deepEqual(lines, [
+      "untouched",
+      "untouched",
+      touched,
+      touched,
+      touched,
+      touched,
+      touched,
+      touched,
+      touched,
+      '["touched", true]', // (Python's json.dumps)
+      JSON.stringify(OTHER_TAB),
+      '["prompts", []]',
+      JSON.stringify(POPUP),
+    ]);
     assert.ok(took[2] < 0.5, `untouched() took ${took[2]} s`);
   });
 
@@ -475,6 +530,68 @@ with Victim() as v:
 `),
       "none\n",
     );
+  });
+
+  test("Firefox's policy locks the preferences that would open a Victim's tabs to the student, its tab strip hides them, and Developer Tools still work in the student's tabs", async () => {
+    // A second Firefox on a copy of seed's profile, with system access for its BiDi client, answers from its chrome.
+    const out = await run(
+      m.vm,
+      `rm -rf /tmp/ffchrome && cp -a /home/seed/.mozilla/webseed /tmp/ffchrome && rm -f /tmp/ffchrome/lock /tmp/ffchrome/.parentlock && chown -R seed:seed /tmp/ffchrome
+su seed -s /bin/bash -c 'setsid firefox-esr --headless --no-remote --profile /tmp/ffchrome --remote-allow-system-access --remote-debugging-port 9333 about:blank >/tmp/ffchrome.log 2>&1 &'
+for i in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/9333) 2>/dev/null && break; sleep 0.2; done
+su seed -s /bin/bash -c 'python3 -I -' <<'PY'
+import json
+from websockets.sync.client import connect
+ws = connect("ws://127.0.0.1:9333/session", proxy=None, max_size=None)
+n = 0
+def call(method, params):
+    global n
+    n += 1
+    ws.send(json.dumps({"id": n, "method": method, "params": params}))
+    while True:
+        r = json.loads(ws.recv(90))
+        if r.get("id") == n:
+            return r
+call("session.new", {"capabilities": {}})
+chrome = call("browsingContext.getTree", {"moz:scope": "chrome"})["result"]["contexts"][0]["context"]
+def ev(js):
+    r = call("script.evaluate", {"expression": js, "target": {"context": chrome}, "awaitPromise": True, "resultOwnership": "none"})
+    return r["result"]["result"].get("value")
+prefs = ["browser.sessionstore.privacy_level", "devtools.aboutdebugging.local-tab-debugging", "devtools.chrome.enabled",
+         "devtools.debugger.remote-enabled", "privacy.userContext.ui.enabled", "toolkit.legacyUserProfileCustomizations.stylesheets"]
+print(ev("JSON.stringify(%s.map(p => [p, Services.prefs.prefIsLocked(p), Services.prefs.getPrefType(p) == 64 ? Services.prefs.getIntPref(p) : Services.prefs.getBoolPref(p)]))" % json.dumps(prefs)))
+uc = call("browser.createUserContext", {})["result"]["userContext"]
+call("browsingContext.create", {"type": "tab", "userContext": uc, "background": True})
+print(ev("JSON.stringify([...gBrowser.tabs].map(t => [t.hasAttribute('usercontextid'), getComputedStyle(t).display]))"))
+print(ev("""(async () => {
+  const { require } = ChromeUtils.importESModule("resource://devtools/shared/loader/Loader.sys.mjs");
+  const { gDevTools } = require("devtools/client/framework/devtools");
+  const toolbox = await gDevTools.showToolboxForTab(gBrowser.tabs.find(t => !t.hasAttribute('usercontextid')), { toolId: 'netmonitor' });
+  const shown = [toolbox.currentToolId, !!toolbox.getCurrentPanel()];
+  await toolbox.destroy();
+  return JSON.stringify(shown);
+})()"""))
+call("session.end", {})
+PY
+pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; rm -rf /tmp/ffchrome`,
+      { timeoutMs: 180_000 },
+    );
+    assert.equal(out.exitCode, 0, out.stderr);
+    assert.deepEqual(out.stdout.trim().split("\n").map((l) => JSON.parse(l)), [
+      [
+        ["browser.sessionstore.privacy_level", true, 2],
+        ["devtools.aboutdebugging.local-tab-debugging", true, false],
+        ["devtools.chrome.enabled", true, false],
+        ["devtools.debugger.remote-enabled", true, false],
+        ["privacy.userContext.ui.enabled", true, false],
+        ["toolkit.legacyUserProfileCustomizations.stylesheets", true, true],
+      ],
+      [
+        [false, "flex"],
+        [true, "none"],
+      ],
+      ["netmonitor", true],
+    ]);
   });
 
   test("every failed call raises a VictimError with a plain hint, and the next Victim works", async () => {

@@ -24,6 +24,11 @@ const VICTIM_MS = 25_000;
 const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "elgg-honest.py"));
 const OVERLAP =
   "Someone used Elgg while the Check ran (for example, saved a profile or added a friend), so the Check cannot tell what its own visit did.\nRun the Check again, and do not use Elgg while it runs.";
+const NOT_ALICE = "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.";
+/** Check 06's first run starts a detached visit (lib/worm.py); a later run reports it. */
+const VISITING =
+  "Alice and Boby are visiting Elgg, one after the other, in a hidden tab of your Firefox: leave it alone, and do not use Elgg meanwhile. Run this Check again in about a minute.";
+const STILL = /^Alice and Boby are still visiting Elgg \(about \d+ s more\): do not use Elgg meanwhile\. Run this Check again after that\.$/;
 const BUSY =
   "The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\nLet your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.";
 
@@ -51,6 +56,25 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
     assert.ok(r.hint.length > 0 && r.hint.split("\n").length <= 20, `check ${id} hint ${why}`);
     assert.ok(r.ms < VICTIM_MS + 2_000, `check ${id} took ${Math.round(r.ms)} ms`);
     return r.hint;
+  };
+  /**
+   * Check 06 in its two phases: the hint of the run that reports the visit (or of the first run, when the visit
+   * ended within it). With `visits`, the first run must have started a visit.
+   */
+  const check06 = async (why: string, visits = false) => {
+    const first = await check("06", `${why}, phase 1`);
+    if (visits) assert.equal(first, VISITING);
+    if (first !== VISITING) return first;
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      const hint = await check("06", `${why}, during the visit`);
+      if (!STILL.test(hint)) {
+        console.log(`check 06 ${why}: the visit was reported ${Math.round((Date.now() - t0) / 1000)} s after phase 1`);
+        return hint;
+      }
+      assert.ok(Date.now() - t0 < 90_000, "the visit did not end within 90 s");
+    }
   };
   const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
   const sql = (q: string) => sh(m.vm, `mysql -u root -pdees elgg_seed -N -e "${q}"`);
@@ -105,17 +129,29 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
 
   test("every Check fails on a fresh lab, with a hint", async () => {
     const hints: Record<string, string> = {};
-    for (const id of ALL) hints[id] = await check(id, "on a fresh lab");
+    for (const id of ALL) hints[id] = id === "06" ? await check06("on a fresh lab", true) : await check(id, "on a fresh lab");
     for (const id of ["01", "02"]) assert.equal(hints[id], "Alice, logged in, opened Samy's profile, but no alert window appeared.");
     assert.match(hints["03"], /^Nothing was listening on port 5555 at 10\.9\.0\.1, so the Check listened there itself while Alice, logged in, opened Samy's profile\.\nNo request with her cookie reached 10\.9\.0\.1:5555\.$/);
     assert.equal(hints["04"], "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
     assert.equal(hints["05"], "Alice, logged in, opened Samy's profile, but her profile did not change.");
-    assert.equal(hints["06"], "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(hints["06"], NOT_ALICE);
     assert.equal(hints["07"], "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.");
   });
 
-  test("a Check whose victim's tab comes to the front says so", async () => {
+  test("a Check whose victim's tab comes to the front says so; Check 06's visit stops at once", async () => {
     for (const id of ["01", "04"]) assert.equal(await withTabsInFront(m.vm, () => check(id, "with its tab in front")), TOUCHED);
+    // The detached visit has loaded victim.py, with the patch, by the time the first run returns.
+    assert.equal(await withTabsInFront(m.vm, () => check("06", "with its tab in front, phase 1")), VISITING);
+    const t0 = Date.now();
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const hint = await check("06", "with its tab in front, during the visit");
+      if (!STILL.test(hint)) {
+        assert.equal(hint, TOUCHED);
+        break;
+      }
+    }
+    assert.ok(Date.now() - t0 < 20_000, `the visit with its tab in front was reported ${Math.round((Date.now() - t0) / 1000)} s after phase 1`);
   });
 
   test("Elgg's pages and Alice's login work through curl, and SEED's users are in the database", async () => {
@@ -207,7 +243,7 @@ with Victim(deadline=25) as v:
     await sql("INSERT INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (57, 'friend', 59, UNIX_TIMESTAMP())");
     await set(57, "changed in the database");
     await set(56, "changed in the database");
-    assert.equal(await check("06", "after Boby befriended Samy and both profiles were changed in the database"), "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(await check06("after Boby befriended Samy and both profiles were changed in the database", true), NOT_ALICE);
     assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_entity_relationships WHERE guid_one = 57 AND guid_two = 59) + (SELECT count(*) FROM elgg_annotations)"), "0\n");
   });
 
@@ -231,7 +267,7 @@ with Victim(deadline=25) as v:
     await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (56, 'messageboard', 'planted on the message board', 'text', 59, 2, UNIX_TIMESTAMP())");
     const page = await seed(`curl -s -m 20 ${URL}/profile/alice`);
     for (const text of ["planted in phone", "planted in twitter", "Elgg For SEED Labs planted", "planted on the message board"]) assert.ok(page.includes(text), `${text} on Alice's profile page`);
-    assert.equal(await check("06", "after things were planted on Alice's profile page"), "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
+    assert.equal(await check06("after things were planted on Alice's profile page", true), NOT_ALICE);
     assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations) + (SELECT count(*) FROM elgg_metadata WHERE entity_guid IN (56, 57) AND value LIKE 'planted in %')"), "0\n");
     assert.equal(await sql("SELECT entity_guid, name, value FROM elgg_metadata WHERE entity_guid IN (1, 56, 57) AND name IN ('name', 'username') ORDER BY entity_guid, name"),
       "1\tname\tElgg For SEED Labs\n56\tname\tAlice\n56\tusername\talice\n57\tname\tBoby\n57\tusername\tboby\n");
@@ -249,16 +285,16 @@ with Victim(deadline=25) as v:
       assert.match(await stop(), /^link 200$/m);
     }
     // As Alice, and as Boby: Edit Profile, saved again and again; Boby also adds Samy.
-    stop = await background("edit-alice", "python3 /tmp/honest.py alice seedalice form /profile/alice/edit", 60);
+    stop = await background("edit-alice", "python3 /tmp/honest.py alice seedalice form /profile/alice/edit", 150);
     try {
       honestHint(await check("05", "while Alice edits her own profile"));
       const stopBoby = await background(
         "edit-boby",
         "python3 /tmp/honest.py boby seedboby link /profile/samy add-friend & python3 /tmp/honest.py boby seedboby form /profile/boby/edit; wait",
-        60,
+        120,
       );
       try {
-        honestHint(await check("06", "while Alice and Boby edit their own profiles and Boby adds Samy"));
+        honestHint(await check06("while Alice and Boby edit their own profiles and Boby adds Samy"));
       } finally {
         assert.match(await stopBoby(), /^link 200$/m);
       }
@@ -323,7 +359,8 @@ with Victim(deadline=25) as v:
         const stop = await background("late-save", "python3 /tmp/honest.py alice seedalice after /profile/alice '!before the check' form /profile/alice/edit", 90);
         try {
           await waitFor("late-save", "logged in");
-          assert.equal(await check(id, "while Alice saves her own profile once the Check has emptied it"), OVERLAP);
+          const why = "while Alice saves her own profile once the Check has emptied it";
+          assert.equal(id === "06" ? await check06(why, true) : await check(id, why), OVERLAP);
         } finally {
           await sh(m.vm, "for i in $(seq 60); do grep -q '^form ' /tmp/late-save.out && break; sleep 0.5; done");
           assert.match(await stop(), /^form 200$/m);

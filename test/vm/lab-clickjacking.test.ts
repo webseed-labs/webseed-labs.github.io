@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
-import { TOUCHED, withTabsInFront } from "./victim-front.ts";
+import { TOUCHED, withPatchedVictim, withTabsInFront } from "./victim-front.ts";
 
 const DEFENDER = "http://www.cjlab.com";
 const ATTACKER = "http://www.cjlab-attacker.com";
@@ -120,6 +120,25 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
 
   test("a Check whose victim's tab comes to the front says so", async () => {
     assert.equal(await withTabsInFront(m.vm, () => check("03", "with its tab in front")), TOUCHED);
+  });
+
+  test("Check 03 counts only a move to the defender's page that the defender's page made, not one from the browser itself", async () => {
+    // SEED's defender page (no frame buster yet); the victim's tab is sent to it from outside the page, as an
+    // address dropped on the tab would be: a navigation with no Referer.
+    const elsewhere = `The victim's tab went to the defender's page (${DEFENDER}/), but not from the defender's page in the frame of ${FRAMING}: Firefox's request for it did not come from a page of the defender's site. Only the defender's own frame buster counts.`;
+    const patch = `
+_goto = Tab.goto
+
+
+def _goto_then_defender(self, url, wait="complete"):
+    _goto(self, url, wait)
+    if url.endswith("/webseed-check/frame.html"):
+        self._v._call("browsingContext.navigate", {"context": self._ctx, "url": "${DEFENDER}/", "wait": "complete"}, "navigate")
+
+
+Tab.goto = _goto_then_defender
+`;
+    assert.equal(await withPatchedVictim(m.vm, patch, () => check("03", "with its tab sent to the defender's page from outside")), elsewhere);
   });
 
   test("the student's folders are served as files: no symbolic links, PHP or .htaccess, and the Checks' page is root's", async () => {

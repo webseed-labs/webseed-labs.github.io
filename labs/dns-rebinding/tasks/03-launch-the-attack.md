@@ -8,8 +8,8 @@ Once you have loaded this page into the user VM, you should be able to see a pag
 
 > **Differs from SEED:** **Check** plays the user, in two runs, because the attack takes longer than one run of a Check may.
 >
-> - The first run sets the thermostat back to 20 Celsius, empties the local DNS server's cache (`rndc flush`), and has the user open `http://www.attacker32.com/` in a background tab of your Firefox, with its own cookies and no proxy. It says "The victim is visiting the attacker's page." The user stays on the page for up to a minute: do the attack while it is there.
+> - The first run sets the thermostat back to 20 Celsius, empties the local DNS server's cache (`rndc flush`), and has the user open `http://www.attacker32.com/` in a hidden tab of your Firefox (not in the tab strip), with its own cookies and no proxy. It says "The victim is visiting the attacker's page." The user stays on the page for up to a minute: do the attack while it is there.
 > - The next run, once the visit has ended, says how it went. It passes when, during the visit, the attacker's page that the user opened (from the attacker's web server) got the thermostat's password and set its temperature to 88 through `www.attacker32.com`, while the address that the local DNS server gives this machine for `www.attacker32.com` changed from the attacker's web server to the IoT device. A request made some other way (with `curl`, say, or with a setting of Firefox's) does not count.
 > - The run after that starts a new visit.
 >
-> The user's tab shows in your Firefox window while it visits: leave it alone. If you switch to it, or it opens another page, the visit fails. Your own Firefox and the user's tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.
+> The user's tab is a tab of your Firefox that the tab strip does not show: leave it alone while it visits. If you switch to it, or it opens another page, the visit fails at once. Your own Firefox and the user's tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.

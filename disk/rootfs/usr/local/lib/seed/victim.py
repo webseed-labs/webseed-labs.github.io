@@ -28,10 +28,14 @@ after that, or when a Check finds a session left open anyway, it restarts
 Firefox ("stuck"). Every error is a VictimError, whose message is a
 hint for the student (with a "Details:" line for teachers, when useful).
 
-A Victim's tabs are background tabs in the student's Firefox window, where
-the student could switch to one and act as the victim by hand. Each new
-document in them tells the Victim when it is in front (visible), and
-untouched() fails once one has been: call it before a Check reports a pass.
+A Victim's tabs are background tabs in the student's Firefox window (out of
+its tab strip: userChrome.css hides every tab of a user context), where the
+student could still switch to one, or open another tab as the victim, and act
+by hand. Each document in the Victim's user contexts tells it when it is in
+front (visible), the Victim also reads that itself while a Check waits, and
+it notes every other tab that opens in them (a copy of its tab, or a pop-up of
+its page). untouched() fails once any of that has happened: call it before a
+Check reports a pass.
 
 `python3 victim.py wait SECONDS` is `seed-browser wait`: it exits 0 once
 Firefox can open a BiDi session, and marks it ready (READY) for Checks. A
@@ -66,6 +70,10 @@ ENDED = "The Check's browser session has already ended. Run the Check again."
 TOO_MANY = "Maximum number of active sessions"
 TOUCHED = ("The Check plays the victim in a tab of its own in your Firefox, and that tab came to the front while the Check ran: "
            "you switched to it, or closed the tab you were on. Leave the Check's tabs alone, then run the Check again.")
+OTHER_TAB = ("Another tab opened as the Check's victim while the Check ran (a copy of the Check's tab, say, or one reopened after it "
+             "was closed), so the Check cannot tell who acted as the victim. Leave the Check's tabs alone, then run the Check again.")
+POPUP = ("A page in the Check's victim tab opened another tab or window (a pop-up) while the Check ran. The Check plays the victim "
+         "in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.")
 
 PROMPT_OPENED = "browsingContext.userPromptOpened"
 CONTEXT_CREATED = "browsingContext.contextCreated"
@@ -82,6 +90,11 @@ SANDBOX = "webseed-victim"
 # too, and empties the document, which adds it again. Background tabs are
 # "hidden" and send nothing.
 SEEN = "webseed-seen"
+# While a Check waits (Tab.wait), the Victim also reads each tab's state
+# itself, from the sandbox, this often: a page's own script can silence the
+# listener above (document.open(), then a capturing listener of its own that
+# stops the event), but not this read.
+POLL_S = 0.5
 SEEN_JS = """(send) => {
   if (window !== window.top) return;
   const seen = () => { if (document.visibilityState !== 'hidden') send(document.visibilityState); };
@@ -296,8 +309,10 @@ class Victim:
         self._uc_of = {}  # browsing context -> our user context: our tabs, their frames and popups
         self._top_of = {}  # browsing context -> its top-level context
         self._tabs = weakref.WeakValueDictionary()  # user context -> Tab (weak: a dropped Victim is freed at once)
-        self._own = set()  # the top-level contexts of our tabs (not the popups their pages open)
-        self._seen = set()  # those of them that have been in front
+        self._own = set()  # the top-level contexts of our tabs
+        self._tops = {}  # every top-level context in our user contexts (ours, copies, popups) -> its originalOpener
+        self._seen = set()  # top-level contexts in our user contexts that have been in front
+        self._next_poll = 0.0
         self._closed = False
         self._lock = _lock()
         if self._lock is None:
@@ -399,54 +414,84 @@ class Victim:
             tabs.append(t)
         return tabs
 
+    @property
+    def touched(self) -> bool:
+        """True once untouched() would fail, from what the Victim has seen so far."""
+        return bool(self._seen & self._own) or len(self._tops.keys() - self._own) > 0
+
     def untouched(self) -> None:
-        """Raises VictimError(TOUCHED) if one of this Victim's tabs has been in
-        front in the student's Firefox since it was made: the student switched
-        to it (or closed the tab before it) and could act there as the victim.
-        Call it before a Check reports a pass. In the with block it also reads
-        whether each tab is in front now (from its sandbox, within a second);
-        after it, what the tabs said while the Victim ran."""
-        if not self._closed and self._own - self._seen:
-            ctxs = sorted(self._own - self._seen)
+        """Raises a VictimError if, since this Victim's tabs were made, one of
+        them has been in front in the student's Firefox (TOUCHED: the student
+        switched to it, or closed the tab before it), or another tab has opened
+        in their user contexts, with the victim's cookies (OTHER_TAB: a copy of
+        a tab, or one reopened; POPUP: a pop-up that a page opened). The
+        student could have acted there as the victim. Call it before a Check
+        reports a pass. In the with block it also reads whether each tab is in
+        front now (from its sandbox, within a second); after it, what the
+        Victim saw while it ran."""
+        if not self._closed:
             try:
-                ids = [self._bidi.send("script.evaluate", {"expression": "document.visibilityState", "target": {"context": c, "sandbox": SANDBOX},
-                                                           "awaitPromise": False, "resultOwnership": "none"}) for c in ctxs]
-                got = self._bidi.recv(min(self._ops_end, time.monotonic() + 1.0), ids, self._event)
-                for c, i in zip(ctxs, ids):
-                    r = got[i].get("result") or {}
-                    if r.get("type") == "success" and _value(r.get("result")) not in ("hidden", None):
-                        self._seen.add(c)
-            except (_Timeout, ConnectionClosed, OSError, ValueError):
-                pass  # what the tabs said decides
-        if self._seen:
+                self._poll(self._ops_end)
+            except (ConnectionClosed, OSError, ValueError):
+                pass  # what the Victim saw decides
+        if self._seen & self._own:
             raise VictimError(TOUCHED)
+        others = [self._tops[c] for c in self._tops.keys() - self._own]
+        if any(opener is None for opener in others):
+            raise VictimError(OTHER_TAB)
+        if others:
+            raise VictimError(POPUP)
+
+    def _poll(self, until):
+        """Reads whether each of our tabs not seen in front yet is in front now,
+        from its sandbox, by `until` and within a second (no answer: no news)."""
+        self._next_poll = time.monotonic() + POLL_S
+        ctxs = sorted(self._own - self._seen)
+        if not ctxs:
+            return
+        ids = [self._bidi.send("script.evaluate", {"expression": "document.visibilityState", "target": {"context": c, "sandbox": SANDBOX},
+                                                   "awaitPromise": False, "resultOwnership": "none"}) for c in ctxs]
+        try:
+            got = self._bidi.recv(min(until, time.monotonic() + 1.0), ids, self._event)
+        except _Timeout:
+            return
+        for c, i in zip(ctxs, ids):
+            r = got[i].get("result") or {}
+            if r.get("type") == "success" and _value(r.get("result")) not in ("hidden", None):
+                self._seen.add(c)
 
     def _event(self, m):
         p = m.get("params") or {}
         ctx = p.get("context")
         if m.get("method") == MESSAGE:
+            # Only our preload script, in our user contexts, sends on this channel:
+            # any top-level document there that has been in front.
             if p.get("channel") == SEEN:
                 src = (p.get("source") or {}).get("context")
-                if src in self._own:
+                if src:
                     self._seen.add(src)
         elif m.get("method") == CONTEXT_CREATED:
-            # Frames and popups of our tabs are in our user contexts. Firefox names
-            # a prompt by the frame that opened it, not by its tab.
+            # Our tabs, their frames, and any other tab in our user contexts: a
+            # copy of one of our tabs, one reopened, or a pop-up (originalOpener
+            # set). Firefox names a prompt by the frame that opened it, not by its tab.
             parent = p.get("parent")
             uc = p.get("userContext") if p.get("userContext") in self._contexts else self._uc_of.get(parent)
             if ctx and uc is not None:
                 self._uc_of[ctx] = uc
                 self._top_of[ctx] = self._top_of.get(parent, parent) if parent else ctx
+                if not parent:
+                    self._tops[ctx] = p.get("originalOpener")
         elif m.get("method") == PROMPT_OPENED:
-            # Each user prompt in one of our tabs is recorded, then accepted. The
-            # student's own tabs are left alone.
-            uc = self._uc_of.get(ctx)
-            if uc is None:
+            # Each user prompt in one of our own tabs (or their frames) is recorded,
+            # then accepted. Other tabs are left alone: the student's, and any other
+            # tab in our user contexts (untouched() fails for those).
+            top = self._top_of.get(ctx)
+            if top not in self._own:
                 return
-            t = self._tabs.get(uc)
+            t = self._tabs.get(self._uc_of.get(top))
             if t is not None:
                 t.prompts.append((p.get("type"), p.get("message")))
-            self._bidi.send("browsingContext.handleUserPrompt", {"context": self._top_of.get(ctx, ctx), "accept": True})
+            self._bidi.send("browsingContext.handleUserPrompt", {"context": top, "accept": True})
 
     def _command(self, method, params):
         """Firefox's answer to a command, by the calls' end; else cleans up and raises."""
@@ -481,11 +526,18 @@ class Victim:
         return m.get("result") or {}
 
     def _pump(self, until):
-        """Handles events (prompts) until `until`, or the calls' end."""
+        """Handles events (prompts) until `until`, or the calls' end, and reads
+        whether our tabs are in front every POLL_S seconds."""
         if self._closed:
             raise VictimError(ENDED)
+        end = min(until, self._ops_end)
         try:
-            self._bidi.recv(min(until, self._ops_end), (), self._event)
+            while True:
+                if time.monotonic() >= self._next_poll:
+                    self._poll(end)
+                self._bidi.recv(min(end, self._next_poll), (), self._event)
+                if time.monotonic() >= end:
+                    return
         except (ConnectionClosed, OSError):
             self._fail(TIMEOUT if firefox_running() else NOT_RUNNING)
 
@@ -612,8 +664,8 @@ class Tab:
         self._v = victim
         self._ctx = context
         self._uc = user_context
-        # (type, message) of every user prompt seen in this tab (its frames and
-        # popups included); each is accepted after it is recorded.
+        # (type, message) of every user prompt seen in this tab (its frames
+        # included); each is accepted after it is recorded.
         self.prompts: list[tuple[str, str]] = []
 
     def set_cookie(self, domain: str, name: str, value: str, path: str = "/") -> None:

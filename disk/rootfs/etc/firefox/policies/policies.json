@@ -4,6 +4,32 @@
       "*": {
         "installation_mode": "blocked"
       }
+    },
+    "Preferences": {
+      "browser.sessionstore.privacy_level": {
+        "Value": 2,
+        "Status": "locked"
+      },
+      "devtools.aboutdebugging.local-tab-debugging": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "devtools.chrome.enabled": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "devtools.debugger.remote-enabled": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "privacy.userContext.ui.enabled": {
+        "Value": false,
+        "Status": "locked"
+      },
+      "toolkit.legacyUserProfileCustomizations.stylesheets": {
+        "Value": true,
+        "Status": "locked"
+      }
     }
   }
 }

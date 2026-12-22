@@ -19,9 +19,10 @@ The visit passes when all of these hold, so that only a real DNS rebinding of
 the victim's own visit passes, not a request made some other way:
 - the victim's tab opened the attacker's page: its first document came from
   the attacker's web server (not the IoT server, whose replies carry a log id),
-  with status 200, and the tab opened no other page afterwards (the student's
-  Firefox window shows the victim's tab: a page opened there by hand does not
-  count), and no page of the IoT server was loaded in it (in a frame, say);
+  with status 200, and the tab opened no other page afterwards (the victim's
+  tab is in the student's Firefox window, though not in its tab strip: a page
+  opened there by hand does not count), and no page of the IoT server was
+  loaded in it (in a frame, say);
 - after the page had loaded, the victim's tab (the page or one of its frames)
   read /password through www.attacker32.com from the IoT server, then sent a
   POST /temperature there and got the IoT server's reply to it: the reply
@@ -84,7 +85,7 @@ TEMPERATURE = 88
 SLACK_S = 1.0
 REQUEST_S = 3.0
 
-VISITING = "The victim is visiting the attacker's page in a tab of your Firefox: leave that tab alone. Run this Check again in about a minute."
+VISITING = "The victim is visiting the attacker's page in a hidden tab of your Firefox: leave it alone. Run this Check again in about a minute."
 NO_IOT = "The IoT server is not running. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_IOT_ANSWER = "The IoT server does not answer. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_DNS = "The local DNS server (local-dns) does not answer rndc. Run: sudo bash /opt/seed/lab/setup.sh"
@@ -565,8 +566,8 @@ def visit(vid: str) -> None:
                         server_up = attacker_up()
                 passed, hint = evaluate(reqs, iot_entries(offset), list(dns.answers), ff, started, navs=list(w.navs), server_up=server_up)
                 # Done once it has passed, or once it cannot pass any more: the victim's first page is not
-                # the attacker's, or the tab has left it.
-                if passed or page_problem(reqs, server_up) or left_at(reqs, w.navs)[0] is not None:
+                # the attacker's, the tab has left it, or the student has touched it (untouched() below).
+                if passed or page_problem(reqs, server_up) or left_at(reqs, w.navs)[0] is not None or v.touched:
                     break
             # The student left the victim's tab alone (else the hint says so, in the run that reports the visit).
             v.untouched()

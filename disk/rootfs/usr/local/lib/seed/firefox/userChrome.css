@@ -1,3 +1,6 @@
 /* WebSeed: hide the remote-control stripes and robot that Firefox shows when it runs with --remote-debugging-port (Checks use it to play a victim). */
 .urlbar-background, #urlbar-background, #urlbar[remotecontrol] .urlbar-background { background-image: none !important; }
 #remote-control-box, #remote-control-icon { display: none !important; }
+/* WebSeed: a Check's victim tabs (each in a user context of its own, which Firefox marks with usercontextid) stay out of the tab strip,
+   so nothing can be dropped on them or picked from their menu. The student's own tabs are in the default context and have no such mark. */
+.tabbrowser-tab[usercontextid] { display: none !important; }

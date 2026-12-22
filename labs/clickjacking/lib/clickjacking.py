@@ -348,6 +348,41 @@ def listen(v, test, others=(), console: bool = False) -> list:
     return commands
 
 
+def watch_navs(v, views) -> list:
+    """Records in each View's .navs the requests for its tab's own documents
+    (not its frames'), as (URL, Referer) pairs, while the Victim v runs: a
+    navigation that a page made carries that page's address as its Referer,
+    and one that the browser made itself (an address dropped on the tab, say)
+    carries none. Returns the BiDi command that starts it, for together()."""
+    by_ctx = {}
+    for view in views:
+        view.navs = []
+        by_ctx[view.ctx] = view
+    handle = v._event
+
+    def event(m):
+        p = m.get("params") or {}
+        view = by_ctx.get(p.get("context"))
+        if m.get("method") != "network.beforeRequestSent" or view is None:
+            handle(m)  # (another watch_navs() of the same Victim may want it)
+            return
+        if p.get("navigation") is not None:
+            r = p.get("request") or {}
+            referer = next((str((h.get("value") or {}).get("value", "")) for h in r.get("headers") or []
+                            if str(h.get("name", "")).lower() == "referer"), "")
+            view.navs.append((str(r.get("url", "")), referer))
+
+    v._event = event
+    return [("session.subscribe", {"events": ["network.beforeRequestSent"], "contexts": list(by_ctx)})]
+
+
+def from_defender(view) -> bool:
+    """True if the last request that took view's tab (watch_navs()) to the
+    defender's site came from a page of the defender's site."""
+    referers = [ref for url, ref in getattr(view, "navs", []) if origin(url) == DEFENDER_ORIGIN]
+    return bool(referers) and origin(referers[-1]) == DEFENDER_ORIGIN
+
+
 def attackers(url: str, origins: tuple) -> bool:
     """True if a document of this address and these origins (its own, then its
     ancestors', as CLICKS_JS reports them) is the attacker's: a page of the
@@ -490,7 +525,8 @@ def attack(v, url: str = ATTACKER, bust: bool = False) -> str:
     # Firefox at once.
     test, control = new_views(v, 2)
     together(v, [("browsingContext.setViewport", {"context": view.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}) for view in (test, control)]
-             + listen(v, test, [control], console=bust) + opening([(control, FRAMING if bust else DEFENDER), (test, FRAMING if bust else DEFENDER)]), HINT)
+             + listen(v, test, [control], console=bust) + (watch_navs(v, [test, control]) if bust else [])
+             + opening([(control, FRAMING if bust else DEFENDER), (test, FRAMING if bust else DEFENDER)]), HINT)
     hints, after = [], (None, None)
     if bust:
         # The tabs bust first, with nothing else under way: while a frame
@@ -627,8 +663,9 @@ INTERVENTION = "neither same-origin nor has the required user interaction"
 
 def framing(v):
     """A new tab of the Victim v for the Checks' own framing page, FRAMING,
-    which collects what Firefox's console says in that tab (view.console), and
-    starts opening the page in it. Returns the View."""
+    which collects what Firefox's console says in that tab (view.console) and
+    the requests for its documents (view.navs, watch_navs()), and starts
+    opening the page in it. Returns the View."""
     view = View(v)
     view.console = []
     handle = v._event
@@ -640,7 +677,7 @@ def framing(v):
             handle(m)
 
     v._event = event
-    v._call("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]}, HINT)
+    together(v, [("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]})] + watch_navs(v, [view]), HINT)
     view.open(FRAMING)
     return view
 
@@ -654,14 +691,17 @@ UNTESTABLE = ("The defender's site forbids framing (its X-Frame-Options or Conte
               "so its page never loads in a frame, and its frame buster cannot be tested. Remove those headers while you work on Tasks 3 and 4.")
 NO_DEFENDER = "The Check's page ({framing}) could not show the defender's page, {defender}, in its frame. Check that it loads in your Firefox."
 WENT = "The Check's page ({framing}) left for {to}, not for the defender's page."
+ELSEWHERE = ("The victim's tab went to the defender's page ({to}), but not from the defender's page in the frame of {framing}: "
+             "Firefox's request for it did not come from a page of the defender's site. Only the defender's own frame buster counts.")
 
 
 def busted(view, limit: float = BUST_S) -> str:
     """Check 03's test, on a View that framing() (or attack()) has started
-    opening FRAMING in, with its .console: passes ("") if the tab's page
-    becomes one of the defender's site within `limit` seconds after the
-    framing page has loaded (the defender's page, in the frame, took the top
-    window). Else the hint."""
+    opening FRAMING in, with its .console and .navs: passes ("") if the tab's
+    page becomes one of the defender's site within `limit` seconds after the
+    framing page has loaded, from a request that a page of the defender's site
+    made (the defender's page, in the frame, took the top window). Else the
+    hint."""
     v = view.v
     view.load()
     if same_page(view.url(), FRAMING):
@@ -673,7 +713,11 @@ def busted(view, limit: float = BUST_S) -> str:
     while True:
         url = view.url()
         if origin(url) == DEFENDER_ORIGIN:
-            return ""
+            # (Firefox reports the request before the page it brings, but give it a moment.)
+            settle = time.monotonic() + max(0.0, min(0.5, v.left() - 1.5))
+            while not from_defender(view) and time.monotonic() < settle:
+                view.tab.wait(0.1)
+            return "" if from_defender(view) else ELSEWHERE.format(to=url, framing=FRAMING)
         if time.monotonic() >= end:
             break
         view.tab.wait(0.1)
