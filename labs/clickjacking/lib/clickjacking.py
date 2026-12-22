@@ -18,6 +18,7 @@ with Tab._ctx.
 import base64
 import json
 import math
+import os
 import struct
 import sys
 import time
@@ -67,6 +68,9 @@ SAME = 48
 DIFFER = 0.05
 
 GONE = "The victim's page closed or changed while the Check was reading it. Run the Check again."
+# Each BiDi error that together() turns into a hint, in full (the hint keeps
+# 150 characters of it): root's only, for teachers.
+ERRORS = "/var/log/seed/clickjacking-check.log"
 HINT = "The victim's browser did not do what the Check asked. Run the Check again."
 
 
@@ -94,14 +98,28 @@ def together(v, commands: list, hint: str) -> list:
     """Sends BiDi commands to the Victim v's Firefox at once (Victim._commands),
     so it works on them side by side (a tab, a navigation or a viewport change
     takes it 0.4 to 1.6 s), and returns their results in order; an error
-    raises `hint`. As for every Victim call: at the calls' end, or if Firefox
+    raises `hint`, with the start of the error (the whole of it goes to
+    ERRORS). As for every Victim call: at the calls' end, or if Firefox
     has gone, the Victim cleans up and raises."""
     results = []
     for m in v._commands(commands):
         if m.get("type") == "error":
+            log_error(m)
             raise VictimError(hint + f"\nDetails: {m.get('error')}: {str(m.get('message', ''))[:150]}")
         results.append(m.get("result") or {})
     return results
+
+
+def log_error(m: dict) -> None:
+    """Appends a BiDi error, whole (its message and stack trace), to ERRORS:
+    a file of root's, mode 600, never followed through a link. Best effort."""
+    try:
+        os.makedirs(os.path.dirname(ERRORS), mode=0o755, exist_ok=True)
+        fd = os.open(ERRORS, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "a") as f:
+            f.write(time.strftime("%Y-%m-%dT%H:%M:%S ") + json.dumps(m) + "\n")
+    except (OSError, TypeError, ValueError):
+        pass
 
 
 def opening(pairs) -> list:

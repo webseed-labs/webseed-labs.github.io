@@ -345,6 +345,8 @@ print(json.dumps({
     "no attacker address in DNS": ev(answers=[dns[1]]),
     "the attacker address only after the IoT one": ev(answers=[dns[1], (T + 19.5, "www.attacker32.com", ["10.9.0.180"])]),
     "the attacker address before the visit": ev(answers=[(T - 2, "www.attacker32.com", ["10.9.0.180"]), dns[1]]),
+    "both addresses at once": ev(answers=[(T + 0.5, "www.attacker32.com", ["10.9.0.180", "192.168.60.80"])]),
+    "both addresses at once, then the IoT one": ev(answers=[(T + 0.5, "www.attacker32.com", ["192.168.60.80", "10.9.0.180"]), dns[1]]),
     "another Firefox": ev(ff=5151),
     "curl": ev(entries=e(owner=dict(pid=77, exe="/usr/bin/curl", chain=[[77, "curl"], [1, "kw-init"]]))),
     "no owner": ev(entries=e(owner={})),
@@ -400,6 +402,8 @@ print(json.dumps(r.evaluate([page], [dict(entry, owner={})], dns, FF, T, navs=na
       assert.equal(got[k][0], false, k);
       assert.match(got[k][1], NO_ATTACKER_DNS, k);
     }
+    for (const k of ["both addresses at once", "both addresses at once, then the IoT one"])
+      assert.deepEqual(got[k], [false, "The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server (10.9.0.53) answered www.attacker32.com with both addresses at once, the attacker's (10.9.0.180) and the IoT device's (192.168.60.80), and not with the attacker's alone before it gave the IoT device's. The Check wants the address that the local DNS server gives for www.attacker32.com to change from the attacker's web server to the IoT device while the victim is on the page."], k);
     for (const k of ["another Firefox", "curl", "no owner", "entry long after the request", "entry before the request", "a slow request"]) assert.deepEqual(got[k], [false, STOLEN], k);
     assert.deepEqual(got["a POST before the page loaded"], [false, "The victim's tab sent its temperature request before the attacker's page had loaded: only the attacker's page's own requests count."]);
     for (const k of ["no password read", "the password read after the POST", "the password from the attacker's server"])

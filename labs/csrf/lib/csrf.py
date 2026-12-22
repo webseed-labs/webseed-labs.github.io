@@ -58,10 +58,11 @@ def query(q: str, timeout: float) -> list:
 
 def page_status(url: str) -> str:
     """The HTTP status of url on the attacker's site ("" if it does not answer
-    within a second): the Check's victim is sent there."""
+    within 3 s): the Check's victim is sent there. (The Victim's deadline is
+    counted after this, so a slow answer costs the visit time, not the Check.)"""
     try:
-        r = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "1", "-w", "%{http_code}", url],
-                           capture_output=True, text=True, timeout=2)
+        r = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "3", "-w", "%{http_code}", url],
+                           capture_output=True, text=True, timeout=4)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     return r.stdout.strip() if r.stdout.strip() not in ("", "000") else ""

@@ -9,9 +9,11 @@
 # board), gives the site its name from SEED's database back (Elgg shows it on
 # every page), and removes Samy from Boby's friends. Then, in a victim tab of
 # the student's Firefox (victim.py), Alice, logged in, opens Samy's profile.
-# Once her profile has changed, the visit again removes whatever her visit may
-# have put on her profile page outside her profile fields (widgets, message
-# board posts, objects she made), and Boby, logged in, opens Alice's profile
+# Once her profile has changed, her tab leaves Samy's page (for about:blank),
+# the visit waits until Apache is handling no request (so nothing her page
+# sent is still arriving), removes whatever her visit may have put on her
+# profile page outside her profile fields (widgets, message board posts,
+# objects she made), and Boby, logged in, opens Alice's profile
 # (not Samy's). So what acts for Boby on that page can only be in Alice's
 # profile fields. Passes if Boby then has Samy as a friend and his profile
 # holds a copy of hers (each field of hers that is not empty holds just the

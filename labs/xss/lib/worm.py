@@ -35,6 +35,9 @@ VISITING = ("Alice and Boby are visiting Elgg, one after the other, in a hidden 
             "Run this Check again in about a minute.")
 STILL = "Alice and Boby are still visiting Elgg (about {left} s more): do not use Elgg meanwhile. Run this Check again after that."
 NOT_ALICE = "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby."
+AFTER_ALICE = ("After Alice's visit, the lab's web server was still busy with a request (from her page, or from your own Firefox), "
+               "so the Check did not go on to Boby.\n"
+               "Let your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.")
 
 
 def deadline(reserve: float = 0.0) -> float:
@@ -79,6 +82,15 @@ def verdict(r: dict) -> tuple:
     return False, "\n".join(lines)
 
 
+def _idle(left) -> None:
+    """Waits until Apache is handling no request (log_mark()'s wait: its mark is
+    not needed); RuntimeError(AFTER_ALICE) if it stays busy."""
+    try:
+        xss.log_mark(left)
+    except RuntimeError as e:
+        raise RuntimeError(AFTER_ALICE if str(e) == xss.BUSY else str(e)) from None
+
+
 def _victims(visiting) -> dict:
     """Alice's visit, then Boby's (checks/06.sh); calls visiting() once the
     resets are done. Raises VictimError or RuntimeError with a hint."""
@@ -114,7 +126,12 @@ def _victims(visiting) -> dict:
         if alice and not xss.others(xss.actions(mark), set(cookies.values())):
             # 2. Boby on Alice's profile.
             r["step"] = 2
-            # Only Alice's profile fields may be left to act for Boby.
+            # Only Alice's profile fields may be left to act for Boby: her page
+            # goes first (with any request it could still send), and once Apache
+            # is idle nothing of hers is still arriving, so the reset is the last
+            # word on her page, and no request of her page's carries Boby's cookie.
+            tab.goto("about:blank")
+            _idle(v.left)
             xss.sql(xss.clear_page("alice", since=xss.EPOCH), timeout=v.left())
             tab.set_cookie(xss.HOST, "Elgg", cookies["boby"])
             r["loaded"] = xss.load(tab, xss.SITE + "/profile/alice", v.left, LOAD_S, stop=lambda: v.touched)

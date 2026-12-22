@@ -302,6 +302,29 @@ for bpp, ctype in ((4, 6), (3, 2)):
     assert.deepEqual(lines.slice(1), ["True 0.0 1.0", "True 0.0 1.0"]);
   });
 
+  test("a WebDriver BiDi error that a Check turns into a hint is logged whole, in a file only root can read", async () => {
+    const script = `import json, sys
+sys.path.insert(0, "/opt/seed/lab/lib")
+import clickjacking as cj
+from victim import VictimError
+class Firefox:
+    def _commands(self, commands):
+        return [{"type": "success", "id": 1, "result": {}},
+                {"type": "error", "id": 2, "error": "unknown error", "message": "x" * 300 + " the end", "stacktrace": "chrome://remote/content/webdriver-bidi/modules/root/browsingContext.sys.mjs:42"}]
+try:
+    cj.together(Firefox(), [("one", {}), ("two", {})], "The hint.")
+except VictimError as e:
+    print(json.dumps(str(e)))
+`;
+    await sh(m.vm, "rm -f /var/log/seed/clickjacking-check.log");
+    const r = await run(m.vm, "python3 -I -", { input: script });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout), `The hint.\nDetails: unknown error: ${"x".repeat(150)}`);
+    assert.equal(await sh(m.vm, "stat -c '%U %a' /var/log/seed/clickjacking-check.log"), "root 600\n");
+    assert.match(await sh(m.vm, "cat /var/log/seed/clickjacking-check.log"), /^\S+ \{.*"message": "x{300} the end".*browsingContext\.sys\.mjs:42.*\}\n$/);
+    assert.notEqual((await run(m.vm, "cat /var/log/seed/clickjacking-check.log", { user: "seed" })).exitCode, 0);
+  });
+
   test("setup.sh again keeps the student's edits, including the defender's site configuration", async () => {
     await sh(m.vm, `echo '# edited' >> ${SITES}/apache_defender.conf`);
     await seed("echo '<!-- edited -->' >> ~/lab/attacker/attacker.html && echo '<!-- edited -->' >> ~/lab/defender/index.html");

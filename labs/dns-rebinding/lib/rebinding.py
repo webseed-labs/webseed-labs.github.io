@@ -344,6 +344,11 @@ NO_IOT_DNS = ("The victim's page set the IoT device's temperature to 88, but the
 NO_ATTACKER_DNS = ("The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server (10.9.0.53) "
                    "did not answer www.attacker32.com with the attacker's address (10.9.0.180) before it answered with the IoT "
                    "device's: Firefox found the attacker's page some other way (a setting of Firefox's, or /etc/hosts).\n" + WATCH_DNS)
+BOTH_DNS = ("The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server (10.9.0.53) "
+            "answered www.attacker32.com with both addresses at once, the attacker's (10.9.0.180) and the IoT device's "
+            "(192.168.60.80), and not with the attacker's alone before it gave the IoT device's. The Check wants the address "
+            "that the local DNS server gives for www.attacker32.com to change from the attacker's web server to the IoT device "
+            "while the victim is on the page.\n" + WATCH_DNS)
 
 
 def page_problem(reqs, server_up=None):
@@ -392,6 +397,8 @@ def evaluate(reqs, entries, answers, ff_pid, started, *, navs=(), server_up=None
     posts = [q for q in reached if q["method"] == "POST" and _path(q["url"]) == "/temperature"]
     att = sorted(t for t, name, addrs in answers if name == ATTACKER_HOST and ATTACKER_ADDR in addrs and IOT_ADDR not in addrs and t >= started)
     iot = sorted(t for t, name, addrs in answers if name == ATTACKER_HOST and IOT_ADDR in addrs and t >= started)
+    # Answers that gave both addresses at once (in iot, never in att).
+    both = sorted(t for t, name, addrs in answers if name == ATTACKER_HOST and ATTACKER_ADDR in addrs and IOT_ADDR in addrs and t >= started)
     best = (-1, None)
     for q in posts:
         e = by_id.get(q["rid"])
@@ -412,7 +419,7 @@ def evaluate(reqs, entries, answers, ff_pid, started, *, navs=(), server_up=None
         elif not any(t <= e["t"] + 0.5 for t in iot):
             why = (5, NO_IOT_DNS)
         elif not att or not any(att[0] < t <= e["t"] + 0.5 for t in iot):
-            why = (6, NO_ATTACKER_DNS)
+            why = (6, BOTH_DNS if any(t <= e["t"] + 0.5 for t in both) else NO_ATTACKER_DNS)
         else:
             return True, PASS
         best = max(best, why, key=lambda w: w[0])
