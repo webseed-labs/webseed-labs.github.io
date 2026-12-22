@@ -45,7 +45,29 @@ describe("Export's archive, built in the guest", { timeout: 600_000 }, () => {
     assert.equal(readFileSync(join(out, "lab", "hello.txt"), "utf8"), "Hello from the fixture lab.\n");
     assert.match(readFileSync(join(out, "history", "seed.bash_history"), "utf8"), /cat ~\/lab\/answer\.txt/);
     for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
+    assert.ok(!existsSync(join(out, "skipped.txt")), "nothing was left out");
     assert.equal(await sh(m.vm, "ls -d /tmp/webseed-export* 2>/dev/null | wc -l"), "0\n", "nothing is left in /tmp");
+  });
+
+  test("names in skipped.txt what it leaves out of ~/lab because seed may not read it", async () => {
+    // As root: a file, a folder and an oddly named file that only root may read; and, as seed, a link to one.
+    await sh(m.vm, String.raw`cd /home/seed/lab && install -m 600 /dev/null root-only.txt && install -d -m 700 root-dir && touch root-dir/inside && install -m 600 /dev/null $'odd\nname.txt'`);
+    await sh(m.vm, "ln -s root-only.txt ~/lab/link.txt", { user: "seed" });
+    try {
+      const tgz = join(dir, "skipped.tar.gz");
+      writeFileSync(tgz, await buildArchive(m.vm, FILES, SCRIPT));
+      const out = join(dir, "skipped");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      assert.equal(readFileSync(join(out, "lab", "hello.txt"), "utf8"), "Hello from the fixture lab.\n");
+      for (const f of ["root-only.txt", "root-dir", "odd\nname.txt"]) assert.ok(!existsSync(join(out, "lab", f)), f);
+      assert.ok(lstatSync(join(out, "lab", "link.txt")).isSymbolicLink(), "seed's link is kept, as a link");
+      const lines = readFileSync(join(out, "skipped.txt"), "utf8").split("\n");
+      assert.equal(lines[0], "Left out of this archive: files in ~/lab that seed may not read.");
+      assert.deepEqual(lines.slice(1).filter(Boolean).sort(), ["~/lab/odd?name.txt", "~/lab/root-dir", "~/lab/root-only.txt"]);
+    } finally {
+      await sh(m.vm, String.raw`cd /home/seed/lab && rm -rf root-only.txt root-dir $'odd\nname.txt' link.txt`);
+    }
   });
 
   test("a link or a hard link in seed's home to a file only root may read adds nothing to the archive", async () => {

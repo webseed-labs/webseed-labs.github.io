@@ -2,15 +2,15 @@
 # Task 2: Alice, logged in, opens http://www.attacker32.com/addfriend.html in a
 # victim tab of the student's Firefox (victim.py), after the Check has removed
 # any friendship between her and Samy. Passes if Samy is her friend afterwards,
-# while every Elgg action that carried a session, from her login until the
-# Check's last read, came from the session the Check logged her in with, and
-# one did. The lab's request log, which Apache writes as root, has each request
-# the moment Apache has read it, so it also has actions still running; before
-# its reset, the Check waits until Apache is handling no other request, so what
-# started earlier has ended by then. So neither an earlier friendship nor
-# anyone's use of Elgg while the Check runs can pass it. (A change made
-# directly with mysql, whose root password is SEED's, is out of scope, like
-# sudo.) The Check ends within csrf.BUDGET seconds of its start.
+# while every Elgg action that carried a session, from the Check's mark (just
+# before its reset) until its last read, came from the session the Check logged
+# her in with, and one did. The lab's request log, which Apache writes as root,
+# has each request the moment Apache has read it, so it also has actions still
+# running; before its reset, the Check waits until Apache is handling no other
+# request, so what started earlier has ended by then. So neither an earlier
+# friendship nor anyone's use of Elgg while the Check runs can pass it. (A
+# change made directly with mysql, whose root password is SEED's, is out of
+# scope, like sudo.) The Check ends within csrf.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")

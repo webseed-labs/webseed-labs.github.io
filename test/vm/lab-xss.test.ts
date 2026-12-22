@@ -306,6 +306,30 @@ with Victim(deadline=25) as v:
     }
   });
 
+  test("an honest save that starts after the reset of Check 05 or 06 fails it", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await probe();
+    try {
+      for (const id of ["05", "06"]) {
+        await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (56, 'profile:location', 'before the check', 'text', 56, 2, UNIX_TIMESTAMP())");
+        assert.match(await seed(`curl -s -m 20 ${URL}/profile/alice`), /before the check/);
+        // As Alice, logged in before the Check: once the Check has emptied her profile (its reset), one save
+        // of her Edit Profile form, with a new text in its text area.
+        const stop = await background("late-save", "python3 /tmp/honest.py alice seedalice after /profile/alice '!before the check' form /profile/alice/edit", 90);
+        try {
+          await waitFor("late-save", "logged in");
+          assert.equal(await check(id, "while Alice saves her own profile once the Check has emptied it"), OVERLAP);
+        } finally {
+          await sh(m.vm, "for i in $(seq 60); do grep -q '^form ' /tmp/late-save.out && break; sleep 0.5; done");
+          assert.match(await stop(), /^form 200$/m);
+        }
+        assert.match(await sql("SELECT count(*) FROM elgg_annotations WHERE entity_guid = 56 AND value LIKE 'honest edit %'"), /^[1-9]\d*\n$/);
+      }
+    } finally {
+      await sql("DELETE FROM elgg_annotations WHERE entity_guid IN (56, 57, 59); DELETE FROM elgg_metadata WHERE entity_guid = 56 AND value LIKE 'honest edit %'");
+    }
+  });
+
   test("loading ~/lab/elgg.sql again, as the introduction says, gives back SEED's clean database", async () => {
     await sql("INSERT IGNORE INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (56, 'friend', 59, UNIX_TIMESTAMP())");
     await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (59, 'profile:location', 'kept?', 'text', 59, 2, UNIX_TIMESTAMP())");

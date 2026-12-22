@@ -3,14 +3,14 @@
 # back, and nothing else on her profile page: no widgets, no message board
 # posts); then Alice, logged in, opens Samy's profile in a victim tab of the
 # student's Firefox (victim.py). Passes if afterwards her profile has changed,
-# while every Elgg action from her login until the Check's last read came from
-# the session the Check logged her in with, and one did (the lab's request log,
-# which Apache writes as root the moment it has read a request, so it has
-# actions still running too; before its reset, the Check waits until Apache is
-# handling no other request, so what started earlier has ended by then), and
-# Samy's own profile has not changed. So neither an earlier change nor the
-# student's own use of Elgg while the Check runs can pass it. The Check ends
-# within xss.BUDGET seconds of its start.
+# while every Elgg action from the Check's mark (just before its reset) until
+# its last read came from the session the Check logged her in with, and one did
+# (the lab's request log, which Apache writes as root the moment it has read a
+# request, so it has actions still running too; before its reset, the Check
+# waits until Apache is handling no other request, so what started earlier has
+# ended by then), and Samy's own profile has not changed. So neither an earlier
+# change nor the student's own use of Elgg while the Check runs can pass it.
+# The Check ends within xss.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")

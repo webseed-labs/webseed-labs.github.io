@@ -265,6 +265,28 @@ print(cookie)
     }
   });
 
+  test("an honest Add friend that starts after Check 02's reset fails it", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await page("addfriend.html", probe());
+    await sql("INSERT IGNORE INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (@alice, 'friend', @samy, UNIX_TIMESTAMP())");
+    try {
+      // As Alice, logged in before the Check: once Samy is no longer her friend (the Check's reset), Add
+      // friend on his profile.
+      const stop = await background("re-add", "python3 /tmp/honest.py alice seedalice after /profile/samy 'elgg-menu-item-remove-friend hidden' link /profile/samy add-friend", 90);
+      try {
+        await waitFor("re-add", "logged in");
+        assert.equal(await check("02", "while Alice adds Samy again once the Check has removed him"), OVERLAP);
+      } finally {
+        await sh(m.vm, "for i in $(seq 60); do grep -q '^link ' /tmp/re-add.out && break; sleep 0.5; done");
+        assert.match(await stop(), /^link 200$/m);
+      }
+      assert.equal(await sql(`${FRIENDS} AND guid_one = @alice`), "1\n");
+    } finally {
+      await skeletons();
+      await sql("DELETE FROM elgg_entity_relationships WHERE relationship = 'friend'");
+    }
+  });
+
   test("an honest save that has written the words but is still running when Check 03 reads fails it", async () => {
     await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
     await page("editprofile.html", probe());
@@ -338,10 +360,10 @@ print(cookie)
     }
   });
 
-  test("the Checks read the request log however a request is written, and only from their mark on", async () => {
+  test("the Checks read the request log however a request is written, from the line their mark cuts on, and only so much of it", async () => {
     // The lab's csrf.py on a log made up here, written as mod_log_forensic writes it ("|", ":" and "%"
-    // escaped as %XX). Before the mark: an action that never ended (its worker died) and a line the
-    // mark cuts; then, once Apache is idle, the mark.
+    // escaped as %XX). Before the mark: an action that never ended (its worker died), then a line the
+    // mark cuts (Apache was writing it); then, once Apache is idle, the mark.
     const script = String.raw`import json, sys, time
 sys.path.insert(0, "/opt/seed/lab/lib")
 import csrf
@@ -365,7 +387,20 @@ with open(csrf.REQUESTS, "a") as f:
     ]))
 log = csrf.actions(mark)
 some = [r for r in log if r.id in ("1", "5")]
+# The next read goes on from the unfinished line.
+with open(csrf.REQUESTS, "a") as f:
+    f.write("\n+9|POST /action/webseed/y HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=later\n")
+later = [r.id for r in csrf.actions(mark)]
+# More than READ_CAP bytes after the mark: the Check fails with the busy hint.
+csrf.READ_CAP = 100
+try:
+    csrf.actions(mark)
+    capped = None
+except RuntimeError as e:
+    capped = str(e) == csrf.BUSY
 print(json.dumps({
+    "later": later,
+    "capped": capped,
     "waited": waited < 1.5,
     "ids": [r.id for r in log],
     "hosts": [r.host for r in log],
@@ -376,11 +411,13 @@ print(json.dumps({
     const r = await run(m.vm, "python3 -I -; s=$?; rm -f /tmp/webseed-requests.log; exit $s", { input: script });
     assert.equal(r.exitCode, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), {
-      // Neither the action that never ended nor the cut line counts, and the Check does not wait for them.
+      // The action that never ended does not count, and the Check does not wait for it.
       waited: true,
-      // Not 3 (a page, not an action), nor 8 (its line not yet ended).
-      ids: ["1", "2", "4", "5", "6"],
-      hosts: ["www.seed-server.com", "www.seed-server.com", "www.seed-server.com", "www.attacker32.com", "www.seed-server.com"],
+      // The cut line counts (7). Not 3 (a page, not an action), nor yet 8 (its line not yet ended).
+      ids: ["7", "1", "2", "4", "5", "6"],
+      hosts: ["www.seed-server.com", "www.seed-server.com", "www.seed-server.com", "www.seed-server.com", "www.attacker32.com", "www.seed-server.com"],
+      later: ["7", "1", "2", "4", "5", "6", "8", "9"],
+      capped: true,
       all: [true, true, true, true],
       some: [true, false, false],
     });

@@ -1,15 +1,16 @@
 #!/bin/bash
 # Task 4: the Check removes Samy from Alice's friends; then Alice, logged in,
 # opens Samy's profile in a victim tab of the student's Firefox (victim.py).
-# Passes if Samy is her friend afterwards, while every Elgg action from her
-# login until the Check's last read came from the session the Check logged her
-# in with, and one did (the lab's request log, which Apache writes as root the
-# moment it has read a request, so it has actions still running too; before its
-# reset, the Check waits until Apache is handling no other request, so what
-# started earlier has ended by then). So neither an earlier friendship nor the
-# student's own use of Elgg while the Check runs can pass it. (A change made
-# directly with mysql, whose root password is SEED's, is out of scope, like
-# sudo.) The Check ends within xss.BUDGET seconds of its start.
+# Passes if Samy is her friend afterwards, while every Elgg action from the
+# Check's mark (just before its reset) until its last read came from the
+# session the Check logged her in with, and one did (the lab's request log,
+# which Apache writes as root the moment it has read a request, so it has
+# actions still running too; before its reset, the Check waits until Apache is
+# handling no other request, so what started earlier has ended by then). So
+# neither an earlier friendship nor the student's own use of Elgg while the
+# Check runs can pass it. (A change made directly with mysql, whose root
+# password is SEED's, is out of scope, like sudo.) The Check ends within
+# xss.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")

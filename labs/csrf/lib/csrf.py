@@ -187,6 +187,12 @@ STATUS = "/server-status?auto"
 BUSY_STATES = "WLDG"
 # How long log_mark() waits, at most, for Apache to finish them.
 SETTLE = 3.0
+# The most bytes of REQUESTS that actions() reads from a mark: more is a flood
+# of requests while the Check runs (BUSY).
+READ_CAP = 16 << 20
+# What actions() has read since each mark: [where the mark's line starts, the
+# end of the last whole line read, the actions so far].
+_read = {}
 STATUS_FAILED = ("The Check could not read Apache's status page (http://127.0.0.1/server-status), which tells it whether anyone is using the sites.\n"
                  "Run the Check again.")
 BUSY = ("The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\n"
@@ -251,11 +257,11 @@ def _action(text: str):
     return Request(fields[0], line, host, elgg, perm)
 
 
-def _busy() -> int:
+def _busy(timeout: float) -> int:
     """How many requests Apache is acting on now, besides this question."""
     import http.client  # here, not at the top: only log_mark() needs it
 
-    conn = http.client.HTTPConnection("127.0.0.1", 80, timeout=1)
+    conn = http.client.HTTPConnection("127.0.0.1", 80, timeout=timeout)
     try:
         conn.request("GET", STATUS)
         r = conn.getresponse()
@@ -271,55 +277,75 @@ def _busy() -> int:
 def log_mark(left) -> int:
     """Marks where REQUESTS ends, then waits until Apache acts on no other
     request: two looks in a row, 0.1 s apart (at most SETTLE seconds, leaving
-    the Victim's time left() at least 5 s). Every request that started before
-    the mark has then ended, so the Check's reset, which comes next, undoes
-    what it did; every request that starts later is in REQUESTS after the
-    mark, where actions() reads. Raises RuntimeError(BUSY) if Apache is
-    still busy."""
+    the Victim's time left() at least 5 s, and never past left()). Every
+    request that started before the mark has then ended, so the Check's reset,
+    which comes next, undoes what it did; every request that starts later is
+    in REQUESTS after the mark, where actions() reads. Raises
+    RuntimeError(BUSY) if Apache is still busy, or at once if left() is under
+    0.5 s."""
     try:
         mark = os.path.getsize(REQUESTS)
     except OSError:
         mark = 0
-    end = time.monotonic() + max(0.2, min(SETTLE, left() - 5.0))
+    if left() < 0.5:
+        raise RuntimeError(BUSY)
+    end = time.monotonic() + min(max(0.2, min(SETTLE, left() - 5.0)), left() - 0.3)
     quiet, seen = 0, False
     while True:
         try:
-            busy = _busy()
+            busy = _busy(min(1.0, max(0.05, end - time.monotonic())))
             seen = True
         except Exception:  # noqa: BLE001  (no answer, or not the page it should be)
             busy = None
         quiet = quiet + 1 if busy is not None and busy <= 0 else 0
         if quiet == 2:
             return mark
-        if time.monotonic() >= end:
+        if time.monotonic() + 0.1 >= end:
             raise RuntimeError(BUSY if seen else STATUS_FAILED)
         time.sleep(0.1)
 
 
+def _line_start(f, pos: int) -> int:
+    """Where the line of REQUESTS (open as f) that holds byte pos-1 starts:
+    pos itself if a line ends there."""
+    while pos > 0:
+        step = min(pos, 1 << 16)
+        f.seek(pos - step)
+        cut = f.read(step).rfind(b"\n")
+        if cut >= 0:
+            return pos - step + cut + 1
+        pos -= step
+    return 0
+
+
 def actions(mark: int) -> list:
     """The actions on the lab's sites that started after `mark` (from
-    log_mark()), whether they have ended or not. Apache writes REQUESTS as
-    root, once it has read a request and before anything acts on it, so an
-    action that changed anything before this call is in it. It escapes what a
-    request could use to forge a line or a field."""
+    log_mark()), whether they have ended or not, and the one whose line the
+    mark cuts (Apache was writing it then). Apache writes REQUESTS as root,
+    once it has read a request and before anything acts on it, so an action
+    that changed anything before this call is in it. It escapes what a request
+    could use to forge a line or a field. Each call reads only what is new
+    since the last one; raises RuntimeError(BUSY) once more than READ_CAP
+    bytes have come after the mark."""
     try:
         with open(REQUESTS, "rb") as f:
             size = os.fstat(f.fileno()).st_size
-            if size < mark:
-                mark = 0  # a new log
-            start = max(0, mark - 1)
-            f.seek(start)
-            data = f.read(size - start)
+            state = _read.get(mark)
+            if state is None or size < state[1]:  # (or a new log)
+                first = _line_start(f, min(mark, size))
+                state = _read[mark] = [first, first, []]
+            first, done, found = state
+            if size - first > READ_CAP:
+                raise RuntimeError(BUSY)
+            f.seek(done)
+            data = f.read(size - done)
     except OSError:
-        return []
-    if mark:
-        # From the first line that starts after the mark: a line the mark cuts
-        # is a request that started before it.
-        cut = data.find(b"\n")
-        data = data[cut + 1:] if cut >= 0 else b""
+        return list(_read.get(mark, (0, 0, []))[2])
     data = data[:data.rfind(b"\n") + 1]  # whole lines only
+    state[1] = done + len(data)
     lines = data.decode("utf-8", "replace").splitlines()
-    return [r for r in (_action(line[1:]) for line in lines if line.startswith("+")) if r]
+    found += [r for r in (_action(line[1:]) for line in lines if line.startswith("+")) if r]
+    return list(found)
 
 
 def acted(entries: list, cookie: str) -> bool:

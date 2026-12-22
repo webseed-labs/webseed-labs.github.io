@@ -40,6 +40,16 @@ home=$(getent passwd root | cut -d: -f6)
 if [ -f "$home/.bash_history" ]; then
 	cp "$home/.bash_history" "$stage/history/root.bash_history"
 fi
+# tar (as seed) leaves out what seed may not read in ~/lab (links are kept as
+# links): skipped.txt names it (at most 1000 names; control characters,
+# newlines too, shown as "?").
+if [ -d "$lab" ]; then
+	skipped=$({ as_seed find "$lab" -mindepth 1 ! -type l ! -readable -printf '~/lab/%P\0' 2>/dev/null || true; } |
+		head -z -n 1000 | tr '\n' '?' | tr '\0' '\n' | sed 's/[[:cntrl:]]/?/g' || true)
+	if [ -n "$skipped" ]; then
+		printf 'Left out of this archive: files in ~/lab that seed may not read.\n%s\n' "$skipped" >"$stage/skipped.txt"
+	fi
+fi
 chmod -R a+rX "$stage"
 
 parts=(-C "$stage" .)
@@ -48,7 +58,8 @@ if [ -d "$lab" ]; then
 fi
 # head stops reading after limit+1 bytes, so tar may die of SIGPIPE: read
 # each status by hand instead of letting pipefail decide. tar runs as seed: a
-# file in ~/lab that seed may not read is left out (--ignore-failed-read).
+# file in ~/lab that seed may not read is left out (--ignore-failed-read), and
+# named in skipped.txt.
 set +o pipefail
 as_seed tar --ignore-failed-read --warning=no-file-changed -czf - "${parts[@]}" 2>"$errs" | head -c "$((limit + 1))" > "$out"
 status=("${PIPESTATUS[@]}")

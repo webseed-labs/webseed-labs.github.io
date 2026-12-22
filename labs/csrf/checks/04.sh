@@ -7,21 +7,22 @@
 # Passes if her name is the first one afterwards: Elgg took the edit with her
 # tokens (the site still works) and turned down the other two (its
 # countermeasure is on, and checks the token). Her display name is put back
-# at the end. Elgg's answers must all come within 4.5 s of the Check's start
-# (they take 2.5 to 3.1 s), and the database's within 5 s, so it ends within
-# 5 s.
+# at the end. It takes about 3 s (spec 10's typical Check: 5 s). The limits
+# only stop a page that hangs, so they leave a slow machine room: Elgg's
+# answers must all come within 11 s of the Check's start, and the database's
+# within 12 s, so it ends within 12 s (the page stops a Check at 30 s).
 set -uo pipefail
 ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((t / 1000)); }
-end=$(($(ms) + 4500))
+end=$(($(ms) + 11000))
 U=http://www.seed-server.com
 AS_ALICE="SET @alice = (SELECT entity_guid FROM elgg_metadata WHERE name = 'username' AND value = 'alice' LIMIT 1);"
 NAME="FROM elgg_metadata WHERE entity_guid = @alice AND name = 'name'"
-# db SQL: as root, with @alice set; each call within 0.8 s, and none after 0.5 s past Elgg's limit.
+# db SQL: as root, with @alice set; each call within 2 s, and none after 1 s past Elgg's limit.
 db() {
-	local left=$((end + 500 - $(ms)))
-	((left <= 800)) || left=800
+	local left=$((end + 1000 - $(ms)))
+	((left <= 2000)) || left=2000
 	((left >= 50)) || return 1
-	timeout "0.$(printf %03d "$left")" mariadb -u root -pdees elgg_seed -N -B -e "$AS_ALICE $1" 2>/dev/null
+	timeout "$((left / 1000)).$(printf %03d $((left % 1000)))" mariadb -u root -pdees elgg_seed -N -B -e "$AS_ALICE $1" 2>/dev/null
 }
 dir=$(mktemp -d)
 jar=$dir/cookies
