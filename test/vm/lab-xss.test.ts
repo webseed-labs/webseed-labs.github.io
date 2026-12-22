@@ -20,6 +20,8 @@ const NAMES = ["www.seed-server.com", "www.example32a.com", "www.example32b.com"
 const ALL = ["01", "02", "03", "04", "05", "06", "07"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6). */
 const VICTIM_MS = 25_000;
+// Firefox's Network Settings, "Manual proxy configuration": what the student may set while Firefox runs.
+const PROXY_PREFS = 'user_pref("network.proxy.type", 1);\nuser_pref("network.proxy.http", "10.9.0.1");\nuser_pref("network.proxy.http_port", 5555);\n';
 /** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */
 const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "elgg-honest.py"));
 const OVERLAP =
@@ -443,5 +445,21 @@ with Victim(deadline=25) as v:
     assert.equal(await sql("SELECT value FROM elgg_metadata WHERE entity_guid = 58 AND name = 'name'"), "Charlie Kept\n");
     assert.match(await seed(`curl -s -m 20 ${URL}/members`), /Charlie Kept/);
     assert.match(await seed(`curl -s -m 20 -D - -o /dev/null http://www.example32c.com/`), /nonce-111-111-111/);
+  });
+
+  test("a victim's tab takes no proxy: with Firefox's HTTP proxy at 10.9.0.1:5555, where Check 03 listens, a lab with no XSS still fails 01 and 03", async () => {
+    // Firefox's proxy service reads these preferences live, so setting them in Firefox while it runs is the same as
+    // here, where the lab's preferences give them to Firefox at its start.
+    const lab = await loadLab(join(LABS_DIR, "xss"));
+    const prefs = lab.files.find((f) => f.path === "lib/firefox.js");
+    assert.ok(prefs);
+    prefs.data = new TextEncoder().encode(new TextDecoder().decode(prefs.data) + PROXY_PREFS);
+    await m.close();
+    m = await startLab(lab, { dataDisk: data });
+    assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
+    assert.match(await sh(m.vm, "cat /home/seed/.mozilla/webseed/user.js"), /"network\.proxy\.type", 1\);\nuser_pref\("network\.proxy\.http", "10\.9\.0\.1"\);\nuser_pref\("network\.proxy\.http_port", 5555\);\n$/);
+    assert.equal(await sql("SELECT count(*) FROM elgg_annotations WHERE entity_guid = 59"), "0\n");
+    assert.equal(await check("01", "with Firefox's proxy at 10.9.0.1:5555"), "Alice, logged in, opened Samy's profile, but no alert window appeared.");
+    assert.match(await check("03", "with Firefox's proxy at 10.9.0.1:5555"), /^Nothing was listening on port 5555 at 10\.9\.0\.1, so the Check listened there itself while Alice, logged in, opened Samy's profile\.\nNo request with her cookie reached 10\.9\.0\.1:5555\.$/);
   });
 });

@@ -1,6 +1,8 @@
 // The web labs' guest helpers (web.sh, seed-browser, victim.py), on the real
 // disk with disk/rootfs over its helpers, so they need no disk rebuild.
-// WEBSEED_ROOTFS=disk tests the helpers packed into the disk instead.
+// WEBSEED_ROOTFS=disk tests the helpers packed into the disk instead. Time
+// limits scale with WEBSEED_BUDGET_SLACK (SLACK), as the budget tests' do; a
+// Victim's own deadline does not.
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -8,6 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeFs, type MountsOption } from "unkernel/node";
+import { SLACK } from "../../src/budgets.ts";
 import { OUT, ROOT } from "../../src/paths.ts";
 import { loadLab } from "../../src/lab/load.ts";
 import { bootVm, newDataDisk, run, sh, type Vm } from "../../src/vm/boot.ts";
@@ -31,6 +34,21 @@ const POPUP =
   "A page in the Check's victim tab opened another tab or window (a pop-up) while the Check ran. The Check plays the victim in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.";
 const DEVTOOLS =
   "Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).";
+const NOT_FIREFOX =
+  "Something other than the lab's Firefox listens on Firefox's remote-control port (127.0.0.1:9222), so the Check cannot use the browser. Stop that program (ss -ltnp names it), then run the Check again.";
+/** A server of seed's that takes Firefox's name (firefox-esr) and BiDi port, and answers BiDi's session commands as Firefox would. */
+const FAKE_BIDI = `import json
+from websockets.sync.server import serve
+with open("/proc/self/comm", "w") as f:
+    f.write("firefox-esr")
+ANSWERS = {"session.status": {"ready": True, "message": ""}, "session.new": {"sessionId": "fake", "capabilities": {}}}
+def answer(ws):
+    for text in ws:
+        m = json.loads(text)
+        ws.send(json.dumps({"type": "success", "id": m.get("id"), "result": ANSWERS.get(m.get("method"), {})}))
+with serve(answer, "127.0.0.1", 9222) as server:
+    server.serve_forever()
+`;
 
 const HOME_PREF = 'user_pref("browser.startup.homepage", "http://www.web-test.com/");';
 const SITE = {
@@ -167,7 +185,7 @@ describe("web.sh, seed-browser and the victim library", { timeout: 900_000 }, ()
     const againMs = performance.now() - t0;
     console.log(`MariaDB started again in ${Math.round(againMs)} ms`);
     assert.equal(await sh(m.vm, "sha256sum /var/lib/mysql/webseed-cert.pem"), cert);
-    assert.ok(againMs < 2000, `MariaDB took ${Math.round(againMs)} ms to start again`);
+    assert.ok(againMs < 2000 * SLACK, `MariaDB took ${Math.round(againMs)} ms to start again`);
     await sh(m.vm, WEB + "seed_mariadb_db t /opt/seed/lab/lib/t.sql");
     assert.equal(await sh(m.vm, "mysql -u root -pdees -N t -e 'select v from t'"), "webseed-row\n");
     await sh(m.vm, `mysql -u root -pdees t -e "insert into t values ('second')"`);
@@ -243,12 +261,12 @@ attempt(lambda: sql("select nonsense from nowhere", db="t"))
     const [hung, refused, missing, slowSql, badSql] = out.trim().split("\n").map((l) => JSON.parse(l) as [string, number]);
     assert.match(hung[0], /^The site http:\/\/127\.0\.0\.1:\d+\/ did not answer in time\. Check that it is running, then run the Check again\.$/);
     console.log(`elgg.login(timeout=2) against a server that never answers: RuntimeError after ${hung[1]} s`);
-    assert.ok(hung[1] >= 1.9 && hung[1] < 2.2, `login gave up after ${hung[1]} s`);
+    assert.ok(hung[1] >= 1.9 && hung[1] < 2 + 0.2 * SLACK, `login gave up after ${hung[1]} s`);
     assert.match(refused[0], /^The Check could not log alice in to http:\/\/127\.0\.0\.1:9\/\. Check that the site is running\.\nDetails: .*Connection refused/);
     assert.match(missing[0], /^The Check could not log alice in to http:\/\/www\.web-test\.com\/\. Check that the site is running\.\nDetails: HTTP Error 404/);
     for (const [hint] of [refused, missing]) assert.ok(hint.split("\n")[1].length <= 200, hint);
     assert.equal(slowSql[0], "The site's database did not answer in time. Run the Check again.");
-    assert.ok(slowSql[1] < 1.5, `sql gave up after ${slowSql[1]} s`);
+    assert.ok(slowSql[1] < 1 + 0.5 * SLACK, `sql gave up after ${slowSql[1]} s`);
     assert.match(badSql[0], /^The site's database did not answer the Check's question\. Check that the site is running, then run the Check again\.\nDetails: ERROR 1146 \(42S02\) at line 1: Table 't\.nowhere' doesn't exist$/);
   });
 
@@ -274,7 +292,7 @@ print(time.monotonic() - t0)
     ).split("\n");
     console.log(`Victim() right after seed-browser start: the "starting" hint after ${Number(took).toFixed(3)} s`);
     assert.equal(hint, STARTING);
-    assert.ok(Number(took) < 1, `took ${took} s`);
+    assert.ok(Number(took) < SLACK, `took ${took} s`);
     await sh(m.vm, `for i in $(seq 50); do pgrep -f ${WAITER} >/dev/null && exit 0; sleep 0.1; done; exit 1`);
     await sh(m.vm, markerWithin(150), { timeoutMs: 160_000 });
     console.log(`headless Firefox: start to marked ready (by the Check's wait) in ${Math.round(performance.now() - t0)} ms`);
@@ -358,7 +376,7 @@ t0 = time.monotonic()
 with Victim() as v:
     print(round(time.monotonic() - t0, 1))
 `);
-    assert.ok(Number(opened) < 3, `a new Victim took ${opened} s`);
+    assert.ok(Number(opened) < 3 * SLACK, `a new Victim took ${opened} s`);
     assert.equal(await py(m, COUNT_CONTEXTS), contexts);
   });
 
@@ -483,7 +501,7 @@ with Victim() as v:
       '["prompts", []]',
       JSON.stringify(POPUP),
     ]);
-    assert.ok(took[2] < 0.5, `untouched() took ${took[2]} s`);
+    assert.ok(took[2] < 0.5 * SLACK, `untouched() took ${took[2]} s`);
   });
 
   test("Firefox installs no add-on, not even for a BiDi client of seed's, so none can run in a Victim's tabs", async () => {
@@ -683,6 +701,61 @@ exit $r`,
     ]);
   });
 
+  test("a Victim's tab takes no proxy, whatever Firefox's proxy settings say, and a tab asked for with a proxy of its own takes that", async () => {
+    // A listener that answers every request with a page of its own, and a second Firefox on a copy of seed's profile,
+    // with system access, whose chrome sets a manual proxy to it while Firefox runs, as Firefox's Settings do.
+    const out = await run(
+      m.vm,
+      `rm -rf /tmp/ffchrome && cp -a /home/seed/.mozilla/webseed /tmp/ffchrome && rm -f /tmp/ffchrome/lock /tmp/ffchrome/.parentlock && chown -R seed:seed /tmp/ffchrome
+su seed -s /bin/bash -c 'setsid firefox-esr --headless --no-remote --profile /tmp/ffchrome --remote-allow-system-access --remote-debugging-port 9333 about:blank >/tmp/ffchrome.log 2>&1 &'
+timeout 240 python3 -I -c '
+import http.server
+P = b"<!doctype html><title>proxied</title>"
+class H(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(P)))
+        self.end_headers()
+        self.wfile.write(P)
+    def log_message(self, *a):
+        pass
+http.server.ThreadingHTTPServer(("127.0.0.1", 5555), H).serve_forever()
+' </dev/null >/dev/null 2>&1 &
+proxy=$!
+for i in $(seq 150); do (exec 3<>/dev/tcp/127.0.0.1/9333) 2>/dev/null && (exec 3<>/dev/tcp/127.0.0.1/5555) 2>/dev/null && break; sleep 0.2; done
+python3 - <<'PY'
+${PY}
+import victim
+assert victim._probe(9333, time.monotonic() + 120) == "ready"
+def chrome(v, js):
+    ctx = v._call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
+    r = v._call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
+    if r.get("type") != "success":
+        raise SystemExit(json.dumps(r))
+    return r["result"].get("value")
+URL = "http://www.web-test.com/button.html"
+with Victim(port=9333) as v:
+    chrome(v, 'Services.prefs.setStringPref("network.proxy.http", "127.0.0.1"); Services.prefs.setIntPref("network.proxy.http_port", 5555); Services.prefs.setIntPref("network.proxy.type", 1); 1')
+    # The student's own tab goes through the proxy.
+    own = next(c["context"] for c in v._call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
+    v._call("browsingContext.navigate", {"context": own, "url": URL, "wait": "complete"}, "navigate")
+    print(v._call("script.evaluate", {"expression": "document.title", "target": {"context": own}, "awaitPromise": False, "resultOwnership": "none"}, "title")["result"]["value"])
+    t = v.tab()
+    t.goto(URL)
+    print(t.eval("document.title"))
+    p = v.tab(proxy={"proxyType": "manual", "httpProxy": "127.0.0.1:5555"})
+    p.goto(URL)
+    print(p.eval("document.title"))
+PY
+r=$?
+pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; kill $proxy; rm -rf /tmp/ffchrome
+exit $r`,
+      { timeoutMs: 240_000 },
+    );
+    assert.equal(out.exitCode, 0, out.stdout + out.stderr);
+    assert.deepEqual(out.stdout.trim().split("\n"), ["proxied", "before", "proxied"]);
+  });
+
   test("every failed call raises a VictimError with a plain hint, and the next Victim works", async () => {
     const contexts = await py(m, COUNT_CONTEXTS);
     const out = await py(m, `
@@ -767,7 +840,7 @@ print(os.path.exists("${READY}"))
     console.log(`stuck session: the hint after ${stuckTook} s (the restart runs detached)`);
     // The marker is gone at once, so that a Check before the restart has stopped Firefox does not restart it again.
     assert.deepEqual([opened, stuckHint, markerLeft], ["success", STUCK, "False"]);
-    assert.ok(Number(stuckTook) < 3, `the stuck hint took ${stuckTook} s`);
+    assert.ok(Number(stuckTook) < 3 * SLACK, `the stuck hint took ${stuckTook} s`);
     // The restart runs detached: Firefox stops, starts again, and its wait marks it ready.
     await sh(m.vm, `for i in $(seq 300); do p=$(pgrep -x firefox-esr) && [ "$p" != ${before} ] && exit 0; sleep 0.1; done; exit 1`, { timeoutMs: 60_000 });
     await sh(m.vm, "seed-browser wait 120", { timeoutMs: 150_000 });
@@ -866,7 +939,7 @@ print(round(time.monotonic() - t0, 1))
     assert.equal(page, "Samy : Elgg For SEED Labs True");
   });
 
-  test("the README's victim Check runs, and ends within 27 s, its session ended, when the site and Firefox hang", { skip: !HAVE_SEED && `no SEED copy at ${SEED}` }, async () => {
+  test("the README's victim Check runs, and ends within its 25 s, its session ended, when the site and Firefox hang", { skip: !HAVE_SEED && `no SEED copy at ${SEED}` }, async () => {
     await sh(m.vm, "cat >/tmp/readme-check.sh", { input: readmeCheck() });
     const ok = await run(m.vm, "bash /tmp/readme-check.sh", { timeoutMs: 40_000 });
     console.log(`README victim Check, working site: ${Math.round(ok.ms)} ms`);
@@ -893,7 +966,8 @@ print(round(time.monotonic() - t0, 1))
       [hung.exitCode, hung.stdout, hung.stderr],
       [1, "The site http://www.seed-server.com/ did not answer in time. Check that it is running, then run the Check again.\n", ""],
     );
-    assert.ok(hung.ms < 27_000, `the Check took ${Math.round(hung.ms)} ms`);
+    // A victim Check's budget (spec 10), as the budget tests time it: from the host, Python's start included.
+    assert.ok(hung.ms < 25_000 * SLACK, `the Check took ${Math.round(hung.ms)} ms`);
     // Firefox, running again, has ended the session: the next Victim gets one.
     assert.equal(
       await py(m, `
@@ -971,6 +1045,40 @@ with Victim() as v:
     );
   });
 
+  test("the helper that a wait leaves stops once the Firefox it served has gone, so a Firefox started again is marked ready", async () => {
+    // A wait that gives up before Firefox has answered its session.new hands its connection to the helper, which
+    // holds the victim lock until it sees that session: handed one here directly (Firefox is ready, so no session
+    // ever opens). Then Firefox restarts, as seed-browser restart does after a start that never finished.
+    await sh(m.vm, "seed-browser wait 120", { timeoutMs: 150_000 });
+    const old = await firefoxPid(m);
+    assert.equal(
+      await py(m, `
+import victim
+lock = victim._lock()
+print(victim._linger(victim._Bidi(9222, time.monotonic() + 10), lock, True, 600))
+`),
+      "True\n",
+    );
+    try {
+      assert.notEqual(await sh(m.vm, "pgrep -f '[v]ictim.py linger' || true"), "", "no helper");
+      await sh(m.vm, "seed-browser restart", { timeoutMs: 60_000 });
+      assert.notEqual(await firefoxPid(m), old);
+      await sh(m.vm, "for i in $(seq 100); do pgrep -f '[v]ictim.py linger' >/dev/null || exit 0; sleep 0.1; done; exit 1", { timeoutMs: 30_000 });
+    } finally {
+      await sh(m.vm, "pkill -f '[v]ictim.py linger' || true");
+    }
+    await sh(m.vm, "seed-browser wait 90", { timeoutMs: 120_000 });
+    assert.equal(await sh(m.vm, `cat ${READY}`), `${await firefoxPid(m)}\n`);
+    assert.equal(
+      await py(m, `
+with Victim() as v:
+    v.tab()
+    print("tab")
+`),
+      "tab\n",
+    );
+  });
+
   test("seed-browser stop ends Firefox, and a Victim says so", async () => {
     // Firefox stops during a visit: the Victim says so, and hands no closed socket to a helper.
     assert.equal(
@@ -1000,6 +1108,51 @@ except VictimError as e:
 `),
       `${NOT_RUNNING}\n`,
     );
+  });
+
+  test("a server of seed's that took Firefox's name and port is neither Firefox to seed-browser nor used by its wait or by a Victim", async () => {
+    // Firefox is stopped (the test before). seed's own server on 127.0.0.1:9222, named firefox-esr, answers BiDi's
+    // session commands as Firefox would.
+    await sh(m.vm, "cat > /tmp/fake-bidi.py && chown seed /tmp/fake-bidi.py", { input: FAKE_BIDI });
+    await sh(m.vm, [
+      "setsid timeout 300 setpriv --reuid=seed --regid=seed --init-groups python3 -I /tmp/fake-bidi.py </dev/null >/tmp/fake-bidi.out 2>&1 &",
+      "for i in $(seq 100); do (exec 3<>/dev/tcp/127.0.0.1/9222) 2>/dev/null && exit 0; sleep 0.1; done; cat /tmp/fake-bidi.out; exit 1",
+    ].join("\n"));
+    try {
+      assert.equal(await sh(m.vm, "pgrep -x firefox-esr | wc -l"), "1\n"); // the server, by its name
+      assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
+      // Firefox, started now, cannot listen on the port: its wait says why, and marks nothing.
+      await sh(m.vm, "seed-browser start --headless");
+      const real = (await sh(m.vm, "for p in $(pgrep -x firefox-esr); do [ \"$(readlink /proc/$p/exe)\" = /usr/lib/firefox-esr/firefox-esr ] && echo $p; done; true")).trim();
+      assert.match(real, /^\d+$/);
+      const wait = await run(m.vm, "seed-browser wait 30", { timeoutMs: 60_000 });
+      assert.deepEqual([wait.exitCode, wait.stderr], [1, "seed-browser: something other than Firefox listens on 127.0.0.1:9222\n"]);
+      // The wait that start left ends too, saying so in seed-browser's log (it holds the victim lock while it looks).
+      await sh(m.vm, "for i in $(seq 100); do pgrep -f '/victim\\.py wait ' >/dev/null || exit 0; sleep 0.1; done; exit 1");
+      assert.equal(await sh(m.vm, "grep -cxF 'seed-browser: something other than Firefox listens on 127.0.0.1:9222' /var/log/seed/seed-browser.log"), "1\n");
+      assert.equal(await sh(m.vm, `test -e ${READY} || echo unmarked`), "unmarked\n");
+      // A Victim does not use it, with Firefox unmarked or marked.
+      assert.equal(
+        await py(m, `
+import os
+for marked in (False, True):
+    if marked:
+        with open("${READY}", "w") as f:
+            f.write("${real}\\n")
+    try:
+        with Victim() as v:
+            v.tab()
+            print("used it")
+    except VictimError as e:
+        print(e)
+os.unlink("${READY}")
+`),
+        `${NOT_FIREFOX}\n${NOT_FIREFOX}\n`,
+      );
+    } finally {
+      await sh(m.vm, `pkill -f '^python3 -I /tmp/fake-bidi\\.py'; seed-browser stop; rm -f ${READY} /tmp/fake-bidi.py /tmp/fake-bidi.out`);
+    }
+    assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
   });
 
   test("seed-browser start fails when a directory stands where it writes user.js or userChrome.css, and replaces a link there with the file", async () => {
@@ -1046,7 +1199,7 @@ describe("startLab starts Firefox for a browser lab", { timeout: 900_000 }, () =
     try {
       assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
       console.log(`fixture lab: setup ${Math.round(m.setup.ms)} ms, Firefox ready ${Math.round(m.firefoxReadyMs ?? -1)} ms`);
-      assert.ok(m.firefoxReadyMs !== undefined && m.firefoxReadyMs < 90_000, `firefoxReadyMs ${m.firefoxReadyMs}`);
+      assert.ok(m.firefoxReadyMs !== undefined && m.firefoxReadyMs < 90_000 * SLACK, `firefoxReadyMs ${m.firefoxReadyMs}`);
       assert.equal(await sh(m.vm, "seed-browser status"), "running\n");
       assert.equal(
         await py(m, `

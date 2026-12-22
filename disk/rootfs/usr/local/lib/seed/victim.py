@@ -5,7 +5,7 @@ student's own Firefox (started by seed-browser with --remote-debugging-port).
     from victim import Victim, VictimError
 
     with Victim(deadline=25) as v:
-        t = v.tab()                 # a background tab with its own cookie jar
+        t = v.tab()                 # a background tab with its own cookie jar, and no proxy
         t.set_cookie("www.seed-server.com", "Elgg", value)
         t.goto("http://www.seed-server.com/profile/samy")
         title = t.eval("document.title")
@@ -28,6 +28,15 @@ after that, or when a Check finds a session left open anyway, it restarts
 Firefox ("stuck"). Every error is a VictimError, whose message is a
 hint for the student (with a "Details:" line for teachers, when useful).
 
+A Victim's tab is in a user context of its own, with no proxy, whatever
+Firefox's own proxy settings say (the student can change those while Firefox
+runs): a tab asked for with a proxy of its own (tab(proxy=...)) takes that.
+
+The Victim talks only to Firefox: before it connects, it checks that the
+socket listening on the port belongs to Firefox's main process (firefox-esr,
+seed's, running Firefox's own program), and fails with a hint if anything
+else listens there (NOT_FIREFOX).
+
 A Victim's tabs are background tabs in the student's Firefox window (out of
 its tab strip: userChrome.css hides every tab of a user context), where the
 student could still switch to one, or open another tab as the victim, and act
@@ -44,18 +53,24 @@ Firefox can open a BiDi session, and marks it ready (READY) for Checks. A
 Victim that finds Firefox running but not marked starts one, unless one runs.
 A wait that gives up before Firefox has answered its session.new (a slow
 start) hands its connection to the same helper, which ends that session once
-Firefox opens it (up to WAIT_LINGER_S).
+Firefox opens it (up to WAIT_LINGER_S). The helper stops as soon as the
+Firefox it serves has gone (stopped or restarted).
 """
 import atexit
 import fcntl
 import json
 import os
+import pwd
 import subprocess
 import sys
 import time
 import weakref
 
 PORT = 9222
+# Firefox's own program (/usr/bin/firefox-esr links to it), which its main
+# process runs, as seed.
+FIREFOX = "/usr/lib/firefox-esr/firefox-esr"
+FIREFOX_USER = "seed"
 LOCK = "/run/seed/victim.lock"
 # Firefox's main pid, written by seed-browser wait once Firefox can open a
 # session (seed-browser start, stop and restart remove it).
@@ -87,6 +102,8 @@ POPUP = ("A page in the Check's victim tab opened another tab or window (a pop-u
          "in its own tab only, and cannot tell who acts in another, so a pop-up fails the Check.")
 DEVTOOLS = ("Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check "
             "cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).")
+NOT_FIREFOX = ("Something other than the lab's Firefox listens on Firefox's remote-control port (127.0.0.1:9222), so the Check cannot "
+               "use the browser. Stop that program (ss -ltnp names it), then run the Check again.")
 
 PROMPT_OPENED = "browsingContext.userPromptOpened"
 CONTEXT_CREATED = "browsingContext.contextCreated"
@@ -167,14 +184,75 @@ def _proc_comm(pid):
     return stat[stat.find("(") + 1 : stat.rfind(")")], stat[stat.rfind(")") + 2 :][:1]
 
 
+def _firefox_uid():
+    try:
+        return pwd.getpwnam(FIREFOX_USER).pw_uid
+    except KeyError:
+        return None
+
+
 def _is_firefox(pid):
+    """True if pid is Firefox's main process: named firefox-esr, not a zombie,
+    seed's, and running Firefox's own program (not something else that took
+    the name)."""
     c = _proc_comm(pid)
-    return c is not None and c[0] == "firefox-esr" and c[1] != "Z"
+    if c is None or c[0] != "firefox-esr" or c[1] == "Z":
+        return False
+    try:
+        return os.readlink(f"/proc/{pid}/exe") == FIREFOX and os.stat(f"/proc/{pid}").st_uid == _firefox_uid()
+    except OSError:
+        return False
 
 
 def firefox_pids():
-    """The pids of Firefox's main process (firefox-esr), not zombies."""
+    """The pids of Firefox's main process (_is_firefox)."""
     return [int(p) for p in os.listdir("/proc") if p.isdigit() and _is_firefox(p)]
+
+
+class _NotFirefox(Exception):
+    """Something other than Firefox's main process listens on the BiDi port."""
+
+
+def _listening(port):
+    """The inodes of the sockets that listen on TCP port `port`, at any address."""
+    inodes = set()
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(table) as f:
+                next(f, None)
+                for line in f:
+                    p = line.split()
+                    if len(p) > 9 and p[3] == "0A" and int(p[1].rpartition(":")[2], 16) == port:
+                        inodes.add(p[9])
+        except (OSError, ValueError):
+            continue
+    return inodes
+
+
+def firefox_on(port):
+    """The pid of Firefox's main process (_is_firefox) that listens on `port`,
+    or None if nothing listens there. Raises _NotFirefox if anything else does
+    (every socket listening on the port must be that Firefox's)."""
+    left = _listening(port)
+    if not left:
+        return None
+    found = None
+    for pid in firefox_pids():
+        try:
+            fds = os.listdir(f"/proc/{pid}/fd")
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                link = os.readlink(f"/proc/{pid}/fd/{fd}")
+            except OSError:
+                continue
+            if link.startswith("socket:[") and link[8:-1] in left:
+                left.discard(link[8:-1])
+                found = pid
+        if not left:
+            return found
+    raise _NotFirefox()
 
 
 def firefox_running():
@@ -259,10 +337,16 @@ def _starting():
 class _Bidi:
     """One WebSocket to Firefox's BiDi server. Commands are answered in any
     order, with events in between: recv() reads until the answers it wants and
-    hands every event to on_event."""
+    hands every event to on_event. It connects only to Firefox (firefox_on):
+    ConnectionRefusedError if nothing listens on the port, _NotFirefox if
+    something else does. pid is that Firefox's."""
 
     def __init__(self, port, until):
         _load()
+        self.port = port
+        self.pid = firefox_on(port)
+        if self.pid is None:
+            raise ConnectionRefusedError(f"nothing listens on port {port}")
         self.ws = connect(
             f"ws://127.0.0.1:{port}/session",
             open_timeout=max(0.1, until - time.monotonic()),
@@ -344,6 +428,12 @@ class Victim:
             if not firefox_running():
                 raise VictimError(NOT_RUNNING)
             if ready_pid() is None:
+                # Not while something else holds Firefox's port (Firefox, started
+                # after it, would never be ready).
+                try:
+                    firefox_on(port)
+                except _NotFirefox:
+                    raise VictimError(NOT_FIREFOX) from None
                 # A session asked for while Firefox starts is answered only once it
                 # has started (about 20 s), maybe after this Check has ended.
                 raise _starting()
@@ -357,6 +447,8 @@ class Victim:
             try:
                 self._bidi = _Bidi(port, self._ops_end)
                 break
+            except _NotFirefox:
+                raise VictimError(NOT_FIREFOX) from None
             except (OSError, InvalidHandshake):
                 if not firefox_running():
                     raise VictimError(NOT_RUNNING) from None
@@ -405,15 +497,20 @@ class Victim:
         return 0.0 if self._closed else max(0.0, self._ops_end - time.monotonic())
 
     def tab(self, **user_context) -> "Tab":
-        """A new background tab in a new user context (its own cookies and storage).
-        Keywords go to browser.createUserContext (proxy={"proxyType": "direct"})."""
+        """A new background tab in a new user context (its own cookies and
+        storage) with no proxy, whatever Firefox's own proxy settings say.
+        Keywords go to browser.createUserContext: proxy={...} gives the tab's
+        user context that proxy instead."""
         return self.tabs(1, **user_context)[0]
 
     def tabs(self, n: int, **user_context) -> list:
         """n new tabs as tab() makes one, made side by side: Firefox works on
         their user contexts at once, then on their tabs."""
         hint = "The victim's browser could not open a tab. Run the Check again."
-        made = self._commands([("browser.createUserContext", dict(user_context))] * n)
+        # The student can change Firefox's proxy settings while it runs, and a
+        # user context follows them unless it has a proxy of its own (measured).
+        params = {"proxy": {"proxyType": "direct"}, **user_context}
+        made = self._commands([("browser.createUserContext", params)] * n)
         ucs = [(m.get("result") or {}).get("userContext") for m in made]
         self._contexts.extend(uc for uc in ucs if uc)
         self._check(made, hint)
@@ -636,11 +733,13 @@ def _linger(b, lock, session_new_pending, limit=60.0):
     that Firefox has read but not answered yet (it answers once it has started)
     opens a session later, which nobody then ends (measured on a slow start).
     So a detached helper keeps the socket open, and the victim lock held, until
-    Firefox has ended the session (for up to `limit` s), and the Victim, or the
-    wait, returns by its deadline. True if handed over."""
+    Firefox has ended the session (for up to `limit` s, and only while that
+    Firefox, b.pid, runs), and the Victim, or the wait, returns by its
+    deadline. True if handed over."""
     try:
         sock = b.ws.socket.fileno()
-        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "linger", str(sock), str(int(session_new_pending)), "%g" % limit],
+        subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), "linger", str(sock), str(int(session_new_pending)), "%g" % limit,
+                          str(b.pid), str(b.port)],
                          pass_fds=(sock, lock), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
         return True
@@ -655,20 +754,24 @@ def _masked_frame(text):
     return bytes([0x81, 0x80 | len(data)]) + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(data))
 
 
-def _linger_main(sock, session_new_pending, port=PORT, limit=60.0):
+def _linger_main(sock, session_new_pending, pid, port=PORT, limit=60.0):
     """The helper of _linger: polls session.status on connections of its own
-    until no session is open (or Firefox has stopped, or `limit` s), with the
-    socket of the Victim (or wait) open. A session.new answered after the
-    Victim had gone is ended through that socket, once session.status shows
-    its session; until then, no session open means the session.new has not
-    been answered yet, not that it is over."""
+    until no session is open (or the Firefox it serves, pid, has gone, or
+    `limit` s), with the socket of the Victim (or wait) open. A session.new
+    answered after the Victim had gone is ended through that socket, once
+    session.status shows its session; until then, no session open means the
+    session.new has not been answered yet, not that it is over. A Firefox
+    started after that one has gone has no session of its: the helper stops,
+    and lets the victim lock go, at once."""
     _load()
     end = time.monotonic() + limit
     sent = not session_new_pending
-    while time.monotonic() < end and firefox_running():
+    while time.monotonic() < end and _is_firefox(pid):
         try:
             b = _Bidi(port, time.monotonic() + 2)
             try:
+                if b.pid != pid:
+                    return  # another Firefox: the one served has gone
                 want = b.send("session.status", {})
                 status = b.recv(time.monotonic() + 2, [want])[want].get("result", {})
             finally:
@@ -679,7 +782,7 @@ def _linger_main(sock, session_new_pending, port=PORT, limit=60.0):
                 os.write(sock, _masked_frame(json.dumps({"id": 1 << 30, "method": "session.end", "params": {}})))
                 sent = True
                 end = min(end, time.monotonic() + 60)  # (the session may be another client's, which this does not end)
-        except (OSError, InvalidHandshake, _Timeout, ConnectionClosed):
+        except (OSError, InvalidHandshake, _Timeout, ConnectionClosed, _NotFirefox):
             pass
         time.sleep(0.5)
 
@@ -777,12 +880,16 @@ def _value(rv):
 
 def _probe(port, end, lock=None):
     """One look at Firefox, under the victim lock (`lock`, its fd): "ready"
-    once it has opened and ended a session, "later" if it cannot yet, or
-    "failed". A session.new not answered in time, or a session not ended in
+    once it has opened and ended a session, "later" if it cannot yet,
+    "failed", or "not firefox" if something else listens on the port (said on
+    stderr). A session.new not answered in time, or a session not ended in
     time, goes to a detached helper with the connection and the lock (_linger),
     which ends the session once Firefox has opened it."""
     try:
         b = _Bidi(port, min(end, time.monotonic() + 10))
+    except _NotFirefox:
+        print(f"seed-browser: something other than Firefox listens on 127.0.0.1:{port}", file=sys.stderr)
+        return "not firefox"
     except (OSError, InvalidHandshake):
         return "later"
     handed = False
@@ -855,14 +962,22 @@ def wait_ready(limit: float, port: int = PORT) -> int:
             continue
         try:
             result = _probe(port, end, lock)
-            # Marked only if the Firefox seen before the probe still runs.
-            if result == "ready" and min(pids) in firefox_pids():
-                _mark_ready(min(pids))
-                return 0
+            if result == "ready":
+                # The Firefox that listens on the port, if it was seen before the
+                # probe and still runs.
+                try:
+                    pid = firefox_on(port)
+                except _NotFirefox:
+                    pid = None
+                if pid in pids:
+                    _mark_ready(pid)
+                    return 0
         finally:
             os.close(lock)
         if result == "failed":
             print(f"seed-browser: Firefox was not ready within {limit:g} s", file=sys.stderr)
+            return 1
+        if result == "not firefox":
             return 1
         time.sleep(0.25)
 
@@ -870,8 +985,9 @@ def wait_ready(limit: float, port: int = PORT) -> int:
 if __name__ == "__main__":
     if len(sys.argv) in (2, 3) and sys.argv[1] == "wait":
         sys.exit(wait_ready(float(sys.argv[2]) if len(sys.argv) == 3 else 120.0))
-    if len(sys.argv) in (4, 5) and sys.argv[1] == "linger":
-        _linger_main(int(sys.argv[2]), sys.argv[3] == "1", limit=float(sys.argv[4]) if len(sys.argv) == 5 else 60.0)
+    if len(sys.argv) == 7 and sys.argv[1] == "linger":
+        # linger SOCKET SESSION_NEW_PENDING LIMIT FIREFOX_PID PORT, from _linger().
+        _linger_main(int(sys.argv[2]), sys.argv[3] == "1", int(sys.argv[5]), port=int(sys.argv[6]), limit=float(sys.argv[4]))
         sys.exit(0)
     print("usage: victim.py wait [SECONDS]", file=sys.stderr)
     sys.exit(2)

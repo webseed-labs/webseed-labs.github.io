@@ -17,7 +17,9 @@
 # Checks use Firefox only once /run/seed/firefox-ready names it: start removes
 # the marker and leaves a detached "seed-browser wait" running, which writes it
 # once Firefox can open a BiDi session (about 30 s after a first start). stop
-# and restart remove it. A start while Firefox runs unmarked, or a Check that
+# and restart remove it. The wait, as a Check, talks only to Firefox's main
+# process (its own program, run as seed) on 127.0.0.1:9222, and fails if
+# something else listens there (victim.py). A start while Firefox runs unmarked, or a Check that
 # finds it so, starts a wait again (unless one runs).
 #
 # Firefox's output goes to seed's log (written as seed); seed-browser's own
@@ -32,6 +34,8 @@ LAB_PREFS=/opt/seed/lab/lib/firefox.js
 STATE=/run/seed
 READY=$STATE/firefox-ready
 PORT=9222
+# Firefox's own program (/usr/bin/firefox-esr links to it).
+FIREFOX=/usr/lib/firefox-esr/firefox-esr
 
 die() {
 	echo "seed-browser: $*" >&2
@@ -43,9 +47,16 @@ usage() {
 	exit 2
 }
 
-# Firefox's main processes (not zombies).
+# Firefox's main processes: named firefox-esr, not zombies, seed's, and
+# running Firefox's own program (not something else that took the name).
 firefox_pids() {
-	ps -C firefox-esr -o pid=,stat= | awk '$2 !~ /^Z/ {print $1}'
+	local pid uid
+	uid=$(id -u seed)
+	for pid in $(ps -C firefox-esr -o pid=,stat= | awk '$2 !~ /^Z/ {print $1}'); do
+		if [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$FIREFOX" ] && [ "$(stat -c %u "/proc/$pid" 2>/dev/null)" = "$uid" ]; then
+			echo "$pid"
+		fi
+	done
 }
 
 # as_seed COMMAND...: COMMAND as seed, with seed's own environment.
