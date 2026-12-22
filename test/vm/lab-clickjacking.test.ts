@@ -21,6 +21,7 @@ const STAYED = `A page that frames the defender's page (${FRAMING}, the Check's 
 const KEEP = "Task 4 asks you to defeat the defender's frame buster of Task 3 from the attacker's page: keep the frame buster in the defender's page.";
 const APACHE = "Apache reads its configuration when it starts: after you change it, run sudo apache2ctl graceful (sudo apache2ctl configtest shows what is wrong with it).";
 const NO_HEADERS = `The defender's site (${DEFENDER}/) sends no X-Frame-Options header.\nThe defender's site sends no Content-Security-Policy header.\n${APACHE}`;
+const BROKEN = `When the lab last started, Apache could not read your edited apache_defender.conf: WebSeed put SEED's file back and kept yours as ${SITES}/apache_defender.conf.broken.`;
 
 describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
   let m: LabVm;
@@ -139,6 +140,34 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
     }
   });
 
+  test("setup.sh changes nothing through a folder replaced by a symbolic link, and Apache serves no site through one", async () => {
+    // Root's folders: one only root may read, one anyone may read, and a ~/lab of root's.
+    await sh(m.vm, "install -d -m 711 /var/lib/seed-test && install -d -m 750 /var/lib/seed-test/closed /var/lib/seed-test/lab && install -d -m 755 /var/lib/seed-test/open /var/lib/seed-test/lab/defender && for f in closed/index.html open/attacker.html lab/defender/index.html; do echo root-page > /var/lib/seed-test/$f; chmod 644 /var/lib/seed-test/$f; done");
+    const modes = "stat -c '%a %n' /var/lib/seed-test/closed /var/lib/seed-test/lab";
+    const before = await sh(m.vm, modes);
+    const setup = async () => {
+      const r = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+      assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    };
+    try {
+      await seed("mv ~/lab/defender ~/lab/defender.real && ln -s /var/lib/seed-test/closed ~/lab/defender && mv ~/lab/attacker ~/lab/attacker.real && ln -s /var/lib/seed-test/open ~/lab/attacker");
+      await setup();
+      assert.equal(await sh(m.vm, modes), before);
+      for (const url of [DEFENDER, ATTACKER]) assert.equal(await seed(`curl -s -m 10 -o /dev/null -w '%{http_code}' ${url}/`), "403", url);
+      assert.doesNotMatch(await seed(`curl -s -m 10 ${ATTACKER}/attacker.html`), /root-page/);
+      await seed("rm ~/lab/defender ~/lab/attacker && mv ~/lab/defender.real ~/lab/defender && mv ~/lab/attacker.real ~/lab/attacker");
+      // ~/lab itself a link.
+      await seed("mv ~/lab ~/lab.real && ln -s /var/lib/seed-test/lab ~/lab");
+      await setup();
+      assert.equal(await sh(m.vm, modes), before);
+      assert.equal(await seed(`curl -s -m 10 -o /dev/null -w '%{http_code}' ${DEFENDER}/`), "403");
+    } finally {
+      await seed("cd ~ && for d in defender attacker; do if [ -L lab/$d ]; then rm lab/$d && mv lab/$d.real lab/$d; fi; done; if [ -L lab ]; then rm lab && mv lab.real lab; fi");
+      await sh(m.vm, "rm -rf /var/lib/seed-test");
+    }
+    assert.equal(await seed(`curl -s -m 10 ${DEFENDER}/ | cmp - ~/lab/defender/index.html && echo same`), "same\n");
+  });
+
   test("Check 02 fails for attacker pages that leave by themselves, that frame the defender with its button out of sight, or that do not frame it", async () => {
     try {
       // A page that goes to the hacked page by itself, at once or after a while.
@@ -253,14 +282,29 @@ for bpp, ctype in ((4, 6), (3, 2)):
     assert.equal(r.stdout, `${SITES}/apache_defender.conf:1\n/home/seed/lab/attacker/attacker.html:1\n/home/seed/lab/defender/index.html:1\n${pid}\n`);
     assert.equal(await seed("grep -c 'www\\.cjlab' /etc/hosts"), "2\n");
     assert.match(await seed(`curl -s -m 10 ${DEFENDER}/`), /<!-- edited -->/);
+    // An edit Apache cannot read (SEED's own placeholder line, uncommented): setup keeps it aside, puts SEED's file back, says so, and the sites answer.
+    await sh(m.vm, `sed -i 's/^#    Header set <Header-name>/    Header set <Header-name>/' ${SITES}/apache_defender.conf`);
+    assert.notEqual((await run(m.vm, "apache2ctl configtest")).exitCode, 0);
+    const b = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+    assert.equal(b.exitCode, 0, b.stdout + b.stderr);
+    assert.match(b.stdout, /could not read \/etc\/apache2\/sites-available\/apache_defender\.conf .*your copy is \/etc\/apache2\/sites-available\/apache_defender\.conf\.broken/);
+    assert.match(await sh(m.vm, `cat ${SITES}/apache_defender.conf.broken`), /^    Header set <Header-name> "<value>";$[\s\S]*^# edited$/m);
+    assert.equal(await sh(m.vm, `tail -c $(stat -c %s /opt/seed/lab/lib/apache_defender.conf) ${SITES}/apache_defender.conf | cmp - /opt/seed/lab/lib/apache_defender.conf && echo same`), "same\n");
+    assert.match(await sh(m.vm, `head -n 5 ${SITES}/apache_defender.conf`), /^# WebSeed: .*\n[\s\S]*apache_defender\.conf\.broken/);
+    await sh(m.vm, "apache2ctl configtest");
+    assert.match(await seed(`curl -s -m 10 ${DEFENDER}/`), /<!-- edited -->/);
+    assert.equal(await check("05", "after setup put SEED's configuration back"), `${NO_HEADERS}\n${BROKEN}`);
   });
 
-  test("a restart on the same data disk keeps the edits, and the sites come back", async () => {
+  test("a restart on the same data disk keeps the edits, and the sites come back, even after an edit Apache cannot read", async () => {
+    // The unreadable edit again, as the student may leave it when the lab stops.
+    await sh(m.vm, `cp ${SITES}/apache_defender.conf.broken ${SITES}/apache_defender.conf`);
     await m.close();
     m = await startLab(await loadLab(join(LABS_DIR, "clickjacking")), { dataDisk: data, browser: false });
     assert.equal(m.setup.exitCode, 0, m.setup.stdout + m.setup.stderr);
     console.log(`setup after a restart ${Math.round(m.setup.ms)} ms`);
-    assert.equal(await sh(m.vm, `grep -c edited ${SITES}/apache_defender.conf /home/seed/lab/attacker/attacker.html`), `${SITES}/apache_defender.conf:1\n/home/seed/lab/attacker/attacker.html:1\n`);
+    assert.match(m.setup.stdout, /apache_defender\.conf\.broken/);
+    assert.equal(await sh(m.vm, `grep -c edited ${SITES}/apache_defender.conf.broken /home/seed/lab/attacker/attacker.html`), `${SITES}/apache_defender.conf.broken:1\n/home/seed/lab/attacker/attacker.html:1\n`);
     assert.match(await seed(`curl -s -m 10 ${ATTACKER}/`), /<!-- edited -->/);
     assert.match(await seed(`curl -s -m 10 ${DEFENDER}/`), /<title>Alice's Cupcakes<\/title>/);
     assert.match(await seed(`curl -s -m 10 ${FRAMING}`), /<iframe src="http:\/\/www\.cjlab\.com\/"><\/iframe>/);

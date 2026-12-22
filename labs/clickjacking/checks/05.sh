@@ -11,6 +11,7 @@
 # stayed on the Check's page. The tab is a new user context. The Check ends
 # within clickjacking.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
+import os
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
 import clickjacking as cj  # first: the Check's time counts from here
@@ -28,6 +29,8 @@ problems = cj.frame_headers(found)
 if problems:
     print("\n".join(problems))
     print("Apache reads its configuration when it starts: after you change it, run sudo apache2ctl graceful (sudo apache2ctl configtest shows what is wrong with it).")
+    if os.path.exists("/etc/apache2/sites-available/apache_defender.conf.broken"):
+        print("When the lab last started, Apache could not read your edited apache_defender.conf: WebSeed put SEED's file back and kept yours as /etc/apache2/sites-available/apache_defender.conf.broken.")
     sys.exit(1)
 try:
     with Victim(deadline=cj.deadline()) as v:

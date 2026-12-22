@@ -44,13 +44,20 @@ In this lab, we will use two websites. The first is the vulnerable homepage of t
 
 The site serves the folder `~/lab/defender` (that is, `/home/seed/lab/defender`), so any file you modify in that folder is seen as modified by the defender's web server at once.
 
-**The attacker's site.** The attacker's website is also hosted on Apache. Its setup is in `/etc/apache2/sites-available/apache_attacker.conf`, which is SEED's with two additions (it also answers at `http://10.9.0.105/`, and it serves the Checks' own page, below):
+**The attacker's site.** The attacker's website is also hosted on Apache. Its setup is in `/etc/apache2/sites-available/apache_attacker.conf`, which is SEED's with two additions: it also answers at `http://10.9.0.105/` (`ServerAlias`), and it serves the Checks' own page, below (`Alias`):
 
 ```
 <VirtualHost *:80>
     ServerName www.cjlab-attacker.com
+    # WebSeed: the site also answers to its address, http://10.9.0.105/.
+    ServerAlias 10.9.0.105
+    # WebSeed: the student's copy of SEED's attacker folder (SEED mounts
+    # Labsetup/attacker at /var/www/attacker in the attacker's container).
     DocumentRoot "/home/seed/lab/attacker"
     DirectoryIndex attacker.html
+    # WebSeed: the Checks' own page, which frames the defender's site, from a
+    # folder only root can change (lib/webseed-clickjacking.conf).
+    Alias /webseed-check/ /var/www/clickjacking-check/
 </VirtualHost>
 ```
 
@@ -64,6 +71,6 @@ The site serves the folder `~/lab/attacker`, so any file you modify in that fold
 
 The goal of the attacker is to overlay this button onto a view of the defender's webpage displayed on the attacker's site, so that a victim user will inadvertently click the malicious button when they think they are clicking a button on the defender's webpage.
 
-**The Checks.** Checks 2 to 5 play the victim in hidden tabs of your Firefox, each with its own cookies and cache, 1280 by 720 pixels at 100% zoom: your own tabs are left alone, and a zoom you set in yours does not matter. Check 2 opens your attacker's page and clicks the Explore Menu button that the victim sees there. Checks 3 to 5 test the defender's countermeasures with the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a plain frame and nothing else (only root can change it). Check 4 does both. Each takes 5 to 20 seconds.
+**The Checks.** Checks 2 to 5 play the victim in hidden tabs of your Firefox, each with its own cookies and cache, 1280 by 720 pixels at 100% zoom: your own tabs are left alone, and a zoom you set in yours does not matter. Check 2 opens your attacker's page and clicks the Explore Menu button that the victim sees there. Checks 3 to 5 test the defender's countermeasures with the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a plain frame and nothing else (only root can change it). Check 4 does both. Checks 2 and 4 each take 10 to 20 seconds, and Check 3 5 to 10 seconds; Check 5 takes about 6 seconds, and less than one while the headers are missing.
 
 > **Differs from SEED:** SEED runs the two sites in two Docker containers. Here they run on this machine, with the containers' addresses, and there is nothing to build, start or restart: one Apache serves both sites, by name, and also answers at `http://10.9.0.5/` and `http://10.9.0.105/`. The sites serve `~/lab/defender` and `~/lab/attacker`, where SEED mounts its `Labsetup` folders; they serve the files there as they are (no PHP, symbolic links or `.htaccess` files), which is all the tasks need. Edit the defender's Apache configuration in `/etc/apache2/sites-available` with `sudo` (for example `sudo nano /etc/apache2/sites-available/apache_defender.conf`; `nano` and `vi` are installed), then run `sudo apache2ctl graceful` where SEED rebuilds and restarts the containers. Your edits stay when you stop the lab. Firefox is Firefox ESR 153; Task 3 says what WebSeed changes in it for that task. A zoom with Ctrl+- or Ctrl++ applies to its tab only, not to every tab of the site as on SEED's VM. The machine has no Internet, so the pages' links to Bootstrap and Google Fonts fail at once (WebSeed measured that they slow a page down by less than a second, so it leaves them in place): the pages use Firefox's own fonts and styles, look a little different from SEED's, and things sit at slightly different places (for example, without Bootstrap's styles a page keeps Firefox's default margin around its body). The Check buttons are an extra: SEED has none.

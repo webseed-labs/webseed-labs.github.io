@@ -20,8 +20,9 @@ if missing:
 hints = []
 try:
     with Victim(deadline=cj.deadline()) as v:
-        frame = cj.framing(v)
-        attacked = cj.attack(v)
+        test, control, tab = cj.new_views(v, 3)
+        frame = cj.framing(v, tab, start=False)
+        attacked = cj.attack(v, also=[(frame, cj.FRAMING)], views=(test, control))
         # The framing page has had all of attack()'s time to load and be busted.
         bust = cj.busted(frame, limit=1.0)
     if bust:

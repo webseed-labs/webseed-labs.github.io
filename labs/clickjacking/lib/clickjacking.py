@@ -52,7 +52,7 @@ CLICK_S = 3.0
 # The control tab, where nobody clicks, is watched this long after the other
 # tab has opened the malicious page: a page that leaves by itself, at a time
 # of its own choosing, leaves in both.
-CONTROL_S = 1.5
+CONTROL_S = 1.0
 # The screenshots the Checks compare: a band this many pixels high across the
 # middle of the Explore Menu button (its text), and how far two pixels may
 # differ (in any of red, green and blue) and still count as the same, and the
@@ -85,16 +85,78 @@ def same_page(url: str, page: str) -> bool:
     return url == page or (page == ATTACKER and url == ATTACKER + "attacker.html")
 
 
-class View:
-    """A victim's tab (a Tab of the Victim v, in a user context of its own),
-    VIEWPORT in size unless not `sized`, read in the Check's sandbox."""
+def together(v, commands: list, hint: str, raw: bool = False) -> list:
+    """Sends BiDi commands to the Victim v's Firefox at once, so it works on
+    them side by side (a tab, a navigation or a viewport change takes it 0.4 to
+    1.6 s), and returns their results in order; an error raises `hint` (or,
+    if `raw`, the answers are returned as they are). As Victim._command does: at
+    the calls' end, or if Firefox has gone, the Victim cleans up and raises."""
+    import victim
 
-    def __init__(self, v, sized: bool = True):
+    if v._closed:
+        raise VictimError(victim.ENDED)
+    try:
+        ids = [v._bidi.send(method, params) for method, params in commands]
+        got = v._bidi.recv(v._ops_end, ids, v._event)
+    except victim._Timeout:
+        v._fail(victim.TIMEOUT)
+    except (victim.ConnectionClosed, OSError):
+        v._fail(victim.TIMEOUT if victim.firefox_running() else victim.NOT_RUNNING)
+    if raw:
+        return [got[i] for i in ids]
+    results = []
+    for i in ids:
+        m = got[i]
+        if m.get("type") == "error":
+            raise VictimError(hint + f"\nDetails: {m.get('error')}: {str(m.get('message', ''))[:150]}")
+        results.append(m.get("result") or {})
+    return results
+
+
+def size_all(v, views) -> None:
+    """Makes each View VIEWPORT in size, one CSS pixel to a screen pixel."""
+    together(v, [("browsingContext.setViewport", {"context": view.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}) for view in views], HINT)
+
+
+def open_all(v, pairs) -> None:
+    """Starts opening each (View, url) of pairs, in that order, at once; load()
+    waits for each."""
+    together(v, [("browsingContext.navigate", {"context": view.ctx, "url": url, "wait": "none"}) for view, url in pairs],
+             "The victim's browser could not open a page of the lab's sites. Check that they load in your Firefox, then run the Check again.")
+
+
+def new_views(v, n: int) -> list:
+    """n new Views, made side by side, as Victim.tab() makes a tab: a background
+    tab in a user context of its own, each known to the Victim (its cleanup
+    removes them)."""
+    import victim
+
+    hint = "The victim's browser could not open a tab. Run the Check again."
+    made = together(v, [("browser.createUserContext", {})] * n, hint, raw=True)
+    ucs = [(m.get("result") or {}).get("userContext") for m in made]
+    v._contexts.extend(uc for uc in ucs if uc)
+    if not all(ucs):
+        raise VictimError(hint)
+    made = together(v, [("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}) for uc in ucs], hint)
+    views = []
+    for uc, m in zip(ucs, made):
+        ctx = m["context"]
+        v._uc_of[ctx] = uc
+        v._top_of[ctx] = ctx
+        tab = victim.Tab(v, ctx, uc)
+        v._tabs[uc] = tab
+        views.append(View(v, tab))
+    return views
+
+
+class View:
+    """A victim's tab (a Tab of the Victim v, in a user context of its own:
+    a new one unless `tab`), read in the Check's sandbox."""
+
+    def __init__(self, v, tab=None):
         self.v = v
-        self.tab = v.tab()
+        self.tab = tab or v.tab()
         self.ctx = self.tab._ctx
-        if sized:  # (about a second)
-            v._call("browsingContext.setViewport", {"context": self.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}, HINT)
 
     def open(self, url: str) -> None:
         """Starts opening url; load() waits for it."""
@@ -138,14 +200,16 @@ class View:
             error = "blocked" if doc.startswith(("about:neterror?e=xfoBlocked", "about:neterror?e=cspBlocked")) else "error"
         return href, when, ready, error
 
-    def load(self, limit: float = LOAD_S) -> bool:
+    def load(self, limit: float = LOAD_S, after=None) -> bool:
         """Waits until the tab's document has loaded (its onload handlers have
         run, and so have its frames'), for at most `limit` seconds and while the
-        Victim's time allows. True if it loaded."""
+        Victim's time allows; with `after` (a state()), a document other than
+        that one, so a page still committing does not pass for loaded. True if
+        it loaded."""
         end = time.monotonic() + max(0.0, min(limit, self.v.left() - 3.0))
         while True:
             s = self.state()
-            if s is not None and s[2] == "complete" and s[0] != "about:blank":
+            if s is not None and s[2] == "complete" and s[0] != "about:blank" and (after is None or s[1] != after[1]):
                 return True
             if time.monotonic() >= end:
                 return False
@@ -244,6 +308,33 @@ FRAMES_JS = """Array.from(document.querySelectorAll('iframe, frame, object')).ma
 })"""
 
 
+# What a click at the point (X, Y) of the page's viewport reaches, following
+# it down through frames of the page's own origin (a frame's own document then
+# takes the point, less the frame's content offset): "page" for an element of
+# a document of the page's origin, "frame" for a frame whose document is of
+# another origin or cannot be read (a sandboxed or out-of-process frame, such
+# as the defender's: a real click there goes to the defender's page, though
+# BiDi's input.performActions gives the top document a click on the frame
+# element instead), "nothing" if nothing is there. One evaluation, in the
+# Check's sandbox.
+HIT_JS = """JSON.stringify((() => {
+  let doc = document, x = %d, y = %d;
+  for (let depth = 0; depth < 8; depth++) {
+    const el = doc.elementFromPoint(x, y);
+    if (!el) return 'nothing';
+    if (!['iframe', 'frame', 'object', 'embed'].includes(el.localName)) return 'page';
+    let inner = null;
+    try { inner = el.contentDocument; } catch (e) {}
+    if (!inner || !inner.defaultView || inner.defaultView.origin !== window.origin) return 'frame';
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    x -= r.left + el.clientLeft + parseFloat(s.paddingLeft || 0);
+    y -= r.top + el.clientTop + parseFloat(s.paddingTop || 0);
+    doc = inner;
+  }
+  return 'frame';
+})())"""
+
+
 def band(box: tuple) -> tuple:
     """The band across the middle of a button's box (x, y, width, height), in
     whole pixels, inside its rounded corners."""
@@ -252,10 +343,10 @@ def band(box: tuple) -> tuple:
 
 
 def reference(view) -> tuple:
-    """The defender's page, opened on its own in view: (the Explore Menu
-    button's box, the pixels of the band across it). Raises VictimError with a
-    hint if the page is not there or has no such button."""
-    view.open(DEFENDER)
+    """The defender's page, which the caller has started opening on its own in
+    view: (the Explore Menu button's box, the pixels of the band across it).
+    Raises VictimError with a hint if the page is not there or has no such
+    button."""
     if not view.load():
         raise VictimError(f"The defender's page, {DEFENDER}, did not finish loading within {LOAD_S:g} seconds. Check that it loads in your Firefox, then run the Check again.")
     zoomed(view)
@@ -310,6 +401,8 @@ OFF_SCREEN = ("The attacker's page shows the defender's Explore Menu button outs
               f"({VIEWPORT['width']} by {VIEWPORT['height']} pixels).")
 INTO_FRAME = ("The victim clicked the Explore Menu button that the attacker's page shows, and the click went to the framed defender's page itself, "
               "not to the attacker's page.")
+# (Also for any frame of another site under the click, inside frames of the
+# attacker's own: the Check cannot click into one as a victim would.)
 LOOKS = ("Where the attacker's page shows the defender's Explore Menu button, the victim does not see the button as it looks on the defender's own page: "
          "something of the attacker's page can be seen over it.")
 NOT_HACKED = "The victim clicked the Explore Menu button that the attacker's page shows, but did not land on {hacked} within {s:g} seconds{after}."
@@ -333,25 +426,34 @@ def where(view) -> str:
         view.tab.wait(0.1)
 
 
-def attack(v, url: str = ATTACKER) -> str:
-    """Check 02's test, in two new tabs of the Victim v: the defender's page on
-    its own in one, then the attacker's page (url) in both at once. In the
-    first, once the page has loaded and kept still for SETTLE_S, the victim
-    clicks the centre of the Explore Menu button that the attacker's page shows
-    (where the frame of the defender's page has it). Passes ("") if the
+def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
+    """Check 02's test, in two new tabs of the Victim v, both VIEWPORT in size:
+    the defender's page on its own in both, then the attacker's page (url) in
+    both at once. In the first, once the page has loaded and kept still for
+    SETTLE_S, the victim clicks the centre of the Explore Menu button that the
+    attacker's page shows (where the frame of the defender's page has it; the
+    Check first works out, with HIT_JS, what a real click there would reach,
+    since its own click cannot enter a frame of another site). Passes ("") if the
     attacker's page showed the defender's page in a frame (a frame of the page
     itself, not of a frame in it), the victim saw the button there as it looks
     on the defender's own page, the click went to the attacker's page (not into
-    that frame), and it opened HACKED (a new document) within CLICK_S; and if in
-    the other tab, where nobody clicks, the page stayed. Else the hint."""
-    test = View(v)
+    that frame, nor into any other frame of another site), and it opened HACKED
+    (a new document) within CLICK_S; and if in the other tab, where nobody
+    clicks, the page stayed. Else the hint."""
+    # The two tabs alike, so the attacker's page cannot tell them apart: the
+    # same size, and the defender's page first in both (the same history and
+    # cache). `views`: the two Views to use (else two new ones); `also`'s
+    # (View, url) pairs start opening with them (Check 04's framing tab).
+    test, control = views or new_views(v, 2)
+    size_all(v, (test, control))
+    open_all(v, [(test, DEFENDER), (control, DEFENDER), *also])
     box, seen = reference(test)
-    control = View(v, sized=False)
-    # The control first: a page that leaves at a time of its own leaves there
-    # first, while the Check still watches it.
-    control.open(url)
-    test.open(url)
-    loaded = [view.load() for view in (test, control)][0]
+    control.load()
+    old = [view.state() for view in (test, control)]
+    # Both at once, the control first: a page that leaves at a time of its own
+    # leaves in both at about the same time, while the Check watches both.
+    open_all(v, [(control, url), (test, url)])
+    loaded = [view.load(after=o) for view, o in zip((test, control), old)][0]
     slow = "" if loaded else "\n" + SLOW.format(s=LOAD_S)
     test.tab.wait(SETTLE_S)
     tree = test.tree()
@@ -379,17 +481,19 @@ def attack(v, url: str = ATTACKER) -> str:
     if at is None:
         return NO_FRAME.format(url=url, defender=DEFENDER) + slow
     _, fx, fy, fw, fh = frames[at]
-    # The button's box in the tab's viewport, and its centre, where the victim clicks.
+    # The button's box in the tab's viewport, and its centre in whole pixels,
+    # where the victim clicks (and where the Check looks what a click reaches).
     fbox = (fx + b[0], fy + b[1], b[2], b[3])
-    x, y = fbox[0] + fbox[2] / 2, fbox[1] + fbox[3] / 2
+    x, y = round(fbox[0] + fbox[2] / 2), round(fbox[1] + fbox[3] / 2)
     if not (fx <= x < fx + fw and fy <= y < fy + fh) or not b[4]:
         return NOT_SHOWN
     if not (0 <= x < VIEWPORT["width"] and 0 <= y < VIEWPORT["height"]):
         return OFF_SCREEN
-    hit = test.eval(f"document.querySelectorAll('iframe, frame, object')[{at}] === document.elementFromPoint({x}, {y})")
-    if hit is None:
+    hit = test.eval(HIT_JS % (x, y))
+    hit = json.loads(hit) if hit else None
+    if hit in (None, "nothing"):
         return GONE
-    if hit:
+    if hit != "page":
         return INTO_FRAME
     diff = differing(seen, test.shot(band(fbox)))
     if diff > DIFFER:
@@ -444,11 +548,12 @@ BUST_S = 4.0
 INTERVENTION = "neither same-origin nor has the required user interaction"
 
 
-def framing(v):
-    """Starts opening the Checks' own framing page, FRAMING, in a new tab of
-    the Victim v, and collects what Firefox's console says in that tab
-    meanwhile (view.console). Returns the View."""
-    view = View(v, sized=False)
+def framing(v, view=None, start: bool = True):
+    """A tab of the Victim v (view, else a new one) for the Checks' own framing
+    page, FRAMING, which collects what Firefox's console says in that tab
+    (view.console), and starts opening the page in it (unless not `start`: then
+    the caller does, with open_all). Returns the View."""
+    view = view or View(v)
     view.console = []
     handle = v._event
 
@@ -460,7 +565,8 @@ def framing(v):
 
     v._event = event
     v._call("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]}, HINT)
-    view.open(FRAMING)
+    if start:
+        view.open(FRAMING)
     return view
 
 
