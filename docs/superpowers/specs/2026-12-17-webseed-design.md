@@ -186,6 +186,8 @@ Rebuilt on 2026-12-22 for the victim-tab guard (`victim.py`) and Firefox's add-o
 
 Rebuilt on 2026-12-22 after the review of the guard (`victim.py`'s other tabs and reads, `userChrome.css`'s hidden tabs, the policy's locked preferences, section 5.4): 445,095,936 bytes, id `seed-a156fbd6e305`. Only the pack boot ran, in 66 minutes.
 
+Rebuilt on 2026-12-23 after the second review of the guard (`seed-browser`'s profile files, `victim.py`'s toolbox tabs and its wait on a slow start, the new `twophase.py`, section 5.4): 445,124,608 bytes, id `seed-945ebe598cc1`. Only the pack boot ran, in 67 minutes.
+
 WebSeed's helpers (`disk/rootfs`) are installed by `pack.sh`, not `provision.sh`. `pack.sh` copies them into a layer of their own on top of the packed view: programs in `/usr/local/bin` 0755, other files 0644, all owned by root, and directories that Debian or `provision.sh` already has keep their owner, mode and time. The provisioning stamp leaves the helpers out and the disk's id still covers them, so a change to a helper reruns only the pack boot: 63 to 67 minutes in two measured runs, instead of 77. Tests of the helpers mount `disk/rootfs` over a built disk, as `test/vm/helpers.test.ts` does, and need no rebuild.
 
 Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
