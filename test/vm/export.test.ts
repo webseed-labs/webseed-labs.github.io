@@ -143,19 +143,22 @@ describe("Export's archive, built in the guest", { timeout: 600_000 }, () => {
     }
   });
 
-  test("refuses an archive over 50 MB and names the largest files", async () => {
+  test("refuses an archive over 50 MB and names the largest files, of those seed may read", async () => {
     await sh(m.vm, "head -c 60M /dev/urandom > ~/lab/big.bin", { user: "seed", timeoutMs: 180_000 });
+    // A larger file in a folder that only root may read: tar (as seed) leaves it out, and so does the list.
+    await sh(m.vm, "install -d -m 700 /home/seed/lab/root-folder && truncate -s 70M /home/seed/lab/root-folder/hidden.bin");
     try {
       await assert.rejects(buildArchive(m.vm, FILES, SCRIPT), (e: unknown) => {
         assert.ok(e instanceof ExportTooLarge);
         assert.match(e.detail, /over the 50 MB limit/);
         assert.match(e.detail, /uncompressed/);
         assert.match(e.detail, /~\/lab\/big\.bin \(60\.0 MB\)/);
+        assert.doesNotMatch(e.detail, /hidden/);
         return true;
       });
       assert.equal(await sh(m.vm, "ls -d /tmp/webseed-export* 2>/dev/null | wc -l"), "0\n", "no stage or archive is left in /tmp");
     } finally {
-      await sh(m.vm, "rm -f ~/lab/big.bin", { user: "seed" });
+      await sh(m.vm, "rm -rf /home/seed/lab/big.bin /home/seed/lab/root-folder");
     }
   });
 

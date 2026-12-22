@@ -224,9 +224,11 @@ describe("web labs", { timeout: 900_000 }, () => {
   test("has the web labs' helpers", async () => {
     assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /usr/local/bin/seed-browser"), "755 root:root\n");
     assert.equal(
-      await sh(m.vm, "cd /usr/local/lib/seed && stat -c '%a %U:%G' web.sh victim.py elgg.py webseed-prepend.php firefox firefox/user.js firefox/userChrome.css"),
-      "644 root:root\n".repeat(4) + "755 root:root\n" + "644 root:root\n".repeat(2),
+      await sh(m.vm, "cd /usr/local/lib/seed && stat -c '%a %U:%G' web.sh victim.py elgg.py twophase.py webseed-prepend.php firefox firefox/user.js firefox/userChrome.css"),
+      "644 root:root\n".repeat(5) + "755 root:root\n" + "644 root:root\n".repeat(2),
     );
+    // Firefox's policy (no add-on, locked preferences) is root's: seed can neither change it nor put another in its place.
+    assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /etc/firefox /etc/firefox/policies /etc/firefox/policies/policies.json"), "755 root:root\n".repeat(2) + "644 root:root\n");
     await sh(m.vm, `python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/seed"); import victim, elgg; victim._load()'`, { timeoutMs: 120_000 }); // _load: websockets, imported by the first Victim
   });
 

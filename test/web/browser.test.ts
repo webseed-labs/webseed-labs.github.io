@@ -24,14 +24,18 @@ const BUTTON = 0.85;
 let server: SiteServer;
 let chrome: Chrome;
 let page: Page;
-/** URL paths asked for since the last reset, by the page and its worker. */
+/** URLs asked for since the last reset, by the page and its worker, and their paths. */
+let urls: string[] = [];
 let paths: string[] = [];
 const measured: Record<string, unknown> = {};
 
 before(async () => {
   server = await startServer(FIXTURE_SITE);
   chrome = await openChrome();
-  chrome.context.on("request", (r) => void paths.push(new URL(r.url()).pathname));
+  chrome.context.on("request", (r) => {
+    urls.push(r.url());
+    paths.push(new URL(r.url()).pathname);
+  });
 });
 after(async () => {
   record("browser-tab", "fixture:browser", measured);
@@ -72,6 +76,7 @@ test("first visit: the Browser tab, then Firefox's window within 90 s of setup, 
   page.on("console", (m) => {
     if (m.type() === "error" || m.type() === "warning") console.log(`[page ${m.type()}] ${m.text()}`);
   });
+  urls = [];
   paths = [];
   server.resetBytes();
   await page.goto(`${server.url}/labs/browser/`);
@@ -183,7 +188,9 @@ test("the machine stops with Firefox's window up: the pane says so, with no butt
   assert.equal(await page.locator("#tab-browser").getAttribute("title"), null);
 });
 
-test("requests: no GL renderer ever, and the Browser tab's code only on a web lab's page", { timeout: 240_000 }, async () => {
+test("requests: nothing from other hosts, no GL renderer ever, and the Browser tab's code only on a web lab's page", { timeout: 240_000 }, async () => {
+  // R5: everything the web lab's page fetched (wland's wasm too) came from its own origin.
+  assert.deepEqual(urls.filter((u) => !u.startsWith(`${server.url}/`) && !u.startsWith("blob:") && !u.startsWith("data:")), []);
   const browserLab = paths;
   assert.deepEqual(browserLab.filter((p) => VIRGL.test(p)), [], "the web lab loaded unkernel's GL renderer");
   assert.ok(browserLab.some((p) => /\/chunk-browser-/.test(p)), "the web lab loaded the Browser tab's code");

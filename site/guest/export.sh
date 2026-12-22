@@ -67,8 +67,10 @@ set -o pipefail
 size=$(stat -c %s "$out")
 if [ "$size" -gt "$limit" ]; then
 	echo "the archive would be over the 50 MB limit. The largest files in ~/lab (uncompressed sizes):" >&2
-	# sed, not head, reads all its input, so sort never gets SIGPIPE under pipefail.
-	find "$lab" -type f -printf '%s %P\0' | sort -z -rn | sed -z -n '1,5p' | while IFS= read -r -d '' rec; do
+	# Listed as seed, as tar read them: a folder seed may not read is left out
+	# (find's complaint and status too). sed, not head, reads all its input, so
+	# sort never gets SIGPIPE under pipefail.
+	{ as_seed find "$lab" -type f -printf '%s %P\0' 2>/dev/null || true; } | sort -z -rn | sed -z -n '1,5p' | while IFS= read -r -d '' rec; do
 		bytes=${rec%% *}
 		path=${rec#* }
 		path=${path//[[:cntrl:]]/?}
