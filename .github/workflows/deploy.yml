@@ -90,7 +90,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: disk
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    # The VM and Chrome tests take about 69 minutes on an M3 Pro (2026-12-23);
+    # runners were about 1.4 times slower for the disk build.
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
         with:
