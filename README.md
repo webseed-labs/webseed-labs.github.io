@@ -20,7 +20,7 @@ npm run test:web      builds both sites, then runs the Chrome tests (needs Googl
 ## Layout
 
 - `src/` is the host-side SDK: `paths.ts`, `budgets.ts` (spec section 10), `measure.ts`, `lab/` (the lab package contract and bundles) and `vm/` (boots the disk under Node and runs setup and Checks).
-- `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`).
+- `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`; for the web labs `seed-browser`, `web.sh`, `victim.py`, `elgg.py`, `twophase.py` and Firefox's policy and preferences).
 - `labs/` holds the lab packages: the crypto, software, network and web labs (30 in all). See `labs/README.md`.
 - `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
 - `site/` is the static site: `build.ts`, `render.ts` (pages), `serve.ts` (a local server that behaves like GitHub Pages), `sw.js` and `client/` (the lab page's code).
