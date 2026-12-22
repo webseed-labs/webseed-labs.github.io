@@ -1,0 +1,41 @@
+{
+  "id": "dns-rebinding",
+  "title": "DNS Rebinding Attack Lab",
+  "category": "web",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Networking/DNS/DNS_Rebinding/",
+  "vm": { "memoryMiB": 2048, "cpus": 2, "browser": true },
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "This is the user VM, `10.9.0.1` on the outside network and `192.168.60.1` on the home network. Its DNS server is `local-dns`, `10.9.0.53`.",
+        "The IoT device, `www.seedIoT32.com`, is at `192.168.60.80`. The attacker's web server, `www.attacker32.com`, is at `10.9.0.180`; it serves your files in `~/lab/volumes/rebind_server`.",
+        "Firefox is in the Browser tab and opens the thermostat. Its DNS cache time is already 10 s.",
+        "Start by testing the setup: `dig www.attacker32.com` and `dig ns.attacker32.com`. Then do Task 1.",
+        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+      ]
+    },
+    {
+      "label": "attacker-ns",
+      "host": "attacker-ns",
+      "welcome": [
+        "A root shell on `attacker-ns`, `10.9.0.153`: the attacker's nameserver (BIND), for the zone `attacker32.com`.",
+        "Its zone file is `/etc/bind/zone_attacker32.com`. After an edit, run `rndc reload attacker32.com`."
+      ]
+    },
+    {
+      "label": "local-dns",
+      "host": "local-dns",
+      "welcome": [
+        "A root shell on `local-dns`, `10.9.0.53`: the local DNS server (BIND). It forwards `attacker32.com` to `10.9.0.153`.",
+        "Its configuration is in `/etc/bind`. `rndc flush` empties its cache (only before the attack starts)."
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "Understanding the Same-Origin Policy Protection", "check": false },
+    { "id": "02", "title": "Defeat the Same-Origin Policy Protection", "check": true },
+    { "id": "03", "title": "Launch the Attack", "check": true }
+  ]
+}

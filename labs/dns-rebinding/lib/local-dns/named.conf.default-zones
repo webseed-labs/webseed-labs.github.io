@@ -1,0 +1,7 @@
+// prime the server with knowledge of the root servers
+// WebSeed: Debian's file, with only its root hints. The lab machine has no Internet, and this host no
+// route out of its LAN, so a name outside attacker32.com fails at once (SERVFAIL).
+zone "." {
+	type hint;
+	file "/usr/share/dns/root.hints";
+};

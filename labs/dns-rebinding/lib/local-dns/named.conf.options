@@ -1,0 +1,50 @@
+options {
+	// WebSeed: this server's files (working directory, cache dump, pid file, session key) are in /srv/local-dns.
+	directory "/srv/local-dns";
+	pid-file "/srv/local-dns/named.pid";
+	session-keyfile "/srv/local-dns/session.key";
+
+	// If there is a firewall between you and nameservers you want
+	// to talk to, you may need to fix the firewall to allow multiple
+	// ports to talk.  See http://www.kb.cert.org/vuls/id/800113
+
+	// If your ISP provided one or more IP addresses for stable 
+	// nameservers, you probably want to use them as forwarders.  
+	// Uncomment the following block, and insert the addresses replacing 
+	// the all-0's placeholder.
+
+	// forwarders {
+	// 	0.0.0.0;
+	// };
+
+	//========================================================================
+	// If BIND logs error messages about the root key being expired,
+	// you will need to update your keys.  See https://www.isc.org/bind-keys
+	//========================================================================
+
+        // ---------------------------------------
+        // Added/Modified for SEED labs
+	// dnssec-validation auto;
+        dnssec-validation no;
+        // WebSeed: BIND 9.20 has no dnssec-enable option (removed in 9.18); validation is off above.
+        // dnssec-enable no;
+        // WebSeed: the dump file is in /srv/local-dns (SEED's is /var/cache/bind/dump.db).
+        dump-file "/srv/local-dns/dump.db";
+        query-source port         33333;
+        // WebSeed: with the fixed source port, lookups that start at once after a flush (Firefox asks for a
+        // name's IPv4 and IPv6 addresses together) sometimes fail with "address in use", which answers
+        // SERVFAIL. BIND caches a SERVFAIL for 1 s by default, so a second try at once would fail too. Not
+        // caching it lets the second try work. (SEED's file has no such line.)
+        servfail-ttl 0;
+
+        // Access control
+        allow-query { any; };
+        allow-query-cache { any; };
+        allow-recursion { any; };
+
+        // ---------------------------------------
+
+	// WebSeed: the lab machine has no IPv6.
+	// listen-on-v6 { any; };
+	listen-on-v6 { none; };
+};
