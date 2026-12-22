@@ -13,8 +13,10 @@ out=$(curl -s -m 3 -o - -w '\n%{http_code}' --resolve www.attacker32.com:80:10.9
 		"Run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)"
 code=${out##*$'\n'}
 [ "$code" = 200 ] || fail "The attacker's web server answered $code for $JS, not the file ~/lab/volumes/rebind_server/templates$JS."
-# The first line that sets url_prefix (let, var or const), outside comments.
-prefix=$(sed -n -E "s/^[[:space:]]*(let|var|const)[[:space:]]+url_prefix[[:space:]]*=[[:space:]]*(['\"])([^'\"]*)['\"].*/\\3/p" <<<"${out%$'\n'*}" | head -n 1)
+# The first line that sets url_prefix (let, var or const), once /* */ comments are taken out (a line
+# that starts with // does not match either).
+prefix=$(perl -0777 -pe 's{/\*.*?\*/}{}gs' <<<"${out%$'\n'*}" |
+	sed -n -E "s/^[[:space:]]*(let|var|const)[[:space:]]+url_prefix[[:space:]]*=[[:space:]]*(['\"])([^'\"]*)['\"].*/\\3/p" | head -n 1)
 [ -n "$prefix" ] || fail "The attacker's web server serves $JS, but it does not set url_prefix to a quoted URL."
 [ "${prefix,,}" = "http://www.attacker32.com" ] && {
 	echo "The attacker's web server serves $JS with url_prefix $prefix."

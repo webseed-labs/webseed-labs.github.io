@@ -135,6 +135,9 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     const pw = JSON.parse(await seed(`curl -s -m 5 ${IOT}/password`)).password as string;
     await seed(`curl -s -m 5 -X POST '${IOT}/temperature?value=30&password=${pw}'`);
     assert.equal(await temperature(), 30);
+    // Every POST is logged, with the value it asked for.
+    const post = JSON.parse(await sh(m.vm, `grep '"method":"POST"' ${IOT_LOG} | tail -n 1`));
+    assert.deepEqual([post.path, post.value, post.status, post.host], ["/temperature", "30", 200, "www.seedIoT32.com"]);
     assert.equal(await seed("curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST http://192.168.60.80/webseed/reset"), "404");
     assert.equal(await seed("curl -s -m 5 -o /dev/null -w '%{http_code}' -X POST -H 'Host: 127.0.0.1' http://192.168.60.80/webseed/reset"), "404");
     assert.equal(await temperature(), 30);
@@ -189,17 +192,37 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     assert.match(prefs, /^user_pref\("browser\.startup\.homepage", "http:\/\/www\.seediot32\.com\/"\);$/m);
     assert.match(prefs, /^user_pref\("network\.dnsCacheExpiration", 10\);$/m);
     assert.match(prefs, /^user_pref\("network\.trr\.mode", 5\);$/m);
+    // Firefox's defaults, set again at every start, for Check 03.
+    assert.match(prefs, /^user_pref\("network\.dns\.forceResolve", ""\);$/m);
+    assert.match(prefs, /^user_pref\("xpinstall\.signatures\.required", true\);$/m);
+    assert.match(prefs, /^user_pref\("devtools\.chrome\.enabled", false\);$/m);
   });
 
-  test("Check 02 fails on a fresh lab and when the attacker's server is down; setup.sh starts it again", async () => {
+  test("Checks 02 and 03 fail on a fresh lab and when the attacker's server is down; setup.sh starts it again", async () => {
     assert.equal(await check("02", "on a fresh lab"), PREFIX_02);
+    // A url_prefix line in a /* */ comment does not count: the first one outside comments is SEED's.
+    const js = `${VOLUMES}/rebind_server/templates/js/change.js`;
+    await seed(`cp ${js} /tmp/change.js && { printf '/*\\nlet url_prefix = "http://example.org"\\n*/\\n'; cat /tmp/change.js; } > ${js}`);
+    try {
+      assert.equal(await check("02", "with a url_prefix in a comment"), PREFIX_02);
+    } finally {
+      await seed(`cp /tmp/change.js ${js}`);
+    }
     await sh(m.vm, "kill $(cat /run/seed/attacker-www.pid); sleep 1");
-    assert.equal(
-      await check("02", "with the attacker's server down"),
-      "The attacker's web server (www.attacker32.com, 10.9.0.180) does not answer.\nRun: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)",
-    );
-    const r = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
-    assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    try {
+      assert.equal(
+        await check("02", "with the attacker's server down"),
+        "The attacker's web server (www.attacker32.com, 10.9.0.180) does not answer.\nRun: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)",
+      );
+      // The visit ends at once (after one more try): the first run says it has started, or already how it went.
+      const phase1 = await timed("03", "with the attacker's server down");
+      const down = phase1.hint === VISITING ? await visitResult("with the attacker's server down") : phase1;
+      assert.equal(down.passed, false);
+      assert.match(down.hint, /^The victim could not open http:\/\/www\.attacker32\.com\/ \(Firefox: NS_ERROR_[A-Z_]+\): the attacker's web server \(10\.9\.0\.180\) does not answer\.\nRun: sudo bash \/opt\/seed\/lab\/setup\.sh /);
+    } finally {
+      const r = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
+      assert.equal(r.exitCode, 0, r.stdout + r.stderr);
+    }
     assert.equal(await check("02", "after setup.sh"), PREFIX_02);
   });
 
@@ -234,16 +257,22 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     assert.match(done.hint, new RegExp(`^${NONE_REACHED.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\nThe IoT device's temperature was set to 88 through a request for www\\.attacker32\\.com, but from curl \\(pid \\d+\\), not from the victim's browser\\.$`));
   });
 
-  test("a second Check 03 while one starts a visit, and a busy browser, leave the IoT device alone", async () => {
-    const lines = Number((await sh(m.vm, `wc -l < ${IOT_LOG}`)).trim());
+  test("Check 03 while another run of it starts a visit, or while the browser is busy, leaves the IoT device alone", async () => {
+    const lines = async () => Number((await sh(m.vm, `wc -l < ${IOT_LOG}`)).trim());
+    const before = await lines();
+    // Another run of Check 03 holds the Check's own lock while it starts a visit.
+    await sh(m.vm, "(setsid flock /var/lib/seed/dns-rebinding/check.lock sleep 6 </dev/null >/dev/null 2>&1 &); sleep 0.5");
+    assert.equal(await check("03", "while another run starts a visit"), "This Check is already starting a visit. Run it again in a few seconds.");
+    assert.equal(await lines(), before);
+    await sh(m.vm, "sleep 6");
+    // Another Check (of any lab) holds the browser.
     await sh(m.vm, "(setsid flock /run/seed/victim.lock sleep 8 </dev/null >/dev/null 2>&1 &); sleep 0.5");
-    const busy = await check("03", "with the browser busy");
-    assert.equal(busy, "Another Check is using the browser. Try again in a minute.");
-    assert.equal(Number((await sh(m.vm, `wc -l < ${IOT_LOG}`)).trim()), lines);
+    assert.equal(await check("03", "with the browser busy"), "Another Check is using the browser. Try again in a minute.");
+    assert.equal(await lines(), before);
     await sh(m.vm, "sleep 8");
   });
 
-  test("the Check's DNS reader and its verdict, on made-up evidence", async () => {
+  test("the Check's DNS reader, its view of the victim's tab, and its verdict, on made-up evidence", async () => {
     const script = String.raw`import json, struct, sys
 sys.path.insert(0, "/opt/seed/lab/lib")
 import rebinding as r
@@ -257,63 +286,128 @@ print(json.dumps([
     r.dns_answer(struct.pack("!HHHHHH", 7, 0x8180, 1, 1, 0, 0) + b"\xc0\x0c" + struct.pack("!HH", 1, 1)),
     r.dns_answer(b"\0\1"),
 ]))
+# The tab's own events and its frames' count; another tab's do not.
+w = r.Watch("tab", top_of={"tab": "tab", "frame": "tab", "other": "other"}.get)
+def ev(method, ctx, rid, ts, nav=None, url="http://www.attacker32.com/", status=None, header=None):
+    p = {"context": ctx, "navigation": nav, "timestamp": ts * 1000, "request": {"request": rid, "method": "GET", "url": url}}
+    if status is not None:
+        p["response"] = {"url": url, "status": status, "headers": [{"name": "X-WebSeed-Request", "value": {"type": "string", "value": header}}] if header else []}
+    w.event({"method": method, "params": p})
+w.event({"method": "browsingContext.navigationStarted", "params": {"context": "tab", "navigation": "n1", "url": "http://www.attacker32.com/", "timestamp": 1000}})
+ev("network.beforeRequestSent", "tab", "1", 1.0, nav="n1")
+ev("network.responseCompleted", "tab", "1", 1.1, nav="n1", status=200)
+ev("network.beforeRequestSent", "frame", "2", 2.0, url="http://www.attacker32.com/password")
+ev("network.responseCompleted", "frame", "2", 2.1, url="http://www.attacker32.com/password", status=200, header="ab")
+ev("network.beforeRequestSent", "other", "3", 3.0)
+ev("network.beforeRequestSent", "unknown", "4", 3.0)
+print(json.dumps([w.all(), w.navs]))
 FF, T = 4242, 1000.0
-def req(method, url, sent, done, status=200, rid=None, error=None):
-    return dict(method=method, url=url, sent=sent, done=done, status=status, rid=rid, error=error)
-page = req("GET", "http://www.attacker32.com/", T + 1, T + 1.1)
-post = req("POST", "http://www.attacker32.com/temperature?value=88", T + 20, T + 20.05, rid="aa")
+def req(method, path, sent, done, status=200, rid=None, error=None, nav=None, top=True, host="www.attacker32.com"):
+    return dict(method=method, url="http://" + host + path, sent=sent, done=done, status=status, rid=rid, error=error, nav=nav, top=top)
+page = req("GET", "/", T + 1, T + 1.1, nav="n1")
+read = req("GET", "/password", T + 19.9, T + 19.95, rid="pw")
+post = req("POST", "/temperature?value=88", T + 20, T + 20.05, rid="aa")
 owner = dict(pid=FF, exe=r.FIREFOX, chain=[[FF, "firefox-esr"], [1, "kw-init"]])
-entry = dict(t=T + 20.02, id="aa", method="POST", path="/temperature", host="www.attacker32.com", status=200, temperature=88, owner=owner)
-dns = [(T + 19, "www.attacker32.com", ["192.168.60.80"])]
-def ev(reqs=None, entries=None, answers=None, ff=FF):
-    p, h = r.evaluate([page, post] if reqs is None else reqs, [entry] if entries is None else entries, dns if answers is None else answers, ff, T)
+entry = dict(t=T + 20.02, id="aa", method="POST", path="/temperature", host="www.attacker32.com", status=200, value="88", temperature=88, owner=owner)
+dns = [(T + 0.5, "www.attacker32.com", ["10.9.0.180"]), (T + 19, "www.attacker32.com", ["192.168.60.80"])]
+navs = [dict(t=T + 1, top=True, nav="n1", url="http://www.attacker32.com/")]
+def ev(reqs=None, entries=None, answers=None, ff=FF, navs=navs, server_up=None):
+    p, h = r.evaluate([page, read, post] if reqs is None else reqs, [entry] if entries is None else entries, dns if answers is None else answers,
+                      ff, T, navs=navs, server_up=server_up)
     return [p, h.split("\n")[0]]
 e = lambda **k: [dict(entry, **k)]
+thermostat = dict(page, rid="pp")
+again = req("GET", "/", T + 10, T + 10.1, rid="p2", nav="n2")
 print(json.dumps({
     "all of it": ev(),
     "Host with :80": ev(entries=e(host="WWW.attacker32.com:80")),
+    "the server's temperature already another request's": ev(entries=e(temperature=30)),
+    "a POST from a frame of the page": ev(reqs=[page, read, dict(post, top=False)]),
+    "a first POST without the IoT address in DNS, then one with it": ev(
+        reqs=[page, req("POST", "/temperature?value=88", T + 15, T + 15.05, rid="a0"), read, post],
+        entries=[dict(entry, id="a0", t=T + 15.02), entry]),
     "no DNS answer": ev(answers=[]),
-    "DNS answer before the visit": ev(answers=[(T - 1, "www.attacker32.com", ["192.168.60.80"])]),
-    "DNS answer after the request": ev(answers=[(T + 21, "www.attacker32.com", ["192.168.60.80"])]),
-    "DNS answer for another name": ev(answers=[(T + 19, "www.seediot32.com", ["192.168.60.80"])]),
+    "the IoT address before the visit": ev(answers=[(T - 1, "www.attacker32.com", ["192.168.60.80"])]),
+    "the IoT address after the request": ev(answers=[dns[0], (T + 21, "www.attacker32.com", ["192.168.60.80"])]),
+    "the IoT address for another name": ev(answers=[dns[0], (T + 19, "www.seediot32.com", ["192.168.60.80"])]),
+    "no attacker address in DNS": ev(answers=[dns[1]]),
+    "the attacker address only after the IoT one": ev(answers=[dns[1], (T + 19.5, "www.attacker32.com", ["10.9.0.180"])]),
+    "the attacker address before the visit": ev(answers=[(T - 2, "www.attacker32.com", ["10.9.0.180"]), dns[1]]),
     "another Firefox": ev(ff=5151),
     "curl": ev(entries=e(owner=dict(pid=77, exe="/usr/bin/curl", chain=[[77, "curl"], [1, "kw-init"]]))),
     "no owner": ev(entries=e(owner={})),
     "entry long after the request": ev(entries=e(t=T + 25)),
     "entry before the request": ev(entries=e(t=T + 18)),
-    "a slow request": ev(reqs=[page, dict(post, done=T + 24)]),
+    "a slow request": ev(reqs=[page, read, dict(post, done=T + 24)]),
+    "a POST before the page loaded": ev(reqs=[dict(page, done=T + 20.5), read, post]),
+    "no password read": ev(reqs=[page, post]),
+    "the password read after the POST": ev(reqs=[page, dict(read, sent=T + 20.1, done=T + 20.2), post]),
+    "the password from the attacker's server": ev(reqs=[page, dict(read, rid=None), post]),
+    "the thermostat page and a matching POST": ev(reqs=[thermostat, read, post], answers=[dns[1]]),
+    "the thermostat page, rebinding in DNS too": ev(reqs=[thermostat, read, post]),
+    "another page after the attacker's": ev(reqs=[page, again, read, post], navs=navs + [dict(t=T + 10, top=True, nav="n2", url="http://www.attacker32.com/")]),
+    "another page without a request": ev(navs=navs + [dict(t=T + 10, top=True, nav="n3", url="about:blank")]),
+    "an IoT page in a frame": ev(reqs=[page, req("GET", "/", T + 10, T + 10.1, rid="f1", nav="n4", top=False), read, post]),
+    "a frame of the attacker's server": ev(reqs=[page, req("GET", "/change", T + 5, T + 5.1, nav="n5", top=False), read, post]),
     "another Host": ev(entries=e(host="192.168.60.80")),
-    "not 88": ev(entries=e(temperature=20)),
+    "not 88": ev(entries=e(value="20", temperature=88)),
     "a 401": ev(entries=e(status=401)),
     "a GET": ev(entries=e(method="GET")),
     "no such entry": ev(entries=[]),
-    "thermostat page": ev(reqs=[dict(page, rid="bb")]),
     "page failed": ev(reqs=[dict(page, status=None, error="NS_ERROR_UNKNOWN_HOST")]),
+    "page refused, server down": ev(reqs=[dict(page, status=None, error="NS_ERROR_CONNECTION_REFUSED")], server_up=False),
+    "a 404 page": ev(reqs=[dict(page, status=404)]),
     "no page": ev(reqs=[]),
 }))
+print(json.dumps(r.evaluate([page], [dict(entry, owner={})], dns, FF, T, navs=navs)[1].split("\n")[-1]))
 `;
     const r = await run(m.vm, "python3 -I -", { input: script });
     assert.equal(r.exitCode, 0, r.stderr);
-    const [dnsLine, evLine] = r.stdout.trim().split("\n");
+    const [dnsLine, watchLine, evLine, anonLine] = r.stdout.trim().split("\n");
     assert.deepEqual(JSON.parse(dnsLine), [["www.attacker32.com", ["1.2.3.4"]], null, null, null]);
+    assert.deepEqual(JSON.parse(watchLine), [
+      [
+        { method: "GET", url: "http://www.attacker32.com/", sent: 1.0, done: 1.1, status: 200, rid: null, error: null, nav: "n1", top: true },
+        { method: "GET", url: "http://www.attacker32.com/password", sent: 2.0, done: 2.1, status: 200, rid: "ab", error: null, nav: null, top: false },
+      ],
+      [{ t: 1, top: true, nav: "n1", url: "http://www.attacker32.com/" }],
+    ]);
     const got = JSON.parse(evLine) as Record<string, [boolean, string]>;
     const PASS = "During the victim's visit, its page set the IoT device's temperature to 88 through www.attacker32.com.";
-    const NO_DNS = /^The victim's page set the IoT device's temperature to 88, but the local DNS server \(10\.9\.0\.53\) never answered/;
+    const NO_IOT_DNS = /^The victim's page set the IoT device's temperature to 88, but the local DNS server \(10\.9\.0\.53\) never answered www\.attacker32\.com with the IoT device's address/;
+    const NO_ATTACKER_DNS = /^The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server \(10\.9\.0\.53\) did not answer www\.attacker32\.com with the attacker's address \(10\.9\.0\.180\) before/;
     const STOLEN = "The victim's tab got a reply from the IoT device that was not for its own request.";
-    assert.deepEqual(got["all of it"], [true, PASS]);
-    assert.deepEqual(got["Host with :80"], [true, PASS]);
-    for (const k of ["no DNS answer", "DNS answer before the visit", "DNS answer after the request", "DNS answer for another name"]) {
+    const THERMOSTAT = /^When the victim opened http:\/\/www\.attacker32\.com\/, it got the IoT device's thermostat page, not the attacker's page/;
+    for (const k of ["all of it", "Host with :80", "the server's temperature already another request's", "a POST from a frame of the page", "a first POST without the IoT address in DNS, then one with it", "a frame of the attacker's server"])
+      assert.deepEqual(got[k], [true, PASS], k);
+    for (const k of ["no DNS answer", "the IoT address before the visit", "the IoT address after the request", "the IoT address for another name"]) {
       assert.equal(got[k][0], false, k);
-      assert.match(got[k][1], NO_DNS, k);
+      assert.match(got[k][1], NO_IOT_DNS, k);
+    }
+    for (const k of ["no attacker address in DNS", "the attacker address only after the IoT one", "the attacker address before the visit"]) {
+      assert.equal(got[k][0], false, k);
+      assert.match(got[k][1], NO_ATTACKER_DNS, k);
     }
     for (const k of ["another Firefox", "curl", "no owner", "entry long after the request", "entry before the request", "a slow request"]) assert.deepEqual(got[k], [false, STOLEN], k);
+    assert.deepEqual(got["a POST before the page loaded"], [false, "The victim's tab sent its temperature request before the attacker's page had loaded: only the attacker's page's own requests count."]);
+    for (const k of ["no password read", "the password read after the POST", "the password from the attacker's server"])
+      assert.deepEqual(got[k], [false, "The victim's page set the IoT device's temperature to 88 through www.attacker32.com without first reading the IoT device's password through www.attacker32.com: the password it sent did not come from the IoT device."], k);
+    for (const k of ["the thermostat page and a matching POST", "the thermostat page, rebinding in DNS too"]) {
+      assert.equal(got[k][0], false, k);
+      assert.match(got[k][1], THERMOSTAT, k);
+    }
+    assert.deepEqual(got["another page after the attacker's"], [false, "The victim's tab left the attacker's page (it opened http://www.attacker32.com/) before it set the temperature: only the attacker's page that the victim opened counts. Leave the victim's tab alone while it visits."]);
+    assert.deepEqual(got["another page without a request"], [false, "The victim's tab left the attacker's page (it opened about:blank) before it set the temperature: only the attacker's page that the victim opened counts. Leave the victim's tab alone while it visits."]);
+    assert.deepEqual(got["an IoT page in a frame"], [false, "A page of the IoT device (http://www.attacker32.com/) was loaded in the victim's tab before the temperature was set: only the attacker's page's own requests count. Leave the victim's tab alone while it visits."]);
     const NOT_88 = "The victim's page reached the IoT device through www.attacker32.com, but did not set its temperature to 88";
     assert.deepEqual(got["not 88"], [false, `${NOT_88} (the IoT device answered 200 to its POST /temperature).`]);
     assert.deepEqual(got["a 401"], [false, `${NOT_88} (the IoT device answered 401 to its POST /temperature).`]);
     for (const k of ["another Host", "a GET", "no such entry"]) assert.match(got[k][1], /^The victim's page reached the IoT device through www\.attacker32\.com, but did not set/, k);
-    assert.match(got["thermostat page"][1], /^When the victim opened http:\/\/www\.attacker32\.com\/, it got the IoT device's thermostat page/);
-    assert.equal(got["page failed"][1], "The victim could not open http://www.attacker32.com/ (Firefox: NS_ERROR_UNKNOWN_HOST). Is www.attacker32.com found by the local DNS server?");
-    assert.equal(got["no page"][1], "The victim's browser did not load http://www.attacker32.com/. Run the Check again.");
+    assert.deepEqual(got["page failed"], [false, "The victim could not open http://www.attacker32.com/ (Firefox: NS_ERROR_UNKNOWN_HOST). Is www.attacker32.com found by the local DNS server?"]);
+    assert.deepEqual(got["page refused, server down"], [false, "The victim could not open http://www.attacker32.com/ (Firefox: NS_ERROR_CONNECTION_REFUSED): the attacker's web server (10.9.0.180) does not answer."]);
+    assert.deepEqual(got["a 404 page"], [false, "When the victim opened http://www.attacker32.com/, the attacker's server answered 404, not the attacker's page."]);
+    assert.deepEqual(got["no page"], [false, "The victim's browser did not load http://www.attacker32.com/. Run the Check again."]);
+    assert.equal(JSON.parse(anonLine), "The IoT device's temperature was set to 88 through a request for www.attacker32.com, but not from the victim's browser (the Check could not tell which program sent it).");
   });
 
   test("setup.sh again keeps the student's zone and files, and the servers keep running", async () => {

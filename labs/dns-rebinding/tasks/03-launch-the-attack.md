@@ -8,8 +8,8 @@ Once you have loaded this page into the user VM, you should be able to see a pag
 
 > **Differs from SEED:** **Check** plays the user, in two runs, because the attack takes longer than one run of a Check may.
 >
-> - The first run sets the thermostat back to 20 Celsius, empties the local DNS server's cache (`rndc flush`), and has the user open `http://www.attacker32.com/` in a hidden tab of your Firefox, with its own cookies and no proxy. It says "The victim is visiting the attacker's page." The user stays on the page for up to a minute: do the attack while it is there.
-> - The next run, once the visit has ended, says how it went. It passes when, during the visit, the user's own page set the thermostat's temperature to 88 through `www.attacker32.com`, with the address of `www.attacker32.com` that the local DNS server gave this machine. A request made some other way (with `curl`, say, or with a setting of Firefox's) does not count.
+> - The first run sets the thermostat back to 20 Celsius, empties the local DNS server's cache (`rndc flush`), and has the user open `http://www.attacker32.com/` in a background tab of your Firefox, with its own cookies and no proxy. It says "The victim is visiting the attacker's page." The user stays on the page for up to a minute: do the attack while it is there.
+> - The next run, once the visit has ended, says how it went. It passes when, during the visit, the attacker's page that the user opened (from the attacker's web server) got the thermostat's password and set its temperature to 88 through `www.attacker32.com`, while the address that the local DNS server gives this machine for `www.attacker32.com` changed from the attacker's web server to the IoT device. A request made some other way (with `curl`, say, or with a setting of Firefox's) does not count.
 > - The run after that starts a new visit.
 >
-> Your own Firefox and the user's hidden tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.
+> The user's tab shows in your Firefox window while it visits: leave it alone. If it opens another page, the visit fails. Your own Firefox and the user's tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.

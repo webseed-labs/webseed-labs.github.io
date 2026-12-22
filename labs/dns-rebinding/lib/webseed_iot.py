@@ -6,10 +6,11 @@ bundle) with what Check 03 needs. setup.sh runs it as root in the host iot:
 - Each request that comes with someone else's name in its Host header (not
   www.seediot32.com or 192.168.60.80), and each POST, is written to a log only
   root can read (LOG), one JSON object per line: when it came, the request
-  line, the Host header, the client's address, and the process that owns the
-  client's end of the connection. A browser cannot choose the Host header it
-  sends, so a request from the student's Firefox with Host www.attacker32.com
-  means Firefox had found www.attacker32.com at the IoT device's address.
+  line and the value it asked for, the Host header, the client's address, and
+  the process that owns the client's end of the connection. A web page cannot
+  choose the Host header of its requests (Firefox's devtools and privileged
+  code can), so Check 03 does not rely on it alone: it also matches the entry
+  to its victim tab's own request (below) and to local-dns's answers.
 - Each logged request's reply carries a header with the log entry's id
   (X-WebSeed-Request): Check 03 matches it to the reply its victim's tab got.
 - POST /webseed/reset, from inside this host only (127.0.0.1, which only root
@@ -150,6 +151,9 @@ def _log(resp):
             "host": host,
             "peer": "%s:%d" % peer,
             "status": resp.status_code,
+            # What the request asked for (SEED's server sets it on a 200); the server's temperature after
+            # the request may already be another request's, since the server is threaded.
+            "value": request.args.get("value"),
             "temperature": app.temperature,
             "owner": who,
             "lookup_ms": round((time.monotonic() - t) * 1000, 1),
