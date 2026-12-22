@@ -236,6 +236,37 @@ describe("web.sh, seed-browser and the victim library", { timeout: 900_000 }, ()
     assert.match(await sh(m.vm, "curl -sf http://www.web-test.com/version.php"), /^8\.4\./);
   });
 
+  test("seed_apache_php's Apache closes an idle keep-alive connection after a second, so it answers within about a second while six hold its workers", async () => {
+    // Each of its six prefork workers waits on an idle keep-alive connection, as Firefox keeps them after a page
+    // load (a victim's tab too): one connection's idle time, then six held while curl asks.
+    const [idle, held] = (
+      await py(m, `
+import socket, subprocess
+def one():
+    s = socket.create_connection(("10.9.0.5", 80), timeout=30)
+    s.sendall(b"GET /button.html HTTP/1.1\\r\\nHost: www.web-test.com\\r\\n\\r\\n")
+    got = b""
+    while b"</button>" not in got:
+        got += s.recv(65536)
+    return s
+s = one()
+t0 = time.monotonic()
+while s.recv(65536):
+    pass
+print(round(time.monotonic() - t0, 2))
+socks = [one() for i in range(6)]
+t0 = time.monotonic()
+code = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "10", "-w", "%{http_code}", "http://www.web-test.com/button.html"], capture_output=True, text=True).stdout
+print(code, round(time.monotonic() - t0, 2))
+`)
+    ).trim().split("\n");
+    console.log(`an idle keep-alive connection closed after ${idle} s; with six held, curl got ${held} s`);
+    assert.ok(Number(idle) >= 0.8 && Number(idle) < 1 + 0.5 * SLACK, `an idle keep-alive connection stayed open ${idle} s`);
+    const [code, s] = held.split(" ");
+    assert.equal(code, "200");
+    assert.ok(Number(s) < 1 + 0.5 * SLACK, `with six keep-alive connections held, curl waited ${s} s`);
+  });
+
   test("elgg.login and elgg.sql end within their timeout, and raise RuntimeError with a hint", async () => {
     const out = await py(m, `
 import socket
@@ -915,8 +946,9 @@ with Victim() as v:
     assert.equal(await sh(m.vm, "stat -c %U /var/elgg-data /var/elgg-data/1"), "www-data\nwww-data\n");
     assert.equal(await sh(m.vm, "cmp /opt/seed-elgg/settings.php /var/www/elgg/elgg-config/settings.php && readlink /etc/apache2/sites-enabled/apache_elgg.conf"), "../sites-available/apache_elgg.conf\n");
     assert.equal(await sh(m.vm, "curl -s -o /dev/null -w '%{http_code}' http://www.seed-server.com/", { timeoutMs: 120_000 }), "200");
-    const [users, refused, page, took] = (
+    const [users, refused, page, after, took] = (
       await py(m, `
+import subprocess
 from elgg import login, sql
 print(json.dumps(sql("select entity_guid, value from elgg_metadata where name = 'username' order by entity_guid")))
 try:
@@ -930,6 +962,10 @@ with Victim() as v:
     t.set_cookie("www.seed-server.com", "Elgg", cookie)
     t.goto("http://www.seed-server.com/profile/samy")
     print(t.eval("document.title"), t.eval("!!document.querySelector('a[href*=\\"/action/logout\\"]')"))
+    # Firefox keeps the visit's connections open, idle: the site still answers at once.
+    t1 = time.monotonic()
+    code = subprocess.run(["curl", "-s", "-o", "/dev/null", "-m", "10", "-w", "%{http_code}", "http://www.web-test.com/button.html"], capture_output=True, text=True).stdout
+    print(code, round(time.monotonic() - t1, 2))
 print(round(time.monotonic() - t0, 1))
 `)
     ).split("\n");
@@ -937,6 +973,10 @@ print(round(time.monotonic() - t0, 1))
     assert.equal(users, '[["49", "admin"], ["56", "alice"], ["57", "boby"], ["58", "charlie"], ["59", "samy"]]');
     assert.equal(refused, "Elgg did not log alice in. Check that alice can still log in to the site with the lab's password, then run the Check again.");
     assert.equal(page, "Samy : Elgg For SEED Labs True");
+    console.log(`curl right after the victim's visit: ${after} s`);
+    const [code, s] = after.split(" ");
+    assert.equal(code, "200");
+    assert.ok(Number(s) < 1 + 0.5 * SLACK, `curl right after the victim's visit took ${s} s`);
   });
 
   test("the README's victim Check runs, and ends within its 25 s, its session ended, when the site and Firefox hang", { skip: !HAVE_SEED && `no SEED copy at ${SEED}` }, async () => {

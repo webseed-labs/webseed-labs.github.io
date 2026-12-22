@@ -93,7 +93,8 @@ seed_mariadb_db() {
 }
 
 # seed_apache_php: Apache with PHP 8.4 on the prefork MPM (the disk's Apache
-# is on the event MPM, without PHP), kept small, started once per boot. When
+# is on the event MPM, without PHP), kept small (six workers, and idle
+# keep-alive connections closed after 1 s), started once per boot. When
 # Apache already runs, it reloads its configuration instead (after a lab
 # changed a site).
 seed_apache_php() {
@@ -109,6 +110,11 @@ seed_apache_php() {
 	MaxRequestWorkers 6
 	MaxConnectionsPerChild 0
 </IfModule>
+# A prefork worker waits on an idle keep-alive connection, and Firefox keeps
+# up to six per site and user context (a victim's tab too): with Debian's 5 s,
+# a few page loads held all six workers, and a Check's request waited up to
+# 5 s (measured).
+KeepAliveTimeout 1
 ServerName localhost
 CONF
 	a2enconf -q webseed-small >/dev/null
