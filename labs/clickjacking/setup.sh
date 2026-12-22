@@ -39,7 +39,9 @@ site=/etc/apache2/sites-available/apache_defender.conf
 a2enmod -q headers >/dev/null
 install -d -o www-data -g www-data /run/apache2 /run/apache2/socks /run/lock/apache2
 if ! err=$(apache2ctl configtest 2>&1) && [[ $err == *apache_defender.conf* ]] && ! cmp -s "$L/apache_defender.conf" "$site"; then
-	err=$(printf '%s\n' "$err" | awk 'NF' | head -n 2 | tr '\n' ' ' | tr -cd '[:print:]' | cut -c 1-200)
+	# Two lines of it, on one line, without control characters or backslashes
+	# (one at the end of a line would join the next to the comment it is in).
+	err=$(printf '%s\n' "$err" | awk 'NF' | head -n 2 | tr '\n' ' ' | tr -d '\\' | tr -cd '[:print:]' | cut -c 1-200)
 	mv -f "$site" "$site.broken"
 	{
 		echo "# WebSeed: when the lab started, Apache could not read your edited copy of this"

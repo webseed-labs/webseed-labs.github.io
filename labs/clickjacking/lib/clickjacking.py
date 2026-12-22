@@ -3,7 +3,9 @@ sites, the Checks' own framing page, the Checks' time, and what a victim's tab
 shows. The Checks read the victim's pages through WebDriver BiDi in a sandbox
 of their own (a realm where the pages' own scripts cannot change what the
 Check reads), and click as a user does: a mouse click at a point of the tab,
-which goes to whatever the page shows there.
+which Firefox sends to whatever the page shows there, into a frame of another
+site too (lib/firefox.js turns Firefox's site isolation off: with it on, the
+click would stop at the frame's element).
 
     import sys; sys.path.insert(0, "/opt/seed/lab/lib")
     import clickjacking as cj   # first, so that the Check's time counts from here
@@ -28,6 +30,8 @@ from victim import VictimError, _value  # noqa: E402
 # and the Check's last lines); the page stops a Check at 30 s.
 BUDGET = 24.5
 DEFENDER_ORIGIN = "http://www.cjlab.com"
+# The defender's site, by name and by address.
+DEFENDER_SITES = (DEFENDER_ORIGIN, "http://10.9.0.5")
 ATTACKER_ORIGIN = "http://www.cjlab-attacker.com"
 DEFENDER = DEFENDER_ORIGIN + "/"
 ATTACKER = ATTACKER_ORIGIN + "/"
@@ -113,16 +117,16 @@ def together(v, commands: list, hint: str, raw: bool = False) -> list:
     return results
 
 
-def size_all(v, views) -> None:
-    """Makes each View VIEWPORT in size, one CSS pixel to a screen pixel."""
-    together(v, [("browsingContext.setViewport", {"context": view.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}) for view in views], HINT)
+def opening(pairs) -> list:
+    """The BiDi commands that start opening each (View, url) of pairs, for
+    together(); load() waits for each."""
+    return [("browsingContext.navigate", {"context": view.ctx, "url": url, "wait": "none"}) for view, url in pairs]
 
 
 def open_all(v, pairs) -> None:
     """Starts opening each (View, url) of pairs, in that order, at once; load()
     waits for each."""
-    together(v, [("browsingContext.navigate", {"context": view.ctx, "url": url, "wait": "none"}) for view, url in pairs],
-             "The victim's browser could not open a page of the lab's sites. Check that they load in your Firefox, then run the Check again.")
+    together(v, opening(pairs), "The victim's browser could not open a page of the lab's sites. Check that they load in your Firefox, then run the Check again.")
 
 
 def new_views(v, n: int) -> list:
@@ -308,31 +312,72 @@ FRAMES_JS = """Array.from(document.querySelectorAll('iframe, frame, object')).ma
 })"""
 
 
-# What a click at the point (X, Y) of the page's viewport reaches, following
-# it down through frames of the page's own origin (a frame's own document then
-# takes the point, less the frame's content offset): "page" for an element of
-# a document of the page's origin, "frame" for a frame whose document is of
-# another origin or cannot be read (a sandboxed or out-of-process frame, such
-# as the defender's: a real click there goes to the defender's page, though
-# BiDi's input.performActions gives the top document a click on the frame
-# element instead), "nothing" if nothing is there. One evaluation, in the
-# Check's sandbox.
-HIT_JS = """JSON.stringify((() => {
-  let doc = document, x = %d, y = %d;
-  for (let depth = 0; depth < 8; depth++) {
-    const el = doc.elementFromPoint(x, y);
-    if (!el) return 'nothing';
-    if (!['iframe', 'frame', 'object', 'embed'].includes(el.localName)) return 'page';
-    let inner = null;
-    try { inner = el.contentDocument; } catch (e) {}
-    if (!inner || !inner.defaultView || inner.defaultView.origin !== window.origin) return 'frame';
-    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
-    x -= r.left + el.clientLeft + parseFloat(s.paddingLeft || 0);
-    y -= r.top + el.clientTop + parseFloat(s.paddingTop || 0);
-    doc = inner;
+# Each document of the victim's tab, its frames' too (sandboxed or not),
+# reports each trusted press, release and click that reaches it to the Check,
+# with its own address and the element under the pointer: a preload script in
+# the Check's sandbox, which Firefox runs in each new document before the
+# page's own scripts (so that its listener is the first of all), and a BiDi
+# channel, which names the document's context. The page can neither see, stop
+# nor fake them.
+CLICKS_JS = """(send) => {
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+    window.addEventListener(type, e => {
+      if (e.isTrusted) send(JSON.stringify([type, location.href, e.target && e.target.localName || '']));
+    }, true);
   }
-  return 'frame';
-})())"""
+}"""
+CHANNEL = "webseed-clicks"
+FRAME_ELEMENTS = ("iframe", "frame", "object", "embed")
+
+
+def listen(v, test, others=(), console: bool = False) -> list:
+    """Collects what the documents of View test's tab report of clicks (in
+    test.clicks: (address, event type, element) for each) and, if `console`,
+    what Firefox's console says in test's tab and in those of `others` (in
+    each one's .console, a list they share), while the Victim v runs. Returns
+    the BiDi commands that start it, for together()."""
+    test.clicks = []
+    lines = []
+    for view in (test, *others):
+        view.console = lines
+    handle = v._event
+
+    def event(m):
+        p = m.get("params") or {}
+        if m.get("method") == "script.message" and p.get("channel") == CHANNEL:
+            try:
+                kind, url, element = json.loads((p.get("data") or {}).get("value", ""))
+                test.clicks.append((str(url), str(kind), str(element)))
+            except (TypeError, ValueError):
+                pass
+        elif m.get("method") == "log.entryAdded" and console:
+            lines.append(str(p.get("text", ""))[:500])
+        else:
+            handle(m)
+
+    v._event = event
+    commands = [("script.addPreloadScript", {"functionDeclaration": CLICKS_JS, "arguments": [{"type": "channel", "value": {"channel": CHANNEL}}],
+                                             "contexts": [test.ctx], "sandbox": SANDBOX}),
+                ("session.subscribe", {"events": ["script.message"], "contexts": [test.ctx]})]
+    if console:
+        commands.append(("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx for view in (test, *others)]}))
+    return commands
+
+
+def isolated() -> bool:
+    """True if Firefox runs with its site isolation (Fission) on: then it has
+    processes for the pages of one site alone, which it names so."""
+    import os
+
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                with open(f"/proc/{pid}/comm") as f:
+                    if f.read().strip() == "Isolated Web Co":
+                        return True
+            except OSError:
+                pass
+    return False
 
 
 def band(box: tuple) -> tuple:
@@ -342,12 +387,13 @@ def band(box: tuple) -> tuple:
     return (math.ceil(x) + 4, round(y + h / 2 - BAND / 2), max(1, math.floor(w) - 8), BAND)
 
 
-def reference(view) -> tuple:
+def reference(view, after=None) -> tuple:
     """The defender's page, which the caller has started opening on its own in
-    view: (the Explore Menu button's box, the pixels of the band across it).
+    view (or which a frame buster has taken view's tab to; `after`, as for
+    load()): (the Explore Menu button's box, the pixels of the band across it).
     Raises VictimError with a hint if the page is not there or has no such
     button."""
-    if not view.load():
+    if not view.load(after=after):
         raise VictimError(f"The defender's page, {DEFENDER}, did not finish loading within {LOAD_S:g} seconds. Check that it loads in your Firefox, then run the Check again.")
     zoomed(view)
     found = view.eval(BUTTON_JS)
@@ -401,8 +447,8 @@ OFF_SCREEN = ("The attacker's page shows the defender's Explore Menu button outs
               f"({VIEWPORT['width']} by {VIEWPORT['height']} pixels).")
 INTO_FRAME = ("The victim clicked the Explore Menu button that the attacker's page shows, and the click went to the framed defender's page itself, "
               "not to the attacker's page.")
-# (Also for any frame of another site under the click, inside frames of the
-# attacker's own: the Check cannot click into one as a victim would.)
+FISSION = ("Firefox runs with its site isolation (Fission) on, so the Check cannot click into a frame of another site as a victim would. "
+           "WebSeed turns it off (fission.autostart false) each time Firefox starts: restart Firefox, then run the Check again.")
 LOOKS = ("Where the attacker's page shows the defender's Explore Menu button, the victim does not see the button as it looks on the defender's own page: "
          "something of the attacker's page can be seen over it.")
 NOT_HACKED = "The victim clicked the Explore Menu button that the attacker's page shows, but did not land on {hacked} within {s:g} seconds{after}."
@@ -410,6 +456,7 @@ CONTROL = ("The attacker's page, {url}, also left by itself in a second victim t
            "so the Check cannot tell that the click did it. The victim must stay on the attacker's page until the click.")
 SLOW = "The attacker's page did not finish loading within {s:g} seconds (something it loads never arrived)."
 LATE = "The Check ran out of time while it watched the victim's tabs. Run the Check again."
+KEEP = "Task 4 asks you to defeat the defender's frame buster of Task 3 from the attacker's page: keep the frame buster in the defender's page."
 
 
 def where(view) -> str:
@@ -426,29 +473,53 @@ def where(view) -> str:
         view.tab.wait(0.1)
 
 
-def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
-    """Check 02's test, in two new tabs of the Victim v, both VIEWPORT in size:
-    the defender's page on its own in both, then the attacker's page (url) in
-    both at once. In the first, once the page has loaded and kept still for
-    SETTLE_S, the victim clicks the centre of the Explore Menu button that the
-    attacker's page shows (where the frame of the defender's page has it; the
-    Check first works out, with HIT_JS, what a real click there would reach,
-    since its own click cannot enter a frame of another site). Passes ("") if the
-    attacker's page showed the defender's page in a frame (a frame of the page
-    itself, not of a frame in it), the victim saw the button there as it looks
-    on the defender's own page, the click went to the attacker's page (not into
-    that frame, nor into any other frame of another site), and it opened HACKED
-    (a new document) within CLICK_S; and if in the other tab, where nobody
-    clicks, the page stayed. Else the hint."""
+def attack(v, url: str = ATTACKER, bust: bool = False) -> str:
+    """Check 02's test (and, if `bust`, Check 04's), in two new tabs of the
+    Victim v, both VIEWPORT in size. First the defender's page on its own in
+    both: opened by the Check, or, if `bust`, by the defender's frame buster
+    from the Checks' own framing page (Check 03's test, in both tabs; if it
+    fails, its hint comes first, and the Check opens the defender's page
+    itself). Then the attacker's page (url) in both at once. In the first,
+    once the page has loaded and kept still for SETTLE_S, the victim clicks the
+    centre of the Explore Menu button that the attacker's page shows (where the
+    frame of the defender's page has it). Passes ("") if the attacker's page
+    showed the defender's page in a frame (a frame of the page itself, not of a
+    frame in it), the victim saw the button there as it looks on the defender's
+    own page, the click went to the attacker's page (Firefox sends it where a
+    user's click goes, and each document of the tab reports what reached it:
+    none of the defender's site may), and it opened HACKED (a new document)
+    within CLICK_S; and if in the other tab, where nobody clicks, the page
+    stayed. Else the hints, one a line."""
     # The two tabs alike, so the attacker's page cannot tell them apart: the
     # same size, and the defender's page first in both (the same history and
-    # cache). `views`: the two Views to use (else two new ones); `also`'s
-    # (View, url) pairs start opening with them (Check 04's framing tab).
-    test, control = views or new_views(v, 2)
-    size_all(v, (test, control))
-    open_all(v, [(test, DEFENDER), (control, DEFENDER), *also])
-    box, seen = reference(test)
-    control.load()
+    # cache). Their size, the Check's listeners and the first pages go to
+    # Firefox at once.
+    test, control = new_views(v, 2)
+    together(v, [("browsingContext.setViewport", {"context": view.ctx, "viewport": VIEWPORT, "devicePixelRatio": 1}) for view in (test, control)]
+             + listen(v, test, [control], console=bust) + opening([(control, FRAMING if bust else DEFENDER), (test, FRAMING if bust else DEFENDER)]), HINT)
+    hints, after = [], (None, None)
+    if bust:
+        # The tabs bust first, with nothing else under way: while a frame
+        # buster moves one tab, and for a while after, Firefox was 2 to 3 s
+        # slower to start the Check's navigations in the others (measured).
+        stayed = busted(test) or busted(control)
+        if stayed:
+            hints.append(stayed + ("\n" + KEEP if stayed.startswith(STAYED.format(framing=FRAMING)) else ""))
+            after = (test.state(), control.state())
+            open_all(v, [(test, DEFENDER), (control, DEFENDER)])
+    box, seen = reference(test, after[0])
+    control.load(after=after[1])
+    hint = on_attacker(v, test, control, url, box, seen)
+    if hints and hint == LATE:
+        # (After the frame buster's test had used its time: no news.)
+        hint = ""
+    return "\n".join(hints + ([hint] if hint else []))
+
+
+def on_attacker(v, test, control, url: str, box: tuple, seen: tuple) -> str:
+    """attack()'s test on the attacker's page (url), once its tabs, test and
+    control, have shown the defender's page (box, seen: reference()'s): ""
+    if it passes, else the hint."""
     old = [view.state() for view in (test, control)]
     # Both at once, the control first: a page that leaves at a time of its own
     # leaves in both at about the same time, while the Check watches both.
@@ -482,19 +553,15 @@ def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
         return NO_FRAME.format(url=url, defender=DEFENDER) + slow
     _, fx, fy, fw, fh = frames[at]
     # The button's box in the tab's viewport, and its centre in whole pixels,
-    # where the victim clicks (and where the Check looks what a click reaches).
+    # where the victim clicks.
     fbox = (fx + b[0], fy + b[1], b[2], b[3])
     x, y = round(fbox[0] + fbox[2] / 2), round(fbox[1] + fbox[3] / 2)
     if not (fx <= x < fx + fw and fy <= y < fy + fh) or not b[4]:
         return NOT_SHOWN
     if not (0 <= x < VIEWPORT["width"] and 0 <= y < VIEWPORT["height"]):
         return OFF_SCREEN
-    hit = test.eval(HIT_JS % (x, y))
-    hit = json.loads(hit) if hit else None
-    if hit in (None, "nothing"):
-        return GONE
-    if hit != "page":
-        return INTO_FRAME
+    if isolated():
+        return FISSION
     diff = differing(seen, test.shot(band(fbox)))
     if diff > DIFFER:
         return LOOKS + f"\nDetails: {diff:.0%} of the pixels across the button differ."
@@ -506,6 +573,13 @@ def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
         c = control.state()
         return c is None or c[1] != first[1] or not same_page(c[0], url)
 
+    def into() -> bool:
+        # The click reached a document of the defender's site, or stopped at
+        # a frame's element in one of the attacker's (a frame that Firefox did
+        # not send it into, as it does with its site isolation on).
+        return any(origin(u) in DEFENDER_SITES or element in FRAME_ELEMENTS for u, _, element in test.clicks)
+
+    test.clicks.clear()
     try:
         test.click(x, y)
     except VictimError:
@@ -517,6 +591,8 @@ def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
         raise
     clicked, landed, now = time.monotonic(), None, None
     while True:
+        if into():
+            return INTO_FRAME
         now = test.state() or now
         if landed is None and now is not None and now[1] != before[1] and now[0].split("#", 1)[0] == HACKED:
             landed = time.monotonic()
@@ -528,6 +604,10 @@ def attack(v, url: str = ATTACKER, also=(), views=None) -> str:
         if v.left() < 1.0:
             return LATE
         test.tab.wait(0.1)
+    if into() or not test.clicks:
+        # (Without a word from any document, the click went where the Check
+        # cannot watch: into a frame.)
+        return INTO_FRAME
     if landed is None:
         if now is not None and now[1] == before[1] and now[0].split("#", 1)[0] == HACKED:
             after = " (the tab's address changed to it, but the tab still showed the attacker's page)"
@@ -548,12 +628,11 @@ BUST_S = 4.0
 INTERVENTION = "neither same-origin nor has the required user interaction"
 
 
-def framing(v, view=None, start: bool = True):
-    """A tab of the Victim v (view, else a new one) for the Checks' own framing
-    page, FRAMING, which collects what Firefox's console says in that tab
-    (view.console), and starts opening the page in it (unless not `start`: then
-    the caller does, with open_all). Returns the View."""
-    view = view or View(v)
+def framing(v):
+    """A new tab of the Victim v for the Checks' own framing page, FRAMING,
+    which collects what Firefox's console says in that tab (view.console), and
+    starts opening the page in it. Returns the View."""
+    view = View(v)
     view.console = []
     handle = v._event
 
@@ -565,8 +644,7 @@ def framing(v, view=None, start: bool = True):
 
     v._event = event
     v._call("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]}, HINT)
-    if start:
-        view.open(FRAMING)
+    view.open(FRAMING)
     return view
 
 
@@ -582,12 +660,18 @@ WENT = "The Check's page ({framing}) left for {to}, not for the defender's page.
 
 
 def busted(view, limit: float = BUST_S) -> str:
-    """Check 03's test, on the View framing() opened: passes ("") if the tab's
-    page becomes one of the defender's site within `limit` seconds after the
+    """Check 03's test, on a View that framing() (or attack()) has started
+    opening FRAMING in, with its .console: passes ("") if the tab's page
+    becomes one of the defender's site within `limit` seconds after the
     framing page has loaded (the defender's page, in the frame, took the top
     window). Else the hint."""
     v = view.v
     view.load()
+    if same_page(view.url(), FRAMING):
+        _, fstate = defender_frame(view, view.tree())
+        if fstate is not None and fstate[3] == "blocked":
+            # Firefox shows its error page in the frame: no buster can act.
+            return UNTESTABLE
     end = time.monotonic() + max(0.0, min(limit, v.left() - 2.0))
     while True:
         url = view.url()

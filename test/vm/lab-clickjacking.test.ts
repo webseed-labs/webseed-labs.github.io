@@ -96,11 +96,16 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
     assert.ok(Date.now() - t0 < 2_000, `the lookups took ${Date.now() - t0} ms`);
   });
 
-  test("Firefox opens the defender's page, lets a frame bust out as SEED's Firefox did, and keeps a zoom to its tab", async () => {
+  test("Firefox opens the defender's page, lets a frame bust out as SEED's Firefox did, keeps a zoom to its tab, and runs without site isolation", async () => {
     const prefs = await sh(m.vm, "cat /home/seed/.mozilla/webseed/user.js");
     assert.match(prefs, /^user_pref\("browser\.startup\.homepage", "http:\/\/www\.cjlab\.com\/"\);$/m);
     assert.match(prefs, /^user_pref\("dom\.security\.framebusting_intervention\.enabled", false\);$/m);
     assert.match(prefs, /^user_pref\("browser\.zoom\.siteSpecific", false\);$/m);
+    // Without Fission, a click that a Check makes goes into a frame of another site, as a user's does; Firefox's processes say which.
+    assert.match(prefs, /^user_pref\("fission\.autostart", false\);$/m);
+    const names = await sh(m.vm, "ps -eo comm");
+    assert.match(names, /^Web Content$/m);
+    assert.doesNotMatch(names, /^Isolated Web Co$/m);
   });
 
   test("every Check fails on a fresh lab, with a hint", async () => {
@@ -282,8 +287,10 @@ for bpp, ctype in ((4, 6), (3, 2)):
     assert.equal(r.stdout, `${SITES}/apache_defender.conf:1\n/home/seed/lab/attacker/attacker.html:1\n/home/seed/lab/defender/index.html:1\n${pid}\n`);
     assert.equal(await seed("grep -c 'www\\.cjlab' /etc/hosts"), "2\n");
     assert.match(await seed(`curl -s -m 10 ${DEFENDER}/`), /<!-- edited -->/);
-    // An edit Apache cannot read (SEED's own placeholder line, uncommented): setup keeps it aside, puts SEED's file back, says so, and the sites answer.
-    await sh(m.vm, `sed -i 's/^#    Header set <Header-name>/    Header set <Header-name>/' ${SITES}/apache_defender.conf`);
+    // An edit Apache cannot read (SEED's own placeholder line, uncommented, and a misspelled directive): setup keeps it aside, puts SEED's
+    // file back, says so, and the sites answer.
+    await sh(m.vm, `sed -i 's/^#    Header set <Header-name>/    Header set <Header-name>/; s|^\\(\\s*DocumentRoot.*\\)$|\\1\\n    Bad\\\\Name on|' ${SITES}/apache_defender.conf`);
+    assert.match(await sh(m.vm, `cat ${SITES}/apache_defender.conf`), /^    Bad\\Name on$/m);
     assert.notEqual((await run(m.vm, "apache2ctl configtest")).exitCode, 0);
     const b = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
     assert.equal(b.exitCode, 0, b.stdout + b.stderr);
@@ -291,6 +298,10 @@ for bpp, ctype in ((4, 6), (3, 2)):
     assert.match(await sh(m.vm, `cat ${SITES}/apache_defender.conf.broken`), /^    Header set <Header-name> "<value>";$[\s\S]*^# edited$/m);
     assert.equal(await sh(m.vm, `tail -c $(stat -c %s /opt/seed/lab/lib/apache_defender.conf) ${SITES}/apache_defender.conf | cmp - /opt/seed/lab/lib/apache_defender.conf && echo same`), "same\n");
     assert.match(await sh(m.vm, `head -n 5 ${SITES}/apache_defender.conf`), /^# WebSeed: .*\n[\s\S]*apache_defender\.conf\.broken/);
+    // Apache's words, in the note, without its backslashes (one at the end of the line would join the next line to the comment).
+    const said = await sh(m.vm, `sed -n 3p ${SITES}/apache_defender.conf`);
+    assert.match(said, /^# to this one\. Apache said: AH00526: Syntax error on line \d+ of \S+apache_defender\.conf: Invalid command 'BadName'/);
+    assert.doesNotMatch(said, /\\/);
     await sh(m.vm, "apache2ctl configtest");
     assert.match(await seed(`curl -s -m 10 ${DEFENDER}/`), /<!-- edited -->/);
     assert.equal(await check("05", "after setup put SEED's configuration back"), `${NO_HEADERS}\n${BROKEN}`);
