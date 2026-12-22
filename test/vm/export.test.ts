@@ -1,14 +1,15 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadLab } from "../../src/lab/load.ts";
 import { ROOT } from "../../src/paths.ts";
 import { sh } from "../../src/vm/boot.ts";
 import { buildPrebuilt, startLab, type LabVm } from "../../src/vm/lab.ts";
-import { ExportTooLarge, buildArchive, type PageFile } from "../../site/client/archive.ts";
+import { ExportTooLarge, buildArchive, type GuestExec, type PageFile } from "../../site/client/archive.ts";
 
 const FIXTURE = join(ROOT, "test", "fixtures", "labs", "hello");
 const SCRIPT = readFileSync(join(ROOT, "site", "guest", "export.sh"), "utf8");
@@ -45,6 +46,62 @@ describe("Export's archive, built in the guest", { timeout: 600_000 }, () => {
     assert.match(readFileSync(join(out, "history", "seed.bash_history"), "utf8"), /cat ~\/lab\/answer\.txt/);
     for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
     assert.equal(await sh(m.vm, "ls -d /tmp/webseed-export* 2>/dev/null | wc -l"), "0\n", "nothing is left in /tmp");
+  });
+
+  test("a link or a hard link in seed's home to a file only root may read adds nothing to the archive", async () => {
+    const secret = randomBytes(16).toString("hex");
+    const SECRET = "/var/tmp/webseed-secret";
+    await sh(m.vm, `install -m 600 /dev/null ${SECRET} && echo ${secret} > ${SECRET}`);
+    console.log(`guest: ${(await sh(m.vm, "sysctl fs.protected_hardlinks fs.protected_symlinks")).trim().replace(/\n/g, ", ")}`);
+    // seed's history a link to the file; in ~/lab, a hard link to it, if Linux lets seed make one.
+    await sh(m.vm, `mv ~/.bash_history ~/.bash_history.away 2>/dev/null; ln -s ${SECRET} ~/.bash_history`, { user: "seed" });
+    const hard = (await sh(m.vm, `ln ${SECRET} ~/lab/secret.txt 2>/dev/null && echo made || echo refused`, { user: "seed" })).trim();
+    console.log(`a hard link in ~/lab to root's file: ${hard}`);
+    try {
+      const tgz = join(dir, "links.tar.gz");
+      writeFileSync(tgz, await buildArchive(m.vm, FILES, SCRIPT));
+      const out = join(dir, "links");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      assert.equal(readFileSync(join(out, "lab", "hello.txt"), "utf8"), "Hello from the fixture lab.\n");
+      for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
+      assert.ok(!existsSync(join(out, "history", "seed.bash_history")), "seed's history, a link to root's file, is left out");
+      assert.ok(!existsSync(join(out, "lab", "secret.txt")), "the hard link to root's file is left out");
+      const holding = readdirSync(out, { recursive: true, encoding: "utf8" }).filter(
+        (f) => lstatSync(join(out, f)).isFile() && readFileSync(join(out, f), "utf8").includes(secret),
+      );
+      assert.deepEqual(holding, [], "no file in the archive holds the secret");
+    } finally {
+      await sh(m.vm, "rm -f ~/.bash_history ~/lab/secret.txt; mv ~/.bash_history.away ~/.bash_history 2>/dev/null; true", { user: "seed" });
+      await sh(m.vm, `rm -f ${SECRET}`);
+    }
+  });
+
+  test("seed cannot make root stage the page's files elsewhere: a link planted before each of Export's commands is never followed", async () => {
+    // A directory only root may write, where seed would like root to write the page's files.
+    await sh(m.vm, "rm -rf /root/webseed-race && install -d -m 700 /root/webseed-race");
+    // Before each command Export runs, seed puts a link to it at the fixed staging path Export used to
+    // remove and make again (it wins the race every time), and at the start of mktemp's names.
+    const plant = () => sh(m.vm, "for p in /tmp/webseed-export /tmp/webseed-export.; do ln -sT /root/webseed-race $p 2>/dev/null; done; true", { user: "seed" });
+    const racing: GuestExec = {
+      exec: async (file, args, opts) => {
+        await plant();
+        return m.vm.exec(file, args, opts);
+      },
+    };
+    try {
+      const archive = await buildArchive(racing, FILES, SCRIPT).catch((e: Error) => e);
+      assert.equal(await sh(m.vm, "find /root/webseed-race -mindepth 1 | wc -l"), "0\n", "root wrote through seed's link");
+      assert.ok(archive instanceof Uint8Array, String(archive));
+      const tgz = join(dir, "race.tar.gz");
+      writeFileSync(tgz, archive);
+      const out = join(dir, "race");
+      mkdirSync(out);
+      execFileSync("tar", ["-xzf", tgz, "-C", out]);
+      for (const f of FILES) assert.equal(readFileSync(join(out, f.path), "utf8"), f.data);
+    } finally {
+      await sh(m.vm, "rm -rf /root/webseed-race /tmp/webseed-export /tmp/webseed-export.");
+    }
   });
 
   test("a file that keeps growing while it is read does not fail the export", async () => {

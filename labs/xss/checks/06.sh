@@ -1,21 +1,22 @@
 #!/bin/bash
 # Task 6: the Check empties Alice's and Boby's profiles (every field, SEED's
 # display names back, nothing else on their profile pages: no widgets, no
-# message board), gives the site its name from SEED's database back (Elgg
-# shows it on every page), and removes Samy from Boby's friends. Then, in a
-# victim tab of the student's Firefox (victim.py), Alice, logged in, opens
-# Samy's profile. Once her profile has changed, the Check again removes
-# whatever her visit may have put on her profile page outside her profile
-# fields (widgets, message board posts, objects she made), and Boby, logged
-# in, opens Alice's profile (not Samy's). So what acts for Boby on that page
-# can only be in Alice's profile fields. Passes if Boby then has Samy as a
-# friend and his profile holds a copy of hers (each field of hers that is not
-# empty holds just the same in his), so it would spread from him too: SEED's
-# DOM and Link approaches both do this. Each change must come with an action
-# sent with the session the Check logged that user in with, and no one else
-# may use Elgg meanwhile (the lab's request log, which Apache writes as root
-# the moment it has read a request, so it has actions still running too; the
-# Check starts once the actions running then have ended).
+# message board), gives the site its name from SEED's database back (Elgg shows
+# it on every page), and removes Samy from Boby's friends. Then, in a victim
+# tab of the student's Firefox (victim.py), Alice, logged in, opens Samy's
+# profile. Once her profile has changed, the Check again removes whatever her
+# visit may have put on her profile page outside her profile fields (widgets,
+# message board posts, objects she made), and Boby, logged in, opens Alice's
+# profile (not Samy's). So what acts for Boby on that page can only be in
+# Alice's profile fields. Passes if Boby then has Samy as a friend and his
+# profile holds a copy of hers (each field of hers that is not empty holds just
+# the same in his), so it would spread from him too: SEED's DOM and Link
+# approaches both do this. Each change must come with an action sent with the
+# session the Check logged that user in with, and no one else may use Elgg
+# meanwhile (the lab's request log, which Apache writes as root the moment it
+# has read a request, so it has actions still running too; before its resets,
+# the Check waits until Apache is handling no other request, so what started
+# earlier has ended by then).
 #
 # Both visits use one tab (one cookie jar, with each user's Elgg cookie in
 # turn), so Boby's page loads Elgg's scripts from the cache. The Check ends
@@ -33,8 +34,9 @@ try:
     with Victim(deadline=xss.deadline()) as v:
         tab = v.tab()
         cookies = {u: wait(v.left()) for u, wait in logins.items()}
-        # Once no action is running: from here on, every action on the site is in
-        # the log the Check reads, from the moment it starts.
+        # Marks the log, then waits until Apache is handling no other request:
+        # what started earlier has ended before the reset below, and every
+        # action that starts later is in the log after the mark.
         mark = xss.log_mark(v.left)
         xss.sql(xss.unfriend(BOBY, xss.SAMY) + xss.reset_profile("alice", "boby") + xss.RESET_SITE_NAME, timeout=v.left())
         now = lambda: xss.state(["alice", "boby"], timeout=v.left(), friend=(BOBY, xss.SAMY))

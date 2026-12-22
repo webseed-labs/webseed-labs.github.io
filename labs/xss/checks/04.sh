@@ -4,12 +4,12 @@
 # Passes if Samy is her friend afterwards, while every Elgg action from her
 # login until the Check's last read came from the session the Check logged her
 # in with, and one did (the lab's request log, which Apache writes as root the
-# moment it has read a request, so it has actions still running too; the
-# Check starts once the actions running then have ended). So neither an
-# earlier friendship nor the student's own use of Elgg while the Check runs
-# can pass it. (A change made directly with mysql, whose root password is
-# SEED's, is out of scope, like sudo.) The Check ends within xss.BUDGET
-# seconds of its start.
+# moment it has read a request, so it has actions still running too; before its
+# reset, the Check waits until Apache is handling no other request, so what
+# started earlier has ended by then). So neither an earlier friendship nor the
+# student's own use of Elgg while the Check runs can pass it. (A change made
+# directly with mysql, whose root password is SEED's, is out of scope, like
+# sudo.) The Check ends within xss.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
@@ -23,8 +23,9 @@ try:
     with Victim(deadline=xss.deadline()) as v:
         tab = v.tab()
         cookie = alice(v.left())
-        # Once no action is running: from here on, every action on the site is in
-        # the log the Check reads, from the moment it starts.
+        # Marks the log, then waits until Apache is handling no other request:
+        # what started earlier has ended before the reset below, and every
+        # action that starts later is in the log after the mark.
         mark = xss.log_mark(v.left)
         xss.sql(xss.unfriend(ALICE, xss.SAMY), timeout=v.left())
         tab.set_cookie(xss.HOST, "Elgg", cookie)

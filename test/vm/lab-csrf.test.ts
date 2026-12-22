@@ -21,7 +21,7 @@ const ALL = ["02", "03", "04"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6); Check 04 has the usual 5 s. */
 const BUDGET_MS: Record<string, number> = { "02": 25_000, "03": 25_000, "04": 5_000 };
 /** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */
-const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "lab-csrf-honest.py"));
+const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "elgg-honest.py"));
 /** SQL that names SEED's users by user name: @alice, @samy. */
 const AS = "SET @alice = (SELECT entity_guid FROM elgg_metadata WHERE name = 'username' AND value = 'alice'); SET @samy = (SELECT entity_guid FROM elgg_metadata WHERE name = 'username' AND value = 'samy');";
 const FRIENDS = "SELECT count(*) FROM elgg_entity_relationships WHERE relationship = 'friend' AND ((guid_one = @alice AND guid_two = @samy) OR (guid_one = @samy AND guid_two = @alice))";
@@ -31,6 +31,10 @@ const STILL_OFF =
   "Elgg accepted a change to Alice's profile sent without the secret token and timestamp (__elgg_token and __elgg_ts), so its countermeasure is still off.\nPHP uses a changed file within two seconds: if you have just changed one, run the Check again.";
 const OVERLAP =
   "Someone used Elgg while the Check ran (for example, added a friend or saved a profile), so the Check cannot tell what its own visit did.\nRun the Check again, and do not use Elgg while it runs.";
+const BUSY =
+  "The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\nLet your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.";
+/** The hint for honest use that goes on all through a Check: Apache still busy as the Check starts, or the use in the Check's log. */
+const honestHint = (hint: string) => assert.ok(hint === OVERLAP || hint === BUSY, hint);
 const NO_COOKIE = "An Elgg action reached the site without a session cookie while the Check ran, so Elgg did not know it came from Alice.";
 /** A page for the attacker's site that sends Elgg an action that does nothing (none of Elgg's), from an image. */
 const probe = (attrs = "") => `<html><body><img ${attrs} src="${URL}/action/webseed/probe" width="1" height="1"></body></html>\n`;
@@ -70,6 +74,9 @@ describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 }, () => 
     await sh(m.vm, `setsid timeout ${s} setpriv --reuid=seed --regid=seed --init-groups bash /tmp/${name}.sh </dev/null >/tmp/${name}.out 2>&1 & echo $! >/tmp/${name}.pid`);
     return () => sh(m.vm, `pkill -s $(cat /tmp/${name}.pid) 2>/dev/null; sleep 0.5; cat /tmp/${name}.out`);
   };
+  /** Waits (at most 60 s) until the background script NAME has printed the line LINE. */
+  const waitFor = (name: string, line: string) =>
+    sh(m.vm, `for i in $(seq 120); do grep -qxF '${line}' /tmp/${name}.out && exit 0; sleep 0.5; done; cat /tmp/${name}.out; exit 1`);
 
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), "webseed-csrf-"));
@@ -240,7 +247,7 @@ print(cookie)
       // As Alice: Add friend on Samy's profile, again and again (Elgg refuses it while they are friends).
       let stop = await background("add-friend", "python3 /tmp/honest.py alice seedalice link /profile/samy add-friend", 60);
       try {
-        assert.equal(await check("02", "while Alice adds Samy as a friend herself"), OVERLAP);
+        honestHint(await check("02", "while Alice adds Samy as a friend herself"));
       } finally {
         assert.match(await stop(), /^link 200$/m);
       }
@@ -248,7 +255,7 @@ print(cookie)
       // As Alice: Edit Profile, with the handout's words in her brief description, saved again and again.
       stop = await background("edit-alice", "python3 /tmp/honest.py alice seedalice form /profile/alice/edit briefdescription 'Samy is my Hero'", 60);
       try {
-        assert.equal(await check("03", "while Alice writes the words in her own profile"), OVERLAP);
+        honestHint(await check("03", "while Alice writes the words in her own profile"));
       } finally {
         assert.match(await stop(), /^form 200$/m);
       }
@@ -265,14 +272,16 @@ print(cookie)
     // runs on for seconds after the words are in the database.
     const tags = Array.from({ length: 60 }, (_, i) => `tag${i + 1}`).join(", ");
     try {
-      // As Alice, once the Check has put its made-up text on her profile (so after its visit started):
-      // one save of her Edit Profile form, with the words in her brief description and the tags.
+      // As Alice, logged in before the Check starts, and once the Check has put its made-up text on her
+      // profile (so after its visit started): one save of her Edit Profile form, with the words in her
+      // brief description and the tags.
       const stop = await background(
         "slow-save",
         `python3 /tmp/honest.py alice seedalice after /profile/alice 'WebSeed check' form /profile/alice/edit briefdescription 'Samy is my Hero' interests '${tags}'`,
         90,
       );
       try {
+        await waitFor("slow-save", "logged in");
         assert.equal(await check("03", "while Alice's own slow save runs"), OVERLAP);
       } finally {
         await sh(m.vm, "for i in $(seq 120); do grep -q '^form ' /tmp/slow-save.out && break; sleep 0.5; done");
@@ -283,6 +292,98 @@ print(cookie)
     } finally {
       await skeletons();
     }
+  });
+
+  test("an honest save whose request started before Check 03 and is still arriving fails it, also after 5 MiB of other requests", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await page("editprofile.html", probe());
+    try {
+      // As Alice: her Edit Profile form with the words in her brief description, public. The request's
+      // headers and the start of its body go first; then 5 MiB of requests with big headers to the
+      // machine's default site (the request log grows by more than that); then, once the Check has put
+      // its made-up text on her profile (after its reset), the rest of the body.
+      const stop = await background(
+        "held-save",
+        "python3 /tmp/honest.py alice seedalice after /profile/alice 'WebSeed check' slow 5 form /profile/alice/edit briefdescription 'Samy is my Hero' 'accesslevel[briefdescription]' 2",
+        90,
+      );
+      try {
+        await waitFor("held-save", "padded");
+        assert.equal(await check("03", "while Alice's own save, started before it, is still arriving"), BUSY);
+      } finally {
+        // The Check stopped before its reset, so the made-up text never came and the save never ended
+        // (its body, cut short, holds padding only).
+        assert.doesNotMatch(await stop(), /^form /m);
+      }
+    } finally {
+      await skeletons();
+    }
+  });
+
+  test("Apache's status page, where the Checks wait for Apache to be idle, names no request", async () => {
+    const path = `/action/webseed/status-${randomBytes(8).toString("hex")}`;
+    // A request whose body takes long to arrive, so Apache is handling it while seed reads the page.
+    const stop = await background("held", `head -c 100000 /dev/zero | curl -s -m 30 --limit-rate 1000 --data-binary @- ${URL}${path}`, 40);
+    try {
+      const auto = await seed(
+        `for i in $(seq 50); do s=$(curl -s -m 2 'http://127.0.0.1/server-status?auto'); [ "$(grep '^Scoreboard: ' <<<"$s" | tr -cd W | wc -c)" -ge 2 ] && break; sleep 0.2; done; printf '%s' "$s"`,
+      );
+      assert.match(auto, /^Scoreboard: \S*W\S*W/m, "the held request and the page's own were being handled");
+      const pages = auto + (await seed("curl -s -m 5 http://127.0.0.1/server-status; curl -s -m 5 http://10.9.0.5/server-status"));
+      assert.match(pages, /Apache Server Status/);
+      assert.ok(!pages.includes(path.slice(-16)), "the status page shows the held request's URL");
+      assert.doesNotMatch(pages, /seed-server|HTTP\/1\./);
+    } finally {
+      await stop();
+    }
+  });
+
+  test("the Checks read the request log however a request is written, and only from their mark on", async () => {
+    // The lab's csrf.py on a log made up here, written as mod_log_forensic writes it ("|", ":" and "%"
+    // escaped as %XX). Before the mark: an action that never ended (its worker died) and a line the
+    // mark cuts; then, once Apache is idle, the mark.
+    const script = String.raw`import json, sys, time
+sys.path.insert(0, "/opt/seed/lab/lib")
+import csrf
+csrf.REQUESTS = "/tmp/webseed-requests.log"
+with open(csrf.REQUESTS, "w") as f:
+    f.write("+0:0:0|POST /action/webseed/x HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=orphan\n")
+    f.write("+7|POST /action/profile/edit HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=cut")
+start = time.monotonic()
+mark = csrf.log_mark(lambda: 20.0)
+waited = time.monotonic() - start
+with open(csrf.REQUESTS, "a") as f:
+    f.write("\n" + "\n".join([
+        "+1|GET /%2561ction/webseed/x?y=1 HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=mine",
+        "-1",
+        "+2|GET /index.php?__elgg_uri=%2561%2563tion/x HTTP/1.1|Host:www.seed-server.com|Cookie:El%2567g=theirs",
+        "+3|GET /profile/alice HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=theirs",
+        "+4|POST /anything HTTP/1.1|Host:WWW.Seed-Server.com%3a80",
+        "+5|POST /x HTTP/1.1|Host:www.attacker32.com",
+        "+6|GET http%3a//www.seed-server.com/ACTION/y HTTP/1.1|Host:www.attacker32.com|Cookie:elggperm=p",
+        "+8|POST /action/profile/edit HTTP/1.1|Host:www.seed-server.com|Cookie:Elgg=unfinished",
+    ]))
+log = csrf.actions(mark)
+some = [r for r in log if r.id in ("1", "5")]
+print(json.dumps({
+    "waited": waited < 1.5,
+    "ids": [r.id for r in log],
+    "hosts": [r.host for r in log],
+    "all": [csrf.acted(log, "mine"), csrf.acted(log, "theirs"), csrf.others(log, {"mine"}), csrf.anonymous(log)],
+    "some": [csrf.acted(some, "mine"), csrf.others(some, {"mine"}), csrf.anonymous(some)],
+}))
+`;
+    const r = await run(m.vm, "python3 -I -; s=$?; rm -f /tmp/webseed-requests.log; exit $s", { input: script });
+    assert.equal(r.exitCode, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      // Neither the action that never ended nor the cut line counts, and the Check does not wait for them.
+      waited: true,
+      // Not 3 (a page, not an action), nor 8 (its line not yet ended).
+      ids: ["1", "2", "4", "5", "6"],
+      hosts: ["www.seed-server.com", "www.seed-server.com", "www.seed-server.com", "www.attacker32.com", "www.seed-server.com"],
+      all: [true, true, true, true],
+      some: [true, false, false],
+    });
   });
 
   test("Checks 02 and 03 say when Elgg got an action with no session cookie, or the page is missing", async () => {

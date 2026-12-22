@@ -1,9 +1,14 @@
 #!/bin/bash
 # WebSeed's Export (spec 8.6), run as root inside the lab machine by
-# site/client/archive.ts. $1 is the staging directory, which already holds
-# the page's files (transcripts/, checks.json, meta.json). This adds the
-# shells' histories to it, then packs it together with the student's ~/lab
-# (read in place, never copied) and writes the archive (tar.gz) to stdout.
+# site/client/archive.ts. $1 is the staging directory, which archive.ts made
+# with mktemp -d (new, root's, mode 700) and which already holds the page's
+# files (transcripts/, checks.json, meta.json); this removes it at the end.
+# This adds the shells' histories to it, then packs it together with the
+# student's ~/lab (read in place, never copied) and writes the archive
+# (tar.gz) to stdout.
+# What comes from seed's home is read as seed, so a link or hard link there to
+# a file only root may read (Linux lets seed hard-link a file it does not own:
+# fs.protected_hardlinks is 0 in the guest) adds nothing to the archive.
 # The archive is cut off one byte past 50 MB, so /tmp never holds more than
 # that. An archive over 50 MB is not sent: the largest files go to stderr
 # and the exit status is 3.
@@ -18,23 +23,34 @@ limit=$((50 * 1024 * 1024))
 out=$(mktemp /tmp/webseed-export-XXXXXX)
 errs=$(mktemp /tmp/webseed-export-XXXXXX)
 trap 'rm -rf "$stage" "$out" "$errs"' EXIT
+# The page made the staging directory as root; seed's tar reads it below.
+if [ -L "$stage" ] || [ ! -d "$stage" ] || [ "$(stat -c %u "$stage")" != 0 ]; then
+	echo "export.sh: $stage is not a directory of root's" >&2
+	exit 1
+fi
+as_seed() { (cd / && exec setpriv --reuid=seed --regid=seed --init-groups -- "$@"); }
 
 mkdir -p "$stage/history"
-for user in seed root; do
-	home=$(getent passwd "$user" | cut -d: -f6)
-	if [ -f "$home/.bash_history" ]; then
-		cp "$home/.bash_history" "$stage/history/$user.bash_history"
-	fi
-done
+home=$(getent passwd seed | cut -d: -f6)
+if [ -f "$home/.bash_history" ]; then
+	as_seed timeout 10 head -c "$limit" "$home/.bash_history" >"$stage/history/seed.bash_history" 2>/dev/null ||
+		rm -f "$stage/history/seed.bash_history"
+fi
+home=$(getent passwd root | cut -d: -f6)
+if [ -f "$home/.bash_history" ]; then
+	cp "$home/.bash_history" "$stage/history/root.bash_history"
+fi
+chmod -R a+rX "$stage"
 
 parts=(-C "$stage" .)
 if [ -d "$lab" ]; then
 	parts+=(-C /home/seed lab)
 fi
 # head stops reading after limit+1 bytes, so tar may die of SIGPIPE: read
-# each status by hand instead of letting pipefail decide.
+# each status by hand instead of letting pipefail decide. tar runs as seed: a
+# file in ~/lab that seed may not read is left out (--ignore-failed-read).
 set +o pipefail
-tar --warning=no-file-changed -czf - "${parts[@]}" 2>"$errs" | head -c "$((limit + 1))" > "$out"
+as_seed tar --ignore-failed-read --warning=no-file-changed -czf - "${parts[@]}" 2>"$errs" | head -c "$((limit + 1))" > "$out"
 status=("${PIPESTATUS[@]}")
 set -o pipefail
 size=$(stat -c %s "$out")

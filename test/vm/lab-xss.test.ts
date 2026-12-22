@@ -1,5 +1,6 @@
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,10 +20,14 @@ const ALL = ["01", "02", "03", "04", "05", "06", "07"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6). */
 const VICTIM_MS = 25_000;
 /** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */
-const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "lab-xss-honest.py"));
+const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "elgg-honest.py"));
 const OVERLAP =
   "Someone used Elgg while the Check ran (for example, saved a profile or added a friend), so the Check cannot tell what its own visit did.\nRun the Check again, and do not use Elgg while it runs.";
+const BUSY =
+  "The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\nLet your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.";
 
+/** The hint for honest use that goes on all through a Check: Apache still busy as the Check starts, or the use in the Check's log. */
+const honestHint = (hint: string) => assert.ok(hint === OVERLAP || hint === BUSY, hint);
 /**
  * Bash, as seed: logs USER (password PASS) in to Elgg with curl, with the cookie jar $j, and
  * defines tokens PAGE (prints the form tokens of an Elgg page as URL parameters).
@@ -54,6 +59,12 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
     await sh(m.vm, `setsid timeout ${s} setpriv --reuid=seed --regid=seed --init-groups bash /tmp/${name}.sh </dev/null >/tmp/${name}.out 2>&1 & echo $! >/tmp/${name}.pid`);
     return () => sh(m.vm, `pkill -s $(cat /tmp/${name}.pid) 2>/dev/null; sleep 0.5; cat /tmp/${name}.out`);
   };
+  /** Waits (at most 60 s) until the background script NAME has printed the line LINE. */
+  const waitFor = (name: string, line: string) =>
+    sh(m.vm, `for i in $(seq 120); do grep -qxF '${line}' /tmp/${name}.out && exit 0; sleep 0.5; done; cat /tmp/${name}.out; exit 1`);
+  /** Puts, in Samy's brief description, an image that sends Elgg an action that does nothing (none of Elgg's). */
+  const probe = () =>
+    sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (59, 'profile:briefdescription', '<img src=http://www.seed-server.com/action/webseed/probe width=1 height=1>', 'text', 59, 2, UNIX_TIMESTAMP())");
 
   before(async () => {
     dir = await mkdtemp(join(tmpdir(), "webseed-xss-"));
@@ -160,6 +171,24 @@ with Victim(deadline=25) as v:
     }
   });
 
+  test("Apache's status page, where the Checks wait for Apache to be idle, names no request", async () => {
+    const path = `/action/webseed/status-${randomBytes(8).toString("hex")}`;
+    // A request whose body takes long to arrive, so Apache is handling it while seed reads the page.
+    const stop = await background("held", `head -c 100000 /dev/zero | curl -s -m 30 --limit-rate 1000 --data-binary @- ${URL}${path}`, 40);
+    try {
+      const auto = await seed(
+        `for i in $(seq 50); do s=$(curl -s -m 2 'http://127.0.0.1/server-status?auto'); [ "$(grep '^Scoreboard: ' <<<"$s" | tr -cd W | wc -c)" -ge 2 ] && break; sleep 0.2; done; printf '%s' "$s"`,
+      );
+      assert.match(auto, /^Scoreboard: \S*W\S*W/m, "the held request and the page's own were being handled");
+      const pages = auto + (await seed("curl -s -m 5 http://127.0.0.1/server-status"));
+      assert.match(pages, /Apache Server Status/);
+      assert.ok(!pages.includes(path.slice(-16)), "the status page shows the held request's URL");
+      assert.doesNotMatch(pages, /seed-server|HTTP\/1\./);
+    } finally {
+      await stop();
+    }
+  });
+
   test("Checks 04 to 06 reset what they read: the expected changes made directly in the database do not pass them", async () => {
     await sql("INSERT INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (56, 'friend', 59, UNIX_TIMESTAMP())");
     assert.equal(await check("04", "after Alice befriended Samy in the database"), "Alice, logged in, opened Samy's profile, but Samy is not her friend afterwards.");
@@ -210,21 +239,21 @@ with Victim(deadline=25) as v:
     // As Alice: Add friend on Samy's profile, again and again (Elgg refuses it while they are friends).
     let stop = await background("add-friend", "python3 /tmp/honest.py alice seedalice link /profile/samy add-friend", 60);
     try {
-      assert.equal(await check("04", "while Alice adds Samy as a friend herself"), OVERLAP);
+      honestHint(await check("04", "while Alice adds Samy as a friend herself"));
     } finally {
       assert.match(await stop(), /^link 200$/m);
     }
     // As Alice, and as Boby: Edit Profile, saved again and again; Boby also adds Samy.
     stop = await background("edit-alice", "python3 /tmp/honest.py alice seedalice form /profile/alice/edit", 60);
     try {
-      assert.equal(await check("05", "while Alice edits her own profile"), OVERLAP);
+      honestHint(await check("05", "while Alice edits her own profile"));
       const stopBoby = await background(
         "edit-boby",
         "python3 /tmp/honest.py boby seedboby link /profile/samy add-friend & python3 /tmp/honest.py boby seedboby form /profile/boby/edit; wait",
         60,
       );
       try {
-        assert.equal(await check("06", "while Alice and Boby edit their own profiles and Boby adds Samy"), OVERLAP);
+        honestHint(await check("06", "while Alice and Boby edit their own profiles and Boby adds Samy"));
       } finally {
         assert.match(await stopBoby(), /^link 200$/m);
       }
@@ -233,6 +262,48 @@ with Victim(deadline=25) as v:
     }
     assert.match(await sql("SELECT count(*) FROM elgg_annotations WHERE entity_guid = 56 AND value LIKE 'honest edit %'"), /^[1-9]\d*\n$/);
     assert.equal(await sql("SELECT count(*) FROM elgg_entity_relationships WHERE guid_one = 57 AND guid_two = 59"), "1\n");
+  });
+
+  test("an honest save whose request started before Check 05 and is still arriving fails it, also after 5 MiB of other requests", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await probe();
+    await sql("INSERT INTO elgg_annotations (entity_guid, name, value, value_type, owner_guid, access_id, time_created) VALUES (56, 'profile:location', 'before the check', 'text', 56, 2, UNIX_TIMESTAMP())");
+    try {
+      // As Alice: her Edit Profile form, with a new text in its text area. The request's headers and the
+      // start of its body go first; then 5 MiB of requests with big headers to the machine's default site
+      // (the request log grows by more than that); then, once the Check has emptied her profile (its
+      // reset), the rest of the body.
+      const stop = await background("held-save", "python3 /tmp/honest.py alice seedalice after /profile/alice '!before the check' slow 5 form /profile/alice/edit", 90);
+      try {
+        await waitFor("held-save", "padded");
+        assert.equal(await check("05", "while Alice's own save, started before it, is still arriving"), BUSY);
+      } finally {
+        // The Check stopped before its reset, so the save never went on (its body, cut short, holds padding only).
+        assert.doesNotMatch(await stop(), /^form /m);
+      }
+    } finally {
+      await sql("DELETE FROM elgg_annotations WHERE entity_guid IN (56, 59)");
+    }
+  });
+
+  test("an action that the Check's own reset sets off fails Check 04: the Check marks the log before it resets", async () => {
+    await sh(m.vm, "cat > /tmp/honest.py && chmod 644 /tmp/honest.py", { input: HONEST });
+    await probe();
+    await sql("INSERT IGNORE INTO elgg_entity_relationships (guid_one, relationship, guid_two, time_created) VALUES (56, 'friend', 59, UNIX_TIMESTAMP())");
+    try {
+      // As Alice, logged in before the Check: once Samy is no longer her friend (the Check's reset), Add
+      // friend on his profile.
+      const stop = await background("re-add", "python3 /tmp/honest.py alice seedalice after /profile/samy 'elgg-menu-item-remove-friend hidden' link /profile/samy add-friend", 90);
+      try {
+        await waitFor("re-add", "logged in");
+        assert.equal(await check("04", "while Alice adds Samy again once the Check has removed him"), OVERLAP);
+      } finally {
+        await sh(m.vm, "for i in $(seq 60); do grep -q '^link ' /tmp/re-add.out && break; sleep 0.5; done");
+        assert.match(await stop(), /^link 200$/m);
+      }
+    } finally {
+      await sql("DELETE FROM elgg_annotations WHERE entity_guid = 59; DELETE FROM elgg_entity_relationships WHERE relationship = 'friend'");
+    }
   });
 
   test("loading ~/lab/elgg.sql again, as the introduction says, gives back SEED's clean database", async () => {

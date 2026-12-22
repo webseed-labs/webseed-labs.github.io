@@ -51,7 +51,7 @@ for f in /var/log/seed-xss/requests.log /var/log/seed-xss/actions.log; do
 	chmod 600 "$f"
 	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
 done
-a2enmod -q log_forensic >/dev/null
+a2enmod -q log_forensic status >/dev/null
 install -m 0644 "$L/webseed-xss.conf" /etc/apache2/conf-available/webseed-xss.conf
 a2enconf -q webseed-xss >/dev/null
 seed_apache_php

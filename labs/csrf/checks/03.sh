@@ -8,11 +8,12 @@
 # every Elgg action that carried a session, from her login until the Check's
 # last read, came from the session the Check logged her in with, and one did.
 # The lab's request log, which Apache writes as root, has each request the
-# moment Apache has read it, so it also has actions still running; the Check
-# starts after the actions running then have ended. So neither an earlier
-# change nor anyone's use of Elgg while the Check runs can pass it. (A change
-# made directly with mysql, whose root password is SEED's, is out of scope,
-# like sudo.) The Check ends within csrf.BUDGET seconds of its start.
+# moment Apache has read it, so it also has actions still running; before its
+# reset, the Check waits until Apache is handling no other request, so what
+# started earlier has ended by then. So neither an earlier change nor anyone's
+# use of Elgg while the Check runs can pass it. (A change made directly with
+# mysql, whose root password is SEED's, is out of scope, like sudo.) The Check
+# ends within csrf.BUDGET seconds of its start.
 exec python3 -I - <<'PY'
 import sys
 sys.path.insert(0, "/opt/seed/lab/lib")
@@ -34,8 +35,9 @@ try:
     with Victim(deadline=csrf.deadline(reserve=1.0)) as v:
         tab = v.tab()
         cookie = alice(v.left())
-        # Once no action is running: from here on, every action on the site is in
-        # the log the Check reads, from the moment it starts.
+        # Marks the log, then waits until Apache is handling no other request:
+        # what started earlier has ended before the reset below, and every
+        # action that starts later is in the log after the mark.
         mark = csrf.log_mark(v.left)
         made_up = csrf.marker()
         csrf.query(csrf.reset_profile() + csrf.set_field("briefdescription", made_up), timeout=v.left())

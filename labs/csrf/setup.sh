@@ -55,7 +55,7 @@ for f in /var/log/seed-csrf/requests.log /var/log/seed-csrf/actions.log; do
 	chmod 600 "$f"
 	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
 done
-a2enmod -q log_forensic >/dev/null
+a2enmod -q log_forensic status >/dev/null
 install -m 0644 "$L/webseed-csrf.conf" /etc/apache2/conf-available/webseed-csrf.conf
 a2enconf -q webseed-csrf >/dev/null
 seed_apache_php
