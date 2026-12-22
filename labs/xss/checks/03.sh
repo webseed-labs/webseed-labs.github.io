@@ -123,6 +123,7 @@ try:
                 arrived = lambda: cookie.encode() in captured()
                 xss.load(tab, xss.SITE + "/profile/samy", v.left, stop=arrived)
                 seen = xss.until(tab, arrived, 3, v.left)
+                v.untouched()
         except (VictimError, RuntimeError) as e:
             error = e
 finally:
@@ -143,8 +144,14 @@ finally:
                 pass
     data = captured()
     shutil.rmtree(tmp, ignore_errors=True)
-# The capture first: a request with her cookie passes, whatever came after.
+# The capture first: a request with her cookie passes, whatever came after,
+# if the student left the victim's tab alone.
 if seen or (cookie is not None and cookie.encode() in data):
+    try:
+        v.untouched()  # also if the visit ended early: what its tab said
+    except VictimError as e:
+        print(e)
+        sys.exit(1)
     sys.exit(0)
 if error is not None:
     print(error)

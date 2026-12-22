@@ -23,6 +23,8 @@ const NOT_RUNNING = "Firefox is not running. Open the Browser tab, wait for Fire
 const STARTING = "Firefox is still starting. Wait for its window to appear, then run the Check again.";
 const STUCK = "Firefox's remote control was stuck, so Firefox was restarted. Run the Check again in a minute.";
 const TIMEOUT = "The browser did not answer in time. Run the Check again.";
+const TOUCHED =
+  "The Check plays the victim in a tab of its own in your Firefox, and that tab came to the front while the Check ran: you switched to it, or closed the tab you were on. Leave the Check's tabs alone, then run the Check again.";
 
 const HOME_PREF = 'user_pref("browser.startup.homepage", "http://www.web-test.com/");';
 const SITE = {
@@ -127,6 +129,7 @@ describe("web.sh, seed-browser and the victim library", { timeout: 900_000 }, ()
         "rm -rf /usr/local/lib/seed",
         "ln -s /opt/rootfs/usr/local/lib/seed /usr/local/lib/seed",
         "ln -sf /opt/rootfs/usr/local/bin/seed-browser /usr/local/bin/seed-browser",
+        "ln -sfn /opt/rootfs/etc/firefox /etc/firefox",
       ].join(" && "));
     }
   });
@@ -347,6 +350,131 @@ with Victim() as v:
 `);
     assert.ok(Number(opened) < 3, `a new Victim took ${opened} s`);
     assert.equal(await py(m, COUNT_CONTEXTS), contexts);
+  });
+
+  test("untouched() fails once a Victim's tab has come to the front, and passes for tabs left alone", async () => {
+    // browsingContext.activate brings a tab to the front, as the student's click on it does.
+    const out = await py(m, `
+def report(v):
+    try:
+        v.untouched()
+        print("untouched")
+    except VictimError as e:
+        print(json.dumps(str(e)))
+def front(v, ctx):
+    v._call("browsingContext.activate", {"context": ctx}, "activate")
+def students_tab(v):
+    return next(c["context"] for c in v._call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
+# Left alone: the Check's own clicks, screenshots and frames bring no tab to the front.
+with Victim() as v:
+    t0 = time.monotonic()
+    a, b = v.tabs(2)
+    made = time.monotonic() - t0
+    a.goto("http://www.web-test.com/button.html")
+    b.goto("http://www.web-test.com/frame.html")
+    a.click(150, 125)
+    v._call("browsingContext.captureScreenshot", {"context": b._ctx}, "screenshot")
+    b.wait(1.5)
+    t1 = time.monotonic()
+    report(v)
+    print(json.dumps(["took", round(made, 3), round(time.monotonic() - t1, 3)]))
+report(v)
+# In front, then back to the student's tab: in the with block and after it.
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    front(v, t._ctx)
+    front(v, students_tab(v))
+    report(v)
+report(v)
+# In front before its page has loaded: the page starts in front.
+with Victim() as v:
+    t = v.tab()
+    front(v, t._ctx)
+    t.goto("http://www.web-test.com/button.html")
+    front(v, students_tab(v))
+    report(v)
+# A page that starts in front (the change to it missed, as between two pages).
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    front(v, t._ctx)
+    t.wait(0.2)
+    v._seen.clear()
+    t.goto("http://www.web-test.com/button.html?next")
+    front(v, students_tab(v))
+    report(v)
+# The page's document.open() removes its event listeners, the Check's too, which come back.
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    t.eval("document.open(); document.write('<title>written</title>'); document.close(); 1")
+    t.wait(0.2)
+    front(v, t._ctx)
+    t.wait(0.2)
+    front(v, students_tab(v))
+    report(v)
+# Still in front at the end.
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    front(v, t._ctx)
+    report(v)
+`);
+    const lines = out.trim().split("\n");
+    const took = JSON.parse(lines.splice(1, 1)[0]) as [string, number, number];
+    console.log(`untouched(): two guarded tabs made in ${took[1]} s, untouched() took ${took[2]} s`);
+    const touched = JSON.stringify(TOUCHED);
+    assert.deepEqual(lines, ["untouched", "untouched", touched, touched, touched, touched, touched, touched]);
+    assert.ok(took[2] < 0.5, `untouched() took ${took[2]} s`);
+  });
+
+  test("Firefox installs no add-on, not even for a BiDi client of seed's, so none can run in a Victim's tabs", async () => {
+    // seed's own session installs two add-ons (from a folder, and from an archive), then ends.
+    const tried = await run(m.vm, "cd /tmp && python3 -I -", {
+      user: "seed",
+      input: `
+import base64, io, json, os, tempfile, zipfile
+from websockets.sync.client import connect
+def addon(name):
+    """An add-on whose content script marks every page: its files, by name."""
+    return {"manifest.json": json.dumps({"manifest_version": 2, "name": name, "version": "1.0", "browser_specific_settings": {"gecko": {"id": name + "@webseed.test"}},
+                                         "content_scripts": [{"matches": ["<all_urls>"], "js": ["mark.js"], "run_at": "document_end"}]}),
+            "mark.js": "document.documentElement.setAttribute('data-webseed-mark', '" + name + "');"}
+d = tempfile.mkdtemp()
+for name, text in addon("folder").items():
+    open(os.path.join(d, name), "w").write(text)
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w") as z:
+    for name, text in addon("archive").items():
+        z.writestr(name, text)
+ws = connect("ws://127.0.0.1:9222/session", proxy=None)
+def call(i, method, params):
+    ws.send(json.dumps({"id": i, "method": method, "params": params}))
+    while True:
+        r = json.loads(ws.recv(30))
+        if r.get("id") == i:
+            return r
+call(1, "session.new", {"capabilities": {}})
+for i, data in ((2, {"type": "path", "path": d}), (3, {"type": "base64", "value": base64.b64encode(buf.getvalue()).decode()})):
+    r = call(i, "webExtension.install", {"extensionData": data})
+    print(r["type"], r.get("error"))
+call(4, "session.end", {})
+ws.close()
+`,
+    });
+    assert.equal(tried.exitCode, 0, tried.stderr);
+    assert.equal(tried.stdout, "error invalid web extension\nerror invalid web extension\n");
+    assert.equal(
+      await py(m, `
+with Victim() as v:
+    t = v.tab()
+    t.goto("http://www.web-test.com/button.html")
+    t.wait(0.5)
+    print(t.eval("document.documentElement.getAttribute('data-webseed-mark') || 'none'"))
+`),
+      "none\n",
+    );
   });
 
   test("every failed call raises a VictimError with a plain hint, and the next Victim works", async () => {

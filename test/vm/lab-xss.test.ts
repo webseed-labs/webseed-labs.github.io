@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
+import { TOUCHED, withTabsInFront } from "./victim-front.ts";
 
 const URL = "http://www.seed-server.com";
 const ELGG = "/var/www/elgg/vendor/elgg/elgg";
@@ -111,6 +112,10 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
     assert.equal(hints["05"], "Alice, logged in, opened Samy's profile, but her profile did not change.");
     assert.equal(hints["06"], "Alice, logged in, opened Samy's profile, but her profile did not change, so the Check did not go on to Boby.");
     assert.equal(hints["07"], "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.");
+  });
+
+  test("a Check whose victim's tab comes to the front says so", async () => {
+    for (const id of ["01", "04"]) assert.equal(await withTabsInFront(m.vm, () => check(id, "with its tab in front")), TOUCHED);
   });
 
   test("Elgg's pages and Alice's login work through curl, and SEED's users are in the database", async () => {

@@ -63,6 +63,7 @@ try:
         else:
             alice_changed = xss.changed("alice", now()[0]["alice"])
         log = xss.actions(mark)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)

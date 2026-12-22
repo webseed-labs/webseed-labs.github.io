@@ -35,6 +35,7 @@ if problems:
 try:
     with Victim(deadline=cj.deadline()) as v:
         hint = cj.stopped(cj.framing(v))
+        v.untouched()
 except VictimError as e:
     hint = str(e)
 if hint:

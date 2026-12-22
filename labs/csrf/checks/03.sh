@@ -47,6 +47,7 @@ try:
         brief = csrf.field("briefdescription", v.left(), drop=made_up)
         made_up = None  # removed by that read
         log = csrf.actions(mark)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)

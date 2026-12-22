@@ -17,9 +17,15 @@ try:
         tab.set_cookie(xss.HOST, "Elgg", alice(v.left()))
         loaded = xss.load(tab, xss.SITE + "/profile/samy", v.left)
         tab.wait(1)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     error = e
 if tab is not None and any(kind == "alert" for kind, _ in tab.prompts):
+    try:
+        v.untouched()  # also if the visit ended early: what its tab said
+    except VictimError as e:
+        print(e)
+        sys.exit(1)
     sys.exit(0)
 if error is not None:
     print(error)

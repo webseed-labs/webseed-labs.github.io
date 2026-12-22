@@ -37,6 +37,7 @@ try:
         csrf.until(tab, lambda: csrf.acted(csrf.actions(mark), cookie) and csrf.is_friend(v.left()), 8, v.left)
         friend = csrf.is_friend(v.left())
         log = csrf.actions(mark)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)

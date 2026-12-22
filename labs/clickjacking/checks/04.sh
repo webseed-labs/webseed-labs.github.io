@@ -23,6 +23,7 @@ if missing:
 try:
     with Victim(deadline=cj.deadline()) as v:
         hint = cj.attack(v, bust=True)
+        v.untouched()
 except VictimError as e:
     hint = str(e)
 if hint:

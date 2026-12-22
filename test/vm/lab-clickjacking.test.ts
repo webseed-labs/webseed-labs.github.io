@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
+import { TOUCHED, withTabsInFront } from "./victim-front.ts";
 
 const DEFENDER = "http://www.cjlab.com";
 const ATTACKER = "http://www.cjlab-attacker.com";
@@ -115,6 +116,10 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
     assert.equal(hints["03"], STAYED);
     assert.equal(hints["04"], `${STAYED}\n${KEEP}\n${NO_FRAME}`);
     assert.equal(hints["05"], NO_HEADERS);
+  });
+
+  test("a Check whose victim's tab comes to the front says so", async () => {
+    assert.equal(await withTabsInFront(m.vm, () => check("03", "with its tab in front")), TOUCHED);
   });
 
   test("the student's folders are served as files: no symbolic links, PHP or .htaccess, and the Checks' page is root's", async () => {

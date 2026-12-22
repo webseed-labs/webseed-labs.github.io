@@ -12,4 +12,4 @@ Once you have loaded this page into the user VM, you should be able to see a pag
 > - The next run, once the visit has ended, says how it went. It passes when, during the visit, the attacker's page that the user opened (from the attacker's web server) got the thermostat's password and set its temperature to 88 through `www.attacker32.com`, while the address that the local DNS server gives this machine for `www.attacker32.com` changed from the attacker's web server to the IoT device. A request made some other way (with `curl`, say, or with a setting of Firefox's) does not count.
 > - The run after that starts a new visit.
 >
-> The user's tab shows in your Firefox window while it visits: leave it alone. If it opens another page, the visit fails. Your own Firefox and the user's tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.
+> The user's tab shows in your Firefox window while it visits: leave it alone. If you switch to it, or it opens another page, the visit fails. Your own Firefox and the user's tab share Firefox's settings: leave its DNS and proxy settings as the lab sets them.

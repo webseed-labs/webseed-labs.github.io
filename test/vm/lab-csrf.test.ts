@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
+import { TOUCHED, withTabsInFront } from "./victim-front.ts";
 
 const URL = "http://www.seed-server.com";
 const ATTACKER = "http://www.attacker32.com";
@@ -139,6 +140,10 @@ describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 }, () => 
     assert.equal(await sql("SELECT value FROM elgg_metadata WHERE entity_guid = @alice AND name = 'name'"), "Alice\n");
     // Check 03 removes its made-up brief description again.
     assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations WHERE entity_guid = @alice) + (SELECT count(*) FROM elgg_metadata WHERE entity_guid = @alice AND name = 'briefdescription')"), "0\n");
+  });
+
+  test("a Check whose victim's tab comes to the front says so", async () => {
+    assert.equal(await withTabsInFront(m.vm, () => check("02", "with its tab in front")), TOUCHED);
   });
 
   test("Elgg's pages and Alice's login work through curl, and SEED's users are in the database", async () => {

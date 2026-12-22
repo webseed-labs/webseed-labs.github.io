@@ -89,6 +89,7 @@ try:
         for site in SITES:
             xss.load(tab, f"http://{site}/", v.left, limit=5)
             areas[site] = tab.eval("[1, 2, 3, 4, 5, 6].map(i => { const e = document.getElementById('area' + i); return e ? e.textContent.trim() : ''; })")
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)

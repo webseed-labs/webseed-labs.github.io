@@ -12,7 +12,8 @@ click would stop at the frame's element).
 
 victim.py wraps the BiDi commands its own Checks need; the few more these
 Checks need (the frame tree, a fixed viewport, a screenshot, evaluation in a
-sandbox and in a frame) go through its Victim._call, with Tab._ctx.
+sandbox and in a frame) go through its Victim._call and Victim._commands,
+with Tab._ctx.
 """
 import base64
 import json
@@ -89,28 +90,14 @@ def same_page(url: str, page: str) -> bool:
     return url == page or (page == ATTACKER and url == ATTACKER + "attacker.html")
 
 
-def together(v, commands: list, hint: str, raw: bool = False) -> list:
-    """Sends BiDi commands to the Victim v's Firefox at once, so it works on
-    them side by side (a tab, a navigation or a viewport change takes it 0.4 to
-    1.6 s), and returns their results in order; an error raises `hint` (or,
-    if `raw`, the answers are returned as they are). As Victim._command does: at
-    the calls' end, or if Firefox has gone, the Victim cleans up and raises."""
-    import victim
-
-    if v._closed:
-        raise VictimError(victim.ENDED)
-    try:
-        ids = [v._bidi.send(method, params) for method, params in commands]
-        got = v._bidi.recv(v._ops_end, ids, v._event)
-    except victim._Timeout:
-        v._fail(victim.TIMEOUT)
-    except (victim.ConnectionClosed, OSError):
-        v._fail(victim.TIMEOUT if victim.firefox_running() else victim.NOT_RUNNING)
-    if raw:
-        return [got[i] for i in ids]
+def together(v, commands: list, hint: str) -> list:
+    """Sends BiDi commands to the Victim v's Firefox at once (Victim._commands),
+    so it works on them side by side (a tab, a navigation or a viewport change
+    takes it 0.4 to 1.6 s), and returns their results in order; an error
+    raises `hint`. As for every Victim call: at the calls' end, or if Firefox
+    has gone, the Victim cleans up and raises."""
     results = []
-    for i in ids:
-        m = got[i]
+    for m in v._commands(commands):
         if m.get("type") == "error":
             raise VictimError(hint + f"\nDetails: {m.get('error')}: {str(m.get('message', ''))[:150]}")
         results.append(m.get("result") or {})
@@ -130,27 +117,9 @@ def open_all(v, pairs) -> None:
 
 
 def new_views(v, n: int) -> list:
-    """n new Views, made side by side, as Victim.tab() makes a tab: a background
-    tab in a user context of its own, each known to the Victim (its cleanup
-    removes them)."""
-    import victim
-
-    hint = "The victim's browser could not open a tab. Run the Check again."
-    made = together(v, [("browser.createUserContext", {})] * n, hint, raw=True)
-    ucs = [(m.get("result") or {}).get("userContext") for m in made]
-    v._contexts.extend(uc for uc in ucs if uc)
-    if not all(ucs):
-        raise VictimError(hint)
-    made = together(v, [("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}) for uc in ucs], hint)
-    views = []
-    for uc, m in zip(ucs, made):
-        ctx = m["context"]
-        v._uc_of[ctx] = uc
-        v._top_of[ctx] = ctx
-        tab = victim.Tab(v, ctx, uc)
-        v._tabs[uc] = tab
-        views.append(View(v, tab))
-    return views
+    """n new Views, made side by side (Victim.tabs()): background tabs, each
+    in a user context of its own."""
+    return [View(v, tab) for tab in v.tabs(n)]
 
 
 class View:

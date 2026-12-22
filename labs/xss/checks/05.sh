@@ -36,6 +36,7 @@ try:
         now = xss.state(["alice", "samy"], timeout=v.left())[0]
         alice_changed, samy_same = xss.changed("alice", now["alice"]), now["samy"] == samy["samy"]
         log = xss.actions(mark)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)

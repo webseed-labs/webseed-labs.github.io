@@ -22,10 +22,16 @@ try:
         tab.wait(1)
         # Elgg keeps the session's cookie; read it again in case it changed.
         cookies.add(tab.cookies(xss.HOST).get("Elgg") or cookie)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     error = e
 alerts = [message or "" for kind, message in tab.prompts if kind == "alert"] if tab is not None else []
 if any(c in m for m in alerts for c in cookies):
+    try:
+        v.untouched()  # also if the visit ended early: what its tab said
+    except VictimError as e:
+        print(e)
+        sys.exit(1)
     sys.exit(0)
 if error is not None:
     print(error)

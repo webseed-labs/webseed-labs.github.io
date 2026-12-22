@@ -9,6 +9,7 @@ student's own Firefox (started by seed-browser with --remote-debugging-port).
         t.set_cookie("www.seed-server.com", "Elgg", value)
         t.goto("http://www.seed-server.com/profile/samy")
         title = t.eval("document.title")
+        v.untouched()               # before a pass: the student left the tab alone
 
 The with block returns within `deadline` seconds of Victim() (the page stops a
 Check at 30 s), provided everything slow in it takes timeout=v.left(): every
@@ -26,6 +27,11 @@ ended the session, for up to 60 s (meanwhile Checks find the browser busy);
 after that, or when a Check finds a session left open anyway, it restarts
 Firefox ("stuck"). Every error is a VictimError, whose message is a
 hint for the student (with a "Details:" line for teachers, when useful).
+
+A Victim's tabs are background tabs in the student's Firefox window, where
+the student could switch to one and act as the victim by hand. Each new
+document in them tells the Victim when it is in front (visible), and
+untouched() fails once one has been: call it before a Check reports a pass.
 
 `python3 victim.py wait SECONDS` is `seed-browser wait`: it exits 0 once
 Firefox can open a BiDi session, and marks it ready (READY) for Checks. A
@@ -58,9 +64,32 @@ STUCK = "Firefox's remote control was stuck, so Firefox was restarted. Run the C
 TIMEOUT = "The browser did not answer in time. Run the Check again."
 ENDED = "The Check's browser session has already ended. Run the Check again."
 TOO_MANY = "Maximum number of active sessions"
+TOUCHED = ("The Check plays the victim in a tab of its own in your Firefox, and that tab came to the front while the Check ran: "
+           "you switched to it, or closed the tab you were on. Leave the Check's tabs alone, then run the Check again.")
 
 PROMPT_OPENED = "browsingContext.userPromptOpened"
 CONTEXT_CREATED = "browsingContext.contextCreated"
+MESSAGE = "script.message"
+
+# victim.py's own sandbox in the victim's pages: a realm of the Check's,
+# where the pages' scripts can neither see nor change what it reads.
+SANDBOX = "webseed-victim"
+# Each top-level document in a Victim's user contexts says when it is in
+# front, at its start and at each visibilitychange, on this BiDi channel: a
+# preload script, which Firefox runs in the sandbox before the page's own
+# scripts, so that its listener (on the window, capturing) is the first of
+# all. The page's document.open() removes every event listener, this one
+# too, and empties the document, which adds it again. Background tabs are
+# "hidden" and send nothing.
+SEEN = "webseed-seen"
+SEEN_JS = """(send) => {
+  if (window !== window.top) return;
+  const seen = () => { if (document.visibilityState !== 'hidden') send(document.visibilityState); };
+  const listen = () => window.addEventListener('visibilitychange', seen, true);
+  listen();
+  new MutationObserver(listen).observe(document, {childList: true});
+  seen();
+}"""
 
 
 class VictimError(Exception):
@@ -267,6 +296,8 @@ class Victim:
         self._uc_of = {}  # browsing context -> our user context: our tabs, their frames and popups
         self._top_of = {}  # browsing context -> its top-level context
         self._tabs = weakref.WeakValueDictionary()  # user context -> Tab (weak: a dropped Victim is freed at once)
+        self._own = set()  # the top-level contexts of our tabs (not the popups their pages open)
+        self._seen = set()  # those of them that have been in front
         self._closed = False
         self._lock = _lock()
         if self._lock is None:
@@ -314,7 +345,7 @@ class Victim:
                 raise VictimError(STUCK)
             raise _hint("Firefox did not let the Check use it. Run the Check again.", f"{m.get('error')}: {m.get('message')}")
         self._session = m["result"]["sessionId"]
-        self._call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED]},
+        self._call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED, MESSAGE]},
                    "Firefox did not let the Check use it. Run the Check again.")
 
     def __enter__(self):
@@ -338,22 +369,67 @@ class Victim:
         0 once they must stop, so that the cleanup ends by the deadline."""
         return 0.0 if self._closed else max(0.0, self._ops_end - time.monotonic())
 
-    def tab(self) -> "Tab":
-        """A new background tab in a new user context (its own cookies and storage)."""
+    def tab(self, **user_context) -> "Tab":
+        """A new background tab in a new user context (its own cookies and storage).
+        Keywords go to browser.createUserContext (proxy={"proxyType": "direct"})."""
+        return self.tabs(1, **user_context)[0]
+
+    def tabs(self, n: int, **user_context) -> list:
+        """n new tabs as tab() makes one, made side by side: Firefox works on
+        their user contexts at once, then on their tabs."""
         hint = "The victim's browser could not open a tab. Run the Check again."
-        uc = self._call("browser.createUserContext", {}, hint)["userContext"]
-        self._contexts.append(uc)
-        ctx = self._call("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}, hint)["context"]
-        self._uc_of[ctx] = uc
-        self._top_of[ctx] = ctx
-        t = Tab(self, ctx, uc)
-        self._tabs[uc] = t
-        return t
+        made = self._commands([("browser.createUserContext", dict(user_context))] * n)
+        ucs = [(m.get("result") or {}).get("userContext") for m in made]
+        self._contexts.extend(uc for uc in ucs if uc)
+        self._check(made, hint)
+        # The pages' reports first: the preload script is in place before the
+        # tabs open a page (Firefox answers once every process has it).
+        guard = ("script.addPreloadScript", {"functionDeclaration": SEEN_JS, "arguments": [{"type": "channel", "value": {"channel": SEEN}}],
+                                             "userContexts": ucs, "sandbox": SANDBOX})
+        made = self._commands([guard] + [("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}) for uc in ucs])
+        self._check(made, hint)
+        tabs = []
+        for uc, m in zip(ucs, made[1:]):
+            ctx = m["result"]["context"]
+            self._uc_of[ctx] = uc
+            self._top_of[ctx] = ctx
+            self._own.add(ctx)
+            t = Tab(self, ctx, uc)
+            self._tabs[uc] = t
+            tabs.append(t)
+        return tabs
+
+    def untouched(self) -> None:
+        """Raises VictimError(TOUCHED) if one of this Victim's tabs has been in
+        front in the student's Firefox since it was made: the student switched
+        to it (or closed the tab before it) and could act there as the victim.
+        Call it before a Check reports a pass. In the with block it also reads
+        whether each tab is in front now (from its sandbox, within a second);
+        after it, what the tabs said while the Victim ran."""
+        if not self._closed and self._own - self._seen:
+            ctxs = sorted(self._own - self._seen)
+            try:
+                ids = [self._bidi.send("script.evaluate", {"expression": "document.visibilityState", "target": {"context": c, "sandbox": SANDBOX},
+                                                           "awaitPromise": False, "resultOwnership": "none"}) for c in ctxs]
+                got = self._bidi.recv(min(self._ops_end, time.monotonic() + 1.0), ids, self._event)
+                for c, i in zip(ctxs, ids):
+                    r = got[i].get("result") or {}
+                    if r.get("type") == "success" and _value(r.get("result")) not in ("hidden", None):
+                        self._seen.add(c)
+            except (_Timeout, ConnectionClosed, OSError, ValueError):
+                pass  # what the tabs said decides
+        if self._seen:
+            raise VictimError(TOUCHED)
 
     def _event(self, m):
         p = m.get("params") or {}
         ctx = p.get("context")
-        if m.get("method") == CONTEXT_CREATED:
+        if m.get("method") == MESSAGE:
+            if p.get("channel") == SEEN:
+                src = (p.get("source") or {}).get("context")
+                if src in self._own:
+                    self._seen.add(src)
+        elif m.get("method") == CONTEXT_CREATED:
             # Frames and popups of our tabs are in our user contexts. Firefox names
             # a prompt by the frame that opened it, not by its tab.
             parent = p.get("parent")
@@ -374,15 +450,28 @@ class Victim:
 
     def _command(self, method, params):
         """Firefox's answer to a command, by the calls' end; else cleans up and raises."""
+        return self._commands([(method, params)])[0]
+
+    def _commands(self, commands):
+        """Firefox's answers to commands sent at once, in order, by the calls'
+        end; else cleans up and raises."""
         if self._closed:
             raise VictimError(ENDED)
         try:
-            want = self._bidi.send(method, params)
-            return self._bidi.recv(self._ops_end, [want], self._event)[want]
+            ids = [self._bidi.send(method, params) for method, params in commands]
+            got = self._bidi.recv(self._ops_end, ids, self._event)
+            return [got[i] for i in ids]
         except _Timeout:
             self._fail(TIMEOUT)
         except (ConnectionClosed, OSError):
             self._fail(TIMEOUT if firefox_running() else NOT_RUNNING)
+
+    @staticmethod
+    def _check(answers, hint):
+        """Raises `hint` (with its details) if one of the answers is a BiDi error."""
+        for m in answers:
+            if m.get("type") == "error":
+                raise _hint(hint, f"{m.get('error')}: {m.get('message')}")
 
     def _call(self, method, params, hint):
         """The result of a command; a BiDi error raises `hint` (with its details)."""

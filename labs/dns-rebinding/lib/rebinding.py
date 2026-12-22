@@ -84,7 +84,7 @@ TEMPERATURE = 88
 SLACK_S = 1.0
 REQUEST_S = 3.0
 
-VISITING = "The victim is visiting the attacker's page. Run this Check again in about a minute."
+VISITING = "The victim is visiting the attacker's page in a tab of your Firefox: leave that tab alone. Run this Check again in about a minute."
 NO_IOT = "The IoT server is not running. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_IOT_ANSWER = "The IoT server does not answer. Run: sudo bash /opt/seed/lab/setup.sh"
 NO_DNS = "The local DNS server (local-dns) does not answer rndc. Run: sudo bash /opt/seed/lab/setup.sh"
@@ -482,15 +482,7 @@ def attacker_up() -> bool:
 
 def direct_tab(v: Victim) -> Tab:
     """victim.Victim.tab(), with no proxy for the tab's user context, whatever Firefox's own settings say."""
-    hint = "The victim's browser could not open a tab. Run the Check again."
-    uc = v._call("browser.createUserContext", {"proxy": {"proxyType": "direct"}}, hint)["userContext"]
-    v._contexts.append(uc)
-    ctx = v._call("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}, hint)["context"]
-    v._uc_of[ctx] = uc
-    v._top_of[ctx] = ctx
-    t = Tab(v, ctx, uc)
-    v._tabs[uc] = t
-    return t
+    return v.tab(proxy={"proxyType": "direct"})
 
 
 def open_page(v: Victim, tab: Tab, w: Watch) -> None:
@@ -576,6 +568,8 @@ def visit(vid: str) -> None:
                 # the attacker's, or the tab has left it.
                 if passed or page_problem(reqs, server_up) or left_at(reqs, w.navs)[0] is not None:
                     break
+            # The student left the victim's tab alone (else the hint says so, in the run that reports the visit).
+            v.untouched()
     except VictimError as e:
         passed, hint = False, str(e)
     except Exception as e:  # the result must be written whatever happens

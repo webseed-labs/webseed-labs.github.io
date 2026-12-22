@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { filesUnder, startLab, runCheck, type CheckResult, type LabVm } from "../../src/vm/lab.ts";
+import { TOUCHED, withTabsInFront } from "./victim-front.ts";
 
 const LAB = join(LABS_DIR, "dns-rebinding");
 const IOT = "http://www.seedIoT32.com";
@@ -15,7 +16,7 @@ const IOT_LOG = "/var/log/seed/iot-requests.log";
 const ZONE = "/srv/attacker-ns/zone_attacker32.com";
 /** Check 03 plays a victim in Firefox (25 s); Check 02 is a curl (5 s). */
 const BUDGET_MS: Record<string, number> = { "02": 5_000, "03": 25_000 };
-const VISITING = "The victim is visiting the attacker's page. Run this Check again in about a minute.";
+const VISITING = "The victim is visiting the attacker's page in a tab of your Firefox: leave that tab alone. Run this Check again in about a minute.";
 const STILL = /^The victim is still visiting the attacker's page \(about \d+ s more\)\. Run this Check again after that\.$/;
 const WATCH_DNS = "In the seed@VM tab, dig www.attacker32.com shows what the local DNS server answers at any moment.";
 const NONE_REACHED =
@@ -242,6 +243,14 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     // The visit reset the IoT device, with a mark in its log.
     const st = JSON.parse(await sh(m.vm, "cat /var/lib/seed/dns-rebinding/visit.json"));
     assert.match(await sh(m.vm, `grep -c '"reset":"${st.id}"' ${IOT_LOG}`), /^1\n$/);
+  });
+
+  test("a visit whose tab comes to the front says so in the run that reports it", async () => {
+    // The visit, started by this run, has opened its tab by the time the run returns.
+    assert.equal((await withTabsInFront(m.vm, () => timed("03", "with its tab in front"))).hint, VISITING);
+    const done = await visitResult("with its tab in front");
+    assert.equal(done.passed, false);
+    assert.equal(done.hint, TOUCHED);
   });
 
   test("Check 03 fails when the IoT device is set to 88 with curl and a forged Host header during the visit", async () => {

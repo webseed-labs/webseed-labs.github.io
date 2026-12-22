@@ -35,6 +35,7 @@ try:
         xss.until(tab, lambda: xss.acted(xss.actions(mark), cookie) and is_friend(), 4, v.left)
         friend = is_friend()
         log = xss.actions(mark)
+        v.untouched()
 except (VictimError, RuntimeError) as e:
     print(e)
     sys.exit(1)
