@@ -17,9 +17,9 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Send Request to List Files", "check": false },
-    { "id": "02", "title": "Create Padding", "check": false },
-    { "id": "03", "title": "The Length Extension Attack", "check": true },
-    { "id": "04", "title": "Attack Mitigation using HMAC", "check": true }
+    { "id": "01", "title": "Send Request to List Files", "check": false, "goal": "Calculate a MAC with a key from the key list, and send the server valid requests that list its files and download one." },
+    { "id": "02", "title": "Create Padding", "check": false, "goal": "Construct the SHA-256 padding for a key and request message, and encode it for a URL." },
+    { "id": "03", "title": "The Length Extension Attack", "check": true, "goal": "Without the key, forge a valid MAC for a request that adds a download command, and get the server to send you secret.txt." },
+    { "id": "04", "title": "Attack Mitigation using HMAC", "check": true, "goal": "Change the server to check MACs with HMAC, send it a request with an HMAC, and explain why length extension then fails." }
   ]
 }
