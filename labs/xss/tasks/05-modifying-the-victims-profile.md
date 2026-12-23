@@ -35,10 +35,10 @@ window.onload = function(){
 
 Similar to Task 4, the above code should be placed in the "About Me" field of Samy's profile page, and the Text mode should be enabled before entering the above JavaScript code.
 
-### Questions
+> **Note:** As in Task 4, Firefox's HTTP inspection tool is the Network tool of its Developer Tools.
 
-Please answer the following questions:
+> **Questions:** Please answer the following questions:
+>
+> - **Question 3:** Why do we need Line ①? Remove this line, and repeat your attack. Report and explain your observation.
 
-- **Question 3:** Why do we need Line ①? Remove this line, and repeat your attack. Report and explain your observation.
-
-> **Differs from SEED:** Firefox's HTTP inspection tool is the Developer Tools' Network tool. **Check** empties Alice's profile (every field, her display name back to Alice, and no widgets or message board posts on her profile page), then logs in as Alice in a hidden tab of your Firefox and opens Samy's profile. It passes when her profile has changed afterwards, from that visit, and Samy's own profile has not changed. Nobody else may use Elgg while it runs.
+> **Check:** the Check empties Alice's profile (every field, her display name back to Alice, and no widgets or message board posts on her profile page), then logs in as Alice in a hidden tab of your Firefox and opens Samy's profile. It passes when her profile has changed afterwards, from that visit, and Samy's own profile has not changed. Do not use Elgg while it runs: if anyone else uses it meanwhile, the Check cannot tell what its visit did, and fails.

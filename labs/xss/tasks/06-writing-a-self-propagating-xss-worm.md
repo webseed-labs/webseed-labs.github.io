@@ -9,6 +9,8 @@ To achieve self-propagation, when the malicious JavaScript modifies the victim's
 </script>
 ```
 
+> **Note:** There is no `www.example.com`: for a file of your own, use `/var/www/csp`, as in Task 1.
+
 **DOM Approach:** If the entire JavaScript program (that is, the worm) is embedded in the infected profile, to propagate the worm to another profile, the worm code can use DOM APIs to retrieve a copy of itself from the web page. An example of using DOM APIs is given below. This code gets a copy of itself, and displays it in an alert window:
 
 ```html
@@ -42,4 +44,10 @@ function filter_tags($var) {
 
 In addition to HTMLawed, Elgg also uses PHP's built-in method `htmlspecialchars()` to encode the special characters in user input, such as encoding `<` to `&lt;`, `>` to `&gt;`, etc. This method is invoked in `dropdown.php`, `text.php`, and `url.php` inside the `vendor/elgg/elgg/views/default/output/` folder. We have commented them out to turn off the countermeasure.
 
-> **Differs from SEED:** Elgg is in `/var/www/elgg`, so these files are in `/var/www/elgg/vendor/elgg/elgg/`; edit them with `sudo` if you want to try the countermeasures. For a file of your own, use `/var/www/csp` as in Task 1. **Check** takes two runs, as its visits can take up to a minute: the first starts them in the background and says so, and the next one, about a minute later, reports how they went. The visits first empty Alice's and Boby's profiles (every field, their display names back to SEED's, and no widgets or message board posts on their profile pages), give the site its name from SEED's database back, and remove Samy from Boby's friends. Then, in a hidden tab of your Firefox, they log in as Alice and open Samy's profile. Once her profile has changed, they again remove anything else her visit put on her profile page (widgets, message board posts, other things she made), so the only code there is in her profile fields, and they log in as Boby and open Alice's profile (not Samy's). The Check passes when Boby then has Samy as a friend, from his visit, and his profile holds a copy of hers (each field she has filled in holds just the same in his), so it would spread from him too. Nobody else may use Elgg until the visits are over. The Check cannot tell the Link approach from the DOM approach: the DOM approach is still the one this task asks for.
+> **Note:** Elgg is in `/var/www/elgg`, so these files are in `/var/www/elgg/vendor/elgg/elgg/`; edit them with `sudo` if you want to try the countermeasures.
+
+> **Check:** the Check takes two runs, as its visits can take up to a minute: the first starts them in the background and says so, and the next one, about a minute later, reports how they went.
+>
+> The visits first empty Alice's and Boby's profiles (every field, their display names back to SEED's, and no widgets or message board posts on their profile pages), give the site back its name from SEED's database, and remove Samy from Boby's friends. Then, in a hidden tab of your Firefox, they log in as Alice and open Samy's profile. Once her profile has changed, they again remove anything else her visit put on her profile page (widgets, message board posts, other things she made), so the only code there is in her profile fields, and they log in as Boby and open Alice's profile (not Samy's).
+>
+> The Check passes when Boby then has Samy as a friend, from his visit, and his profile holds a copy of hers (each field she has filled in holds just the same in his), so it would spread from him too. Do not use Elgg until the visits are over. The Check cannot tell the Link approach from the DOM approach: the DOM approach is still the one this task asks for.

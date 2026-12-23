@@ -23,7 +23,7 @@ test("the CSRF and XSS labs read their request logs with the same code", () => {
 });
 
 /** The labs with a Concepts step (guided instructions spec 5); each pilot task adds its lab. */
-const GUIDED = ["secret-key-encryption", "buffer-overflow-arm64", "arp-cache-poisoning"];
+const GUIDED = ["secret-key-encryption", "buffer-overflow-arm64", "arp-cache-poisoning", "xss"];
 
 test("every guided lab teaches before its tasks: one figure, key terms and a self-check", async () => {
   const labs = await loadLabs();

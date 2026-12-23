@@ -26,4 +26,6 @@ In the console, make sure that **Errors** is selected in the filter buttons at t
 
 If there are any errors in the code, a message is displayed in the console. The line that caused the error appears on the right side of the error message in the console. Click on the line number and you will be taken to the exact place that has the error.
 
-> **Differs from SEED:** there is no "HTTP Header Live" add-on (the machine has no Internet, so no add-on can be installed): use the Network tool as above. SEED shows the tools in pictures; the text above describes them, with the names Firefox ESR 153 uses (its Network tool calls the parameters tab **Request**, and the console's filters are buttons). Use Firefox's menu to open the tools: keyboard shortcuts such as `Ctrl+Shift+K` may be taken by your own browser before they reach Firefox in the Browser tab. This task has no Check.
+> **Note:** Use Firefox's menu to open the tools: keyboard shortcuts such as `Ctrl+Shift+K` may be taken by your own browser before they reach Firefox in the Browser tab.
+
+> **Differs from SEED:** SEED's VM has the "HTTP Header Live" add-on; here the machine has no Internet, so no add-on can be installed, and you use the Network tool as above. SEED shows the tools in pictures; the text above describes them, with the names Firefox ESR 153 uses (its Network tool calls the parameters tab **Request**, and the console's filters are buttons).

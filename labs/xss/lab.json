@@ -18,13 +18,13 @@
     }
   ],
   "tasks": [
-    { "id": "00", "title": "Preparation: Getting Familiar with the \"HTTP Header Live\" tool", "check": false },
-    { "id": "01", "title": "Posting a Malicious Message to Display an Alert Window", "check": true },
-    { "id": "02", "title": "Posting a Malicious Message to Display Cookies", "check": true },
-    { "id": "03", "title": "Stealing Cookies from the Victim's Machine", "check": true },
-    { "id": "04", "title": "Becoming the Victim's Friend", "check": true },
-    { "id": "05", "title": "Modifying the Victim's Profile", "check": true },
-    { "id": "06", "title": "Writing a Self-Propagating XSS Worm", "check": true },
-    { "id": "07", "title": "Defeating XSS Attacks Using CSP", "check": true }
+    { "id": "00", "title": "Preparation: Getting Familiar with the \"HTTP Header Live\" tool", "check": false, "goal": "Use Firefox's Network tool to inspect the HTTP requests Elgg's pages send, and its console to find errors in your JavaScript." },
+    { "id": "01", "title": "Posting a Malicious Message to Display an Alert Window", "check": true, "goal": "Put JavaScript in Samy's profile so that an alert window opens when another user views it." },
+    { "id": "02", "title": "Posting a Malicious Message to Display Cookies", "check": true, "goal": "Change your script so that the alert window shows the cookies of the user who views Samy's profile." },
+    { "id": "03", "title": "Stealing Cookies from the Victim's Machine", "check": true, "goal": "Make your script send the viewer's cookies to the attacker's machine, where nc listens on port 5555." },
+    { "id": "04", "title": "Becoming the Victim's Friend", "check": true, "goal": "Write a script for Samy's profile that forges a request from each viewer's browser to add Samy as their friend." },
+    { "id": "05", "title": "Modifying the Victim's Profile", "check": true, "goal": "Write a script for Samy's profile that changes the About Me field of each user who views it." },
+    { "id": "06", "title": "Writing a Self-Propagating XSS Worm", "check": true, "goal": "Write a worm that adds Samy as a friend, changes each viewer's profile and copies itself into it, so it spreads to whoever views that profile." },
+    { "id": "07", "title": "Defeating XSS Attacks Using CSP", "check": true, "goal": "See how three sites' Content Security Policies treat the same page's scripts, change two of the policies, and explain how CSP helps against XSS." }
   ]
 }
