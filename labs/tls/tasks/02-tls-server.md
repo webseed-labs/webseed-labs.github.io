@@ -2,7 +2,9 @@ Before this task, you need to create a certificate authority (CA), and use the C
 
 You use the `server` machine to run the TLS server program. Set up the DNS mapping so that the name of your TLS server points to the IP address of the `server` machine (`10.9.0.43`).
 
-> **Differs from SEED:** the PKI lab runs on its own machine, so make your CA and your server's certificate here, with the same `openssl` commands, in `~/lab/volumes` (put the server's files in `server-certs`). Add the name mapping to `/etc/hosts`. Keep your CA's certificate and key under `~/lab`: the Checks look there.
+> **Note:** make your CA and your server's certificate here, with the PKI lab's `openssl` commands, in `~/lab/volumes` (put the server's files in `server-certs`). Add the name mapping to `/etc/hosts`. Keep your CA's certificate and key under `~/lab`: the Checks look there.
+
+> **Differs from SEED:** SEED assumes you bring these files from the PKI lab. Here the PKI lab runs on its own machine, so you make them in this one.
 
 ### Task 2.a: Implement a simple TLS server
 
@@ -53,7 +55,9 @@ For a browser to talk to your TLS server, it needs to verify the server's certif
 
 Show that a browser can talk to your TLS server and display the content the server returns.
 
-> **Differs from SEED:** there is no browser, so the client is `curl` on `seed@VM`. First visit the server without your CA, then with it: `curl --cacert ca.crt https://<your name>`. Report what you see and explain it. To trust the CA for every program on this machine, as importing it into Firefox does, put the certificate in `/usr/local/share/ca-certificates` and run `sudo update-ca-certificates`. Remove it again when you finish. Because the server's reply starts with a blank line, add `--http0.9` to `curl`.
+> **Note:** use `curl` on `seed@VM` in place of the browser. First visit the server without your CA, then with it: `curl --cacert ca.crt https://<your name>`. To trust the CA for every program on this machine, as importing it into Firefox does, put the certificate in `/usr/local/share/ca-certificates` and run `sudo update-ca-certificates`. Remove it again when you finish. Because the server's reply starts with a blank line, add `--http0.9` to `curl`.
+
+> **Differs from SEED:** there is no browser, so `curl` stands in for Firefox.
 
 ### Task 2.c: Certificate with multiple names
 
@@ -109,4 +113,4 @@ openssl ca -md sha256 -days 3650 -config ./myopenssl.cnf -batch \
 
 Show that your server supports multiple hostnames, including any hostname in your domains.
 
-**Check:** passes when the server at `10.9.0.43:443` answers with a certificate that verifies, for a name in its subject alternative name, against a CA certificate that you made (a certificate under `~/lab` that says `CA:TRUE`). The Check does not use the stand-in sites' CAs.
+> **Check:** the Check passes when the server at `10.9.0.43:443` answers with a certificate that verifies, for a name in its subject alternative name, against a CA certificate that you made: a self-signed certificate under `~/lab` (a `.crt`, `.pem` or `.cert` file) that says `CA:TRUE`. It takes the names from the certificates under `~/lab` that your CA signed, leaving out wildcard names. The Check does not use the stand-in sites' CAs. Keep your server running on `server` while it runs, and leave no client connected to it: the sample server serves one connection at a time.

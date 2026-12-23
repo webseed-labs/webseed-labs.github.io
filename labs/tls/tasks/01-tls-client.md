@@ -42,14 +42,18 @@ ssock.close()
 root@client:/home/seed/lab/volumes# ./handshake.py www.example.com
 ```
 
-**Tasks.** Use the code to communicate with an HTTPS web server (use `www.example.com` and `www.example.org`). You may need to add code to complete the tasks. The manual for Python's `ssl` module is online. Report the following:
+**Tasks.** Use the code to communicate with an HTTPS web server (use `www.example.com` and `www.example.org`). You may need to add code to complete the tasks. The manual for Python's `ssl` module is online.
 
-- What is the cipher used between the client and the server?
-- Print out the server certificate in the program.
-- Explain the purpose of `/etc/ssl/certs`.
-- Capture the network traffic during the execution of the program with `tcpdump` on the bridge `seednet`, and explain your observation. In particular, explain which step triggers the TCP handshake, and which step triggers the TLS handshake. Explain the relationship between the TLS handshake and the TCP handshake.
+> **Questions:** Report the following:
+>
+> - What is the cipher used between the client and the server?
+> - Print out the server certificate in the program.
+> - Explain the purpose of `/etc/ssl/certs`.
+> - Capture the network traffic during the execution of the program with `tcpdump` on the bridge `seednet`, and explain your observation. In particular, explain which step triggers the TCP handshake, and which step triggers the TLS handshake. Explain the relationship between the TLS handshake and the TCP handshake.
 
-> **Differs from SEED:** the web servers are the stand-ins on this machine, not real Internet sites, and you capture with `tcpdump` (for example `sudo tcpdump -i seednet -n -w ~/lab/tls.pcap host 10.9.0.5`, run in the `seed@VM` terminal) instead of Wireshark. The shipped `handshake.py` also prints the cipher and the server's name, which SEED's listing above does not.
+> **Note:** capture in the `seed@VM` terminal, for example with `sudo tcpdump -i seednet -n -w ~/lab/tls.pcap host 10.9.0.5`. SEED's shipped `handshake.py`, the one in your folder, also prints the cipher and the server's name, which the listing above does not.
+
+> **Differs from SEED:** the web servers are the stand-ins on this machine, not real Internet sites, and you capture with `tcpdump` instead of Wireshark.
 
 ### Task 1.b: CA's certificate
 
@@ -78,8 +82,6 @@ lrwxrwxrwx 1 ... 4a6481c9.0 -> someCA.crt
 
 **Additional requirement:** do this task for two different web servers that use different CA certificates (`www.example.com` and `www.example.org`).
 
-**Check:** passes when `openssl s_client -CApath` with `~/lab/volumes/client-certs` verifies both `www.example.com` and `www.example.org`.
-
 ### Task 1.c: Experiment with the hostname check
 
 The objective of this task is to help you understand the importance of hostname checks at the client side. Do the following steps with the client program.
@@ -97,9 +99,11 @@ The objective of this task is to help you understand the importance of hostname 
   context.check_hostname = False  # try both True and False
   ```
 
-**The importance of the hostname check.** Based on this experiment, explain the importance of the hostname check. If the client program does not perform the hostname check, what is the security consequence? Explain.
+> **Questions:** **The importance of the hostname check.** Based on this experiment, explain the importance of the hostname check. If the client program does not perform the hostname check, what is the security consequence? Explain.
 
-> **Differs from SEED:** `dig` asks a DNS server, and this machine has none for these names, so use `getent hosts`, which reads `/etc/hosts`. The `/etc/hosts` file is the same on `seed@VM` and on all three hosts, except the proxy's own (see Task 3). Edit it with `sudo` on `seed@VM`, or directly as root in a host.
+> **Note:** the `/etc/hosts` file is the same on `seed@VM` and on all three hosts, except the proxy's own (see Task 3). Edit it in place, as root in a host or with `sudo` on `seed@VM`, for example with `nano`. Tools that replace the file, such as `sed -i`, fail with "busy".
+
+> **Differs from SEED:** `dig` asks a DNS server, and this machine has none for these names, so Step 1 uses `getent hosts`, which reads `/etc/hosts`. SEED edits the client container's own `/etc/hosts`.
 
 ### Task 1.d: Sending and getting data
 
@@ -120,4 +124,6 @@ while response:
 
 **Tasks.** (1) Add the data sending and receiving code to your client program, and report your observation. (2) Modify the HTTP request, so you can fetch an image file of your choice from an HTTPS server (there is no need to display the image).
 
-> **Differs from SEED:** the stand-in `www.example.com` has an image, `/logo.png`. You can also fetch it with `curl`. There is no need to display it.
+> **Note:** the stand-in `www.example.com` has an image, `/logo.png`. You can also fetch it with `curl`.
+
+> **Check:** the Check tests Task 1.b. It passes when `openssl s_client -CApath` with `~/lab/volumes/client-certs` verifies both `www.example.com` and `www.example.org`, each for its own name. It reads the folder and changes nothing.

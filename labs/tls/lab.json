@@ -38,8 +38,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "TLS Client", "check": true },
-    { "id": "02", "title": "TLS Server", "check": true },
-    { "id": "03", "title": "A Simple HTTPS Proxy", "check": true }
+    { "id": "01", "title": "TLS Client", "check": true, "goal": "Build a TLS client in Python: watch its handshake, verify servers against a CA folder of your own, test the hostname check, and fetch a page." },
+    { "id": "02", "title": "TLS Server", "check": true, "goal": "Run a TLS server with a certificate from your own CA, test it with your client and curl, and give it a certificate with several names." },
+    { "id": "03", "title": "A Simple HTTPS Proxy", "check": true, "goal": "Build a simple HTTPS proxy and, with a compromised CA's key, use it as a man in the middle that reads a password on its way to a site." }
   ]
 }
