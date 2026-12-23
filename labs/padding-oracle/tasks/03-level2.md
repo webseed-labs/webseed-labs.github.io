@@ -8,6 +8,6 @@ You can write a program that derives all the blocks of the secret message in one
 
 Write the secret message, as text and without the padding bytes, to `~/lab/level2.txt`.
 
-**Check:** passes when `~/lab/level2.txt` holds the secret message of Level 2. A newline at the end does not matter.
-
 > **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task. The secret message is made when the lab is built, so it is not the one SEED uses.
+
+> **Check:** the Check passes when `~/lab/level2.txt` holds the secret message of Level 2, as text rather than hexadecimal, and without the padding bytes. A newline at the end does not matter. The Check only reads the file: leave it in place while the Check runs.

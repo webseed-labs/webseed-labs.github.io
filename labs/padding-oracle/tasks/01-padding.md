@@ -22,4 +22,4 @@ $ xxd P_new
 
 Create three files that contain 5 bytes, 10 bytes and 16 bytes. Use the method above to find out what padding is added to each of the three files.
 
-When decrypting the 16-byte file, why do we see a full block of padding? Why is this necessary? Explain in your report.
+> **Questions:** When decrypting the 16-byte file, why do we see a full block of padding? Why is this necessary? Explain in your report.

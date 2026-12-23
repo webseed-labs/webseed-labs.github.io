@@ -17,8 +17,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Getting Familiar with Padding", "check": false },
-    { "id": "02", "title": "Padding Oracle Attack (Level 1)", "check": false },
-    { "id": "03", "title": "Padding Oracle Attack (Level 2)", "check": true }
+    { "id": "01", "title": "Getting Familiar with Padding", "check": false, "goal": "See the padding AES-CBC adds to files of 5, 10 and 16 bytes, and explain what you find for the 16-byte file." },
+    { "id": "02", "title": "Padding Oracle Attack (Level 1)", "check": false, "goal": "Find at least six bytes of D2 by hand, one at a time, from the Level 1 oracle's answers, and from them the end of block P2." },
+    { "id": "03", "title": "Padding Oracle Attack (Level 2)", "check": true, "goal": "Automate the attack, and recover every block of the Level 2 oracle's secret message from its answers alone." }
   ]
 }

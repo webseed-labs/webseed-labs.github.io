@@ -1,6 +1,6 @@
 Some systems, when decrypting a given ciphertext, check whether the padding is valid, and report an error if it is not. This looks harmless, but it makes a padding oracle attack possible. Serge Vaudenay published the attack in 2002. Many well-known systems were found vulnerable to it, including Ruby on Rails, ASP.NET and OpenSSL.
 
-## 2.1 The oracle setup
+### 2.1 The oracle setup
 
 The Level 1 oracle is on port 5000. It has a secret message inside, and it prints the ciphertext of this message. The encryption algorithm and mode are AES-CBC. The encryption key is `K`, which you do not know. You can talk to the oracle with `nc 10.9.0.80 5000`. It sends you hexadecimal data like the following. The first 16 bytes are the IV and the rest is the ciphertext. The ciphertext has 32 bytes, which is 2 blocks, but the length of the plaintext is not known because of the padding.
 
@@ -22,7 +22,7 @@ static std::array<unsigned char, 29> PLAIN_TEXT = {
 
 The secret message is provided only for debugging. You cannot assume that you know the message. You need to use the padding oracle attack to derive it, and you need to show your steps.
 
-## 2.2 Deriving the plaintext manually
+### 2.2 Deriving the plaintext manually
 
 The objective of this task is to figure out the plaintext of the secret message. It has two blocks, P1 and P2. You only need P2 (getting P1 is similar). SEED provides a skeleton program, `~/lab/manual_attack.py`. Use it as the basis of your attack. Each piece of it is explained below.
 
