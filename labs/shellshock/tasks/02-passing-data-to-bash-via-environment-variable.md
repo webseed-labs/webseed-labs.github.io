@@ -23,7 +23,9 @@ HTTP_ACCEPT_ENCODING=gzip, deflate
 ...
 ```
 
-> **Differs from SEED:** this machine has no browser, so you cannot do this part with one. Use the `curl` part below, with `curl -v` to see the request.
+> **Note:** this machine has no browser, so you cannot do this part with one. Use the `curl` part below, with `curl -v` to see the request.
+
+> **Differs from SEED:** SEED's VM has a browser, with the HTTP Header Live extension to capture its requests. This machine has no browser.
 
 ### Task 2.A: Using `curl`
 
