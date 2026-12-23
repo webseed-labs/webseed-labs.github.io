@@ -73,6 +73,10 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .firefox[hidden] { display: none; }
 .firefox p { margin: 0; max-width: 32rem; color: var(--muted); white-space: pre-line; }
 .needs { padding: 1rem; }
+.boot { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 1rem; text-align: center; } /* until the terminals open */
+.boot p { margin: 0; color: var(--muted); }
+.boot progress { width: min(20rem, 80%); accent-color: var(--accent); }
+.boot progress[hidden] { display: none; }
 .task { border-top: 1px solid var(--line); margin-top: 1.5rem; }
 .check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; margin: 1rem 0; }
 .result .passed { color: var(--ok); font-weight: 600; }

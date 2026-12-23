@@ -26,7 +26,7 @@ test("the first visit reloads once, then the page is cross-origin isolated", { t
     });
     await page.goto(`${server.url}/labs/hello/`);
     await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
-    await waitForText(page, "#state", /^(?!Needs JavaScript$|Checking your browser$).+/);
+    await waitForText(page, "#state", /^(?!Loading the page$|Checking your browser$).+/);
     await page.waitForLoadState("load");
     assert.equal(loads, 2, "one reload");
     assert.equal(await page.locator(".notice", { hasText: MSG.oneCpu }).count(), 0);
@@ -77,7 +77,7 @@ test("a second tab of the same lab says it is open elsewhere", { timeout: 120_00
     const first = await chrome.context.newPage();
     await first.goto(`${server.url}/labs/hello/`);
     await first.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
-    await waitForText(first, "#state", /^(?!Needs JavaScript$|Checking your browser$).+/);
+    await waitForText(first, "#state", /^(?!Loading the page$|Checking your browser$).+/);
     const second = await chrome.context.newPage();
     await second.goto(`${server.url}/labs/hello/`);
     await waitForText(second, "#state", new RegExp(`^${MSG.state.elsewhere}$`));

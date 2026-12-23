@@ -95,7 +95,7 @@ function enterStopped(): void {
   terms?.endAll();
   checks.disable();
   ui.button("export").disabled = true;
-  ui.state(MSG.state.stopped);
+  ui.state(MSG.state.stopped, "none");
 }
 
 /** The machine once its creation settles; null if it fails, or takes longer than `ms` (a stalled boot). */
@@ -143,14 +143,14 @@ async function main(): Promise<void> {
   ui.state(MSG.state.checking);
   const support = await checkSupport();
   if (!support.ok) {
-    ui.state(MSG.state.unsupported);
+    ui.state(MSG.state.unsupported, "none");
     ui.banner(MSG.unsupported(support.problems));
     return;
   }
   const isolated = await ensureIsolation();
   if (!isolated) ui.notice(MSG.oneCpu);
   if (!(await holdLabLock(config.id))) {
-    ui.state(MSG.state.elsewhere);
+    ui.state(MSG.state.elsewhere, "none");
     ui.banner(MSG.elsewhere);
     return;
   }
@@ -182,7 +182,7 @@ async function main(): Promise<void> {
       dataDisk: storage.dataDisk,
       tree,
       onProgress: (p) => {
-        if (!aborted) ui.state(MSG.progress(p));
+        if (!aborted) ui.state(MSG.progress(p), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy");
       },
       onDiskError: () => {
         if (!aborted) ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() });
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     // Firefox starts now; nothing waits for its window.
     void browser.then((b) => b?.start({ fresh: true }));
   } else {
-    ui.state(MSG.state.setupFailed);
+    ui.state(MSG.state.setupFailed, "none");
     ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(storage.opfs) });
     void browser.then((b) => b?.setupFailed());
   }
@@ -250,6 +250,6 @@ async function main(): Promise<void> {
 main().catch((e: unknown) => {
   console.error(e);
   if (stopped || aborted) return;
-  ui.state(MSG.state.failed);
+  ui.state(MSG.state.failed, "none");
   ui.banner(MSG.bootFailed(reason(e)));
 });

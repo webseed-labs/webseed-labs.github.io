@@ -18,9 +18,24 @@ export class Ui {
     return el;
   }
 
-  /** The machine's state in the top bar. */
-  state(text: string): void {
+  /**
+   * The machine's state in the top bar, and in the workspace until the terminals take its place.
+   * `bar` is how far a download has got (0 to 1), "busy" (a moving bar) while the page works,
+   * or "none" once it has stopped.
+   */
+  state(text: string, bar: number | "busy" | "none" = "busy"): void {
     this.#get("state").textContent = text;
+    const label = this.#doc.getElementById("boot-text");
+    const progress = this.#doc.getElementById("boot-bar") as HTMLProgressElement | null;
+    if (!label || !progress) return;
+    label.textContent = text;
+    progress.hidden = bar === "none";
+    if (typeof bar === "number") {
+      progress.max = 1;
+      progress.value = Math.min(1, Math.max(0, bar));
+    } else {
+      progress.removeAttribute("value");
+    }
   }
 
   /** Shows one message in the banner, replacing any earlier one, with optional buttons. */

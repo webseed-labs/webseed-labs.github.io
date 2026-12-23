@@ -170,11 +170,16 @@ ${taskMarkdown(lab, t.id)}${check}
   const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
 ${preload}
 <script type="application/json" id="${CONFIG_ID}">${scriptJson(config)}</script>
-<script type="module" src="${esc(assets.app)}"></script>`;
+<script type="module" src="${esc(assets.app)}"></script>
+<noscript><style>#state, #boot { display: none; }</style></noscript>`;
+  // Until the page's code runs, the top bar and the workspace say it is loading; the code then
+  // shows the machine's progress in both (Ui.state), and the terminals take the workspace's place.
+  const loading = esc(MSG.state.loading);
   const body = `<header class="bar">
 <a class="home" href="/">WebSeed</a>
 <h1>${esc(m.title)}</h1>
-<p class="state" id="state" role="status">Needs JavaScript</p>
+<p class="state" id="state" role="status">${loading}</p>
+<noscript><p class="state">Needs JavaScript</p></noscript>
 <div class="actions">
 <button type="button" id="export" disabled>Export</button>
 <button type="button" id="reset" disabled>Reset lab</button>
@@ -193,7 +198,8 @@ ${tasks}
 <section class="workspace" aria-label="Workspace">
 <div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}</div>
 <div class="panes" id="panes">
-<p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p>${browser.pane ? `\n${browser.pane}` : ""}
+<div class="boot" id="boot"><p id="boot-text">${loading}</p><progress id="boot-bar" aria-labelledby="boot-text"></progress></div>
+<noscript><p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p></noscript>${browser.pane ? `\n${browser.pane}` : ""}
 </div>
 </section>
 </main>`;

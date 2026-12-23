@@ -7,6 +7,8 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1e6));
 
 export const MSG = {
   state: {
+    /** In the page's HTML, until its code runs. */
+    loading: "Loading the page",
     checking: "Checking your browser",
     unsupported: "Cannot run here",
     elsewhere: "Open in another tab",

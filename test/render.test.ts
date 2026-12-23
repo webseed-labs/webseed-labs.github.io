@@ -81,11 +81,16 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.match(html, /<h2 id="task-02-title">Task 2: Look around<\/h2>/);
   assert.equal(html.match(/data-check="/g)?.length, 1);
   assert.match(html, /data-check="01"/);
-  assert.match(html, /id="state"[^>]*>Needs JavaScript</);
+  // Until the page's code runs, the top bar and the workspace say it is loading, with a moving bar;
+  // without JavaScript, both are hidden and the page says what the machine needs.
+  assert.match(html, /<p class="state" id="state" role="status">Loading the page<\/p>/);
+  assert.match(html, /<div class="boot" id="boot"><p id="boot-text">Loading the page<\/p><progress id="boot-bar" aria-labelledby="boot-text"><\/progress><\/div>/);
+  assert.match(html, /<noscript><style>#state, #boot \{ display: none; \}<\/style><\/noscript>/);
+  assert.match(html, /<noscript><p class="state">Needs JavaScript<\/p><\/noscript>/);
   assert.match(html, /<button type="button" id="export" disabled>/);
   assert.match(html, /<button type="button" id="reset" disabled>/);
   assert.match(html, /<div class="banner" id="banner" role="alert" hidden><\/div>/);
-  assert.match(html, /<p class="needs" id="needs">/);
+  assert.match(html, /<noscript><p class="needs" id="needs">/);
   const json = html.match(new RegExp(`<script type="application/json" id="${CONFIG_ID}">(.*?)</script>`))?.[1];
   assert.ok(json, "the configuration is in the page");
   assert.deepEqual(JSON.parse(json), config);
