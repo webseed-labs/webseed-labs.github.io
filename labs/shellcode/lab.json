@@ -17,8 +17,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Writing Assembly Code", "check": true },
-    { "id": "02", "title": "Writing Shellcode (Approach 1)", "check": true },
-    { "id": "03", "title": "Writing Shellcode (Approach 2)", "check": true }
+    { "id": "01", "title": "Writing Assembly Code", "check": true, "goal": "Assemble and link SEED's arm64 hello.s, run it, and find its machine code with objdump and xxd." },
+    { "id": "02", "title": "Writing Shellcode (Approach 1)", "check": true, "goal": "See how mysh64.s finds its data, remove every zero byte from it, make it run a bash command, and write shellcode that passes environment variables." },
+    { "id": "03", "title": "Writing Shellcode (Approach 2)", "check": true, "goal": "Build the strings and the argument array on the stack to run a bash command with no zero bytes, then compare the two approaches." }
   ]
 }
