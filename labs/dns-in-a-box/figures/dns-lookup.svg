@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The client, the local DNS server, and the three authoritative servers on the way down the tree -->
+  <rect class="node" x="4" y="8" width="72" height="44" rx="6"/>
+  <text class="label-strong" x="40" y="35" text-anchor="middle">client</text>
+  <rect class="node server" x="94" y="8" width="88" height="44" rx="6"/>
+  <text class="label-strong" x="138" y="27" text-anchor="middle">local DNS</text>
+  <text class="label-muted" x="138" y="44" text-anchor="middle">server</text>
+  <rect class="node server" x="196" y="8" width="80" height="44" rx="6"/>
+  <text class="label-strong" x="236" y="27" text-anchor="middle">root</text>
+  <text class="label-muted" x="236" y="44" text-anchor="middle">server</text>
+  <rect class="node server" x="292" y="8" width="76" height="44" rx="6"/>
+  <text class="label-strong" x="330" y="27" text-anchor="middle">org</text>
+  <text class="label-muted" x="330" y="44" text-anchor="middle">server</text>
+  <rect class="node server" x="376" y="8" width="98" height="44" rx="6"/>
+  <text class="label-strong" x="425" y="27" text-anchor="middle">example.org</text>
+  <text class="label-muted" x="425" y="44" text-anchor="middle">server</text>
+
+  <!-- Each party's line, top to bottom in time -->
+  <line class="node" x1="40" y1="52" x2="40" y2="314"/>
+  <line class="node" x1="138" y1="52" x2="138" y2="314"/>
+  <line class="node" x1="236" y1="52" x2="236" y2="314"/>
+  <line class="node" x1="330" y1="52" x2="330" y2="314"/>
+  <line class="node" x1="425" y1="52" x2="425" y2="314"/>
+
+  <!-- 1: the client asks the local DNS server, which does the work -->
+  <text x="89" y="78" text-anchor="middle"><tspan class="label-strong">1</tspan> query</text>
+  <line class="flow" x1="40" y1="86" x2="136" y2="86" marker-end="url(#arrow)"/>
+
+  <!-- 2 and 3: the root server refers it to the org servers -->
+  <text x="187" y="104" text-anchor="middle"><tspan class="label-strong">2</tspan> query</text>
+  <line class="flow" x1="138" y1="112" x2="234" y2="112" marker-end="url(#arrow)"/>
+  <text x="187" y="130" text-anchor="middle"><tspan class="label-strong">3</tspan> referral</text>
+  <line class="flow dashed" x1="236" y1="138" x2="140" y2="138" marker-end="url(#arrow)"/>
+
+  <!-- 4 and 5: an org server refers it to the example.org servers -->
+  <text x="283" y="156" text-anchor="middle"><tspan class="label-strong">4</tspan> query</text>
+  <line class="flow" x1="138" y1="164" x2="328" y2="164" marker-end="url(#arrow)"/>
+  <text x="283" y="182" text-anchor="middle"><tspan class="label-strong">5</tspan> referral</text>
+  <line class="flow dashed" x1="330" y1="190" x2="140" y2="190" marker-end="url(#arrow)"/>
+
+  <!-- 6 and 7: an example.org server is authoritative, and answers -->
+  <text x="377" y="208" text-anchor="middle"><tspan class="label-strong">6</tspan> query</text>
+  <line class="flow" x1="138" y1="216" x2="423" y2="216" marker-end="url(#arrow)"/>
+  <text x="377" y="234" text-anchor="middle"><tspan class="label-strong">7</tspan> answer</text>
+  <line class="flow dashed" x1="425" y1="242" x2="140" y2="242" marker-end="url(#arrow)"/>
+
+  <!-- The local DNS server keeps the answer, then passes it on -->
+  <rect class="region highlight" x="98" y="252" width="80" height="26" rx="4"/>
+  <text x="138" y="270" text-anchor="middle">cache</text>
+  <text x="89" y="298" text-anchor="middle"><tspan class="label-strong">8</tspan> answer</text>
+  <line class="flow dashed" x1="138" y1="306" x2="42" y2="306" marker-end="url(#arrow)"/>
+</svg>

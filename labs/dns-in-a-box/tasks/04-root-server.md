@@ -17,4 +17,8 @@ You need to add records to the zone file `root.db` to satisfy the following requ
 
 Make the server load your changes. Then run the `dig` command from your VM to send DNS queries to the root name server (using `dig @10.9.0.30`). Please use the testing to demonstrate that your DNS setup is working as expected.
 
-> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already: in the `root-server` tab, run `rndc reload` after you change the zone file. The VM has no Internet, so look up real TLD data on your own computer.
+> **Note:** To make the server load your changes, run `rndc reload` in the `root-server` tab after you change `root.db`. This machine has no Internet, so look up real TLD data on your own computer.
+
+> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already. SEED's VM can reach the Internet; this one cannot.
+
+> **Check:** the Check asks the root server, `10.9.0.30`, from the VM, for `www.example.edu`, without recursion. It passes when the reply is a referral, not an answer: name servers for `edu` in the authority section, and the address of one of them, `10.9.0.60`, in the additional section.

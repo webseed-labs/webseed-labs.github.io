@@ -32,11 +32,11 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Building the nameserver for example.edu", "check": true },
-    { "id": "02", "title": "Building the edu TLD server", "check": true },
-    { "id": "04", "title": "Building root server", "check": true },
-    { "id": "05", "title": "Building the Local DNS Server", "check": true },
-    { "id": "06", "title": "Configure our VM to use this local DNS server", "check": true },
-    { "id": "07", "title": "Making It More Realistic", "check": false }
+    { "id": "01", "title": "Building the nameserver for example.edu", "check": true, "goal": "Make the example.edu name server answer for the names in its zone, and query it directly with dig from your VM." },
+    { "id": "02", "title": "Building the edu TLD server", "check": true, "goal": "Register example.edu and three real domains with the edu TLD server, and see that it refers queries instead of answering them." },
+    { "id": "04", "title": "Building root server", "check": true, "goal": "Register your edu server and two real TLDs, one a country-code TLD, with the root server, and test its referrals with dig." },
+    { "id": "05", "title": "Building the Local DNS Server", "check": true, "goal": "Point the local DNS server's root hints at your root server, so it resolves names by following referrals down from the root." },
+    { "id": "06", "title": "Configure our VM to use this local DNS server", "check": true, "goal": "Make your VM use the local DNS server, so that a plain dig, with no @, is answered by it." },
+    { "id": "07", "title": "Making It More Realistic", "check": false, "goal": "Add two more root servers, and build second-level domains named after you under two of your TLDs, on one name server." }
   ]
 }

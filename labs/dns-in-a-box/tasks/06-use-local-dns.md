@@ -10,6 +10,8 @@ nameserver 10.9.0.53
 
 The content of the head file will be prepended to the dynamically generated resolver configuration file.
 
+> **Note:** On this VM, `/etc/resolv.conf` is an ordinary file that nothing overwrites. Edit it directly (with `sudo`), and make `nameserver 10.9.0.53` its first `nameserver` line. At the end of the lab, that line is the entry to remove.
+
 After you finish configuring the user machine, repeat the testing commands in Task 5, but this time, do not include the `@<ip>` in the command. Pay attention to the highlighted IP address to check whether the response does come from your local DNS server. If the setup is unsuccessful, the IP will be different.
 
 ```
@@ -26,4 +28,6 @@ abc.example.edu.	259200	IN	A	1.2.3.7
 
 **Note (very very important).** After finishing the lab, please do remember to remove the added entry; otherwise, it will cause a lot of problems for your future labs. If in the future you have trouble connecting to the Internet, but your network is fine, the chances are that you may have forgotten to remove this entry, and it messes up the DNS query process.
 
-> **Differs from SEED:** This VM has no DHCP client and no `resolvconf`. `/etc/resolv.conf` is an ordinary file that nothing overwrites, so edit it directly (with `sudo`) and make `nameserver 10.9.0.53` its first `nameserver` line. The entry to remove at the end is that line.
+> **Differs from SEED:** SEED's VM gets its settings by DHCP, so SEED adds the entry to `resolvconf`'s head file. This VM has no DHCP client and no `resolvconf`.
+
+> **Check:** the Check runs Check 5's tests again, so it also empties the local DNS server's cache and replaces its `/etc/bind/dump.db`. Then it runs `dig www.example.edu` in the VM, with no `@`. It passes when the local DNS server, `10.9.0.53`, answers that query (the `SERVER` line of `dig`'s output) with the address that the `example.edu` server gives.
