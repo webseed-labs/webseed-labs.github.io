@@ -25,11 +25,11 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Crashing the Program", "check": true },
-    { "id": "02", "title": "Printing Out the Server Program's Memory", "check": true },
-    { "id": "03", "title": "Modifying the Server Program's Memory", "check": true },
-    { "id": "04", "title": "Inject Malicious Code into the Server Program", "check": true },
-    { "id": "05", "title": "Attacking the 64-bit Server Program", "check": true },
-    { "id": "06", "title": "Fixing the Problem", "check": true }
+    { "id": "01", "title": "Crashing the Program", "check": true, "goal": "Send the server an input that makes the format program crash when printf() prints it, and find the crash in the server's log." },
+    { "id": "02", "title": "Printing Out the Server Program's Memory", "check": true, "goal": "Make the server print data from its stack until you find your own input there, then make it print the secret message." },
+    { "id": "03", "title": "Modifying the Server Program's Memory", "check": true, "goal": "Change the server's target variable: first to any other value, then to 0x5000, then to 0xAABBCCDD." },
+    { "id": "04", "title": "Inject Malicious Code into the Server Program", "check": true, "goal": "Make the server run your shellcode by changing a return address, then get a root shell on it with a reverse shell." },
+    { "id": "05", "title": "Attacking the 64-bit Server Program", "check": true, "goal": "Repeat the code-injection attack on the second server, 10.9.0.6, and get a root shell on it." },
+    { "id": "06", "title": "Fixing the Problem", "check": true, "goal": "Fix the vulnerability in format.c, install the fixed program on both servers, and find out whether your attacks still work." }
   ]
 }

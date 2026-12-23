@@ -10,12 +10,16 @@ To succeed in this task, it is essential to understand the stack layout when the
 - `myprintf()`'s frame, with the argument `msg` (a pointer to `buf`) at its top and the saved return address below it. Marker ② is the return address of `myprintf()`.
 - `printf()`'s frame, with the format string argument (a pointer to `msg`) at its top. Marker ① is the format string argument. The pointer that `%x` walks along the arguments starts just above ①.
 
-It should be noted that we intentionally placed a dummy stack frame between `main` and `myprintf`, but it is not shown. Before working on this task, you need to answer the following questions (include your answers in the lab report):
+It should be noted that we intentionally placed a dummy stack frame between `main` and `myprintf`, but it is not shown.
 
-- **Question 1:** What are the memory addresses at the locations marked by ② and ③?
-- **Question 2:** How many `%x` format specifiers do we need to move the format string argument pointer to ③? Remember, the argument pointer starts from the location above ①.
+> **Questions:** Before working on this task, you need to answer the following questions (include your answers in the lab report):
+>
+> - **Question 1:** What are the memory addresses at the locations marked by ② and ③?
+> - **Question 2:** How many `%x` format specifiers do we need to move the format string argument pointer to ③? Remember, the argument pointer starts from the location above ①.
 
-> **Differs from SEED:** the figure is described in words, and the questions use markers ② and ③ as SEED's do, but the answers are for arm64. A function's return address is kept in the register `x30`, and `myprintf()` saves it in its frame, at `[x29+8]`, next to the saved frame pointer `x29`. The server prints `x29` as `Frame Pointer (inside myprintf)`.
+> **Note:** the answers are for arm64, where a function's return address is kept in the register `x30`. `myprintf()` saves it in its frame, at `[x29+8]`, next to the saved frame pointer `x29`. The server prints `x29` as `Frame Pointer (inside myprintf)`. The Concepts step explains where `printf()` finds its arguments on arm64.
+
+> **Differs from SEED:** SEED shows the stack layout as a figure; here it is described in words. SEED's picture is for x86, where the format string's address is on the stack. On arm64 it is passed in register `x0`, so there is no ① on the stack and `%x` starts at `printf()`'s saved copy of `x1`. Markers ② and ③ mean the same as in SEED. The questions' answers are for arm64.
 
 ### Shellcode
 
@@ -50,10 +54,6 @@ If your attack works, the server runs the command in your shellcode, and its out
 
 **Getting a reverse shell.** We are not interested in running some pre-determined commands. We want to get a root shell on the target server, so we can type any command we want. Since we are on a remote machine, if we simply get the server to run `/bin/bash`, we won't be able to control the shell program. A reverse shell is a typical technique to solve this problem. The section below gives detailed instructions on how to run a reverse shell. Modify the command string in your shellcode, so you can get a reverse shell on the target server. Include screenshots and an explanation in your lab report.
 
-> **Differs from SEED:** the Check does not read the log text. It looks at which program the server's child ran, and whether a program your payload started is still running.
-
-**Check:** passes when `server-1` has run a program from your payload, or while a program your payload started, such as a reverse shell, is running on `server-1`. If you use a reverse shell, keep it open while you press Check.
-
 ### Guidelines on reverse shell
 
 The key idea of a reverse shell is to redirect its standard input, output and error devices to a network connection, so the shell gets its input from the connection and prints its output to the connection. At the other end of the connection is a program run by the attacker; the program simply displays whatever comes from the shell, and sends whatever the attacker types to the shell, over the network connection.
@@ -78,4 +78,8 @@ then make the server run the following command, which emulates what attackers ru
 
 When the shell starts, `nc` prints `Connection received on 10.9.0.5 ...`, and what you type runs on the server.
 
-> **Differs from SEED:** SEED shows addresses `10.0.2.5` and `10.0.2.6` for this explanation; here the attacker is `10.9.0.1`. Your `nc` can listen on port 9090 even though the servers use it too, because each server is on its own host.
+> **Note:** your `nc` can listen on port 9090 even though the servers use it too, because each server is on its own host.
+
+> **Differs from SEED:** SEED shows addresses `10.0.2.5` and `10.0.2.6` for this explanation; here the attacker is `10.9.0.1`.
+
+> **Check:** the Check passes when `server-1` has run a program from your payload, or while a program your payload started, such as a reverse shell, is running on `server-1`. It does not read the log text: it looks at which program the server's child ran, and whether a program your payload started is still running. If you use a reverse shell, keep it open while you press Check.

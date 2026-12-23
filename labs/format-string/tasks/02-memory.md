@@ -8,6 +8,8 @@ The goal is to print out data on the stack. How many `%x` format specifiers do y
 
 There is a secret message (a string) stored in the heap area, and you can find the address of this string from the server's log. Your job is to print out this secret message. To achieve this goal, you need to place the address (in binary form) of the secret message in the format string.
 
+> **Note:** the secret message is `A secret message ` followed by a random word of eight hexadecimal digits (`0` to `9` and `a` to `f`), which differs in each lab.
+
 Most computers are little-endian machines, so to store an address `0x0000AABBCCDDEEFF` (eight bytes on a 64-bit machine) in memory, the least significant byte `0xFF` is stored at the lowest address, and the most significant byte `0x00` at the highest. Therefore, when we store the address in a buffer, we need to save it in this order: `0xFF`, `0xEE`, `0xDD`, `0xCC`, `0xBB`, `0xAA`, `0x00`, `0x00`. In Python, you can do the following:
 
 ```python
@@ -38,8 +40,10 @@ seed@ubuntu:$ a.out
 The value in var: 20
 ```
 
+> **Differs from SEED:** SEED says only addresses up to `0x00007FFFFFFFFFFF` are allowed, which is the x86-64 limit. On arm64 Linux the limit here is `0x0000FFFFFFFFFFFF`, and this server's stack addresses start with `0000ffff`. The top two bytes are still zero, so the problem with zeros is the same. SEED also says the secret message is in the heap; here it is in the program's static data. The server's log shows its address.
+
 > **Differs from SEED:** SEED's arm64 handout puts the notes on 64-bit addresses and the `k$` technique in Task 5, after the tasks that use a 32-bit server. All tasks here use the 64-bit server, so they are here, where you first need them. Endianness is explained with an 8-byte address.
 
-> **Differs from SEED:** the secret message ends with a random word that differs in each lab (`A secret message ` followed by eight letters or digits), so the Check can tell that your attack printed it. The word is in a file only root can read.
+> **Differs from SEED:** SEED's secret message is `A secret message`. Here it ends with a random word, so the Check can tell that your attack printed it.
 
-**Check (2.B):** passes when the log of a server shows its secret message, with its random word.
+> **Check:** the Check (Task 2.B) passes when the log of a server shows its secret message, with its random word. The word is in a file only root can read.
