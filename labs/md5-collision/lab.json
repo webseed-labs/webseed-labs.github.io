@@ -17,9 +17,9 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Generating two different files with the same MD5 hash", "check": true },
-    { "id": "02", "title": "Understanding MD5's property", "check": false },
-    { "id": "03", "title": "Generating two executable files with the same MD5 hash", "check": true },
-    { "id": "04", "title": "Making the two programs behave differently", "check": false }
+    { "id": "01", "title": "Generating two different files with the same MD5 hash", "check": true, "goal": "Use md5collgen to make two different files with the same MD5 hash, and find out how the two files differ." },
+    { "id": "02", "title": "Understanding MD5's property", "check": false, "goal": "Design an experiment that shows that adding the same suffix to two files with the same MD5 hash keeps their hashes equal." },
+    { "id": "03", "title": "Generating two executable files with the same MD5 hash", "check": true, "goal": "Make two versions of a C program whose arrays differ but whose executables have the same MD5 hash." },
+    { "id": "04", "title": "Making the two programs behave differently", "check": false, "goal": "Make two programs with the same MD5 hash, one that always runs benign code and one that runs malicious code." }
   ]
 }

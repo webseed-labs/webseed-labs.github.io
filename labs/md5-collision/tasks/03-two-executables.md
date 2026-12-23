@@ -61,6 +61,8 @@ $ tail -c +3300 a.out > suffix
 
 The first command saves the first 3200 bytes of `a.out` in `prefix`. The second saves the last 100 bytes in `suffix`. The third saves the data from the 3300th byte to the end of the file in `suffix`. With these you can cut a binary file anywhere. Join pieces with `cat`.
 
-**Check:** passes when two different executable (ELF) files somewhere in `~/lab` (up to three folders deep) have the same MD5 hash, and running them, as you, with no input prints different output. The Check runs each program for at most 5 seconds.
+> **Note:** For a range of bytes, `xxd -s OFFSET -l LENGTH` or `dd` are handy.
 
-> **Differs from SEED:** SEED uses the bless hex editor. Here you use `hexedit` or `xxd`; for a range of bytes, `xxd -s OFFSET -l LENGTH` or `dd` are handy. The Check is an extra. GCC 14 makes position-independent executables by default. This does not change the method, because the array is in the data section of the file.
+> **Differs from SEED:** SEED uses the bless hex editor, whose "Select Range" menu item picks a block of bytes. Here you use `hexedit` or `xxd`. The Check is an extra.
+
+> **Check:** the Check passes when two different executable (ELF) files somewhere in `~/lab` (up to three folders deep) have the same MD5 hash, and running them, as you, with no input prints different output. The Check runs each program from a temporary copy, for at most 5 seconds; a program still running after that does not count.

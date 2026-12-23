@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 208">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- File 1: IHV0, the prefix, state A, block P, state B, the suffix, hash H -->
+  <text class="label-strong" x="20" y="20">File 1</text>
+  <rect class="node" x="20" y="35" width="46" height="26" rx="13"/>
+  <text x="43" y="53" text-anchor="middle">IHV₀</text>
+  <line class="flow" x1="66" y1="48" x2="88" y2="48" marker-end="url(#arrow)"/>
+  <rect class="region" x="89" y="34" width="66" height="28" rx="4"/>
+  <text x="122" y="53" text-anchor="middle">prefix</text>
+  <line class="flow" x1="155" y1="48" x2="177" y2="48" marker-end="url(#arrow)"/>
+  <circle class="node" cx="191" cy="48" r="13"/>
+  <text x="191" y="53" text-anchor="middle">A</text>
+  <line class="flow" x1="204" y1="48" x2="226" y2="48" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="227" y="34" width="44" height="28" rx="4"/>
+  <text x="249" y="53" text-anchor="middle">P</text>
+  <line class="flow" x1="271" y1="48" x2="293" y2="48" marker-end="url(#arrow)"/>
+  <circle class="node" cx="307" cy="48" r="13"/>
+  <text x="307" y="53" text-anchor="middle">B</text>
+  <line class="flow" x1="320" y1="48" x2="342" y2="48" marker-end="url(#arrow)"/>
+  <rect class="region" x="343" y="34" width="66" height="28" rx="4"/>
+  <text x="376" y="53" text-anchor="middle">suffix</text>
+  <line class="flow" x1="409" y1="48" x2="431" y2="48" marker-end="url(#arrow)"/>
+  <circle class="node" cx="445" cy="48" r="13"/>
+  <text x="445" y="53" text-anchor="middle">H</text>
+
+  <!-- What the two files share, and where they differ -->
+  <text class="label-muted" x="122" y="90" text-anchor="middle">same prefix</text>
+  <text class="label-muted" x="249" y="90" text-anchor="middle">collision blocks</text>
+  <text class="label-muted" x="376" y="90" text-anchor="middle">same suffix</text>
+
+  <!-- File 2: the same, with block Q in place of P -->
+  <text class="label-strong" x="20" y="122">File 2</text>
+  <rect class="node" x="20" y="137" width="46" height="26" rx="13"/>
+  <text x="43" y="155" text-anchor="middle">IHV₀</text>
+  <line class="flow" x1="66" y1="150" x2="88" y2="150" marker-end="url(#arrow)"/>
+  <rect class="region" x="89" y="136" width="66" height="28" rx="4"/>
+  <text x="122" y="155" text-anchor="middle">prefix</text>
+  <line class="flow" x1="155" y1="150" x2="177" y2="150" marker-end="url(#arrow)"/>
+  <circle class="node" cx="191" cy="150" r="13"/>
+  <text x="191" y="155" text-anchor="middle">A</text>
+  <line class="flow" x1="204" y1="150" x2="226" y2="150" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="227" y="136" width="44" height="28" rx="4"/>
+  <text x="249" y="155" text-anchor="middle">Q</text>
+  <line class="flow" x1="271" y1="150" x2="293" y2="150" marker-end="url(#arrow)"/>
+  <circle class="node" cx="307" cy="150" r="13"/>
+  <text x="307" y="155" text-anchor="middle">B</text>
+  <line class="flow" x1="320" y1="150" x2="342" y2="150" marker-end="url(#arrow)"/>
+  <rect class="region" x="343" y="136" width="66" height="28" rx="4"/>
+  <text x="376" y="155" text-anchor="middle">suffix</text>
+  <line class="flow" x1="409" y1="150" x2="431" y2="150" marker-end="url(#arrow)"/>
+  <circle class="node" cx="445" cy="150" r="13"/>
+  <text x="445" y="155" text-anchor="middle">H</text>
+
+  <!-- Legend -->
+  <text class="label-muted" x="240" y="198" text-anchor="middle">A, B: MD5's state after each part. H: the hash.</text>
+</svg>
