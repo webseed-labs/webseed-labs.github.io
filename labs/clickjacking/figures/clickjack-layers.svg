@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 286">
+  <defs>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The user's click comes from above, the side nearest the user -->
+  <text x="145" y="34" text-anchor="end">the user's click</text>
+  <line class="flow attack" x1="155" y1="8" x2="155" y2="53" marker-end="url(#arrow-attack)"/>
+
+  <!-- Top layer: the attacker's invisible button -->
+  <polygon class="flow attack dashed" points="119,56 191,56 175,78 103,78"/>
+  <text class="label-strong" x="300" y="62">attacker's button</text>
+  <text class="label-muted" x="300" y="80">invisible, on top</text>
+
+  <!-- Middle layer: the trusted site, in a frame, with its Menu button -->
+  <polygon class="node victim" points="52,130 282,130 242,186 12,186"/>
+  <!-- The invisible button lines up with the Menu button below it -->
+  <line class="flow dashed" x1="125" y1="78" x2="125" y2="147"/>
+  <line class="flow dashed" x1="169" y1="78" x2="169" y2="147"/>
+  <polygon class="region highlight" points="119,147 191,147 175,169 103,169"/>
+  <text x="147" y="163" text-anchor="middle">Menu</text>
+  <text class="label-strong" x="300" y="154">trusted site</text>
+  <text class="label-muted" x="300" y="172">in a frame</text>
+
+  <!-- Bottom layer: the attacker's page, which holds the frame and the button -->
+  <polygon class="node attacker" points="52,222 282,222 242,278 12,278"/>
+  <text class="label-strong" x="300" y="246">attacker's page</text>
+  <text class="label-muted" x="300" y="264">under the frame</text>
+</svg>

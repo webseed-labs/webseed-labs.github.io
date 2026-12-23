@@ -19,10 +19,10 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Copy that site!", "check": false },
-    { "id": "02", "title": "Let's Get Clickjacking!", "check": true },
-    { "id": "03", "title": "Bust That Frame!", "check": true },
-    { "id": "04", "title": "Attacker Countermeasure (Bust the Buster)", "check": true },
-    { "id": "05", "title": "The Ultimate Bust", "check": true }
+    { "id": "01", "title": "Copy that site!", "check": false, "goal": "Embed Alice's Cupcakes in the attacker's page with an iframe that covers the whole page, under the attacker's button." },
+    { "id": "02", "title": "Let's Get Clickjacking!", "check": true, "goal": "Make the attacker's button invisible and place it over the Explore Menu button, so a click meant for Alice's site goes to the attacker." },
+    { "id": "03", "title": "Bust That Frame!", "check": true, "goal": "Write a frame-busting script for Alice's homepage that takes the top window to the page whenever another page frames it." },
+    { "id": "04", "title": "Attacker Countermeasure (Bust the Buster)", "check": true, "goal": "Get around the defender's frame buster from the attacker's page with the iframe's sandbox attribute, and explain why it works." },
+    { "id": "05", "title": "The Ultimate Bust", "check": true, "goal": "Set the X-Frame-Options and Content-Security-Policy headers on the defender's site, and see how each one stops the attack." }
   ]
 }
