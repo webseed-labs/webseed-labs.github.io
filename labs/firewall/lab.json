@@ -41,9 +41,9 @@
     }
   ],
   "tasks": [
-    { "id": "02", "title": "Experimenting with Stateless Firewall Rules", "check": true },
-    { "id": "03", "title": "Connection Tracking and Stateful Firewall", "check": true },
-    { "id": "04", "title": "Limiting Network Traffic", "check": true },
-    { "id": "05", "title": "Load Balancing", "check": true }
+    { "id": "02", "title": "Experimenting with Stateless Firewall Rules", "check": true, "goal": "Set stateless iptables rules on the router to protect the router itself, then the internal network, then the servers inside it." },
+    { "id": "03", "title": "Connection Tracking and Stateful Firewall", "check": true, "goal": "See how the router tracks ICMP, UDP and TCP connections, then rebuild Task 2.C's firewall as a stateful one that also lets inside hosts reach outside servers." },
+    { "id": "04", "title": "Limiting Network Traffic", "check": true, "goal": "Limit how many packets from 10.9.0.5 the router lets into the internal network, and find out whether the rule that drops the rest is needed." },
+    { "id": "05", "title": "Load Balancing", "check": true, "goal": "Use the router's nat table to share UDP datagrams sent to its port 8080 equally among three inside servers, first in turn, then at random." }
   ]
 }

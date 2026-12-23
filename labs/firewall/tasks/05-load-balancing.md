@@ -17,7 +17,7 @@ statistic match options:
  --packet p          Initial counter value (0 <= p <= n-1, default 0)
 ```
 
-## Using the nth mode (round-robin)
+### Using the nth mode (round-robin)
 
 On the router, set the following rule, which applies to all the UDP packets going to port `8080`. It uses the `nth` mode of the `statistic` module, which implements a round-robin load balancing policy: for every three packets, pick packet 0 (the first one), and change its destination IP address and port number to `192.168.60.5` and `8080`. The modified packet continues on its journey.
 
@@ -37,7 +37,7 @@ echo hello | nc -u 10.9.0.11 8080
 
 Add more rules to the router, so that all three internal hosts get an equal number of packets. Explain the rules.
 
-## Using the random mode
+### Using the random mode
 
 Now use a different mode to achieve the load balancing. The following rule selects a matching packet with the probability `P`. You need to replace `P` with a probability.
 

@@ -18,4 +18,4 @@ iptables -A FORWARD -s 10.9.0.5 -m limit \
 iptables -A FORWARD -s 10.9.0.5 -j DROP
 ```
 
-> **Check:** Check sends 20 pings from `hosta` to `192.168.60.5`, 0.2 seconds apart, and passes when some but not all of them get a reply. Leave the rules in place (with the second rule) when you press Check. Set the rules on `router` only: the other machines must keep no firewall rules.
+> **Check:** Check sends 20 pings from `hosta` to `192.168.60.5`, 0.2 seconds apart, and passes when your rules limit how many of them get a reply. Leave your rules in place when you press Check. Set the rules on `router` only: the other machines must keep no firewall rules.

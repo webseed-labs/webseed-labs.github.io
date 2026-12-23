@@ -1,6 +1,6 @@
 Linux has a built-in firewall, also based on Netfilter, called `iptables`. Technically, the kernel part of the firewall is called Xtables, while `iptables` is the user-space program that configures it, but `iptables` often refers to both. In this task you use it to set up a firewall.
 
-## Background of iptables
+### Background of iptables
 
 The `iptables` firewall is designed not only to filter packets, but also to make changes to packets. To help manage these rules for different purposes, it organises them as tables, chains and rules. Each table specifies the main purpose of its rules: rules for packet filtering go in the `filter` table, and rules that change packets go in the `nat` or `mangle` tables.
 
@@ -36,9 +36,11 @@ iptables -t filter -D INPUT 2
 iptables -t filter -A INPUT <rule>  -j DROP
 ```
 
-> **Differs from SEED:** SEED warns that Docker adds many rules to the `nat` table, and that `iptables -t nat -F` is dangerous for that reason. Here nothing but you adds rules, so that warning does not apply. Do not remove the one rule in `router`'s `raw` table (see the introduction).
+> **Note:** Only you add rules here, so `iptables -t nat -F` is safe: it clears the `nat` table. Do not flush the `raw` table (`iptables -t raw -F`): its one rule keeps connection tracking on, which Task 3.A needs.
 
-## Task 2.A: Protecting the Router
+> **Differs from SEED:** SEED warns that Docker adds many rules to the `nat` table, and that `iptables -t nat -F` is dangerous for that reason. Here nothing but you adds rules, so that warning does not apply.
+
+### Task 2.A: Protecting the Router
 
 In this task, you set up rules to prevent outside machines from accessing the router machine, except ping. Run the following `iptables` commands in `router`, and then try to access it from `10.9.0.5` (the `hosta` tab).
 
@@ -62,9 +64,11 @@ iptables -P OUTPUT ACCEPT
 iptables -P INPUT  ACCEPT
 ```
 
-> **Differs from SEED:** SEED also says you can restore all the tables by restarting the container. Here, use the commands above (and `iptables -t nat -F` for the `nat` table, when you have put rules there).
+> **Note:** When you have put rules in the `nat` table, clear it too, with `iptables -t nat -F`.
 
-## Task 2.B: Protecting the Internal Network
+> **Differs from SEED:** SEED also says you can restore all the tables by restarting the container. Here there is no container to restart.
+
+### Task 2.B: Protecting the Internal Network
 
 In this task, you set up firewall rules on the router to protect the internal network `192.168.60.0/24`. You need the `FORWARD` chain for this.
 
@@ -85,7 +89,7 @@ iptables -A FORWARD -p icmp --icmp-type echo-request -j DROP
 
 In your lab report, include your rules and screenshots to demonstrate that your firewall works as expected. When you are done with this task, clean the table before moving on to the next task.
 
-## Task 2.C: Protecting Internal Servers
+### Task 2.C: Protecting Internal Servers
 
 In this task, you protect the TCP servers inside the internal network (`192.168.60.0/24`). You need to achieve the following objectives:
 
