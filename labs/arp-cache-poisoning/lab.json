@@ -35,8 +35,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "ARP Cache Poisoning", "check": true },
-    { "id": "02", "title": "MITM Attack on Telnet using ARP Cache Poisoning", "check": true },
-    { "id": "03", "title": "MITM Attack on Netcat using ARP Cache Poisoning", "check": false }
+    { "id": "01", "title": "ARP Cache Poisoning", "check": true, "goal": "Forge ARP requests, replies and gratuitous messages on M, and find out which ones make A map B's IP address to M's MAC address." },
+    { "id": "02", "title": "MITM Attack on Telnet using ARP Cache Poisoning", "check": true, "goal": "Poison A's and B's caches to put M between them, then replace each character A types over Telnet with Z on its way to B." },
+    { "id": "03", "title": "MITM Attack on Netcat using ARP Cache Poisoning", "check": false, "goal": "Put M between A and B again, and replace your first name in A's netcat messages with a string of As of the same length." }
   ]
 }
