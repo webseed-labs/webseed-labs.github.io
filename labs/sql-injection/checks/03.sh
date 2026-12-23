@@ -7,8 +7,7 @@
 # lab's event log, which only Apache (www-data) and root can write:
 # lib/sqli-prepend.php adds a line for every request to the two pages, with
 # the salaries and hashes from just before and just after it, and those
-# requests run one at a time. A change made with mysql alone, outside such a
-# request, does not count.
+# requests run one at a time. A change made with mysql alone does not count.
 set -uo pipefail
 log=/var/log/seed-sqli/events.log
 done=$(awk -F'\t' '
