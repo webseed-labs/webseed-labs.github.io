@@ -44,4 +44,4 @@ Your ultimate goal is to access the hosts inside the private network `192.168.60
 
 Provide proof to demonstrate that when you `ping` an IP address in the `192.168.60.0/24` network, the ICMP packets are received by `tun_server.py` through the tunnel.
 
-> **Differs from SEED:** `client` and `router` are the VPN client and server. Run the server in the `router` tab and the client in the `client` tab, both as root. This task has no Check.
+> **Note:** `client` and `router` are the VPN client and server. Run `./tun_server.py` in the `router` tab and `./tun_client.py` in the `client` tab; both are root shells. Run `ping` in a second `client` shell (`seedsh client`).

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The two machines -->
+  <text class="label-strong" x="108" y="18" text-anchor="middle">client</text>
+  <rect class="node server" x="8" y="28" width="200" height="148" rx="8"/>
+  <text class="label-strong" x="372" y="18" text-anchor="middle">VPN server</text>
+  <rect class="node server" x="272" y="28" width="200" height="148" rx="8"/>
+
+  <!-- Client: an app's packet is routed to the TUN interface, read by the tunnel program, sent from a UDP socket -->
+  <rect class="node" x="20" y="44" width="52" height="30" rx="4"/>
+  <text x="46" y="64" text-anchor="middle">app</text>
+  <rect class="node" x="84" y="44" width="112" height="30" rx="4"/>
+  <text x="140" y="64" text-anchor="middle">tunnel program</text>
+  <rect class="region highlight" x="20" y="124" width="52" height="30" rx="4"/>
+  <text x="46" y="144" text-anchor="middle">TUN</text>
+  <rect class="node" x="104" y="124" width="92" height="30" rx="4"/>
+  <text x="150" y="144" text-anchor="middle">UDP socket</text>
+  <line class="flow" x1="62" y1="74" x2="62" y2="122" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="56" y="103" text-anchor="end">routed</text>
+  <path class="flow" d="M72 139H92V76" marker-end="url(#arrow)"/>
+  <line class="flow" x1="150" y1="74" x2="150" y2="122" marker-end="url(#arrow)"/>
+
+  <!-- Across the Internet, inside UDP -->
+  <line class="flow" x1="196" y1="139" x2="282" y2="139" marker-end="url(#arrow)"/>
+  <text x="240" y="131" text-anchor="middle">UDP</text>
+  <text class="label-muted" x="240" y="158" text-anchor="middle">Internet</text>
+
+  <!-- Server: the UDP socket gives the packet to the tunnel program, which writes it to the TUN interface -->
+  <rect class="node" x="284" y="44" width="112" height="30" rx="4"/>
+  <text x="340" y="64" text-anchor="middle">tunnel program</text>
+  <rect class="node" x="284" y="124" width="92" height="30" rx="4"/>
+  <text x="330" y="144" text-anchor="middle">UDP socket</text>
+  <rect class="region highlight" x="408" y="124" width="52" height="30" rx="4"/>
+  <text x="434" y="144" text-anchor="middle">TUN</text>
+  <line class="flow" x1="330" y1="124" x2="330" y2="76" marker-end="url(#arrow)"/>
+  <path class="flow" d="M396 59H434V122" marker-end="url(#arrow)"/>
+
+  <!-- On to the private network -->
+  <line class="flow" x1="434" y1="154" x2="434" y2="198" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="426" y="192" text-anchor="end">forwarded</text>
+  <rect class="node" x="384" y="200" width="92" height="30" rx="4"/>
+  <text x="430" y="220" text-anchor="middle">private host</text>
+
+  <!-- What crosses the Internet: the packet inside a UDP packet -->
+  <text class="label-muted" x="12" y="263">on the Internet</text>
+  <rect class="region" x="120" y="244" width="76" height="28"/>
+  <text x="158" y="263" text-anchor="middle">outer IP</text>
+  <rect class="region" x="196" y="244" width="52" height="28"/>
+  <text x="222" y="263" text-anchor="middle">UDP</text>
+  <rect class="region highlight" x="248" y="244" width="124" height="28"/>
+  <text x="310" y="263" text-anchor="middle">inner IP packet</text>
+  <text class="label-muted" x="158" y="290" text-anchor="middle">client → server</text>
+  <text class="label-muted" x="310" y="290" text-anchor="middle">client → private host</text>
+</svg>

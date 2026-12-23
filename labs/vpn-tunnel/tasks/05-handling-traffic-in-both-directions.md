@@ -29,6 +29,6 @@ Use this code to replace the `while` loop in your TUN client and server programs
 
 **Testing.** Once this is done, you should be able to communicate with Host V from Host U, and the VPN tunnel (unencrypted) is complete. Show your `tcpdump` proof using `ping` and `telnet` commands (`telnet 192.168.60.5`, login `seed`, password `dees`). In your proof, point out how your packets flow.
 
-> **Differs from SEED:** Use `tcpdump` where SEED suggests Wireshark.
->
-> **Check:** Task 5's Check passes when `client` gets host1's telnet login prompt on port 23 and `host1` shows that same connection as established, and the route to `192.168.60.5` on `client` leaves through a TUN interface. The Check answers the server's telnet option requests as a minimal client would. While it runs, `router` drops packets it would forward directly between `10.9.0.0/24` and `192.168.60.0/24`, so a plain route does not pass. Run your client and server first. The Check looks for the connection from `client` itself at `host1`, so your tunnel must carry the packets unchanged, with no address or port translation, as SEED's design does.
+> **Differs from SEED:** SEED asks for a Wireshark trace; here you use `tcpdump`.
+
+> **Check:** The Check passes when `client` gets host1's telnet login prompt on port 23 and `host1` shows that same connection as established, and the route to `192.168.60.5` on `client` leaves through a TUN interface. The Check answers the server's telnet option requests as a minimal client would. While it runs, `router` drops packets it would forward directly between `10.9.0.0/24` and `192.168.60.0/24`, so a plain route does not pass. Run your client and server first. The Check looks for the connection from `client` itself at `host1`, so your tunnel must carry the packets unchanged, with no address or port translation, as SEED's design does.
