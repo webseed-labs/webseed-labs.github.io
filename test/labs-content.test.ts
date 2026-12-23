@@ -44,5 +44,8 @@ test("every guided lab teaches before its tasks: one figure, key terms and a sel
       const file = lab.files.find((f) => f.path.startsWith(`tasks/${t.id}-`))!;
       assert.match(new TextDecoder().decode(file.data), /^> \*\*Check:\*\* /m, `${id}: task ${t.id} says what its Check does`);
     }
+    for (const f of lab.files.filter((f) => /^tasks\/.*\.md$/.test(f.path))) {
+      assert.doesNotMatch(new TextDecoder().decode(f.data), /^#{2,4} Questions\s*$/m, `${id}/${f.path}: report questions go in a > **Questions:** callout`);
+    }
   }
 });

@@ -6,10 +6,10 @@ import type { Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
 import { MSG } from "./client/messages.ts";
-import { esc, markdown } from "./markdown.ts";
+import { esc } from "./markdown.ts";
 import { renderInstructions } from "./instructions.ts";
 
-export { esc, markdown };
+export { esc };
 
 export interface PageAssets {
   /** Stylesheet URLs, in order. */

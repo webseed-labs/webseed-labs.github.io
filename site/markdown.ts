@@ -36,19 +36,6 @@ function checkUrl(token: Token): void {
   }
 }
 
-// Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
-const md = new Marked({ gfm: true, async: false, walkTokens: checkUrl, renderer: { html: (token) => esc(token.text) } });
-
-/** Renders Markdown; `where` (the lab and file) leads any error, and marked's "report this" advice is dropped. */
-export function markdown(src: string, where = "Markdown"): string {
-  try {
-    return md.parse(src) as string;
-  } catch (e) {
-    const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
-    throw new Error(`${where}: ${message}`);
-  }
-}
-
 /** What a lab's Markdown needs to know of its lab (guided instructions spec 3.3, 3.4). */
 export interface LabMarkdownContext {
   labId: string;
