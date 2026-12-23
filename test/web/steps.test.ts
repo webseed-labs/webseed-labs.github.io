@@ -70,6 +70,9 @@ test("one step shows at a time; Next, Back, the step bar and the browser's Back 
 
   await page.locator("#concepts .pager a.next").click();
   await expectShown(page, ["environment"]);
+  // The browser reveals the step (beforematch) a task before hashchange moves focus to its heading, and a frame can
+  // come between them, with focus on the body: wait for it, rather than read it in that frame.
+  await page.waitForFunction(() => document.activeElement?.id === "environment-title", null, { timeout: 5_000 }).catch(() => {});
   assert.equal(await page.evaluate(() => document.activeElement?.id), "environment-title", "focus moves to the step's heading");
   assert.equal(await page.locator('nav.steps a[aria-current="step"]').getAttribute("href"), "#environment");
 
