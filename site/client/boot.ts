@@ -1,6 +1,9 @@
 // WebSeed's lab page (spec 4): support, isolation, the tab lock, storage, the
 // lab machine, its terminals and setup, and a web lab's Browser tab.
-import { checkSupport, createKernel, DiskInUseError, dataDiskInfo, opfsAvailable, resetDataDisk, type WorkerKernel } from "unkernel/web";
+// Only light code loads with the page, so the steps and the stored Check results show as soon
+// as the HTML is parsed. unkernel's SDK and the terminal (about 1.8 MB, on their way since the
+// page's modulepreload links) are imported when main() needs them.
+import type { WorkerKernel } from "unkernel/web";
 import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { saveDataDisk } from "../../src/lab/persist.ts";
@@ -19,6 +22,8 @@ import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
+
+type Sdk = typeof import("unkernel/web");
 
 const ui = new Ui(document);
 const config = readConfig(document);
@@ -110,7 +115,8 @@ function settled(p: Promise<WorkerKernel> | null, ms: number): Promise<WorkerKer
 }
 
 /** Reset lab (spec 8.7), after a confirmation that suggests exporting first. */
-async function reset(opfs: boolean): Promise<void> {
+async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
+  const { DiskInUseError, resetDataDisk } = sdk;
   if (resetting) return;
   if (!confirm(MSG.resetConfirm)) return;
   resetting = true;
@@ -142,6 +148,9 @@ async function reset(opfs: boolean): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  // The page says "Loading the page" until the SDK and the terminal have arrived.
+  const [sdk, { WTerm }] = await Promise.all([import("unkernel/web"), import("@wterm/dom")]);
+  const { checkSupport, createKernel, dataDiskInfo, opfsAvailable } = sdk;
   ui.state(MSG.state.checking);
   const support = await checkSupport();
   if (!support.ok) {
@@ -169,7 +178,7 @@ async function main(): Promise<void> {
   for (const n of storage.notices) ui.notice(n);
   const resetButton = ui.button("reset");
   resetButton.disabled = false;
-  resetButton.addEventListener("click", () => void reset(storage.opfs));
+  resetButton.addEventListener("click", () => void reset(sdk, storage.opfs));
   if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
 
   ui.state(MSG.state.starting);
@@ -214,7 +223,7 @@ async function main(): Promise<void> {
     if (document.visibilityState === "hidden") save();
   });
   addEventListener("pagehide", save);
-  const t = new Terminals(document, vm, config.termWasm, config.title);
+  const t = new Terminals(document, vm, WTerm, config.termWasm, config.title);
   terms = t;
   wireExport({
     ui,
@@ -244,7 +253,7 @@ async function main(): Promise<void> {
     void browser.then((b) => b?.start({ fresh: true }));
   } else {
     ui.state(MSG.state.setupFailed, "none");
-    ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(storage.opfs) });
+    ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(sdk, storage.opfs) });
     void browser.then((b) => b?.setupFailed());
   }
 }

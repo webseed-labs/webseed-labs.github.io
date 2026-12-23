@@ -2,7 +2,8 @@
 // The disk is never fetched: these tests need only the page.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { errors, type Page } from "playwright-core";
+import { errors, type Page, type Route } from "playwright-core";
+import { MARK } from "../../site/client/marks.ts";
 import type { SiteServer } from "../../site/serve.ts";
 import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
 
@@ -129,6 +130,42 @@ test("the step bar marks a task's last Check result, for sight and for screen re
   assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
   assert.ok(await link.locator(".tick").isVisible(), "a passed task shows the drawn tick");
   assert.equal(await page.locator('nav.steps a[data-task="02"] .tick').isVisible(), false);
+  await page.close();
+});
+
+test("on a slow first visit, one step shows before the machine's code arrives; then the page boots and the step bar keeps the stored result", async () => {
+  const page = await chrome.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.addInitScript(() => localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })));
+  // unkernel's SDK and the terminal (about 1.8 MB) each arrive 3 s late, as on a slow connection with a cold cache.
+  // Routing also turns off the HTTP cache, so earlier tests' copies do not count.
+  let held = 0;
+  let released = false;
+  const late = (route: Route) => {
+    held++;
+    setTimeout(() => {
+      released = true;
+      void route.continue().catch(() => {});
+    }, 3_000);
+  };
+  await page.route(/\/sdk\/[^?#]+$/, late);
+  await page.route(/\/vendor\/wterm-[^/]+\/[^?#]+\.js$/, late);
+  await page.goto(`${server.url}/labs/guided/#task-02`, { waitUntil: "commit" });
+  // Within a second of the page arriving, its HTML is parsed and one step shows, while the heavy code is still held.
+  await page.waitForFunction(
+    () => document.readyState !== "loading" && document.querySelectorAll("section.step:not([hidden])").length === 1,
+    null,
+    { timeout: 1_000, polling: 50 },
+  );
+  assert.ok(held > 0, "the SDK and the terminal were asked for");
+  assert.equal(released, false, "one step showed before the SDK and the terminal arrived");
+  assert.deepEqual(await shown(page), ["task-02"]);
+  assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "focus stays where it was on load");
+  // After the delay, the page goes on to boot the machine, and the stored result marks the step bar.
+  await page.waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, MARK.boot, { timeout: 30_000 });
+  assert.equal(released, true);
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "passed");
+  assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
   await page.close();
 });
 
