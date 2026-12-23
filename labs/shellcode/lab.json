@@ -12,7 +12,7 @@
         "Your files are in `~/lab`: SEED's arm64 `hello.s`, `mysh64.s`, `another_sh64.s`, a `Makefile` and `convert.py`.",
         "Start with Task 1: `cd ~/lab` and `as -o hello.o hello.s`.",
         "`ld --omagic` prints a warning about an RWX segment. That is expected.",
-        "The instructions are on the left. Check tests Tasks 1 to 3; Export saves your work to hand in."
+        "The instructions are on the left. Check tests Tasks 1 to 3; Export saves a copy of your work."
       ]
     }
   ],

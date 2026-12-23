@@ -13,7 +13,7 @@
         "The attacker's site, `www.attacker32.com`, is at `10.9.0.105`. It serves the files in `~/lab/attacker`: edit them there.",
         "Firefox is in the Browser tab and opens Elgg. The accounts and passwords are in the instructions.",
         "Start with Task 1.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],

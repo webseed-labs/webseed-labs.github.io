@@ -12,7 +12,7 @@
         "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic.",
         "Sniff with `sudo python3 sniffer.py` or `sudo tcpdump -i seednet`. The C programs need `-lpcap`.",
         "The other tabs are root shells on the hosts; `seedhosts` lists them.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

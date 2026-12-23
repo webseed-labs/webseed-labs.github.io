@@ -14,7 +14,7 @@
         "The defender's Apache configuration is `/etc/apache2/sites-available/apache_defender.conf`: edit it with sudo, then run `sudo apache2ctl graceful`.",
         "Firefox is in the Browser tab and opens Alice's Cupcakes.",
         "Start with Task 1.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],

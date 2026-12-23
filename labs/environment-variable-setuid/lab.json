@@ -12,7 +12,7 @@
         "Your files are in `~/lab`: SEED's `myprintenv.c` (Task 2), `myenv.c` (Task 3), `catall.c` (Task 8) and `cap_leak.c` (Task 9).",
         "Build your programs and make them Set-UID in `~/lab`: Set-UID does not work in `/tmp` here.",
         "Task 7 needs a second account: `su user1` (password `dees`).",
-        "The instructions are on the left. Check tests Task 6; Export saves your work to hand in."
+        "The instructions are on the left. Check tests Task 6; Export saves a copy of your work."
       ]
     }
   ],

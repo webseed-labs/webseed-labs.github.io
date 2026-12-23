@@ -12,7 +12,7 @@
         "Your files are in `~/lab`: SEED's `vulp.c` and `target_process.sh`.",
         "Build `vulp` and make it Set-UID in `~/lab`: Set-UID does not work in `/tmp` here.",
         "A copy of the original `/etc/passwd` is at `/var/lib/seed/passwd.orig`.",
-        "The instructions are on the left. Check tests Task 2; Export saves your work to hand in."
+        "The instructions are on the left. Check tests Task 2; Export saves a copy of your work."
       ]
     }
   ],

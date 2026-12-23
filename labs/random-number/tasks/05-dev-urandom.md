@@ -26,4 +26,4 @@ Theoretically speaking, the `/dev/random` device is more secure, but in practice
 
 Please modify the above code snippet to generate a 256-bit encryption key. Please compile and run your code; print out the numbers and include the screenshot in the report.
 
-> **Differs from SEED:** the snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs, so it compiles (`cd ~/lab && make`). There is no mouse on this machine, so there is nothing to move: describe what you see from `cat /dev/urandom | hexdump` (stop it with Ctrl+C). Where the handout asks for a screenshot, Export saves your work to hand in.
+> **Differs from SEED:** the snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs, so it compiles (`cd ~/lab && make`). There is no mouse on this machine, so there is nothing to move: describe what you see from `cat /dev/urandom | hexdump` (stop it with Ctrl+C). Where the handout asks for a screenshot, Export saves a copy of your work, terminal transcripts included.

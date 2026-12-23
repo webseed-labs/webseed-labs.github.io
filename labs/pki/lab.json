@@ -11,7 +11,7 @@
       "welcome": [
         "Work in `~/lab/volumes`. Apache serves `www.bank32.com` (10.9.0.80) from this machine.",
         "Start it with `sudo service apache2 start`, and type the key's passphrase when it asks.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],
