@@ -26,6 +26,6 @@ $ sudo ln -sf /bin/zsh /bin/sh
 
 > **Note:** on this machine too, `/bin/sh` is `dash` at the start, and `zsh` is installed, so the commands above work as written. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit here.
 
-> **Differs from SEED:** this machine runs Debian 13, not Ubuntu 20.04. SEED has no Check for this task.
+> **Differs from SEED:** this machine runs Debian 13, not Ubuntu 20.04.
 
-> **Check:** passes when a root-owned Set-UID program in `~/lab` runs a program found through `PATH` with root's effective user ID. The Check builds its own `ls` in a directory you cannot write, puts that directory first in `PATH`, and runs your Set-UID programs as `seed`. Leave your root-owned Set-UID programs in `~/lab` while it runs.
+> **Check:** the Check passes when a root-owned Set-UID program in `~/lab` runs a program found through `PATH` with root's effective user ID. The Check builds its own `ls` in a directory you cannot write, puts that directory first in `PATH`, and runs your Set-UID programs as `seed`. Leave your root-owned Set-UID programs in `~/lab` while it runs.

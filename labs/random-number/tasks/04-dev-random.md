@@ -12,4 +12,4 @@ Please run the above command and at the same time use the `watch` command to mon
 
 > **Questions:** If a server uses `/dev/random` to generate the random session key with a client. Please describe how you can launch a Denial-Of-Service (DOS) attack on such a server.
 
-> **Differs from SEED:** the handout describes `/dev/random` as it behaved in older kernels. Since Linux 5.6, `/dev/random` does not block once the kernel's random pool is ready. This machine's kernel is newer than that, and `entropy_avail` always reads 256 (see Task 3). So, with `cat /dev/random | hexdump` running, you will not see it stall, and moving a mouse (which this machine does not have) would make no difference.
+> **Differs from SEED:** the handout describes `/dev/random` as it behaved in older kernels. Linux 5.6 changed when `/dev/random` blocks, and this machine's kernel is newer than that, so what you see can differ from the handout. `random(4)` describes the current behaviour.

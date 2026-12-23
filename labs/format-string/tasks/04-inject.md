@@ -17,7 +17,7 @@ It should be noted that we intentionally placed a dummy stack frame between `mai
 > - **Question 1:** What are the memory addresses at the locations marked by ② and ③?
 > - **Question 2:** How many `%x` format specifiers do we need to move the format string argument pointer to ③? Remember, the argument pointer starts from the location above ①.
 
-> **Note:** the answers are for arm64, where a function's return address is kept in the register `x30`. `myprintf()` saves it in its frame, at `[x29+8]`, next to the saved frame pointer `x29`. The server prints `x29` as `Frame Pointer (inside myprintf)`. The Concepts step explains where `printf()` finds its arguments on arm64.
+> **Note:** the answers are for arm64, where a function's return address is kept in the register `x30`. `myprintf()` saves it in its frame, next to the saved frame pointer `x29`. The server prints `x29` as `Frame Pointer (inside myprintf)`. The Concepts step explains where `printf()` finds its arguments on arm64.
 
 > **Differs from SEED:** SEED shows the stack layout as a figure; here it is described in words. SEED's picture is for x86, where the format string's address is on the stack. On arm64 it is passed in register `x0`, so there is no ① on the stack and `%x` starts at `printf()`'s saved copy of `x1`. Markers ② and ③ mean the same as in SEED. The questions' answers are for arm64.
 
