@@ -75,7 +75,7 @@ Lab Markdown still has no raw HTML. The renderer gives meaning to these forms:
 - The build inlines each figure into the page as `<figure class="fig">` holding the SVG with `role="img"` and an `aria-label` from the Markdown alt text, followed by a `<figcaption>` when the image has a title (`![alt](figures/x.svg "Caption")` puts "Caption" there).
 - Inline, the figure takes the page's colours from classes the stylesheet defines, so it follows light and dark. The figure vocabulary (section 4.6) is the only styling a figure uses: no `style` attributes, no `<style>` element, and `fill` or `stroke` attributes only as `none`.
 - Safety: the build accepts only these elements: `svg g path rect circle ellipse line polyline polygon text tspan title desc defs marker use`; no attribute starting with `on`; `href` only as `#id`; `url(...)` only as `url(#id)`. Each figure's `id`s, and their references, are prefixed with `<lab-id>-<name>-`, so two figures on one page cannot collide.
-- Size: the viewBox is about 560 units wide and text is 14 units, so text reads at about 14 px in the desktop pane. Below that width, the figure scrolls sideways inside its frame instead of shrinking under 28 rem.
+- Size: the viewBox is about 480 units wide and text is 14 units, so text reads at 12 to 14 px in the desktop pane. The figure scales down with the pane to 24 rem wide, and below that scrolls sideways inside its frame.
 
 ### 3.5 `lab.json`
 
@@ -89,7 +89,7 @@ Each task may have `goal`: one sentence of plain text, 1 to 160 characters, no M
 article.instructions
   nav.steps            step bar (sticky)
   section.step#concepts          Concepts (guided labs)
-  section.step#environment       Lab environment / Introduction
+  section.step#environment       Lab environment (guided labs; #introduction, "Introduction", in others)
   section.step.task#task-NN      one per task
   footer.credit        SEED credit, and the "adapted" note
 ```
@@ -102,7 +102,7 @@ article.instructions
 ### 4.2 Step bar
 
 - `nav.steps` with `aria-label="Lab steps"`, an ordered list of links to `#concepts`, `#environment` and each `#task-NN`.
-- Labels: "Concepts", "Lab environment" (or "Introduction"), then each task's number alone (`0`, `1`, …). A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
+- Labels: "Concepts", "Environment" (its heading says "Lab environment"; in an unguided lab, "Introduction"), then each task's number alone (`0`, `1`, …). A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
 - Each task link shows its last Check result as a small drawn mark (inline SVG, not a character): a tick for passed, a dot for not yet. The current step is marked with `aria-current="step"` and the accent colour.
 - It stays at the top of the pane while the step scrolls (`position: sticky`), and wraps onto a second line when a lab has many tasks.
 
@@ -165,6 +165,7 @@ After the pilot is approved: the same content for the other 26 labs (one plan, a
 
 ## 7. Testing
 
+- Fixture: a guided test lab, `test/fixtures/labs/guided`, with every convention, for the host and Chrome tests; `hello` stays unguided.
 - Host: the `goal` field (valid, too long, Markdown-free); the loader accepts `learn.md` and `figures/*.svg`; the build fails on a bad question block, a misplaced Check note, a missing, unused or unsafe figure, and `#`/`##` headings in a guided lab's `learn.md` or `intro.md`; the rendered page has the step bar, sections, goals, pagers, callouts, question `<details>`, the inlined figure with prefixed ids, and the credit outside the steps; a guided lab folds Differs, an unguided lab does not.
 - Content: each pilot lab has `learn.md` with one figure, three to five questions and four to eight key terms, and a goal for every task.
 - Chrome: without JavaScript every step shows; with it, one step shows, Next and Back work, a hash opens its step, browser Back returns a step, the step is restored after a reload, focus moves to the step heading, a Check result marks the step bar, `beforematch` switches step; the budgets still pass.
