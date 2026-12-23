@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 312">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- ECB: each block on its own -->
+  <text class="label-strong" x="16" y="25">ECB</text>
+  <g>
+    <rect class="region" x="118" y="8" width="56" height="24" rx="4"/>
+    <text x="146" y="25" text-anchor="middle">P1</text>
+    <line class="flow" x1="146" y1="32" x2="146" y2="51" marker-end="url(#arrow)"/>
+    <rect class="node server" x="89" y="52" width="114" height="30" rx="6"/>
+    <text x="146" y="72" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="146" y1="82" x2="146" y2="101" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="118" y="102" width="56" height="24" rx="4"/>
+    <text x="146" y="119" text-anchor="middle">C1</text>
+  </g>
+  <g>
+    <rect class="region" x="250" y="8" width="56" height="24" rx="4"/>
+    <text x="278" y="25" text-anchor="middle">P2</text>
+    <line class="flow" x1="278" y1="32" x2="278" y2="51" marker-end="url(#arrow)"/>
+    <rect class="node server" x="221" y="52" width="114" height="30" rx="6"/>
+    <text x="278" y="72" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="278" y1="82" x2="278" y2="101" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="250" y="102" width="56" height="24" rx="4"/>
+    <text x="278" y="119" text-anchor="middle">C2</text>
+  </g>
+  <g>
+    <rect class="region" x="382" y="8" width="56" height="24" rx="4"/>
+    <text x="410" y="25" text-anchor="middle">P3</text>
+    <line class="flow" x1="410" y1="32" x2="410" y2="51" marker-end="url(#arrow)"/>
+    <rect class="node server" x="353" y="52" width="114" height="30" rx="6"/>
+    <text x="410" y="72" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="410" y1="82" x2="410" y2="101" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="382" y="102" width="56" height="24" rx="4"/>
+    <text x="410" y="119" text-anchor="middle">C3</text>
+  </g>
+
+  <!-- CBC: each block XORed with the previous ciphertext block (the IV for the first), then encrypted -->
+  <text class="label-strong" x="16" y="171">CBC</text>
+  <rect class="region" x="16" y="192" width="44" height="24" rx="4"/>
+  <text x="38" y="209" text-anchor="middle">IV</text>
+  <line class="flow" x1="60" y1="204" x2="137" y2="204" marker-end="url(#arrow)"/>
+  <g>
+    <rect class="region" x="118" y="154" width="56" height="24" rx="4"/>
+    <text x="146" y="171" text-anchor="middle">P1</text>
+    <line class="flow" x1="146" y1="178" x2="146" y2="195" marker-end="url(#arrow)"/>
+    <circle class="flow" cx="146" cy="204" r="8"/>
+    <path class="flow" d="M138 204H154M146 196V212"/>
+    <line class="flow" x1="146" y1="212" x2="146" y2="229" marker-end="url(#arrow)"/>
+    <rect class="node server" x="89" y="230" width="114" height="30" rx="6"/>
+    <text x="146" y="250" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="146" y1="260" x2="146" y2="279" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="118" y="280" width="56" height="24" rx="4"/>
+    <text x="146" y="297" text-anchor="middle">C1</text>
+  </g>
+  <path class="flow" d="M174 292H212V204H269" marker-end="url(#arrow)"/>
+  <g>
+    <rect class="region" x="250" y="154" width="56" height="24" rx="4"/>
+    <text x="278" y="171" text-anchor="middle">P2</text>
+    <line class="flow" x1="278" y1="178" x2="278" y2="195" marker-end="url(#arrow)"/>
+    <circle class="flow" cx="278" cy="204" r="8"/>
+    <path class="flow" d="M270 204H286M278 196V212"/>
+    <line class="flow" x1="278" y1="212" x2="278" y2="229" marker-end="url(#arrow)"/>
+    <rect class="node server" x="221" y="230" width="114" height="30" rx="6"/>
+    <text x="278" y="250" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="278" y1="260" x2="278" y2="279" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="250" y="280" width="56" height="24" rx="4"/>
+    <text x="278" y="297" text-anchor="middle">C2</text>
+  </g>
+  <path class="flow" d="M306 292H344V204H401" marker-end="url(#arrow)"/>
+  <g>
+    <rect class="region" x="382" y="154" width="56" height="24" rx="4"/>
+    <text x="410" y="171" text-anchor="middle">P3</text>
+    <line class="flow" x1="410" y1="178" x2="410" y2="195" marker-end="url(#arrow)"/>
+    <circle class="flow" cx="410" cy="204" r="8"/>
+    <path class="flow" d="M402 204H418M410 196V212"/>
+    <line class="flow" x1="410" y1="212" x2="410" y2="229" marker-end="url(#arrow)"/>
+    <rect class="node server" x="353" y="230" width="114" height="30" rx="6"/>
+    <text x="410" y="250" text-anchor="middle">AES with key K</text>
+    <line class="flow" x1="410" y1="260" x2="410" y2="279" marker-end="url(#arrow)"/>
+    <rect class="region highlight" x="382" y="280" width="56" height="24" rx="4"/>
+    <text x="410" y="297" text-anchor="middle">C3</text>
+  </g>
+</svg>

@@ -15,7 +15,7 @@ Plaintext  (P2): (unknown to you)
 Ciphertext (C2): bf73bcd3509299d566c35b5d450337e1bb175f903fafc159
 ```
 
-If CFB (Cipher Feedback) mode replaced OFB, how much of P2 could be revealed? You only need to answer the question.
+> **Questions:** If CFB (Cipher Feedback) mode replaced OFB, how much of P2 could be revealed? You only need to answer the question.
 
 This is a known-plaintext attack: the attacker has a plaintext and its ciphertext. A scheme that reveals further secrets this way is not secure. `sample_code.py` shows how to XOR ASCII and hex strings in Python; read it, and run it with `./sample_code.py`.
 
@@ -45,4 +45,4 @@ After showing the next IV, the oracle asks for a plaintext in hex, encrypts it w
 
 Further reading: <https://defuse.ca/cbcmodeiv.htm>. What IVs need depends on the scheme. You are safe if you always use a new IV for each encryption, from a good random number generator, so that attackers cannot predict it.
 
-> **Differs from SEED:** the oracle is already running. There is no container to start.
+> **Differs from SEED:** SEED runs the oracle in a container, which you start before this task. Here it is already running.

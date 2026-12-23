@@ -19,4 +19,4 @@ Notes:
 - Write your own program that calls the crypto library. Using the `openssl` command does not count. OpenSSL's manual page [EVP_EncryptInit](https://docs.openssl.org/3.5/man3/EVP_EncryptInit/) has example code.
 - Link with `-lcrypto`: `gcc -o myenc myenc.c -lcrypto`.
 
-**Check:** passes when `~/lab/task7-key.txt` holds the key you found: the word, with or without its `#` padding.
+> **Check:** the Check passes when `~/lab/task7-key.txt` holds the key you found: the word, with or without its `#` padding.

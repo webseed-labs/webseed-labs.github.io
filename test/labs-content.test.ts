@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
+import { isGuided, LABS_DIR, loadLabs } from "../src/lab/load.ts";
 
 test("every lab in labs/ meets the package contract", async () => {
   const labs = await loadLabs();
@@ -20,4 +20,29 @@ test("the CSRF and XSS labs read their request logs with the same code", () => {
     return found[0];
   };
   assert.equal(block("csrf", "csrf.py"), block("xss", "xss.py"));
+});
+
+/** The labs with a Concepts step (guided instructions spec 5); each pilot task adds its lab. */
+const GUIDED = ["secret-key-encryption"];
+
+test("every guided lab teaches before its tasks: one figure, key terms and a self-check", async () => {
+  const labs = await loadLabs();
+  for (const id of GUIDED) assert.ok(labs.some((l) => l.manifest.id === id && isGuided(l)), `${id} is guided`);
+  for (const lab of labs.filter(isGuided)) {
+    const id = lab.manifest.id;
+    const text = (path: string) => new TextDecoder().decode(lab.files.find((f) => f.path === path)!.data);
+    const learn = text("learn.md");
+    assert.equal((learn.match(/^!\[[^\]]+\]\(figures\/[a-z0-9-]+\.svg "[^"]+"\)$/gm) ?? []).length, 1, `${id}: one figure, with alt text and a caption`);
+    const questions = (learn.match(/^```question$/gm) ?? []).length;
+    assert.ok(questions >= 3 && questions <= 5, `${id}: 3 to 5 self-check questions (has ${questions})`);
+    const terms = (learn.split(/^### Key terms$/m)[1]?.split(/^### /m)[0].match(/^- \*\*[^*]+\*\*: /gm) ?? []).length;
+    assert.ok(terms >= 4 && terms <= 8, `${id}: 4 to 8 key terms (has ${terms})`);
+    assert.match(learn, /^### Check yourself$/m, `${id}: a Check yourself section`);
+    const words = learn.split(/\s+/).filter(Boolean).length;
+    assert.ok(words >= 600 && words <= 1000, `${id}: learn.md is 600 to 1000 words (has ${words})`);
+    for (const t of lab.manifest.tasks.filter((t) => t.check)) {
+      const file = lab.files.find((f) => f.path.startsWith(`tasks/${t.id}-`))!;
+      assert.match(new TextDecoder().decode(file.data), /^> \*\*Check:\*\* /m, `${id}: task ${t.id} says what its Check does`);
+    }
+  }
 });

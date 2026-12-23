@@ -19,6 +19,6 @@
 
 Repeat the experiment with another picture. `pic_shapes.bmp` is one you can use.
 
-**Check:** passes when `~/lab` holds at least two pictures made from `pic_original.bmp` this way, for example one for ECB and one for CBC.
+> **Differs from SEED:** SEED shows pictures with the image viewer `eog` and edits headers with the bless hex editor. Here `seedview` shows pictures in the terminal, and the commands above replace the header. SEED asks you to choose your own second picture.
 
-> **Differs from SEED:** SEED shows pictures with the image viewer `eog` and edits headers with the bless hex editor. Here `seedview` shows pictures in the terminal, and the commands above replace the header.
+> **Check:** the Check passes when `~/lab`, or a folder in it, holds two pictures made from `pic_original.bmp` this way: one encrypted with ECB and one with CBC. Pictures made from `pic_shapes.bmp` do not count.

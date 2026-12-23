@@ -15,4 +15,6 @@ Replace `-ciphertype` with a cipher and mode, such as `-aes-128-cbc`, `-bf-cbc` 
 
 AES uses a 16-byte IV, and openssl pads a shorter one, such as the 8-byte one above, with zeros and warns about it.
 
-> **Differs from SEED:** OpenSSL 3.5 provides old ciphers such as Blowfish (`-bf-cbc`) only through its legacy provider. Add `-provider legacy -provider default` to use them.
+> **Note:** OpenSSL 3.5 provides old ciphers such as Blowfish (`-bf-cbc`) only through its legacy provider. Add `-provider legacy -provider default` to use them.
+
+> **Differs from SEED:** SEED's VM has OpenSSL 1.1.1, where Blowfish works without these options.

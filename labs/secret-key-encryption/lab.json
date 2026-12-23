@@ -25,12 +25,12 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Frequency analysis", "check": false },
-    { "id": "02", "title": "Encryption using different ciphers and modes", "check": false },
-    { "id": "03", "title": "Encryption mode: ECB vs. CBC", "check": true },
-    { "id": "04", "title": "Padding", "check": false },
-    { "id": "05", "title": "Error propagation: corrupted cipher text", "check": false },
-    { "id": "06", "title": "Initial vector (IV) and common mistakes", "check": false },
-    { "id": "07", "title": "Programming using the crypto library", "check": true }
+    { "id": "01", "title": "Frequency analysis", "check": false, "goal": "Break a substitution cipher with frequency analysis, and recover both the key and the English article." },
+    { "id": "02", "title": "Encryption using different ciphers and modes", "check": false, "goal": "Encrypt and decrypt files with openssl enc, using at least three different ciphers and modes." },
+    { "id": "03", "title": "Encryption mode: ECB vs. CBC", "check": true, "goal": "Encrypt a picture with ECB and with CBC, and compare what each leaves visible." },
+    { "id": "04", "title": "Padding", "check": false, "goal": "Find out which modes need padding, and see the padding AES-CBC adds to files of 5, 10 and 16 bytes." },
+    { "id": "05", "title": "Error propagation: corrupted cipher text", "check": false, "goal": "Predict, then test, how much of a file you can recover after one bit of its ciphertext is corrupted." },
+    { "id": "06", "title": "Initial vector (IV) and common mistakes", "check": false, "goal": "Use a reused IV and a predictable IV to learn what encrypted messages say, and see why IVs must be unique and unpredictable." },
+    { "id": "07", "title": "Programming using the crypto library", "check": true, "goal": "Write a C program with OpenSSL's crypto library that finds the key used to encrypt a message." }
   ]
 }
