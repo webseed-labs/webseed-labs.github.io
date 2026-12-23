@@ -15,7 +15,7 @@ Two registers run function calls:
 
 A function that calls others must save x30 first, because its own `bl` replaces it. It saves x29 and x30 on the stack as a pair, the frame record, and loads them back before `ret`.
 
-GCC, which built this lab's servers, puts the frame record at the bottom of the frame, below the local variables. A typical first instruction, `stp x29, x30, [sp, #-N]!`, makes room for an N-byte frame and stores the pair at its lowest address. Then `mov x29, sp` points x29 at the pair, so the saved x30 is at x29 + 8.
+Without StackGuard (see Countermeasures), GCC, which built this lab's servers, puts the frame record at the bottom of the frame, below the local variables. A typical first instruction, `stp x29, x30, [sp, #-N]!`, makes room for an N-byte frame and stores the pair at its lowest address. Then `mov x29, sp` points x29 at the pair, so the saved x30 is at x29 + 8.
 
 ### How an overflow takes control
 

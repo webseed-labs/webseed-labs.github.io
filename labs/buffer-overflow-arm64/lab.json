@@ -30,7 +30,7 @@
     { "id": "03", "title": "Level-2 attack", "check": true, "goal": "Get a root shell on the Level 2 server with one payload that works for any buffer size from 100 to 200 bytes." },
     { "id": "04", "title": "Level-3 attack", "check": true, "goal": "Get a root shell on the Level 3 server, whose strcpy() stops copying at the first zero byte in your payload." },
     { "id": "05", "title": "Level-4 attack", "check": true, "goal": "Get a root shell on the Level 4 server, which also uses strcpy() but has a much smaller buffer." },
-    { "id": "06", "title": "Experimenting with address randomisation", "check": false, "goal": "Turn on address randomisation, watch the servers' addresses change from run to run, and see why that makes the attack harder." },
+    { "id": "06", "title": "Experimenting with address randomisation", "check": false, "goal": "Turn on address randomisation, watch two servers' addresses change from run to run, and see why that makes the attack harder." },
     { "id": "07", "title": "Experimenting with other countermeasures", "check": false, "goal": "Build programs with StackGuard and with a non-executable stack, and see what each countermeasure stops." }
   ]
 }
