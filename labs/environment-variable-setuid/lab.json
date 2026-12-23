@@ -17,14 +17,14 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Manipulating Environment Variables", "check": false },
-    { "id": "02", "title": "Passing Environment Variables from Parent Process to Child Process", "check": false },
-    { "id": "03", "title": "Environment Variables and execve()", "check": false },
-    { "id": "04", "title": "Environment Variables and system()", "check": false },
-    { "id": "05", "title": "Environment Variable and Set-UID Programs", "check": false },
-    { "id": "06", "title": "The PATH Environment Variable and Set-UID Programs", "check": true },
-    { "id": "07", "title": "The LD_PRELOAD Environment Variable and Set-UID Programs", "check": false },
-    { "id": "08", "title": "Invoking External Programs Using system() versus execve()", "check": false },
-    { "id": "09", "title": "Capability Leaking", "check": false }
+    { "id": "01", "title": "Manipulating Environment Variables", "check": false, "goal": "Print the environment with printenv and env, and set and unset environment variables with export and unset." },
+    { "id": "02", "title": "Passing Environment Variables from Parent Process to Child Process", "check": false, "goal": "Find out whether a child process that fork() makes gets its parent's environment variables." },
+    { "id": "03", "title": "Environment Variables and execve()", "check": false, "goal": "Find out how a new program that execve() runs gets its environment variables." },
+    { "id": "04", "title": "Environment Variables and system()", "check": false, "goal": "Run a program that calls system(), and verify that the shell it starts gets the program's environment variables." },
+    { "id": "05", "title": "Environment Variable and Set-UID Programs", "check": false, "goal": "Set PATH, LD_LIBRARY_PATH and a variable of your own, and check whether they all reach a Set-UID root program you run." },
+    { "id": "06", "title": "The PATH Environment Variable and Set-UID Programs", "check": true, "goal": "Get a Set-UID root program that runs ls through system() to run your own code instead, and find out whether your code runs as root." },
+    { "id": "07", "title": "The LD_PRELOAD Environment Variable and Set-UID Programs", "check": false, "goal": "Run one program with LD_PRELOAD as a regular and as a Set-UID program, as different users, and explain why its behaviour changes." },
+    { "id": "08", "title": "Invoking External Programs Using system() versus execve()", "check": false, "goal": "As Bob, use catall, a Set-UID root program meant only to show files, to remove a file you cannot write, then see whether execve() stops you." },
+    { "id": "09", "title": "Capability Leaking", "check": false, "goal": "Exploit the capability leak in cap_leak.c to write to the root-owned file /etc/zzz as a normal user." }
   ]
 }

@@ -26,8 +26,8 @@ int main(int argc, char *argv[])
 }
 ```
 
+> **Note:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/catall.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
+
 **Step 1:** Compile the above program, make it a root-owned Set-UID program. The program will use `system()` to invoke the command. If you were Bob, can you compromise the integrity of the system? For example, can you remove a file that is not writable to you?
 
 **Step 2:** Comment out the `system(command)` statement, and uncomment the `execve()` statement; the program will use `execve()` to invoke the command. Compile the program, and make it a root-owned Set-UID. Do your attacks in Step 1 still work? Please describe and explain your observations.
-
-> **Differs from SEED:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/catall.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
