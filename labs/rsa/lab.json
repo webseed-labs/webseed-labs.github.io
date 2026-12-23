@@ -17,11 +17,11 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Deriving the private key", "check": true },
-    { "id": "02", "title": "Encrypting a message", "check": true },
-    { "id": "03", "title": "Decrypting a message", "check": true },
-    { "id": "04", "title": "Signing a message", "check": true },
-    { "id": "05", "title": "Verifying a signature", "check": false },
-    { "id": "06", "title": "Manually verifying an X.509 certificate", "check": false }
+    { "id": "01", "title": "Deriving the private key", "check": true, "goal": "Write a C program with OpenSSL's BIGNUM functions that derives the private key d from the primes p and q and the public exponent e." },
+    { "id": "02", "title": "Encrypting a message", "check": true, "goal": "Turn a short message into a number, and encrypt it with an RSA public key using your own BIGNUM program." },
+    { "id": "03", "title": "Decrypting a message", "check": true, "goal": "Decrypt a ciphertext with the RSA private key, and turn the number you get back into text." },
+    { "id": "04", "title": "Signing a message", "check": true, "goal": "Sign a message with the private key, then sign a slightly changed message and compare the two signatures." },
+    { "id": "05", "title": "Verifying a signature", "check": false, "goal": "Verify whether a signature on a message is really Alice's, then see what one corrupted bit does to the verification." },
+    { "id": "06", "title": "Manually verifying an X.509 certificate", "check": false, "goal": "Verify the signature on a web server's X.509 certificate with your own program, using the public key of the CA that issued it." }
   ]
 }

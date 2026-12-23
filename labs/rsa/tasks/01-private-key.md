@@ -14,6 +14,6 @@ Although `p` and `q` are quite large numbers, they are not large enough to be se
 
 Write the result `d`, in hexadecimal, to `~/lab/task1.txt`.
 
-**Check:** passes when `~/lab/task1.txt` holds the right `d`. Upper or lower case, a `0x` in front and spaces or newlines do not matter.
-
 > **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task.
+
+> **Check:** the Check passes when `~/lab/task1.txt` holds the right `d`, in hexadecimal. Upper or lower case, a `0x` in front and spaces or newlines do not matter.

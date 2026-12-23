@@ -8,6 +8,6 @@ Make a slight change to the message, such as changing `$2000` to `$3000`, and si
 
 Write the signature of the first message, `I owe you $2000.`, in hexadecimal, to `~/lab/task4.txt`.
 
-**Check:** passes when `~/lab/task4.txt` holds the right signature. Case, a `0x` in front and whitespace do not matter.
+> **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task.
 
-> **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task. The check reads only the signature of the first message.
+> **Check:** the Check passes when `~/lab/task4.txt` holds the right signature of the first message, `I owe you $2000.`, in hexadecimal. It does not look at the signature of the changed message. Case, a `0x` in front and whitespace do not matter.
