@@ -37,9 +37,11 @@ $ sudo chown root vulp
 $ sudo chmod 4755 vulp
 ```
 
-> **Differs from SEED:** SEED's printed listing has two `#include` lines, does not test whether `fopen` worked, and marks the two lines with circled numbers. `~/lab/vulp.c` also includes `<string.h>` and `<stdlib.h>` (GCC 14 needs `<string.h>` for `strlen`) and has that test. It is otherwise the same. Line (1) is the `access` line and line (2) is the `fopen` line; the file has no `(1)` and `(2)` comments. Run the three commands above in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine.
+> **Note:** run the three commands above in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine.
 
-## Task 2.A: Simulating a Slow Machine
+> **Differs from SEED:** SEED's printed listing has two `#include` lines, does not test whether `fopen` worked, and marks the two lines with circled numbers. `~/lab/vulp.c` also includes `<string.h>` and `<stdlib.h>` (GCC 14 needs `<string.h>` for `strlen`) and has that test. It is otherwise the same. Line (1) is the `access` line and line (2) is the `fopen` line; the file has no `(1)` and `(2)` comments.
+
+### Task 2.A: Simulating a Slow Machine
 
 Let us pretend that the machine is very slow, and there is a 10-second time window between the `access()` and `fopen()` calls. To simulate that, we add a `sleep(10)` between them. The program will look like the following:
 
@@ -60,7 +62,7 @@ $ ls -ld /tmp/XYZ
 lrwxrwxrwx 1 seed seed 9 Dec 25 22:20 /tmp/XYZ -> /dev/null
 ```
 
-## Task 2.B: The Real Attack
+### Task 2.B: The Real Attack
 
 In the previous task, we have kind of "cheated" by asking the vulnerable program to slow down, so we can launch the attack. This is definitely not a real attack. In this task, we will launch the real attack. Before doing this task, make sure that the `sleep()` statement is removed from the `vulp` program.
 
@@ -99,7 +101,7 @@ The script is `~/lab/target_process.sh`, with `hello` as the input. Change that 
 
 **A Note.** If after 10 minutes, your attack is still not successful, you can stop the attack, and check the ownership of the `/tmp/XYZ` file. If the owner of this file becomes root, manually delete this file, and try your attack again, until your attack becomes successful. Please document this observation in your lab report. In Task 2.C, we will explain the reason and provide an improved attack method.
 
-## Task 2.C: An Improved Attack Method
+### Task 2.C: An Improved Attack Method
 
 In Task 2.B, if you have done everything correctly, but still could not succeed in the attack, check the ownership of `/tmp/XYZ`. You will find out that `/tmp/XYZ`'s owner has become root (normally, it should be `seed`). If this happens, your attack will never succeed, because your attack program, running with the `seed` privilege, can no longer remove or `unlink()` it. This is because the `/tmp` folder has a "sticky" bit on, meaning that only the owner of the file can delete the file, even though the folder is world-writable.
 
@@ -132,4 +134,4 @@ int main()
 
 **Tasks.** Please revise your attack program using this new strategy, and try your attack again. If everything is done correctly, your attack should be able to succeed.
 
-> **Differs from SEED:** Check 02 passes when `/etc/passwd` has a line with user ID 0, other than `root`'s, that was not in the original copy. It tests the result, not how you got it, so it also passes after Task 1 if you leave the `test` line in. Remove that line (SEED's step) when you finish Task 1. SEED has no Check for this task.
+> **Check:** the Check passes when `/etc/passwd` has a line with user ID 0, other than `root`'s, that was not in the original copy at `/var/lib/seed/passwd.orig`. It reads the two files and changes nothing. Remove Task 1's `test` line first, as SEED asks, so it is not counted. Press Check while your new line is still in `/etc/passwd`: restoring the file removes it.

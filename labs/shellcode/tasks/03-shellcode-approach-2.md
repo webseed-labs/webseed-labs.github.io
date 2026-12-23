@@ -41,7 +41,9 @@ $ as another_sh64.s -o another_sh64.o
 $ ld another_sh64.o -o another_sh64
 ```
 
-> **Differs from SEED:** SEED's text names the files `mysh_64.s`, `mysh_64.o` and `mysh_64` here, and gives the amd64 commands (`nasm`) first. The file is called `another_sh64.s`, and `make another_sh64` runs the two commands above. Check 03 builds `~/lab/another_sh64.s` with `ld --omagic`, which does not change a program that does not write to its code.
+> **Note:** `make another_sh64` runs the two commands above.
+
+> **Differs from SEED:** SEED's text names the files `mysh_64.s`, `mysh_64.o` and `mysh_64` here, and gives the amd64 commands (`nasm`) first. Here the file is called `another_sh64.s`.
 
 ### Task 3.a
 
@@ -51,13 +53,13 @@ The code example shows how to execute `"/bin/sh"`. In this task, we need to revi
 /bin/bash -c "echo hello; ls -la"
 ```
 
-> **Differs from SEED:** Check 03 passes when `~/lab/another_sh64.s` builds, has no zero byte in `.text` and nothing in any other section, and prints `hello` and a long directory listing when it runs. The Check runs it in a new folder that holds one file with a random name, and the listing must show that file. Write your answer in that file, as you did for `mysh64.s`; keep a copy of the original if you want it.
+> **Note:** Write your answer in `~/lab/another_sh64.s`, as you did for `mysh64.s`; keep a copy of the original if you want it.
 
 ### Task 3.b
 
-Please compare the two approaches in this lab. Which one do you like better, and why?
+> **Questions:** Please compare the two approaches in this lab. Which one do you like better, and why?
 
-## Appendix: Using the shellcode in attacking code
+### Appendix: Using the shellcode in attacking code
 
 In actual attacks, we need to include the shellcode in our attacking code, such as a Python or C program. We usually store the machine code in an array, but converting the machine code printed above to the array assignment in Python and C programs is quite tedious if done manually, especially if we need to perform this process many times in the lab. SEED wrote the following Python code to help with this process. Just copy whatever you get from the `xxd` command (only the shellcode part) and paste it into the following code, between the lines marked by `"""`. It is `~/lab/convert.py`.
 
@@ -93,4 +95,8 @@ shellcode= (
 ).encode('latin-1')
 ```
 
-> **Differs from SEED:** SEED's sample output shows 35 bytes of 32-bit x86 machine code. The output above is for the first two instruction words of `hello.o` only, to show the format. The lines `copy and paste machie code here` and `rev_sh.o` are as SEED's file has them (they are SEED's placeholders). Use the name of your own object file. Appendix: not a task and not checked.
+> **Note:** The lines `copy and paste machie code here` and `rev_sh.o` are as SEED's file has them: they are SEED's placeholders. Use the name of your own object file. The appendix is not a task, and nothing in it is checked.
+
+> **Differs from SEED:** SEED's sample output shows 35 bytes of 32-bit x86 machine code. The output above is for the first two instruction words of `hello.o` only, to show the format.
+
+> **Check:** the Check builds `~/lab/another_sh64.s` itself, with `as` and `ld --omagic` (which does not change a program that does not write to its code), and runs the program in a new folder that holds one file with a random name. It passes when the program has no zero byte in `.text` and nothing in any other section, and prints `hello` and a long directory listing that shows that file. Leave your file in `~/lab` as it is while it runs.

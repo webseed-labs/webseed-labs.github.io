@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 296">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- What you send: the IV and two ciphertext blocks -->
+  <text class="label-muted" x="16" y="35">you send</text>
+  <rect class="region" x="100" y="16" width="52" height="28" rx="4"/>
+  <text x="126" y="35" text-anchor="middle">IV</text>
+  <rect class="region" x="160" y="16" width="88" height="28" rx="4"/>
+  <text x="204" y="35" text-anchor="middle">C1</text>
+  <rect class="region" x="256" y="16" width="88" height="28" rx="4"/>
+  <text x="300" y="35" text-anchor="middle">C2</text>
+
+  <!-- The oracle: everything inside the dashed line is hidden from you -->
+  <rect class="flow dashed" x="172" y="60" width="292" height="224" rx="8"/>
+  <text class="label-muted" x="452" y="141" text-anchor="end">inside the oracle</text>
+  <text class="label-muted" x="452" y="159" text-anchor="end">hidden from you</text>
+
+  <!-- C2 is decrypted with the key to give D2 -->
+  <line class="flow" x1="300" y1="44" x2="300" y2="75" marker-end="url(#arrow)"/>
+  <rect class="node server" x="225" y="76" width="150" height="30" rx="6"/>
+  <text x="300" y="96" text-anchor="middle">AES decrypt, key K</text>
+  <line class="flow" x1="300" y1="106" x2="300" y2="125" marker-end="url(#arrow)"/>
+  <rect class="region" x="270" y="126" width="60" height="26" rx="4"/>
+  <text x="300" y="144" text-anchor="middle">D2</text>
+
+  <!-- D2 is XORed with C1, the block in front, to give P2 -->
+  <line class="flow" x1="300" y1="152" x2="300" y2="165" marker-end="url(#arrow)"/>
+  <path class="flow" d="M204 44V175H290" marker-end="url(#arrow)"/>
+  <circle class="flow" cx="300" cy="175" r="9"/>
+  <path class="flow" d="M291 175H309M300 166V184"/>
+  <line class="flow" x1="300" y1="184" x2="300" y2="199" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="270" y="200" width="60" height="26" rx="4"/>
+  <text x="300" y="218" text-anchor="middle">P2</text>
+
+  <!-- The padding of P2 is checked; only the verdict comes back -->
+  <line class="flow" x1="300" y1="226" x2="300" y2="239" marker-end="url(#arrow)"/>
+  <rect class="node server" x="240" y="240" width="120" height="30" rx="6"/>
+  <text x="300" y="260" text-anchor="middle">padding check</text>
+  <line class="flow" x1="240" y1="255" x2="28" y2="255" marker-end="url(#arrow)"/>
+  <text class="label-strong" x="28" y="245">Valid or Invalid</text>
+  <text class="label-muted" x="28" y="277">all you get back</text>
+</svg>

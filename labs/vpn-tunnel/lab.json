@@ -58,14 +58,14 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Network Setup", "check": false },
-    { "id": "02", "title": "Create and Configure TUN Interface", "check": false },
-    { "id": "03", "title": "Send the IP Packet to VPN Server Through a Tunnel", "check": false },
-    { "id": "04", "title": "Set Up the VPN Server", "check": true },
-    { "id": "05", "title": "Handling Traffic in Both Directions", "check": true },
-    { "id": "06", "title": "Tunnel-Breaking Experiment", "check": false },
-    { "id": "07", "title": "Routing Experiment on Host V", "check": true },
-    { "id": "08", "title": "VPN Between Private Networks", "check": true },
-    { "id": "09", "title": "Experiment with the TAP Interface", "check": false }
+    { "id": "01", "title": "Network Setup", "check": false, "goal": "Check that Host U can reach the VPN server and the server can reach Host V, that Host U cannot reach Host V, and that you can capture packets." },
+    { "id": "02", "title": "Create and Configure TUN Interface", "check": false, "goal": "Create a TUN interface named with your last name, configure it, then read packets from it and write packets to it." },
+    { "id": "03", "title": "Send the IP Packet to VPN Server Through a Tunnel", "check": false, "goal": "Send the packets from your TUN interface to the VPN server inside UDP, and route pings for the private network into the tunnel." },
+    { "id": "04", "title": "Set Up the VPN Server", "check": true, "goal": "Make the VPN server write tunnelled packets into its own TUN interface, so that Host U's pings reach Host V." },
+    { "id": "05", "title": "Handling Traffic in Both Directions", "check": true, "goal": "Make your client and server carry packets both ways, so that Host U can ping and telnet to Host V through the tunnel." },
+    { "id": "06", "title": "Tunnel-Breaking Experiment", "check": false, "goal": "Break the tunnel during a telnet session, then rebuild it, and see what happens to the connection." },
+    { "id": "07", "title": "Routing Experiment on Host V", "check": true, "goal": "Replace Host V's default route with a more specific one that still gets its replies back to the VPN server." },
+    { "id": "08", "title": "VPN Between Private Networks", "check": true, "goal": "Join the two private networks with a tunnel between their gateways, and show that their packets go through it." },
+    { "id": "09", "title": "Experiment with the TAP Interface", "check": false, "goal": "Create a TAP interface, read the Ethernet frames that come out of it, and write forged ARP replies back into it." }
   ]
 }

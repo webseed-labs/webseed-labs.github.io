@@ -7,7 +7,7 @@ format.c:32:5: warning: format not a string literal and no format arguments [-Wf
       |     ^~~~~~
 ```
 
-Explain what it means. Fix the vulnerability in the server program, and recompile it. Does the compiler warning go away? Do your attacks still work? You only need to try one of your attacks to see whether it still works or not.
+> **Questions:** Explain what it means. Fix the vulnerability in the server program, and recompile it. Does the compiler warning go away? Do your attacks still work? You only need to try one of your attacks to see whether it still works or not.
 
 Edit `format.c` in `~/lab/server-code`, then compile it and put the new program where the servers run it:
 
@@ -17,8 +17,10 @@ $ make
 $ make install
 ```
 
-> **Differs from SEED:** Debian's `gcc` does not print this warning unless it is asked to, so WebSeed's `Makefile` passes `-Wformat -Wformat-security` (SEED's Ubuntu `gcc` prints it by default). SEED's `make install` copies the programs into `fmt-containers`, for its containers. Here it installs your `format-64` and `server` into the folders the two servers run from, and restarts both servers, as restarting SEED's containers would. A connection left open to a server is closed by the restart. The servers keep running your new `format` after the lab restarts, until the lab itself has a new version.
+> **Note:** `make install` installs your `format-64` and `server` into the folders the two servers run from, and restarts both servers. A connection left open to a server is closed by the restart. The servers keep running your new `format` after the lab restarts, until the lab itself has a new version.
 >
 > To go back to the lab's own programs after a build that does not work, copy the original files from `/opt/seed/lab/files/server-code/` over yours in `~/lab/server-code`, then run `make` and `make install` again.
 
-**Check:** passes when both servers print a `%x` in their input as it is, not as a number. The Check sends each server a harmless input and reads its log.
+> **Differs from SEED:** Debian's `gcc` does not print this warning unless it is asked to, so WebSeed's `Makefile` passes `-Wformat -Wformat-security` (SEED's Ubuntu `gcc` prints it by default). SEED's `make install` copies the programs into `fmt-containers`, for its containers. Here it installs them into the servers' folders and restarts both servers, as restarting SEED's containers would.
+
+> **Check:** the Check passes when both servers print a `%x` in their input as it is, not as a number. It sends each server a harmless input and reads what the server's log gains.

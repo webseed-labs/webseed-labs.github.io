@@ -49,10 +49,10 @@
     }
   ],
   "tasks": [
-    { "id": "00", "title": "Get Familiar with the Lab Setup", "check": false },
-    { "id": "01", "title": "Static Port Forwarding", "check": true },
-    { "id": "02", "title": "Dynamic Port Forwarding", "check": true },
-    { "id": "03", "title": "Virtual Private Network (VPN)", "check": true },
-    { "id": "04", "title": "Comparing SOCKS5 Proxy and VPN", "check": false }
+    { "id": "00", "title": "Get Familiar with the Lab Setup", "check": false, "goal": "Block two more websites on the router, and check that all its ingress and egress rules work as expected." },
+    { "id": "01", "title": "Static Port Forwarding", "check": true, "goal": "Use SSH static port forwarding to telnet into B1 from A, A1 and A2, through a firewall that lets in only SSH." },
+    { "id": "02", "title": "Dynamic Port Forwarding", "check": true, "goal": "Reach all the blocked websites from B, B1 and B2 through one SSH dynamic port-forwarding tunnel, and write a SOCKS client in Python." },
+    { "id": "03", "title": "Virtual Private Network (VPN)", "check": true, "goal": "Build VPNs over SSH: one to telnet from outside into B, B1 and B2, and one to reach the blocked websites from inside." },
+    { "id": "04", "title": "Comparing SOCKS5 Proxy and VPN", "check": false, "goal": "Compare a SOCKS5 proxy with a VPN, from what you saw in this lab: how they differ, and the pros and cons of each." }
   ]
 }

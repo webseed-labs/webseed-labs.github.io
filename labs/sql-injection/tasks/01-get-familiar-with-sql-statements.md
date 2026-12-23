@@ -21,4 +21,6 @@ mysql> show tables;
 
 After running the commands above, you need to use a SQL command to print all the profile information of the employee Alice. Please provide the screenshot of your results.
 
-> **Differs from SEED:** there is no MySQL container to get a shell on: run `mysql` in the `seed@VM` tab. MariaDB's prompt is `MariaDB [(none)]>`, and `MariaDB [sqllab_users]>` after `use`, where SEED shows `mysql>`. For your report, a screenshot of the terminal works, and Export also saves the terminal's text. This task has no Check.
+> **Note:** For your report, a screenshot of the terminal works, and Export also saves the terminal's text.
+
+> **Differs from SEED:** SEED gets a shell on the MySQL container; here there is no container, and you run `mysql` on this machine. MariaDB's prompt is `MariaDB [(none)]>`, and `MariaDB [sqllab_users]>` after `use`, where SEED shows `mysql>`.

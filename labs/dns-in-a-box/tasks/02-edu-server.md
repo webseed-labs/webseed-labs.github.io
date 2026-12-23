@@ -34,4 +34,8 @@ $ dig @10.9.0.60 <a domain not included in your zone file>
 
 It should be noted that the `edu` TLD server is configured not to conduct the recursive query, so it will only tell you the name server for the domain name in the query; it will not resolve the query for you. In the last command, you should try some domains (ended with `edu`) that are not included in your zone file.
 
-> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already: in the `edu-server` tab, run `rndc reload` after you change the zone file. The VM has no Internet, so look up the three real domains' name servers on your own computer.
+> **Note:** To make the server load your changes, run `rndc reload` in the `edu-server` tab after you change the zone file. This machine has no Internet, so look up the three real domains' name servers with `dig <name> NS` on your own computer.
+
+> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already. SEED's VM can reach the Internet, so you can run `dig <name> NS` there; this one cannot.
+
+> **Check:** the Check asks the `edu` server, `10.9.0.60`, from the VM, for `www.example.edu`, without recursion. It passes when the reply is a referral, not an answer: name servers for `example.edu` in the authority section, and the address of one of them, `10.9.0.65`, in the additional section.

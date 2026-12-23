@@ -31,5 +31,3 @@ main()
 Fill `X` and `Y` with values that help you find them in the binary. Then change their contents to make two versions with the same MD5 hash. In one version `X` and `Y` have the same contents, so the benign code runs. In the other they differ, so the malicious code runs. This uses the same technique as Task 3. The only thing you change is the contents of the two arrays. The logic of the program stays the same.
 
 This task has no Check of its own. A pair that passes Task 3's Check, with programs that behave differently, is the outcome this task asks for, so Task 3's Check cannot tell the two tasks apart. Show your two programs and what each one does in your report.
-
-> **Differs from SEED:** none in the task itself. The Check on Task 3 covers the outcome of this task too.

@@ -57,7 +57,9 @@ For this task SEED uses the host VM as the client, the victim, instead of the cl
 
 With this, you simulate the result of a redirection attack: the victim's traffic to the web server `www.example.com` is redirected to the attacker's machine, where your `mHTTPSproxy` is waiting for HTTP requests.
 
-> **Differs from SEED:** there is no browser, so the victim is `curl` on `seed@VM` (or on the `client` machine). `/etc/hosts` already has a line for `www.example.com`, which sends the victim to the real (stand-in) site, and the first line that matches a name wins. So change that line to `10.9.0.143   www.example.com` instead of adding a second one. Edit the file in place, for example with `sudo nano /etc/hosts`: it is a mount point, as in a Docker container, so `sed -i` and other tools that replace the file by renaming a new one over it fail with "busy". The `client` machine reads the same file. To trust your CA, use `curl --cacert ca.crt https://www.example.com`.
+> **Note:** the victim is `curl` on `seed@VM` (or on the `client` machine). `/etc/hosts` already has a line for `www.example.com`, which sends the victim to the real (stand-in) site, and the first line that matches a name wins. So change that line to `10.9.0.143   www.example.com` instead of adding a second one. Edit the file in place, for example with `sudo nano /etc/hosts`: it is a mount point, as in a Docker container, so `sed -i` and other tools that replace the file by renaming a new one over it fail with "busy". The `client` machine reads the same file. To trust your CA, use `curl --cacert ca.crt https://www.example.com`.
+
+> **Differs from SEED:** there is no browser, so the victim is `curl`, not Firefox. SEED adds a line to `/etc/hosts`; here the file already has one for `www.example.com`, which you change.
 
 ### The proxy setup
 
@@ -65,7 +67,9 @@ Changes to the VM's `/etc/hosts` file affect all the containers, because contain
 
 SEED solves this by telling the proxy container to use an external DNS server (`8.8.8.8`). After making the change, go to the proxy and `ping www.example.com`. Make sure the responses come from the real web server, not from `10.9.0.143`.
 
-> **Differs from SEED:** the proxy has its own name table, `/etc/netns/proxy/hosts`, which is `/etc/hosts` inside the `proxy` machine. It maps `www.example.com`, `www.example.org` and `www.example.net` to the real sites (`10.8.0.11`, `10.8.0.12` and `10.8.0.13`), so the VM's change does not reach the proxy. There is no DNS server and no Internet, so SEED's `nameserver 8.8.8.8` does not apply. Check it on the proxy with `getent hosts www.example.com`.
+> **Note:** the proxy has its own name table, `/etc/netns/proxy/hosts`, which is `/etc/hosts` inside the `proxy` machine. It maps `www.example.com`, `www.example.org` and `www.example.net` to the real sites (`10.8.0.11`, `10.8.0.12` and `10.8.0.13`), so the VM's change does not reach the proxy. Check it on the proxy with `getent hosts www.example.com`.
+
+> **Differs from SEED:** there is no DNS server and no Internet, so SEED's `nameserver 8.8.8.8` does not apply: the proxy's own name table does its job, and `getent hosts` replaces SEED's `ping`.
 
 ### Task
 
@@ -74,10 +78,12 @@ Implement the simple `mHTTPSproxy`, and run it on the proxy machine. In this man
 - Launch the man-in-the-middle attack against your own server (the one from Task 2).
 - Launch the man-in-the-middle attack on a real HTTPS website. Pick a website, find one that requires login, and use your proxy to steal the password. Many popular servers have complicated login mechanisms, so find a server that has a simple one. Remember to hide your password in your lab report if you use a real password.
 
-> **Differs from SEED:** there is no real site. Use the stand-ins: `www.example.com`, `www.example.org` and `www.example.net`. `www.example.net` has a login form at `/`, which sends `username` and `password` to `/login` with a POST. Use `curl` for the victim, for example `curl --cacert ca.crt --data 'username=...&password=...' https://www.example.net/login` after you map the name, and make up the password.
+> **Note:** use the stand-ins: `www.example.com`, `www.example.org` and `www.example.net`. `www.example.net` has a login form at `/`, which sends `username` and `password` to `/login` with a POST. Use `curl` for the victim, for example `curl --cacert ca.crt --data 'username=...&password=...' https://www.example.net/login` after you map the name, and make up the password.
 
-**Check:** passes when a request through the proxy (`10.9.0.143:443`) for `www.example.com`, `www.example.org` or `www.example.net` returns that site's page, with a certificate that verifies against a CA that you made, and the real site sees the request come from the proxy. The Check sets the name's address itself, so your `/etc/hosts` does not matter to it.
+> **Differs from SEED:** there is no real site; the stand-ins take its place.
 
 ### Cleanup
 
 When you finish this task, remember to remove the CA's certificate from your browser, and to remove any entry that you added to `/etc/hosts` on the VM. Here, put the `www.example.com` line back to `10.8.0.11`, and remove your CA from `/usr/local/share/ca-certificates` if you added it.
+
+> **Check:** the Check passes when a request through the proxy (`10.9.0.143:443`) for `www.example.com`, `www.example.org` or `www.example.net` returns that site's page, with a certificate that verifies against a CA that you made (as in Task 2), and the real site sees the request come from the proxy. The Check sets the name's address itself, so your `/etc/hosts` does not matter to it. Keep your proxy running on `proxy` while it runs.

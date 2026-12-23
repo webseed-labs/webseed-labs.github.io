@@ -24,6 +24,4 @@ After signing the certificate, print out its decoded content with this command, 
 openssl x509 -in server.crt -text -noout
 ```
 
-**Check:** passes when a file named `server.crt` under `~/lab` verifies against your `ca.crt` and has at least three DNS names in its subject alternative name.
-
-> **Differs from SEED:** SEED does not ask for the file name or place. Check looks for `server.crt` under `~/lab`.
+> **Check:** the Check passes when a file named `server.crt` under `~/lab` verifies against your own CA's `ca.crt` (Task 1) and has at least three DNS names in its subject alternative name.

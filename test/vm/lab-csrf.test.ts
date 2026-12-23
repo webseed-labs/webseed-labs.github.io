@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -51,7 +52,7 @@ tokens() { curl -s -b "$j" -c "$j" "$U$1" | grep -o 'name="__elgg_t[a-z]*" value
 curl -s -o /dev/null -b "$j" -c "$j" --data "$(tokens /login)&username=${user}&password=${pass}" "$U/action/login"
 `;
 
-describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 }, () => {
+describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 * SLACK }, () => {
   let m: LabVm;
   let dir: string;
   let data: string;
@@ -60,7 +61,7 @@ describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 }, () => 
     console.log(`check ${id} ${why}: ${r.passed ? "passed" : "failed"} in ${Math.round(r.ms)} ms`);
     assert.equal(r.passed, false, `check ${id} ${why}: ${r.hint}`);
     assert.ok(r.hint.length > 0 && r.hint.split("\n").length <= 20, `check ${id} hint ${why}`);
-    assert.ok(r.ms < BUDGET_MS[id] + 2_000, `check ${id} took ${Math.round(r.ms)} ms`);
+    assert.ok(r.ms < (BUDGET_MS[id] + 2_000) * SLACK, `check ${id} took ${Math.round(r.ms)} ms`);
     return r.hint;
   };
   const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
@@ -441,7 +442,7 @@ print(json.dumps({
           r.hint,
           `The attacker's site answers ${ATTACKER}/${name} with HTTP status 404, not 200.\nIt serves the files in /home/seed/lab/attacker: put ${name} there, readable by everyone.`,
         );
-        assert.ok(r.ms < 5_000, `check ${id} without its page took ${Math.round(r.ms)} ms`);
+        assert.ok(r.ms < 5_000 * SLACK, `check ${id} without its page took ${Math.round(r.ms)} ms`);
       }
     } finally {
       await skeletons();

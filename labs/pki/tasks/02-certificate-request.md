@@ -32,6 +32,4 @@ To generate a certificate signing request with such a field, you can put all the
 
 Add two alternative names to your certificate signing request. You need them in later tasks.
 
-**Check:** passes when a file named `server.csr` under `~/lab` is a valid request with at least three DNS names in its subject alternative name.
-
-> **Differs from SEED:** SEED does not ask for the file name or place. Check looks for `server.csr` under `~/lab`.
+> **Check:** the Check passes when a file named `server.csr` under `~/lab` is a valid certificate signing request with at least three DNS names in its subject alternative name.

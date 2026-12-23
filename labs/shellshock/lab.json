@@ -24,10 +24,10 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Experimenting with Bash Function", "check": false },
-    { "id": "02", "title": "Passing Data to Bash via Environment Variable", "check": false },
-    { "id": "03", "title": "Launching the Shellshock Attack", "check": true },
-    { "id": "04", "title": "Getting a Reverse Shell via Shellshock Attack", "check": true },
-    { "id": "05", "title": "Using the Patched Bash", "check": true }
+    { "id": "01", "title": "Experimenting with Bash Function", "check": false, "goal": "Design an experiment that shows whether a bash is vulnerable to Shellshock, and run it on the vulnerable and the patched bash." },
+    { "id": "02", "title": "Passing Data to Bash via Environment Variable", "check": false, "goal": "Use getenv.cgi and curl to find out what data in an HTTP request can get into a CGI program's environment variables." },
+    { "id": "03", "title": "Launching the Shellshock Attack", "check": true, "goal": "Launch the Shellshock attack on vul.cgi through three different HTTP header fields, and make the server run commands you choose." },
+    { "id": "04", "title": "Getting a Reverse Shell via Shellshock Attack", "check": true, "goal": "Use the Shellshock attack to get a reverse shell from the web server, with nc listening on port 9090 of the attacker's machine." },
+    { "id": "05", "title": "Using the Patched Bash", "check": true, "goal": "Make the CGI programs use the patched /bin/bash, redo Task 3, and describe what you observe." }
   ]
 }

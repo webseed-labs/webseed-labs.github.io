@@ -29,10 +29,12 @@ $ curl 'http://www.seedlab-hashlen.com/?myname=JohnDoe&uid=1001&lstcmd=1&mac=7d5
 
 The server answers with a web page.
 
+> **Note:** `curl` shows the page's HTML instead of drawing it. Put the URL in quotes, so the shell does not treat `&` as a command separator.
+
 **Task.** Send a `download` command to the server, and show that you get the result back. The server also accepts a request with both commands, like this one:
 
 ```
 http://www.seedlab-hashlen.com/?myname=JohnDoe&uid=1001&lstcmd=1&download=secret.txt&mac=<mac>
 ```
 
-> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`, which shows the page's HTML instead of drawing it. Put the URL in quotes, so the shell does not treat `&` as a command separator.
+> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`.

@@ -50,4 +50,8 @@ www.example.edu.    259200   IN  A   1.2.3.5
 ...
 ```
 
-> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already: in the `example-edu` tab, run `rndc reconfig` after you add the zone entry and `rndc reload` after you change the zone file.
+> **Note:** To make the server load your changes, in the `example-edu` tab, run `rndc reconfig` after you add the zone entry and `rndc reload` after you change the zone file.
+
+> **Differs from SEED:** SEED builds and starts the containers with `docker-compose`. Here the server is running already.
+
+> **Check:** the Check asks the `example.edu` server, `10.9.0.65`, from the VM, for `www.example.edu` and for `example.edu` itself, without recursion. It passes when the server answers both with an address, as the server of the zone (the `aa` flag in `dig`'s reply).

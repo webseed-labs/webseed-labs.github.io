@@ -5,4 +5,6 @@ In this task, we will make our miniature DNS system a little bit more realistic 
 
 This task has no Check.
 
-> **Differs from SEED:** There are no more containers to add. A new name server is another `named` process: give it its own address on a host (`ip addr add ADDR/24 dev eth0` in that host's tab), its own configuration folder, and its own working directory, pid file and session key (set in its options file, as the four servers' files do), so it does not clash with the one that is running.
+> **Note:** A new name server is another `named` process: give it its own address on a host (`ip addr add ADDR/24 dev eth0` in that host's tab), its own configuration folder, and its own working directory, pid file and session key (set in its options file, as the four servers' files do), so it does not clash with the one that is running.
+
+> **Differs from SEED:** SEED runs each name server in a container of its own. Here there are no more containers to add.

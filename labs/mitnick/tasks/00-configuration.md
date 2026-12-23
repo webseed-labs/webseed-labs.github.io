@@ -23,4 +23,6 @@ If the command prints the date and time, your configuration works. If you see `A
 
 **Allow all.** To let every address run commands on X-Terminal, put two plus signs, `+ +`, in the `.rhosts` file. This is very dangerous and nobody should do it. But an attacker finds it a convenient way to set up a backdoor, and this is what Mitnick did.
 
-> **Differs from SEED:** SEED does not number this part as a task, and it has no Check. The `seed` account's home folder is shared by all the machines here, so the `.rhosts` file you make on X-Terminal is the same file on the trusted server and the attacker. Remove it, or empty it, when you have finished checking, so Task 2 starts from the setup the handout describes.
+> **Note:** the `seed` account's home folder is shared by all the machines here, so the `.rhosts` file you make on X-Terminal is the same file on the trusted server and the attacker. Keep it, naming the trusted server, for Tasks 2 and 3.
+
+> **Differs from SEED:** SEED does not number this part as a task: it is part of the lab's setup.

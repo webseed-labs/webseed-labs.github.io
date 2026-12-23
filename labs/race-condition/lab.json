@@ -17,8 +17,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Choosing Our Target", "check": false },
-    { "id": "02", "title": "Launching the Race Condition Attack", "check": true },
-    { "id": "03", "title": "Countermeasures", "check": false }
+    { "id": "01", "title": "Choosing Our Target", "check": false, "goal": "Add an account with user ID 0 to the password file by hand, and test whether you can log into it without typing a password." },
+    { "id": "02", "title": "Launching the Race Condition Attack", "check": true, "goal": "Win the race between the Set-UID program's check and its use of /tmp/XYZ, and add a root account to the password file as a normal user." },
+    { "id": "03", "title": "Countermeasures", "check": false, "goal": "Fix the program with the principle of least privilege, turn the kernel's symlink protection back on, and test your attack against each." }
   ]
 }

@@ -33,6 +33,8 @@ void main()
 
 **Step 2.** Now comment out the `printenv()` statement in the child process case (line (1)), and uncomment the `printenv()` statement in the parent process case (line (2)). Compile and run the code again, and describe your observation. Save the output in another file.
 
+> **Note:** the comments `// (1)` and `// (2)` are not in `~/lab/myprintenv.c`: find the two lines by their `printenv();` calls. GCC 14 only warns about `void main()`: the program still builds.
+
 **Step 3.** Compare the difference of these two files using the `diff` command. Please draw your conclusion.
 
-> **Differs from SEED:** SEED marks the two lines with the circled numbers 1 and 2. Here they are the comments `// (1)` and `// (2)`, which are not in `~/lab/myprintenv.c`: find the lines by the `printenv();` calls. GCC 14 only warns about `void main()`.
+> **Differs from SEED:** SEED marks the two lines with the circled numbers 1 and 2. Here they are the comments `// (1)` and `// (2)`.

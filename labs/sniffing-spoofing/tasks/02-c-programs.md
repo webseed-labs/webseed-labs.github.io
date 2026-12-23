@@ -1,6 +1,6 @@
 In this set of tasks, you write C programs to sniff and spoof packets. Compile and run them on the attacker (the VM), with `sudo` when a program needs root.
 
-> **Differs from SEED:** SEED has you compile on the VM and copy the program into the attacker container. Here the attacker is the VM, so run the program where you compile it.
+> **Differs from SEED:** SEED has you compile on the VM and copy the program into the attacker container. Here the attacker is the VM, so there is nothing to copy.
 
 ### Task 2.1: Writing a packet sniffing program
 
@@ -55,16 +55,18 @@ Tim Carstens has also written a tutorial on how to use the `pcap` library to wri
 
 #### Task 2.1A: Understanding how a sniffer works
 
-In this task, write a sniffer program to print out the source and destination IP addresses of each captured packet. You can type in the code above, or start from `~/lab/sniff.c`. Provide screenshots as evidence that your sniffer program runs successfully and produces the expected results. In addition, answer the following questions:
+In this task, write a sniffer program to print out the source and destination IP addresses of each captured packet. You can type in the code above, or start from `~/lab/sniff.c`. Provide screenshots as evidence that your sniffer program runs successfully and produces the expected results.
 
-- **Question 1.** Use your own words to describe the sequence of the library calls that are essential for sniffer programs. This is meant to be a summary, not a detailed explanation like the one in the tutorial or book.
-- **Question 2.** Why do you need root privilege to run a sniffer program? Where does the program fail if it is executed without root privilege?
-- **Question 3.** Turn the promiscuous mode on and off in your sniffer program. The value `1` of the third parameter in `pcap_open_live()` turns on the promiscuous mode (use `0` to turn it off). Can you show the difference when this mode is on and off? Describe how you can show it. You can use the following command to check whether an interface's promiscuous mode is on or off (look at the `promiscuity` value):
-
-```
-$ ip -d link show dev seednet
-12: seednet: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ... promiscuity 1 ...
-```
+> **Questions:** In addition, answer the following questions:
+>
+> - **Question 1.** Use your own words to describe the sequence of the library calls that are essential for sniffer programs. This is meant to be a summary, not a detailed explanation like the one in the tutorial or book.
+> - **Question 2.** Why do you need root privilege to run a sniffer program? Where does the program fail if it is executed without root privilege?
+> - **Question 3.** Turn the promiscuous mode on and off in your sniffer program. The value `1` of the third parameter in `pcap_open_live()` turns on the promiscuous mode (use `0` to turn it off). Can you show the difference when this mode is on and off? Describe how you can show it. You can use the following command to check whether an interface's promiscuous mode is on or off (look at the `promiscuity` value):
+>
+>   ```
+>   $ ip -d link show dev seednet
+>   12: seednet: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ... promiscuity 1 ...
+>   ```
 
 #### Task 2.1B: Writing filters
 
@@ -131,21 +133,19 @@ Write your own packet spoofing program in C. Provide evidence (for example a `tc
 
 Spoof an ICMP echo request packet on behalf of another machine (that is, using another machine's IP address as its source IP address). This packet should be sent to a remote machine on the Internet (the machine must be alive). Run `tcpdump` so that, if your spoofing is successful, you can see the echo reply coming back from the remote machine.
 
-> **Differs from SEED:** the alive "remote machine on the Internet" is `8.8.8.8` (an address of the attacker) or `remote`, `192.168.60.5`.
+> **Note:** for the alive remote machine, use `8.8.8.8` (an address of the attacker) or `remote`, `192.168.60.5`.
 
-#### Questions
+> **Differs from SEED:** SEED's remote machine is on the real Internet, which this lab cannot reach.
 
-Answer the following questions.
-
-- **Question 4.** Can you set the IP packet length field to an arbitrary value, regardless of how big the actual packet is?
-- **Question 5.** Using raw socket programming, do you have to calculate the checksum for the IP header?
-- **Question 6.** Why do you need root privilege to run programs that use raw sockets? Where does the program fail if executed without root privilege?
+> **Questions:** Answer the following questions.
+>
+> - **Question 4.** Can you set the IP packet length field to an arbitrary value, regardless of how big the actual packet is?
+> - **Question 5.** Using raw socket programming, do you have to calculate the checksum for the IP header?
+> - **Question 6.** Why do you need root privilege to run programs that use raw sockets? Where does the program fail if executed without root privilege?
 
 ### Task 2.3: Sniff and then spoof
 
 In this task, you combine the sniffing and spoofing techniques to implement the following sniff-and-then-spoof program. You need two machines on the same LAN. From machine `hosta`, you `ping` an IP X. This generates an ICMP echo request packet. If X is alive, the `ping` program receives an echo reply, and prints out the response. Your sniff-and-then-spoof program runs on the attacker machine, which monitors the LAN through packet sniffing. Whenever it sees an ICMP echo request, regardless of what the target IP address is, your program should immediately send out an echo reply using the packet spoofing technique. Therefore, regardless of whether machine X is alive or not, the `ping` program always receives a reply, indicating that X is alive. You need to write such a program in C, and include screenshots in your report to show that your program works. Also attach the code (with an adequate amount of comments) to your report.
-
-> **Differs from SEED:** Check runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when it gets replies, as in Task 1.4 (it also confirms that `1.2.3.4` is not an address of any machine and that the attacker does not forward packets). It cannot tell whether your program is C or Scapy, so write it in C.
 
 ### Guidelines
 
@@ -191,3 +191,5 @@ ntohs(): reverse of htons().
 ```
 
 You may also need to use `inet_addr()`, `inet_network()`, `inet_ntoa()` and `inet_aton()` to convert IP addresses from the dotted decimal form (a string) to a 32-bit integer of network or host byte order. You can get their manuals from the Internet.
+
+> **Check:** the Check tests Task 2.3. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is C or Scapy, so write it in C, as the task asks. Start your program before you press Check, and leave it running.

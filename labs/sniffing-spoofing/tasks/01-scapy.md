@@ -129,7 +129,9 @@ send(a/b)
 
 If you are an experienced Python programmer, you can write your tool to perform the entire procedure automatically. If you are new to Python programming, you can do it by manually changing the TTL field in each round, and record the IP address based on your observation from `tcpdump`. Either way is acceptable, as long as you get the result.
 
-> **Differs from SEED:** SEED's sample sends to `1.2.3.4`, on the real Internet. This machine has no Internet, so the sample sends to `192.168.60.5`, which is `remote`, behind the machine `router`.
+> **Note:** `192.168.60.5` is the host `remote`, behind the host `router`.
+
+> **Differs from SEED:** SEED's sample sends to `1.2.3.4`, on the real Internet. This machine has no Internet, so the sample sends to `remote` instead.
 
 ### Task 1.4: Sniffing and-then spoofing
 
@@ -149,4 +151,6 @@ root@hosta:~# ping 8.8.8.8     # an existing host on the Internet
 root@hosta:~# ip route get 1.2.3.4
 ```
 
-> **Differs from SEED:** `8.8.8.8` is an address of the attacker, so it is "alive" and answers by itself; your program's reply is a second one. Check runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when it gets replies. It also confirms that `1.2.3.4` is not an address of any machine and that the attacker does not forward packets, so only a forged reply can pass. Check cannot tell whether your program is Scapy or C, and it only tests `1.2.3.4`; do all three pings for your report.
+> **Differs from SEED:** SEED's `8.8.8.8` is a host on the real Internet. Here it is an address of the attacker, which answers pings as that host does.
+
+> **Check:** the Check tests Task 1.4. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is Scapy or C, and it only tests `1.2.3.4`: do all three pings for your report. Start your program before you press Check, and leave it running.

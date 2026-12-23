@@ -24,6 +24,8 @@ int main()
 execve("/usr/bin/env", argv, environ);
 ```
 
+> **Note:** line (1) is the line with `execve("/usr/bin/env", argv, NULL);`. `~/lab/myenv.c` has no comment on it.
+
 **Step 3.** Please draw your conclusion regarding how the new program gets its environment variables.
 
-> **Differs from SEED:** SEED marks line (1) with a circled number. Here it is the line with `execve("/usr/bin/env", argv, NULL);`, and `~/lab/myenv.c` has no comment on it.
+> **Differs from SEED:** SEED marks line (1) with a circled number. Here it is the comment `// (1)`.

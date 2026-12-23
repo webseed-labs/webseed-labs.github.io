@@ -12,12 +12,16 @@ You can read more about the XFO attribute [here](https://developer.mozilla.org/e
 
 **Hint.** Because you are making a change to the server's configuration, you will need to restart Apache for the change to take effect: `sudo apache2ctl graceful`.
 
-**Questions:**
+> **Note:** Edit the file with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_defender.conf`. If Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file. Firefox's Network panel (Developer Tools) shows the headers a page came with, and so does `curl -I http://www.cjlab.com/` in the `seed@VM` tab. Export saves `~/lab`, not this file: copy it there if you hand it in. If Apache cannot read your edited file when the lab starts, the lab keeps it as `apache_defender.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 5 say so.
 
-10. What is the X-Frame-Options HTTP header attribute, and why is it set to "DENY" to prevent the attack?
-11. What is the Content-Security-Policy header attribute, and why is it set to "frame-ancestors 'none'" to prevent the attack?
-12. What happens when you navigate to the attacker's site after modifying each response header (one at a time)? What do you see when you click the button?
+> **Questions:**
+>
+> 10. What is the X-Frame-Options HTTP header attribute, and why is it set to "DENY" to prevent the attack?
+> 11. What is the Content-Security-Policy header attribute, and why is it set to "frame-ancestors 'none'" to prevent the attack?
+> 12. What happens when you navigate to the attacker's site after modifying each response header (one at a time)? What do you see when you click the button?
 
 **Learn more.** There are other ways to perform clickjacking besides the one explored in this lab, and many possible malicious consequences beyond the ones suggested here. To learn more about clickjacking, visit the Open Web Application Security Project (OWASP) page on Clickjacking [here](https://owasp.org/www-community/attacks/Clickjacking).
 
-> **Differs from SEED:** SEED edits the file in the defender's image folder and rebuilds and restarts the containers. Here you edit the one in `/etc/apache2/sites-available` with `sudo` (for example `sudo nano /etc/apache2/sites-available/apache_defender.conf`) and run `sudo apache2ctl graceful`; if Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file. Firefox's Network panel (Developer Tools) shows the headers a page came with, and so does `curl -I http://www.cjlab.com/` in the `seed@VM` tab. Export saves `~/lab`, not this file: copy it there if you hand it in. If Apache cannot read your edited file when the lab starts, the lab keeps it as `apache_defender.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 5 say so. **Check** asks the defender's site for `http://www.cjlab.com/` with `curl` and wants SEED's page with X-Frame-Options `DENY` and a Content-Security-Policy whose `frame-ancestors` directive is `'none'`. Then it opens the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, in a hidden tab of your Firefox, and passes when Firefox refused to show the defender's page in its frame. With the headers in place, Checks 2 to 4 fail: that is the point of this task.
+> **Differs from SEED:** SEED edits the file in the defender's image folder and rebuilds and restarts the containers. Here you edit the one in `/etc/apache2/sites-available` and run `sudo apache2ctl graceful`.
+
+> **Check:** the Check asks the defender's site for `http://www.cjlab.com/` with `curl` and wants SEED's page with X-Frame-Options `DENY` and a Content-Security-Policy whose `frame-ancestors` directive is `'none'`. Then it opens the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, in a hidden tab of your Firefox, and passes when Firefox refused to show the defender's page in its frame. With the headers in place, Checks 2 to 4 fail: that is the point of this task.

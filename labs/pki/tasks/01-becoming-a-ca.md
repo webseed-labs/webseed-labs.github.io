@@ -31,6 +31,8 @@ openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 \
             -keyout ca.key -out ca.crt
 ```
 
+> **Note:** Making the 4096-bit key takes a few seconds on this machine.
+
 You are asked for a password. Do not lose it: you must type the passphrase each time you use this CA to sign a certificate for others. You are also asked for the subject information, such as the Country Name and Common Name. The command writes two files: `ca.key` holds the CA's private key, and `ca.crt` holds the public-key certificate.
 
 You can also give the subject and the password on the command line, so you are not asked anything. In this command, `-subj` sets the subject and `-passout pass:dees` sets the password to `dees`:
@@ -49,12 +51,10 @@ openssl x509 -in ca.crt -text -noout
 openssl rsa  -in ca.key -text -noout
 ```
 
-Run the commands above. From the output, identify the following:
+> **Questions:** Run the commands above. From the output, identify the following:
+>
+> - What part of the certificate indicates this is a CA's certificate?
+> - What part of the certificate indicates this is a self-signed certificate?
+> - In the RSA algorithm, we have a public exponent `e`, a private exponent `d`, a modulus `n`, and two secret numbers `p` and `q`, such that `n = pq`. Identify the values for these elements in your certificate and key files.
 
-- What part of the certificate indicates this is a CA's certificate?
-- What part of the certificate indicates this is a self-signed certificate?
-- In the RSA algorithm, we have a public exponent `e`, a private exponent `d`, a modulus `n`, and two secret numbers `p` and `q`, such that `n = pq`. Identify the values for these elements in your certificate and key files.
-
-**Check:** passes when a file named `ca.crt` under `~/lab` is a self-signed certificate that says it belongs to a CA. It must be your own CA, not ModelCA's certificate.
-
-> **Differs from SEED:** SEED does not ask for the file name or place. Check looks for `ca.crt` under `~/lab`, so keep your CA's certificate there. The 4096-bit key takes a few seconds on this machine.
+> **Check:** the Check passes when a file named `ca.crt` under `~/lab` is a self-signed certificate that says it belongs to a CA. It must be your own CA's certificate, not ModelCA's.

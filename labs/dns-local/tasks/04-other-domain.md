@@ -8,4 +8,4 @@ google.com.             259200  IN      NS   ns.attacker32.com.
 
 Modify your attack code slightly to launch the above attack on your local DNS server. After the attack, check the DNS cache and see which record is cached. Describe and explain your observation. Note that the query that we are attacking is still the query for `example.com`, not one for `google.com`.
 
-> **Differs from SEED:** As in Task 3, BIND 9.20 keeps the Authority section of an answer that came over UDP only if the answer carries a DNS cookie. This task has no Check.
+> **Note:** As in Task 3, BIND 9.20 keeps the Authority section of an answer that came over UDP only if the answer carries a DNS cookie.

@@ -1,8 +1,10 @@
 In this task you verify an X.509 certificate with your own program. An X.509 certificate holds data about a public key, and the signature of an issuer on that data. You get a server's certificate, get its issuer's public key, and use that key to verify the signature on the certificate.
 
-> **Differs from SEED:** SEED downloads the certificate from a real web server, and tells you to choose a site other than `www.example.org`. This machine has no Internet, so it runs a stand-in for `www.example.org` at `10.9.0.80`. Its certificate chain has the same structure as a real site's: a root CA, an intermediate CA and the server's certificate, each signed with RSA and SHA-256. There is only this one site, so you all use the same one, and the lab's root CA is trusted on this machine (it is in `/etc/ssl/certs`). Where SEED shows output from a real site, your output will differ in the names and numbers.
+> **Note:** the web site `www.example.org` is a stand-in that runs on this machine, at `10.9.0.80`. Its certificate chain has the same structure as a real site's: a root CA, an intermediate CA and the server's certificate, each signed with RSA and SHA-256. The lab's root CA is trusted on this machine (it is in `/etc/ssl/certs`). Where SEED shows output from a real site, your output will differ in the names and numbers.
 
-## Step 1: Get a certificate from the web server
+> **Differs from SEED:** SEED downloads the certificate from a real web server, and tells you to choose a site other than `www.example.org`. This machine has no Internet, so it runs a stand-in for `www.example.org`. There is only this one site, so you all use the same one. When a site sends only one certificate, SEED takes the root CA's certificate from Firefox. This lab has no browser, and its root CA is already trusted.
+
+### Step 1: Get a certificate from the web server
 
 The server `www.example.org` is on this machine. Download its certificates with:
 
@@ -18,7 +20,7 @@ If you only got one certificate, the server's certificate would be signed by a r
 
 Copy each certificate (the text from the line containing `BEGIN CERTIFICATE` to the line containing `END CERTIFICATE`, including those two lines) to a file. Call the first one `c0.pem` and the second one `c1.pem`.
 
-## Step 2: Extract the public key (e, n) from the issuer's certificate
+### Step 2: Extract the public key (e, n) from the issuer's certificate
 
 OpenSSL can print attributes of an X.509 certificate. Get the value of `n` with `-modulus`. There is no command for `e`, but you can print all the fields and find it.
 
@@ -30,7 +32,7 @@ Print out all the fields, find the exponent (e):
 $ openssl x509 -in c1.pem -text -noout
 ```
 
-## Step 3: Extract the signature from the server's certificate
+### Step 3: Extract the signature from the server's certificate
 
 There is no OpenSSL command that extracts the signature field. Print all the fields, and copy the signature block into a file.
 
@@ -51,7 +53,7 @@ Remove the spaces and colons, so you have a hex string to give to your program. 
 $ cat signature | tr -d '[:space:]:'
 ```
 
-## Step 4: Extract the body of the server's certificate
+### Step 4: Extract the body of the server's certificate
 
 A CA signs a certificate by computing the hash of the certificate, and then signing the hash. To verify the signature you need the hash too. The hash is computed before the signature is added, so you leave out the signature block when you compute it. Finding the part that was hashed is hard unless you know the format of the certificate.
 
@@ -81,7 +83,7 @@ Then compute its hash:
 $ sha256sum c0_body.bin
 ```
 
-## Step 5: Verify the signature
+### Step 5: Verify the signature
 
 You now have the CA's public key, the CA's signature and the body of the server's certificate. Run your own program to verify whether the signature is valid. OpenSSL has a command that verifies a certificate for you, but you must use your own program for this task. You can use `openssl verify` afterwards, to check your answer.
 

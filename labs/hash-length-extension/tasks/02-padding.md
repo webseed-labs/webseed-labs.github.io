@@ -29,5 +29,3 @@ In a URL, every byte of the padding must be written with `%` in place of `\x`. F
 ```
 "\x80\x00\x00\x99" should be encoded as "%80%00%00%99"
 ```
-
-> **Differs from SEED:** none. The task is the same. This task has no Check.

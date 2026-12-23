@@ -18,6 +18,6 @@ d = 74D806F9F3A62BAE331FFE3F0A68AFE35B3D2E4794148AACBC26AA381CD7D30D
 
 Write the ciphertext, in hexadecimal, to `~/lab/task2.txt`.
 
-**Check:** passes when `~/lab/task2.txt` holds the right ciphertext. Case, a `0x` in front and whitespace do not matter.
-
 > **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task.
+
+> **Check:** the Check passes when `~/lab/task2.txt` holds the right ciphertext, in hexadecimal. Case, a `0x` in front and whitespace do not matter.

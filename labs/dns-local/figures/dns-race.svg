@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 318">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The LAN (user, local DNS server, attacker) and the Internet (the official name server) -->
+  <rect class="region" x="4" y="2" width="362" height="78" rx="8"/>
+  <text class="label-muted" x="14" y="20">LAN</text>
+  <rect class="region" x="372" y="2" width="102" height="78" rx="8"/>
+  <text class="label-muted" x="423" y="20" text-anchor="middle">Internet</text>
+
+  <rect class="node victim" x="12" y="28" width="88" height="44" rx="6"/>
+  <text class="label-strong" x="56" y="55" text-anchor="middle">user</text>
+  <rect class="node victim" x="126" y="28" width="116" height="44" rx="6"/>
+  <text class="label-strong" x="184" y="47" text-anchor="middle">local DNS</text>
+  <text class="label-muted" x="184" y="64" text-anchor="middle">server</text>
+  <rect class="node attacker" x="266" y="28" width="92" height="44" rx="6"/>
+  <text class="label-strong" x="312" y="55" text-anchor="middle">attacker</text>
+  <rect class="node server" x="377" y="28" width="92" height="44" rx="6"/>
+  <text class="label-strong" x="423" y="47" text-anchor="middle">official</text>
+  <text class="label-muted" x="423" y="64" text-anchor="middle">name server</text>
+
+  <!-- Each machine's line, top to bottom in time -->
+  <line class="node" x1="56" y1="80" x2="56" y2="314"/>
+  <line class="node" x1="184" y1="80" x2="184" y2="314"/>
+  <line class="node" x1="312" y1="80" x2="312" y2="314"/>
+  <line class="node" x1="423" y1="80" x2="423" y2="314"/>
+
+  <!-- 1 and 2: the user asks the local DNS server, which asks the official name server; the attacker sees that query -->
+  <text x="120" y="104" text-anchor="middle"><tspan class="label-strong">1</tspan> query</text>
+  <line class="flow" x1="56" y1="112" x2="182" y2="112" marker-end="url(#arrow)"/>
+  <text x="368" y="138" text-anchor="middle"><tspan class="label-strong">2</tspan> query</text>
+  <line class="flow" x1="184" y1="146" x2="421" y2="146" marker-end="url(#arrow)"/>
+  <circle class="head attack" cx="312" cy="146" r="4"/>
+  <text class="label-muted" x="320" y="168">sees it</text>
+
+  <!-- 3: the forged answer arrives first, and the local DNS server caches it -->
+  <text x="248" y="190" text-anchor="middle"><tspan class="label-strong">3</tspan> forged answer</text>
+  <line class="flow attack" x1="312" y1="198" x2="186" y2="198" marker-end="url(#arrow-attack)"/>
+  <rect class="region highlight" x="134" y="210" width="100" height="28" rx="4"/>
+  <text x="184" y="229" text-anchor="middle">caches it</text>
+
+  <!-- 4: the real answer comes too late -->
+  <text class="label-muted" x="248" y="264" text-anchor="middle">too late</text>
+  <text x="368" y="264" text-anchor="middle"><tspan class="label-strong">4</tspan> real answer</text>
+  <line class="flow dashed" x1="423" y1="272" x2="186" y2="272" marker-end="url(#arrow)"/>
+
+  <!-- 5: the user gets the forged answer -->
+  <text x="120" y="298" text-anchor="middle"><tspan class="label-strong">5</tspan> forged answer</text>
+  <line class="flow attack" x1="184" y1="306" x2="58" y2="306" marker-end="url(#arrow-attack)"/>
+</svg>

@@ -4,9 +4,11 @@
 
 **Reminder.** Remember that any time you make changes to one of the websites, you may need to clear the browser's cache and reload the page for the changes to take effect.
 
-**Questions:**
+> **Questions:**
+>
+> 5. What happens when you navigate to the attacker's site now?
+> 6. What happens when you click the button?
 
-5. What happens when you navigate to the attacker's site now?
-6. What happens when you click the button?
+> **Differs from SEED:** Firefox ESR 153 does not let a page in a frame of another site move the top window unless the user has clicked in that frame (its "framebusting intervention"), so on its own it would block this frame buster: the attacker's page would stay as it is, and Firefox's console (Developer Tools) would say it blocked the navigation. SEED's Firefox had no such rule. WebSeed turns it off, so the task works as on SEED's VM: `dom.security.framebusting_intervention.enabled` is `false` in `about:config`, set again each time Firefox starts.
 
-> **Differs from SEED:** Firefox ESR 153 does not let a page in a frame of another site move the top window unless the user has clicked in that frame (its "framebusting intervention"), so on its own it would block this frame buster: the attacker's page would stay as it is, and Firefox's console (Developer Tools) would say it blocked the navigation. SEED's Firefox had no such rule. WebSeed turns it off, so the task works as on SEED's VM: `dom.security.framebusting_intervention.enabled` is `false` in `about:config`, set again each time Firefox starts. **Check** opens the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a frame and nothing else, in a hidden tab of your Firefox. It passes when, within four seconds after that page has loaded, the tab is on the defender's site: the defender's page, in the frame, took the top window to itself. Leave the headers of Task 5 out while you work on Tasks 3 and 4: with them, the defender's page never loads in a frame at all.
+> **Check:** the Check opens the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a frame and nothing else, in a hidden tab of your Firefox. It passes when, within four seconds after that page has loaded, the tab is on the defender's site: the defender's page, in the frame, took the top window to itself. Leave the headers of Task 5 out while you work on Tasks 3 and 4: with them, the defender's page never loads in a frame at all.

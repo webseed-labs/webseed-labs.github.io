@@ -2,4 +2,6 @@ The bash program in current Linux systems has been patched, so it is no longer v
 
 Please design an experiment to verify whether this bash is vulnerable to the Shellshock attack or not. Conduct the same experiment on the patched version, `/bin/bash`, and report your observations.
 
-> **Differs from SEED:** there is no container. Run the programs directly in this terminal.
+> **Note:** run both programs directly in this terminal.
+
+> **Differs from SEED:** SEED lets you run `bash_shellshock` in the server's container or on your VM. Here there is no container.

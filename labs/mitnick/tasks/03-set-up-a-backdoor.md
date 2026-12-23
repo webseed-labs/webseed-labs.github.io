@@ -12,6 +12,8 @@ Replace the `touch` command in Task 2 with the `echo` command above, and repeat 
 $ rsh [X-Terminal's IP]
 ```
 
-**Check:** passes when `/home/seed/.rhosts` has the line `+ +`, X-Terminal's `rsh` server wrote it for a spoofed connection from the trusted server, and `rsh 10.9.0.5 date` run as `seed` on the attacker's machine works.
+> **Note:** `rsh` with no command asks for an `rlogin` session, and X-Terminal runs only the `rsh` server here, so that command says `Could not make a connection`. Give `rsh` a command instead, for example `rsh [X-Terminal's IP] date`.
 
-> **Differs from SEED:** the `rsh` client is already installed on the attacker, so you do not need SEED's `apt-get` command. The `.rhosts` file you made in the configuration step is the same file, so write it again with the attack before you press Check, or the Check will say that no spoofed session wrote it.
+> **Differs from SEED:** the `rsh` client is already installed on the attacker, so you do not need SEED's `apt-get` command. SEED's X-Terminal also runs an `rlogin` server; this one runs only the `rsh` server.
+
+> **Check:** the Check passes when `/home/seed/.rhosts` has the line `+ +`, X-Terminal's `rsh` server wrote it for a spoofed connection from the trusted server, and `rsh 10.9.0.5 date` run as `seed` on the attacker's machine works. The `.rhosts` file you made in the configuration step is the same file, so write it again with the attack before you press Check, or the Check will say that no spoofed session wrote it. Leave `.rhosts` alone while the Check runs.

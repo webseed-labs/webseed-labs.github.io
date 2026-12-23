@@ -166,6 +166,8 @@ The user reviews the pilot's accuracy and format on the local server before the 
 
 After the pilot is approved: the same content for the other 26 labs (one plan, a batch of labs per task), then `learn.md`, a figure and task goals become required, and the open "Differs from SEED" style for unguided labs goes.
 
+Done: every lab is guided (rollout plan `2026-12-23-guided-rollout.md`). The renderer keeps the unguided form for the test fixtures.
+
 ## 7. Testing
 
 - Fixture: a guided test lab, `test/fixtures/labs/guided`, with every convention, for the host and Chrome tests; `hello` stays unguided.

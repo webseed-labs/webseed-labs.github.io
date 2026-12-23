@@ -34,8 +34,8 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Understanding the Same-Origin Policy Protection", "check": false },
-    { "id": "02", "title": "Defeat the Same-Origin Policy Protection", "check": true },
-    { "id": "03", "title": "Launch the Attack", "check": true }
+    { "id": "01", "title": "Understanding the Same-Origin Policy Protection", "check": false, "goal": "See which of two identical pages can set the thermostat's temperature, and use the Web Console to explain why the other cannot." },
+    { "id": "02", "title": "Defeat the Same-Origin Policy Protection", "check": true, "goal": "Make the attacker's page send its requests to its own host name, then rebind that name to the IoT device so that the page's button sets the thermostat." },
+    { "id": "03", "title": "Launch the Attack", "check": true, "goal": "Use DNS rebinding so that the attacker's timer page sets the thermostat to 88 Celsius by itself, while the user only has the page open." }
   ]
 }

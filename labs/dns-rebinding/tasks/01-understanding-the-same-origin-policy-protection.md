@@ -16,4 +16,6 @@ Click the button on the second and third pages, and describe your observation. W
 Web Developer -> Web Console
 ```
 
-> **Differs from SEED:** The Browser tab shows Firefox's windows maximised to the pane, so three windows cannot be seen side by side: open the three pages in three tabs, and switch between them. In Firefox ESR 153, the Web Console is under ☰ → More tools → Web Developer Tools (the Console panel), or Ctrl+Shift+K.
+> **Note:** The Browser tab shows Firefox's windows maximised to the pane, so three windows cannot be seen side by side: open the three pages in three tabs, and switch between them. In Firefox ESR 153, the Web Console is under ☰ → More tools → Web Developer Tools (the Console panel). Use the menu: keyboard shortcuts such as `Ctrl+Shift+K` may be taken by your own browser before they reach Firefox in the Browser tab.
+
+> **Differs from SEED:** SEED suggests three Firefox windows side by side; here the three pages are in three tabs. SEED's menu path, Web Developer → Web Console, is from an older Firefox.

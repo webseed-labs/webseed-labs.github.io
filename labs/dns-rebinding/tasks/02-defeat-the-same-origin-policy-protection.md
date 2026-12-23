@@ -14,7 +14,9 @@ let url_prefix = 'http://www.attacker32.com'
 
 After making the change, reload the page in Firefox, and click the button again. Do you still see the error message in the web console? Please explain your observation.
 
-> **Differs from SEED:** The file is `~/lab/volumes/rebind_server/templates/js/change.js` on this machine (SEED's container has it at `/app/rebind_server/templates/js/change.js`), and there is no container to restart: the attacker's web server sends the file as it is on the disk at each request. Reload the page without Firefox's cache (Ctrl+Shift+R) to be sure Firefox asks for it again. **Check** asks the attacker's web server for `/js/change.js` and passes when its `url_prefix` is `http://www.attacker32.com`.
+> **Note:** The attacker's web server sends the file as it is on the disk at each request, so there is nothing to restart. Reload the page without Firefox's cache (Ctrl+Shift+R) to be sure Firefox asks for it again.
+
+> **Differs from SEED:** SEED's container has the file at `/app/rebind_server/templates/js/change.js`, and SEED has you restart the container after the change.
 
 ### Step 2: Conduct the DNS rebinding
 
@@ -51,6 +53,10 @@ Because of the tasks conducted previously, the DNS mapping for the `www.attacker
 root@local-dns:~# rndc flush
 ```
 
+> **Note:** Edit the zone file in the `attacker-ns` tab (`nano /etc/bind/zone_attacker32.com`), and run `rndc flush` in the `local-dns` tab. Your edits stay when the lab restarts.
+
 If both steps in this task are done correctly, clicking the button on the `change` page from `www.attacker32.com` should be able to change the thermostat's temperature successfully. Please provide evidence in your report to demonstrate your success.
 
-> **Differs from SEED:** Edit the zone file in the `attacker-ns` tab (`nano /etc/bind/zone_attacker32.com`), and run `rndc flush` in the `local-dns` tab. The handout's own copy of the zone file has other addresses (`1000` and `10.9.0.22` and `.21`, from an older setup); the one above is the file the attacker's nameserver has here, as in SEED's container. Your edits stay when the lab restarts. Step 2 has no Check of its own: Task 3's Check plays a user who visits the attacker's page.
+> **Differs from SEED:** The handout's own copy of the zone file has another TTL (`1000`) and other addresses (`10.9.0.22` and `10.9.0.21`), from an older setup; the one above is the file the attacker's nameserver has here, as in SEED's container.
+
+> **Check:** the Check asks the attacker's web server for `/js/change.js` by its address, `10.9.0.180`, whatever `www.attacker32.com` resolves to at the time. It passes when the file sets `url_prefix` to `http://www.attacker32.com`, as Step 1 asks. Step 2 has no Check of its own: Task 3's Check plays a user who visits the attacker's page.

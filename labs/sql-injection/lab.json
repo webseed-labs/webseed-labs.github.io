@@ -18,9 +18,9 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Get Familiar with SQL Statements", "check": false },
-    { "id": "02", "title": "SQL Injection Attack on SELECT Statement", "check": true },
-    { "id": "03", "title": "SQL Injection Attack on UPDATE Statement", "check": true },
-    { "id": "04", "title": "Countermeasure — Prepared Statement", "check": true }
+    { "id": "01", "title": "Get Familiar with SQL Statements", "check": false, "goal": "Use the mysql client to explore the sqllab_users database, and print all of Alice's profile information with one SQL statement." },
+    { "id": "02", "title": "SQL Injection Attack on SELECT Statement", "check": true, "goal": "Log in as the administrator without the password, from the login page and with curl, then find out what stops an appended second SQL statement." },
+    { "id": "03", "title": "SQL Injection Attack on UPDATE Statement", "check": true, "goal": "Through the Edit Profile page, raise your own salary as Alice, cut Boby's salary to 1 dollar and change his password, then log in as Boby." },
+    { "id": "04", "title": "Countermeasure — Prepared Statement", "check": true, "goal": "Rewrite the query in unsafe.php as a prepared statement, so that the defense page treats whatever users type as data." }
   ]
 }

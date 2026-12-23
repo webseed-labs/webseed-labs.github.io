@@ -6,13 +6,13 @@ Once the decision is made and a tunnel is selected, the parent process needs to 
 
 Child processes need to monitor this pipe interface, and read data from it if there is any. Since the child processes also need to watch for data coming from the socket interface, they need to monitor multiple interfaces at the same time. The Guidelines section shows how to do that with `select`.
 
-> **Differs from SEED:** The second client is `client2`, `10.9.0.6`, a root shell like `client`. This task has no Check; Checks 02 and 03 still test `client` while a second client is connected.
+> **Note:** The second client is `client2`, `10.9.0.6`, a root shell like `client`. Checks 02 and 03 still test `client` while a second client is connected.
 
-## Guidelines
+### Guidelines
 
 These are SEED's notes for Tasks 3 to 6. The sample programs are in `~/lab/volumes`.
 
-### Authentication using the shadow file
+#### Authentication using the shadow file
 
 The following program (`login.c`) shows how to authenticate a user using the account information stored in the shadow file. It uses `getspnam()` to get a given user's account information from the shadow file, including the hashed password. It then uses `crypt()` to hash a given password and checks whether the result matches the value fetched from the shadow file. If so, the user name and the password match, and the authentication is successful.
 
@@ -62,7 +62,7 @@ $ gcc login.c -lcrypt
 $ sudo ./a.out seed dees
 ```
 
-### Inter-process communication using a pipe
+#### Inter-process communication using a pipe
 
 The following program (`pipe.c`) shows how a parent process sends data to its child process through a pipe. The parent creates the pipe with `pipe()` at (1). Each pipe has two ends: the input end's file descriptor is `fd[0]`, and the output end's is `fd[1]`. After the pipe is created, a child process is spawned with `fork()`. Both processes have the file descriptors of the pipe. They can send data to each other through it, but here it is used only to send data from the parent to the child, so the parent closes the input end `fd[0]`, and the child closes the output end `fd[1]`. This makes a one-directional pipe from the parent to the child. To send data, the parent writes to `fd[1]` (2). To receive data, the child reads from `fd[0]` (3).
 
@@ -104,7 +104,7 @@ int main(void)
 }
 ```
 
-### Using `select` to monitor multiple input interfaces
+#### Using `select` to monitor multiple input interfaces
 
 Your VPN program needs to monitor multiple interfaces: the TUN interface, the socket interface, and sometimes the pipe interface. All these interfaces are represented by file descriptors, so you need to monitor them to see whether data is coming from them. One way is to keep polling them and see whether there is data on each. The performance of this approach is undesirable, because the process keeps running in an idle loop when there is no data. Another way is to read from an interface. By default, `read` is blocking: the process is suspended if there is no data, and when data becomes available, it is unblocked and continues. This blocking works well for one interface. If a process is waiting on multiple interfaces, it cannot block on just one of them. It has to block on all of them together. Linux has a system call, `select()`, which allows a program to monitor multiple file descriptors simultaneously. To use `select()`, store all the file descriptors to be monitored in a set using the `FD_SET` macro (see (1) and (2) in the code below). Then give the set to the `select()` system call (3), which blocks the process until data is available on one of the file descriptors in the set. Then use the `FD_ISSET` macro to find out which file descriptor has received data. In the following code, `select()` monitors a TUN and a socket file descriptor.
 
@@ -126,7 +126,7 @@ if (FD_ISSET(tunfd, &readFDSet)) {
 }
 ```
 
-### An example: using `telnet` in your VPN
+#### An example: using `telnet` in your VPN
 
 To help you fully understand how packets from an application flow to their destination through `miniVPN`, picture the complete packet flow when a user runs `telnet 10.0.20.100` on a host, which is point A of a host-to-gateway VPN. The other end of the VPN is a gateway, point B, connected to the `10.0.20.0/24` network, where the `telnet` server `10.0.20.100` is. SEED's two figures show the flow from the `telnet` client to the server, and back. The steps of the first are:
 
@@ -145,4 +145,6 @@ To help you fully understand how packets from an application flow to their desti
 
 The return path follows the same steps in reverse. (In this lab, a TCP connection with TLS replaces the UDP port in steps 4 to 9, once you finish Task 3.)
 
-> **Differs from SEED:** The Guidelines are SEED's, as part of this last task's page. SEED's section on showing TLS traffic in Wireshark is in Task 3, and the section on getting an IP address from a host name is in Task 4. SEED's `login.c` uses `void main`, which GCC 14 prefers as `int main`; the copy in your folder is fixed. The figures are left out. In your own hosts, the addresses are `client` `10.9.0.5`, `server` `10.9.0.11` and `192.168.60.11`, and `host-v` `192.168.60.5`.
+> **Note:** In your own hosts, the addresses are `client` `10.9.0.5`, `server` `10.9.0.11` and `192.168.60.11`, and `host-v` `192.168.60.5`.
+
+> **Differs from SEED:** The Guidelines are SEED's, as part of this last task's page. SEED's section on showing TLS traffic in Wireshark is in Task 3, and the section on getting an IP address from a host name is in Task 4. SEED's `login.c` uses `void main`, which GCC 14 prefers as `int main`; the copy in your folder is fixed. The figures are left out.

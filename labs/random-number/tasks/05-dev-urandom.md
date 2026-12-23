@@ -6,6 +6,8 @@ Let us see the behavior of `/dev/urandom`. We again use `cat` to get pseudo rand
 $ cat /dev/urandom | hexdump
 ```
 
+> **Note:** There is no mouse on this machine, so there is nothing to move: describe what you see. Stop `cat` with Ctrl+C.
+
 Let us measure the quality of the random number. We can use a tool called `ent`, which has already been installed in our VM. According to its manual, "`ent` applies various tests to sequences of bytes stored in files and reports the results of those tests. The program is useful for evaluating pseudo-random number generators for encryption and statistical sampling applications, compression algorithms, and other applications where the information density of a file is of interest". Let us first generate 1 MB of pseudo random number from `/dev/urandom` and save them in a file. Then we run `ent` on the file. Please describe your outcome, and analyze whether the quality of the random numbers is good or not.
 
 ```
@@ -26,4 +28,6 @@ Theoretically speaking, the `/dev/random` device is more secure, but in practice
 
 Please modify the above code snippet to generate a 256-bit encryption key. Please compile and run your code; print out the numbers and include the screenshot in the report.
 
-> **Differs from SEED:** the snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs, so it compiles (`cd ~/lab && make`). There is no mouse on this machine, so there is nothing to move: describe what you see from `cat /dev/urandom | hexdump` (stop it with Ctrl+C). Where the handout asks for a screenshot, Export saves a copy of your work, terminal transcripts included.
+> **Note:** The snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs. Build it with `cd ~/lab && make`, and run it with `./urandom`. Where the handout asks for a screenshot, Export saves a copy of your work, terminal transcripts included.
+
+> **Differs from SEED:** SEED gives only the snippet; WebSeed puts it in a `main()` with the `#include` lines it needs, so it compiles, and adds a `Makefile`. SEED's VM has a mouse; this machine has none.

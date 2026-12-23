@@ -37,7 +37,7 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Launching ICMP Redirect Attack", "check": true },
-    { "id": "02", "title": "Launching the MITM Attack", "check": false }
+    { "id": "01", "title": "Launching ICMP Redirect Attack", "check": true, "goal": "Forge an ICMP redirect that makes the victim send its packets for 192.168.60.5 through mal-router, then find out when the attack still works." },
+    { "id": "02", "title": "Launching the MITM Attack", "check": false, "goal": "With the victim's packets going through mal-router, replace your first name in its netcat messages with a string of As of the same length." }
   ]
 }

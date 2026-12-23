@@ -2,9 +2,9 @@ In static port forwarding, each port-forwarding tunnel forwards the data to a pa
 
 In the lab setup, the router already blocks `example.com`, so hosts on the internal network cannot access the `example.com` website. Please add firewall rules to the router, so two more websites are blocked. The choice of websites is up to individual students. Please provide evidence to show that the websites are indeed blocked.
 
-> **Differs from SEED:** If you did the lab task of Task 0, those rules are the ones this paragraph asks for.
+> **Note:** If you did the lab task of Task 0, those rules are the ones this paragraph asks for.
 
-## Task 2.1: Setting Up Dynamic Port Forwarding
+### Task 2.1: Setting Up Dynamic Port Forwarding
 
 We can use `ssh` to create a dynamic port-forwarding tunnel between `B` and `A`. We run the following command on host `B`. In dynamic port forwarding, `B` is often called the proxy.
 
@@ -18,20 +18,24 @@ Regarding B's IP, typically we use `0.0.0.0`, indicating that our port forwardin
 $ curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
 ```
 
-### Lab task
+#### Lab task
 
-Please demonstrate that you can visit all the blocked websites using `curl` from hosts `B`, `B1` and `B2` on the internal network. Please also answer the following questions:
+Please demonstrate that you can visit all the blocked websites using `curl` from hosts `B`, `B1` and `B2` on the internal network.
 
-1. Which computer establishes the actual connection with the intended web server?
-2. How does this computer know which server it should connect to?
+> **Questions:** Please also answer the following questions:
+>
+> 1. Which computer establishes the actual connection with the intended web server?
+> 2. How does this computer know which server it should connect to?
 
-> **Differs from SEED:** The blocked websites are the stand-ins `www.example.com` and the two you blocked in Task 0. **Check 02** passes when `hostb1` gets `www.example.com`'s page through the SOCKS port of an `ssh` process on `hostb`, and the web site sees the request come from `hosta`. It also needs the router's egress rule for `www.example.com` to still stop `hostb1` from reaching the site directly. Keep the tunnel running when you click Check.
+> **Note:** The blocked websites are the stand-ins `www.example.com` and the two you blocked in Task 0.
 
-## Task 2.2: Testing the Tunnel Using Browser
+### Task 2.2: Testing the Tunnel Using Browser
 
-> **Differs from SEED:** This task is left out. SEED tests the tunnel with Firefox on the VM, which reaches the internal network at `192.168.20.1`, and then asks you to run `tcpdump` on the router and to break the tunnel and describe what you see. WebSeed has no browser for these labs, and the VM is not on the internal network. Use `curl` as in Task 2.1.
+> **Note:** This task is left out. Use `curl` as in Task 2.1.
 
-## Task 2.3: Writing a SOCKS Client Using Python
+> **Differs from SEED:** SEED tests the tunnel with Firefox on the VM, which reaches the internal network at `192.168.20.1`, and then asks you to run `tcpdump` on the router and to break the tunnel and describe what you see. WebSeed has no browser for these labs, and the VM is not on the internal network.
+
+### Task 2.3: Writing a SOCKS Client Using Python
 
 For port forwarding to work, we need to specify where the data should be forwarded to (the final destination). In the static case, this piece of information is provided when we set up the tunnel, i.e., it is hard-wired into the tunnel setup. In the dynamic case, the final destination is dynamic, not specified during the setup, so how can the proxy know where to forward the data?
 
@@ -56,8 +60,10 @@ while response:
   response = s.recv(2048)
 ```
 
-### Lab task
+#### Lab task
 
 Please complete this program, and use it to access `http://www.example.com` from hosts `B`, `B1` and `B2`. The code given above is only for sending HTTP requests, not HTTPS requests (sending HTTPS requests is much more complicated due to the TLS handshake). For this task, students only need to send HTTP requests.
 
-> **Differs from SEED:** SEED's file is `socks_client.py` in `/home/seed/lab`. Copy it to another name before you edit it, and do not name your copy `socks.py`: Python would then import your program instead of the `socks` module. This task has no Check.
+> **Note:** SEED's file is `socks_client.py` in `/home/seed/lab`. Copy it to another name before you edit it, and do not name your copy `socks.py`: Python would then import your program instead of the `socks` module.
+
+> **Check:** the Check tests Task 2.1. It passes when `hostb1` gets `www.example.com`'s page through the SOCKS port of an `ssh` process on `hostb`, and the web site sees the request come from `hosta`. It also needs the router's egress rule for `www.example.com` to still stop `hostb1` from reaching the site directly. Keep the tunnel running when you press Check.

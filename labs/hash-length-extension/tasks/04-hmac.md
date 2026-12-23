@@ -14,6 +14,8 @@ After you make the change, run this command in a terminal. The server then runs 
 $ sudo restart-server
 ```
 
+> **Note:** `restart-server` restarts the server on this machine with your edited code. If your code has an error, it prints the error.
+
 Repeat Task 1: send a request to list files, with an HMAC as the MAC. If the chosen key is `123456`, this program calculates the HMAC:
 
 ```python
@@ -30,8 +32,8 @@ mac = hmac.new(bytearray(key.encode('utf-8')),
 print(mac)
 ```
 
-Explain in your report why a malicious request that uses length extension and extra commands fails the MAC check when the client and the server use HMAC.
+> **Questions:** Explain in your report why a malicious request that uses length extension and extra commands fails the MAC check when the client and the server use HMAC.
 
-**Check:** passes when the running server refuses a request whose MAC is `sha256(key:message)` and accepts one whose MAC is the HMAC-SHA256 of the message. Check sends both requests itself, using the first key in `LabHome/key.txt`. If it fails, make sure you ran `sudo restart-server` after your edit.
+> **Differs from SEED:** SEED stops the containers, rebuilds them and starts them again. Here you run `sudo restart-server`.
 
-> **Differs from SEED:** SEED stops the containers, rebuilds them and starts them again. Here you run `sudo restart-server`. It restarts the server on this machine with your edited code. If your code has an error, it prints the error. The Check is an extra.
+> **Check:** the Check sends the running server two requests of its own, using the first key in `LabHome/key.txt`. It passes when the server refuses the one whose MAC is `sha256(key:message)` and accepts the one whose MAC is the HMAC-SHA256 of the message. If it fails, make sure you ran `sudo restart-server` after your edit.

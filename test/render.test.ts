@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab, loadLabs } from "../src/lab/load.ts";
 import { ROOT } from "../src/paths.ts";
 import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
-import { esc, labConfig, markdown, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { labMarkdown } from "../site/markdown.ts";
+import { esc, labConfig, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
 
 const assets: PageAssets = {
   styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
@@ -19,6 +20,9 @@ const urls = {
   build: "b1",
   wlandWasm: "/wland-0123456789ab.wasm",
 };
+
+/** A lab Markdown file in an unguided lab with no figures. */
+const markdown = (src: string) => labMarkdown(src, { labId: "lab", guided: false, figures: new Map(), used: new Set() }, { file: "lab/x.md" }).html;
 
 test("esc escapes the five HTML characters", () => {
   assert.equal(esc(`<a href="x">'&'</a>`), "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");

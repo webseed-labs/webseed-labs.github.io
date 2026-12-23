@@ -33,9 +33,9 @@
     }
   ],
   "tasks": [
-    { "id": "00", "title": "Configuration", "check": false },
-    { "id": "01", "title": "Simulated SYN flooding", "check": false },
-    { "id": "02", "title": "Spoof TCP Connections and rsh Sessions", "check": true },
-    { "id": "03", "title": "Set Up a Backdoor", "check": true }
+    { "id": "00", "title": "Configuration", "check": false, "goal": "Set up the .rhosts file on X-Terminal so that the seed account on the trusted server can run rsh commands there without a password." },
+    { "id": "01", "title": "Simulated SYN flooding", "check": false, "goal": "Put a permanent entry for the trusted server in X-Terminal's ARP cache, then mute the trusted server, as a stand-in for SYN flooding it." },
+    { "id": "02", "title": "Spoof TCP Connections and rsh Sessions", "check": true, "goal": "Impersonate the trusted server in a spoofed rsh session, so that X-Terminal runs a touch command for you." },
+    { "id": "03", "title": "Set Up a Backdoor", "check": true, "goal": "Repeat the attack to plant a backdoor in X-Terminal's .rhosts file, so that the attacker can run rsh commands there without a password." }
   ]
 }

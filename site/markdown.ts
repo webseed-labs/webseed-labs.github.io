@@ -1,7 +1,7 @@
 // Lab Markdown, rendered at build time (spec 8; guided instructions spec 3.3, 3.4). Plain
 // Markdown shows raw HTML as text and refuses images and links that leave the site; a lab's
 // files add self-check questions, labelled callouts, Check notes and inline figures.
-import { Marked, type Token, type Tokens } from "marked";
+import { Marked, Renderer, type Token, type Tokens } from "marked";
 import { inlineFigure } from "./figure.ts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -33,19 +33,6 @@ function checkUrl(token: Token): void {
     if (scheme && !["http", "https", "mailto"].includes(scheme)) {
       throw new Error(`Markdown links may not use ${scheme}: (${token.href})`);
     }
-  }
-}
-
-// Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
-const md = new Marked({ gfm: true, async: false, walkTokens: checkUrl, renderer: { html: (token) => esc(token.text) } });
-
-/** Renders Markdown; `where` (the lab and file) leads any error, and marked's "report this" advice is dropped. */
-export function markdown(src: string, where = "Markdown"): string {
-  try {
-    return md.parse(src) as string;
-  } catch (e) {
-    const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
-    throw new Error(`${where}: ${message}`);
   }
 }
 
@@ -146,6 +133,10 @@ export function labMarkdown(
       },
       code(token) {
         return token.lang === "question" ? question(token.text) : false;
+      },
+      // A wide table scrolls in its own box rather than widening the step (a phone is 390 px wide).
+      table(token) {
+        return `<div class="table">${Renderer.prototype.table.call(this, token)}</div>\n`;
       },
       blockquote(token) {
         const first = token.tokens[0];

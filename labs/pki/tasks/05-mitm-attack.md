@@ -20,4 +20,6 @@ There are several ways to get the user's HTTPS request to land on your web serve
 
 With everything set up, visit the target website and see what happens. Explain what you observe.
 
-> **Differs from SEED:** there is no browser and no real site to impersonate, so the target is `www.example.com` and you visit it with `curl` or `openssl s_client` after you map it in `/etc/hosts`. Your CA's certificate is the only one you trust here, so use it as in Task 4. This task has no Check.
+> **Note:** Visit `www.example.com` with `curl` or `openssl s_client` once you have mapped it in `/etc/hosts`. Keep the setup that worked for your own site in Task 4.
+
+> **Differs from SEED:** there is no browser and no real site to impersonate, so the target is `www.example.com`, and you visit it with `curl` or `openssl s_client`.

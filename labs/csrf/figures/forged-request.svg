@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The three parties: the trusted site, the victim's browser, the attacker's site -->
+  <rect class="node server" x="5" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="65" y="27" text-anchor="middle">trusted</text>
+  <text class="label-muted" x="65" y="44" text-anchor="middle">site</text>
+  <rect class="node victim" x="180" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="240" y="27" text-anchor="middle">victim's</text>
+  <text class="label-muted" x="240" y="44" text-anchor="middle">browser</text>
+  <rect class="node attacker" x="355" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="415" y="27" text-anchor="middle">attacker's</text>
+  <text class="label-muted" x="415" y="44" text-anchor="middle">site</text>
+
+  <!-- Each party's line, top to bottom in time -->
+  <line class="node" x1="65" y1="52" x2="65" y2="294"/>
+  <line class="node" x1="240" y1="52" x2="240" y2="294"/>
+  <line class="node" x1="415" y1="52" x2="415" y2="294"/>
+
+  <!-- 1: the victim logs in, and the site gives the browser a session cookie -->
+  <text x="152" y="76" text-anchor="middle"><tspan class="label-strong">1</tspan> log in</text>
+  <line class="flow" x1="240" y1="84" x2="67" y2="84" marker-end="url(#arrow)"/>
+  <text x="152" y="112" text-anchor="middle">session cookie</text>
+  <line class="flow" x1="65" y1="120" x2="238" y2="120" marker-end="url(#arrow)"/>
+
+  <!-- 2 and 3: the victim opens the attacker's page, which comes with a request for the trusted site -->
+  <text x="327" y="148" text-anchor="middle"><tspan class="label-strong">2</tspan> open page</text>
+  <line class="flow" x1="240" y1="156" x2="413" y2="156" marker-end="url(#arrow)"/>
+  <text x="327" y="184" text-anchor="middle"><tspan class="label-strong">3</tspan> page with request</text>
+  <line class="flow" x1="415" y1="192" x2="242" y2="192" marker-end="url(#arrow)"/>
+
+  <!-- 4: the browser sends that request to the trusted site, with the victim's cookie, and the site acts on it -->
+  <text x="152" y="220" text-anchor="middle"><tspan class="label-strong">4</tspan> request with cookie</text>
+  <line class="flow attack" x1="240" y1="228" x2="67" y2="228" marker-end="url(#arrow-attack)"/>
+  <rect class="region highlight" x="5" y="240" width="120" height="44" rx="4"/>
+  <text x="65" y="258" text-anchor="middle">acts as</text>
+  <text x="65" y="275" text-anchor="middle">the victim</text>
+</svg>

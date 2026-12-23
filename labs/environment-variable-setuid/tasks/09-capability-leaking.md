@@ -33,4 +33,4 @@ void main()
 }
 ```
 
-> **Differs from SEED:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/cap_leak.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
+> **Note:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/cap_leak.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.

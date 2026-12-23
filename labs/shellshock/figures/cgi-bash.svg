@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The client sends a request to the web server -->
+  <rect class="node attacker" x="8" y="8" width="132" height="40" rx="6"/>
+  <text class="label-strong" x="74" y="33" text-anchor="middle">client</text>
+  <line class="flow" x1="140" y1="28" x2="226" y2="28" marker-end="url(#arrow)"/>
+  <text x="183" y="20" text-anchor="middle">request</text>
+  <rect class="node server" x="228" y="8" width="132" height="40" rx="6"/>
+  <text class="label-strong" x="294" y="33" text-anchor="middle">web server</text>
+
+  <!-- The server starts the CGI program: a new bash, with request data in its environment -->
+  <line class="flow" x1="294" y1="48" x2="294" y2="86" marker-end="url(#arrow)"/>
+  <text x="306" y="72">starts the CGI program</text>
+
+  <rect class="node victim" x="8" y="88" width="464" height="204" rx="6"/>
+  <text class="label-strong" x="24" y="114">bash, as it starts</text>
+  <text class="label-muted" x="24" y="140">an environment variable from the request</text>
+
+  <!-- The variable's value: a function definition, then more commands -->
+  <rect class="region" x="24" y="150" width="216" height="36"/>
+  <text x="132" y="173" text-anchor="middle">function definition</text>
+  <rect class="region highlight" x="240" y="150" width="216" height="36"/>
+  <text x="348" y="173" text-anchor="middle">commands after it</text>
+
+  <!-- What the unpatched parser does with each part -->
+  <line class="flow" x1="132" y1="186" x2="132" y2="226" marker-end="url(#arrow)"/>
+  <line class="flow attack" x1="348" y1="186" x2="348" y2="226" marker-end="url(#arrow-attack)"/>
+  <rect class="region" x="32" y="228" width="200" height="48" rx="4"/>
+  <text x="132" y="257" text-anchor="middle">defines the function</text>
+  <rect class="node attacker" x="248" y="228" width="200" height="48" rx="4"/>
+  <text x="348" y="248" text-anchor="middle">also runs them,</text>
+  <text class="label-muted" x="348" y="266" text-anchor="middle">before the script</text>
+</svg>

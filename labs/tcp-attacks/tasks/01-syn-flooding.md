@@ -47,6 +47,8 @@ Let it run for at least a minute, then try to telnet to the victim from `user1`.
   root@victim:~# ss -n state syn-recv sport = :23 | wc -l
   ```
 
+> **Note:** this machine is emulated, so Python sends packets more slowly here than on SEED's virtual machine, and you may need more copies of your program running at once.
+
 ### Task 1.2: Launching the attack with C
 
 If you can send spoofed SYN packets fast enough, every problem above goes away except the TCP cache. `~/lab/volumes/synflood.c` is SEED's C version. Restore the queue's size to its first value, then compile the program and attack the victim with it:
@@ -59,6 +61,6 @@ $ sudo ./synflood 10.9.0.5 23
 
 Compare the result with the Python version's, and explain the difference.
 
-**Check:** passes while the victim holds at least 20 half-open telnet connections, so press it while your attack is running.
+> **Differs from SEED:** SEED's Task 1.3 (SYN cookies) is left out, because this kernel is built without them.
 
-> **Differs from SEED:** SEED's Task 1.3 (SYN cookies) is left out, because this kernel is built without them. Under emulation, Python sends packets more slowly than on SEED's virtual machine, so you may need more copies of your Python program.
+> **Check:** the Check counts the half-open connections on the victim's telnet port. It passes while there are at least 20, so press it while your attack is running.

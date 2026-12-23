@@ -17,4 +17,6 @@ $ openssl x509 -in ca.crt -noout -subject_hash
 $ ln -s ca.crt HASH.0
 ```
 
-> **Differs from SEED:** The PKI Lab shows how to be a CA and issue a certificate; you do that here for your own server name. Add the name to `/etc/hosts` so `client` can resolve it: the file is shared by all the hosts, and you edit it in `seed@VM` with `sudo`. SEED's example of talking to Google's real server (`./tlsclient www.google.com 443`) is left out, because there is no Internet. This task has no Check.
+> **Note:** The PKI Lab shows how to be a CA and issue a certificate; you do that here for your own server name. Add the name to `/etc/hosts` so `client` can resolve it: the file is shared by all the hosts, and you edit it in `seed@VM` with `sudo`.
+
+> **Differs from SEED:** SEED's example of talking to Google's real server (`./tlsclient www.google.com 443`) is left out, because there is no Internet.

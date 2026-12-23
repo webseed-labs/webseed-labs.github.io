@@ -107,7 +107,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 
 .step { max-width: 68ch; padding-top: 1.5rem; }
 .step[hidden] { padding: 0; } /* hidden="until-found" keeps the box, so it must take no room */
-.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of a lab not yet guided */
+.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of an unguided lab (only the test fixtures) */
 .step > h2:first-child { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.25; } /* the step's own heading */
 .step > h2:first-child:focus { outline: none; }
 .step > h2:first-child:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
@@ -118,9 +118,11 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .step li + li { margin-top: 0.3rem; }
 .step .goal { margin: 0 0 1.75rem; font-size: 1.125rem; line-height: 1.5; }
 .step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; line-height: 1.5; }
-.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--panel); font-size: 0.875em; }
+.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--panel); font-size: 0.875em; overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
 .callout :not(pre) > code, details.differs :not(pre) > code, .check :not(pre) > code { background: var(--bg); } /* on a panel, the page colour tints it */
+.step .table { margin: 0 0 1rem; overflow-x: auto; } /* a wide table scrolls in its own box */
 .step table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.step .table table { margin: 0; }
 .step th, .step td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .step th { font-weight: 600; border-bottom-color: var(--muted); }
 

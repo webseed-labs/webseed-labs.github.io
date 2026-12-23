@@ -11,8 +11,10 @@ Our first step as the attacker is to add code to `attacker.html` so that it mimi
   - Investigate the 'absolute' and 'relative' settings of the `position` attribute to determine which should be used.
 - Test your changes by navigating to the attacker's website. (Remember that you may need to clear the browser's cache and reload the page to see changes made after the initial load.)
 
-**Question:**
+> **Note:** The two sites serve `~/lab/defender` and `~/lab/attacker` as they are, so a saved change is on the site at once: Ctrl+Shift+R reloads the page without the cache. The attacker's folder also has `hacked.html`, the page the attacker's button leads to, as in SEED's. This task has no Check; Task 2's Check needs the frame too.
 
-1. With the iframe inserted, what does the attacker's website look like?
+> **Questions:**
+>
+> 1. With the iframe inserted, what does the attacker's website look like?
 
-> **Differs from SEED:** the folders are `~/lab/defender` and `~/lab/attacker`, which the two sites serve as they are: a saved change is on the site at once (Ctrl+Shift+R reloads the page without the cache). The attacker's folder also has `hacked.html`, the page the attacker's button leads to, as in SEED's. This task has no Check; Task 2's Check needs the frame too.
+> **Differs from SEED:** SEED's folders are `Labsetup/defender` and `Labsetup/attacker` on its VM, which it mounts into its containers; here they are `~/lab/defender` and `~/lab/attacker`.

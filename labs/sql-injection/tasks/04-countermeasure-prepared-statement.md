@@ -46,4 +46,8 @@ $ sudo nano /var/www/SQL_Injection/defense/unsafe.php
 
 A copy of the original is in `~/lab/Code/defense/unsafe.php`.
 
-> **Differs from SEED:** SEED edits `unsafe.php` in the lab setup folder and rebuilds the container, or edits it inside the running container. Here you edit the one in `/var/www/SQL_Injection/defense` with `sudo`, and PHP uses the changed file within two seconds; there is nothing to rebuild or copy. The machine has no Internet, so `apt install` does not work: use `nano` or `vi`, which are installed. Your edit stays when you stop the lab. **Check** adds an employee to the database for a moment, with a made-up password and a made-up name that has a quote and a `#` in it, as real names such as O'Neil have quotes. It passes when `http://www.seed-server.com/defense/` shows that employee's information for the right password, and none for a wrong one. SEED's `unsafe.php` fails it, because the quote breaks its query.
+> **Note:** PHP uses the changed file within two seconds, so there is nothing to restart. `nano` and `vi` are installed. Your edit stays when you stop the lab.
+
+> **Differs from SEED:** SEED edits `unsafe.php` in the lab setup folder and rebuilds the container, or edits it inside the running container. Here you edit the one in `/var/www/SQL_Injection/defense` with `sudo`; there is nothing to rebuild or copy. SEED suggests `apt install` for another editor; the machine has no Internet, so `apt install` does not work.
+
+> **Check:** the Check adds an employee to the database for a moment, with a made-up password and a made-up name that has a quote and other special characters in it, as real names such as O'Neil have quotes. It passes when `http://www.seed-server.com/defense/` shows that employee's information for the right password, and none for a wrong one. SEED's `unsafe.php` fails it, because the quote breaks its query. The Check removes the employee when it ends. Do not edit `unsafe.php` while it runs.

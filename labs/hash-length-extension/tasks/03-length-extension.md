@@ -53,6 +53,8 @@ Compile it like this:
 $ gcc length_ext.c -o length_ext -lcrypto
 ```
 
+> **Note:** With GCC 14 and OpenSSL 3.5, `length_ext.c` compiles with deprecation warnings, because the low-level `SHA256_*` functions are deprecated. The program still works.
+
 **Task.** First generate a valid MAC for this request. Take `<uid>` and the MAC key from `LabHome/key.txt`:
 
 ```
@@ -67,6 +69,8 @@ http://www.seedlab-hashlen.com/?myname=<name>&uid=<uid>&lstcmd=1<padding>&downlo
 
 Send the request to the server, and show that you get the content of `secret.txt`.
 
-**Check:** passes when the server has answered a request that has `download=secret.txt` and a `%80` padding byte in its query with the content of `secret.txt`. The server keeps a log that you cannot change, and Check reads it. Check does not look at how you made the MAC.
+> **Note:** Send it with `curl`, and put the whole URL in single quotes.
 
-> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`: put the whole URL in single quotes. With GCC 14 and OpenSSL 3.5, `length_ext.c` compiles with deprecation warnings, because the low-level `SHA256_*` functions are deprecated. The program still works. The Check is an extra.
+> **Differs from SEED:** SEED sends the request from a browser. Here you use `curl`. SEED's VM has OpenSSL 1.1.1, which does not mark the `SHA256_*` functions deprecated.
+
+> **Check:** the Check reads the server's log of requests, which only root can read. It passes when the server has sent back the content of `secret.txt` for a request whose query has `download=secret.txt` and a `%80` padding byte. It does not look at how you made the MAC.

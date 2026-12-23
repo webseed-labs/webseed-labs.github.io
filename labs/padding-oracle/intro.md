@@ -1,5 +1,13 @@
-Some systems decrypt a ciphertext and then check whether its padding is valid. If the padding is wrong, they report an error. That looks harmless, but it lets an attacker work out the plaintext. This is a padding oracle attack. In this lab you use it on two oracle servers. Each holds a secret message. Each gives you its ciphertext and tells you whether the padding of any ciphertext you send is valid. It never gives you the key or the plaintext. Your job is to find the secret message from those answers alone.
+### Files
 
-The oracle runs on this machine at `10.9.0.80`. Level 1 listens on port 5000 and Level 2 on port 6000. Your work folder is `~/lab` (`/home/seed/lab`). It holds SEED's skeleton program `manual_attack.py`. `openssl`, `xxd`, `nc` and `python3` are installed. The machine has no Internet access.
+Your work folder is `~/lab` (`/home/seed/lab`). It holds SEED's skeleton program `manual_attack.py`. `openssl`, `xxd`, `nc` and `python3` are installed. The machine has no Internet access.
 
-> **Differs from SEED:** SEED runs the oracle in a container. Here it is a plain process on this machine, already running at its handout address, so there is no container to start. The secret of Level 2 is made when this lab is built, so it is not the one SEED uses. In Task 3 you write the plaintext to `~/lab/level2.txt`, so Check can test it. SEED does not ask for that file, and its Check buttons are an extra.
+### The oracle
+
+The oracle runs on this machine at `10.9.0.80`. Level 1 listens on port 5000 and Level 2 on port 6000. It is already running, so there is nothing to start.
+
+### The Check
+
+Task 3 has a Check button. In Task 3 you write the plaintext to `~/lab/level2.txt`, so Check can test it. The Check reads that file and changes nothing. The Check box at the end of Task 3 says what it looks for.
+
+> **Differs from SEED:** SEED runs the oracle in a container. Here it is a plain process on this machine, at its handout address. The secret of Level 2 is made when this lab is built, so it is not the one SEED uses. SEED does not ask for `~/lab/level2.txt`, and the Check button is an extra: SEED has none.

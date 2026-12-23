@@ -18,10 +18,10 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Observing HTTP Request", "check": false },
-    { "id": "02", "title": "CSRF Attack using GET Request", "check": true },
-    { "id": "03", "title": "CSRF Attack using POST Request", "check": true },
-    { "id": "04", "title": "Enabling Elgg's Countermeasure", "check": true },
-    { "id": "05", "title": "Experimenting with the SameSite Cookie Method", "check": false }
+    { "id": "01", "title": "Observing HTTP Request", "check": false, "goal": "Use Firefox's Network tool to capture a GET request and a POST request in Elgg, and identify the parameters each one carries." },
+    { "id": "02", "title": "CSRF Attack using GET Request", "check": true, "goal": "Build a page on the attacker's site that adds Samy to Alice's friends with a GET request as soon as she opens it." },
+    { "id": "03", "title": "CSRF Attack using POST Request", "check": true, "goal": "Build a page on the attacker's site that forges a POST request from Alice's browser, so that her profile says \"Samy is my Hero\"." },
+    { "id": "04", "title": "Enabling Elgg's Countermeasure", "check": true, "goal": "Turn Elgg's secret-token countermeasure back on, repeat your attacks, and explain why the attacker cannot send the secret tokens." },
+    { "id": "05", "title": "Experimenting with the SameSite Cookie Method", "check": false, "goal": "See which of three cookies the browser sends with same-site and cross-site requests, and explain how SameSite cookies help against CSRF." }
   ]
 }

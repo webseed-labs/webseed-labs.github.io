@@ -87,6 +87,8 @@ while True:
       print(ip.summary())
 ```
 
+> **Note:** Keep `./tun.py` running in the `client` tab, and run `ip address`, `ping` and other commands in a second `client` shell (`seedsh client` in another tab).
+
 Run the revised `./tun.py` on Host U, configure the TUN interface, and then do the following experiments. Describe your observations:
 
 - On Host U, `ping` a host in the `192.168.53.0/24` network. What does the `tun.py` program print out? What has happened? Why?
@@ -109,5 +111,3 @@ Modify the `tun.py` code according to the following requirements:
 
 - After getting a packet from the TUN interface, if this packet is an ICMP echo request packet, construct a corresponding echo reply packet and write it to the TUN interface. Provide evidence to show that the code works as expected.
 - Instead of writing an IP packet to the interface, write some arbitrary data to the interface, and report your observation.
-
-> **Differs from SEED:** Run the program in the `client` tab, where you are already root, and use another `client` shell (`seedsh client`) for the `ip address` and `ping` commands. This task has no Check.

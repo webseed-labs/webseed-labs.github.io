@@ -50,4 +50,4 @@ arping -I tap0 192.168.53.33
 arping -I tap0 1.2.3.4
 ```
 
-> **Differs from SEED:** SEED's handout reads and writes `tun` in the second snippet; here both snippets use `tap`, the name the first snippet gives the file descriptor. Run the program in the `client` tab. This task has no Check.
+> **Differs from SEED:** SEED's handout reads and writes `tun` in the second snippet; here both snippets use `tap`, the name the first snippet gives the file descriptor.

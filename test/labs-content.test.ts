@@ -22,12 +22,12 @@ test("the CSRF and XSS labs read their request logs with the same code", () => {
   assert.equal(block("csrf", "csrf.py"), block("xss", "xss.py"));
 });
 
-/** The labs with a Concepts step (guided instructions spec 5); each pilot task adds its lab. */
-const GUIDED = ["secret-key-encryption", "buffer-overflow-arm64", "arp-cache-poisoning", "xss"];
+test("every lab is guided: a Concepts step and a goal for every task", async () => {
+  for (const lab of await loadLabs()) assert.ok(isGuided(lab), `${lab.manifest.id} has a Concepts step (learn.md)`);
+});
 
 test("every guided lab teaches before its tasks: one figure, key terms and a self-check", async () => {
   const labs = await loadLabs();
-  for (const id of GUIDED) assert.ok(labs.some((l) => l.manifest.id === id && isGuided(l)), `${id} is guided`);
   for (const lab of labs.filter(isGuided)) {
     const id = lab.manifest.id;
     const text = (path: string) => new TextDecoder().decode(lab.files.find((f) => f.path === path)!.data);
@@ -43,6 +43,9 @@ test("every guided lab teaches before its tasks: one figure, key terms and a sel
     for (const t of lab.manifest.tasks.filter((t) => t.check)) {
       const file = lab.files.find((f) => f.path.startsWith(`tasks/${t.id}-`))!;
       assert.match(new TextDecoder().decode(file.data), /^> \*\*Check:\*\* /m, `${id}: task ${t.id} says what its Check does`);
+    }
+    for (const f of lab.files.filter((f) => /^tasks\/.*\.md$/.test(f.path))) {
+      assert.doesNotMatch(new TextDecoder().decode(f.data), /^#{2,4} Questions\s*$/m, `${id}/${f.path}: report questions go in a > **Questions:** callout`);
     }
   }
 });

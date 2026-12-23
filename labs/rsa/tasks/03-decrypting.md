@@ -13,6 +13,6 @@ A top secret!
 
 Write the plaintext, as text, to `~/lab/task3.txt`.
 
-**Check:** passes when `~/lab/task3.txt` holds the right plaintext. A newline at the end does not matter.
-
 > **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task.
+
+> **Check:** the Check passes when `~/lab/task3.txt` holds the right plaintext, as text, not as a hexadecimal number. A newline at the end does not matter.

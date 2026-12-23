@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withPatchedVictim, withTabsInFront } from "./victim-front.ts";
@@ -24,7 +25,7 @@ const APACHE = "Apache reads its configuration when it starts: after you change 
 const NO_HEADERS = `The defender's site (${DEFENDER}/) sends no X-Frame-Options header.\nThe defender's site sends no Content-Security-Policy header.\n${APACHE}`;
 const BROKEN = `When the lab last started, Apache could not read your edited apache_defender.conf: WebSeed put SEED's file back and kept yours as ${SITES}/apache_defender.conf.broken.`;
 
-describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
+describe("Clickjacking Attack lab", { timeout: 1_800_000 * SLACK }, () => {
   let m: LabVm;
   let dir: string;
   let data: string;
@@ -33,7 +34,7 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
     console.log(`check ${id} ${why}: ${r.passed ? "passed" : "failed"} in ${Math.round(r.ms)} ms`);
     assert.equal(r.passed, false, `check ${id} ${why}: ${r.hint}`);
     assert.ok(r.hint.length > 0 && r.hint.split("\n").length <= 20, `check ${id} hint ${why}`);
-    assert.ok(r.ms < BUDGET_MS + 2_000, `check ${id} took ${Math.round(r.ms)} ms`);
+    assert.ok(r.ms < (BUDGET_MS + 2_000) * SLACK, `check ${id} took ${Math.round(r.ms)} ms`);
     return r.hint;
   };
   const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
@@ -94,7 +95,7 @@ describe("Clickjacking Attack lab", { timeout: 1_800_000 }, () => {
     const t0 = Date.now();
     const r = await run(m.vm, "getent hosts fonts.googleapis.com stackpath.bootstrapcdn.com", { user: "seed" });
     assert.equal(r.exitCode, 2);
-    assert.ok(Date.now() - t0 < 2_000, `the lookups took ${Date.now() - t0} ms`);
+    assert.ok(Date.now() - t0 < 2_000 * SLACK, `the lookups took ${Date.now() - t0} ms`);
   });
 
   test("Firefox opens the defender's page, lets a frame bust out as SEED's Firefox did, keeps a zoom to its tab, and runs without site isolation", async () => {
@@ -229,7 +230,7 @@ Tab.goto = _goto_then_defender
         r.hint,
         `The attacker's site answers ${ATTACKER}/ with HTTP status 403, not 200.\nIt serves the files in /home/seed/lab/attacker: keep SEED's pages there, readable by everyone.`,
       );
-      assert.ok(r.ms < 5_000, `check 02 without a page took ${Math.round(r.ms)} ms`);
+      assert.ok(r.ms < 5_000 * SLACK, `check 02 without a page took ${Math.round(r.ms)} ms`);
     } finally {
       await seedPages();
     }
@@ -241,7 +242,7 @@ Tab.goto = _goto_then_defender
       const r = await runCheck(m, "05");
       assert.equal(r.passed, false);
       assert.equal(r.hint, `The defender's site answers ${DEFENDER}/ with HTTP status 403.\nTask 5 asks you to change only the headers the site sends with its page.`);
-      assert.ok(r.ms < 5_000, `check 05 took ${Math.round(r.ms)} ms`);
+      assert.ok(r.ms < 5_000 * SLACK, `check 05 took ${Math.round(r.ms)} ms`);
       // Check 03 too says first that the page is gone.
       assert.equal(
         await check("03", "without the defender's page"),
