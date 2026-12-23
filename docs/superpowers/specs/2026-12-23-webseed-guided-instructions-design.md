@@ -116,6 +116,7 @@ With JavaScript (a small module, `site/client/steps.ts`):
 - The URL hash names the step. A link in the step bar or a pager changes the hash; `hashchange` shows that step, scrolls the pane to its top, and moves focus to the step's `h2` (without scrolling the page). The browser's Back button goes back a step.
 - A hash naming an element inside a step (a heading anchor, `#task-03-title`) shows that step and scrolls to the element.
 - On load without a hash, the page opens the step last shown for this lab (`localStorage` `webseed:<lab-id>:step`), else the first step. On load the page does not move focus.
+- When the hash on load names no step, and when find-in-page opens a step, the page writes that step into the hash with `history.replaceState` (no new history entry), so every entry names its step and Back always returns to the step shown there.
 - Check results update the step bar: the Checks module reports each shown result (stored on load, and each new run) to the step bar. A Check that did not finish changes nothing. Reset lab clears the marks with the stored results.
 
 ### 4.4 Inside a step
