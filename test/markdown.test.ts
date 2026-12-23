@@ -80,3 +80,12 @@ test("raw HTML is text, and links and images keep the site's rules", () => {
   assert.throws(() => render("![x](https://example.org/a.png)\n"), /^Error: lab\/x\.md: Markdown images must come from this site/);
   assert.throws(() => render("[x](javascript:alert(1))\n"), /may not use javascript:/);
 });
+
+test("a callout body starts with a capital, unless it starts with code", () => {
+  assert.equal(render("> **Note:** keep a copy.\n").html, '<div class="callout note"><p class="callout-label">Note</p>\n<p>Keep a copy.</p>\n</div>\n');
+  assert.equal(render("> **Note:** `ls` lists files.\n").html, '<div class="callout note"><p class="callout-label">Note</p>\n<p><code>ls</code> lists files.</p>\n</div>\n');
+  assert.equal(
+    render("> **Differs from SEED:** no containers.\n").html,
+    '<details class="differs"><summary>Differs from SEED</summary>\n<p>No containers.</p>\n</details>\n',
+  );
+});

@@ -145,3 +145,15 @@ test("a self-check answer opens in place, and Differs from SEED starts folded", 
   assert.equal(await page.locator("#environment details.differs").getAttribute("open"), null);
   await page.close();
 });
+
+test("printing a lab page lays out one column and shows every step", async () => {
+  const page = await open("/labs/guided/");
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.emulateMedia({ media: "print" });
+  assert.deepEqual(await page.locator("section.step").evaluateAll((s) => s.map((e) => (e as HTMLElement).checkVisibility())), [true, true, true, true]);
+  const pane = await page.locator(".instructions").evaluate((e) => ({ overflowY: getComputedStyle(e).overflowY, scroll: e.scrollHeight, client: e.clientHeight }));
+  assert.equal(pane.overflowY, "visible");
+  assert.ok(pane.scroll <= pane.client + 1, `scrollHeight ${pane.scroll} fits clientHeight ${pane.client}`);
+  assert.equal(await page.locator(".workspace").isVisible(), false);
+  await page.close();
+});

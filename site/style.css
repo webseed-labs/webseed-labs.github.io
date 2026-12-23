@@ -181,6 +181,10 @@ details.differs[open] { padding-bottom: 0.85rem; }
 @media print {
   .step[hidden] { display: block; content-visibility: visible; padding-top: 1.5rem; }
   .steps, .pager { display: none; }
+  body.lab { display: block; height: auto; }
+  .split { display: block; }
+  .instructions { height: auto; overflow: visible; border-right: none; }
+  .workspace, .banner, .notice, .bar .state, .bar .actions { display: none; }
 }
 
 .result .passed { color: var(--ok); font-weight: 600; }

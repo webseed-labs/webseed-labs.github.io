@@ -147,7 +147,7 @@ export function labMarkdown(
         if (lead?.type !== "strong") return false;
         const kind = CALLOUTS[(lead as Tokens.Strong).text];
         if (!kind) return false;
-        const rest = (this.parser.parseInline((first as Tokens.Paragraph).tokens.slice(1)) as string).replace(/^\s+/, "");
+        const rest = (this.parser.parseInline((first as Tokens.Paragraph).tokens.slice(1)) as string).replace(/^\s+/, "").replace(/^[a-z]/, (c) => c.toUpperCase()); // the label now stands on its own line, so the body starts a sentence
         const body = (rest ? `<p>${rest}</p>\n` : "") + (this.parser.parse(token.tokens.slice(1)) as string);
         if (kind === "check") {
           if (!o.check) fail("a Check note belongs in the text of a task with a Check");
