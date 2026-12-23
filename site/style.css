@@ -43,7 +43,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outlin
 .status, .meta { color: var(--muted); font-size: 0.9em; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
 .bar h1 { font-size: 1.1rem; margin: 0; flex: 1; }
-.bar .home { font-weight: 600; text-decoration: none; }
+.bar .home { display: inline-flex; align-items: center; gap: 0.45rem; max-width: none; margin: 0; padding: 0; font-weight: 600; text-decoration: none; }
+main.home > h1 { display: flex; align-items: center; gap: 1rem; }
 .state { margin: 0; color: var(--muted); }
 .actions { display: flex; gap: 0.5rem; }
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }

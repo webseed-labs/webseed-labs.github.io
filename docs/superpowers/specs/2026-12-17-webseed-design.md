@@ -394,7 +394,7 @@ These helpers are about 100 lines of shell in total. They do not read Compose fi
 - **While the machine starts:** until the terminals open, the workspace shows the same state in large text with a progress bar: moving while the page loads and checks the browser, filling as the disk downloads (megabytes so far of the total), moving again while the machine boots, and gone once something has stopped it (the banner says why). The page's HTML says "Loading the page" until its code runs, so a slow first load is not mistaken for a missing feature (found by a user on GitHub Pages: the right pane said the machine needed JavaScript while the code was still downloading).
 - **Without JavaScript or without support:** the left pane is complete, and the right pane says what is needed (without JavaScript, from a `noscript` element; without support, in the banner).
 
-WebSeed has its own small design: one stylesheet, system fonts, light and dark schemes, WCAG 2.1 AA contrast.
+WebSeed has its own small design: one stylesheet, system fonts, light and dark schemes, WCAG 2.1 AA contrast. Its mark, a seed sprouting at the hub of a spider's web (`site/logo.svg`, and `site/favicon.svg` for small sizes; designed in `docs/superpowers/specs/2026-12-23-webseed-logo-design.md`), is every page's icon, leads the lab pages' home link and stands beside the home page's heading.
 
 ### 8.3 Terminals
 

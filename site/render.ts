@@ -95,7 +95,7 @@ function page(o: { title: string; styles: string[]; head?: string; bodyClass: st
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>${esc(o.title)}</title>
@@ -176,7 +176,7 @@ ${preload}
   // shows the machine's progress in both (Ui.state), and the terminals take the workspace's place.
   const loading = esc(MSG.state.loading);
   const body = `<header class="bar">
-<a class="home" href="/">WebSeed</a>
+<a class="home" href="/"><img src="/favicon.svg" alt="" width="24" height="24">WebSeed</a>
 <h1>${esc(m.title)}</h1>
 <p class="state" id="state" role="status">${loading}</p>
 <noscript><p class="state">Needs JavaScript</p></noscript>
@@ -239,7 +239,7 @@ ${items}
 </section>`;
   }).join("\n");
   const body = `<main class="home">
-<h1>WebSeed</h1>
+<h1><img class="mark" src="/logo.svg" alt="" width="96" height="96">WebSeed</h1>
 <p class="lede">WebSeed runs <a href="https://seedsecuritylabs.org/">SEED Security Labs</a> in your web browser. Each lab starts a small Linux machine inside the page, with the lab's tools and services ready next to its instructions.</p>
 <p>You install nothing. The machine runs on your own computer, with no Internet connection, and nothing you do is sent anywhere: your files stay in your browser until you export them.</p>
 <h2>What you need</h2>

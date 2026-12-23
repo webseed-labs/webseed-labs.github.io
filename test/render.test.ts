@@ -98,6 +98,8 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.match(html, /<script type="module" src="\/app-XYZ.js"><\/script>/);
   for (const href of assets.preload) assert.match(html, new RegExp(`<link rel="modulepreload" href="${href.replace(/[.\/]/g, "\\$&")}">`));
   assert.match(html, /<link rel="stylesheet" href="\/style-abc.css">/);
+  assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
+  assert.match(html, /<a class="home" href="\/"><img src="\/favicon.svg" alt="" width="24" height="24">WebSeed<\/a>/);
   // Credit to SEED and the original lab on every lab page (spec 16).
   assert.match(html, /Wenliang Du/);
   assert.match(html, new RegExp(`<a href="${lab.manifest.seed.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}">`));
@@ -139,6 +141,8 @@ test("the home page lists the labs by category with their status and download si
   assert.match(html, /A first visit downloads about 26 MB \(measured 2026-12-19\)/);
   assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
   assert.match(html, /<a href="\/licenses.html">/);
+  assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
+  assert.match(html, /<h1><img class="mark" src="\/logo.svg" alt="" width="96" height="96">WebSeed<\/h1>/);
 });
 
 test("the licences page links the SDK's, the terminal's and wland's licence files", () => {
@@ -155,4 +159,5 @@ test("the licences page links the SDK's, the terminal's and wland's licence file
   assert.match(html, /href="https:\/\/github\.com\/pithings\/wland"/);
   assert.match(html, /<code>wland\.wasm<\/code>[^<]*Mozilla Public License 2\.0/);
   assert.match(html, /JavaScript[^<]*MIT/);
+  assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
 });

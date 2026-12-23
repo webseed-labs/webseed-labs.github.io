@@ -14,6 +14,7 @@ before(async () => {
   writeFileSync(join(dir, "site", "index.html"), "<p>home</p>");
   writeFileSync(join(dir, "site", "labs", "x", "index.html"), "<p>lab</p>");
   writeFileSync(join(dir, "site", "data.bin"), Buffer.from(Array.from({ length: 100 }, (_, i) => i)));
+  writeFileSync(join(dir, "site", "mark.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
   writeFileSync(join(dir, "secret.txt"), "SECRET");
   symlinkSync(join(dir, "secret.txt"), join(dir, "site", "link.txt"));
   symlinkSync(dir, join(dir, "site", "linkdir"));
@@ -56,6 +57,12 @@ test("serves files with Pages-like headers, and no isolation headers", async () 
   assert.ok(r.headers.etag);
   assert.equal(r.headers["cross-origin-opener-policy"], undefined);
   assert.equal(r.headers["cross-origin-embedder-policy"], undefined);
+});
+
+test("serves SVG as an image, as GitHub Pages does", async () => {
+  const r = await get("/mark.svg");
+  assert.equal(r.status, 200);
+  assert.equal(r.headers["content-type"], "image/svg+xml");
 });
 
 test("answers range requests", async () => {

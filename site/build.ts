@@ -206,6 +206,8 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   const css = readFileSync(join(SITE, "style.css"));
   const style = emit(out, `style-${hash(css)}.css`, css);
   copy(join(SITE, "sw.js"), out, "sw.js");
+  copy(join(SITE, "logo.svg"), out, "logo.svg");
+  copy(join(SITE, "favicon.svg"), out, "favicon.svg");
 
   const bundles = new Map<string, string>();
   for (const lab of labs) {

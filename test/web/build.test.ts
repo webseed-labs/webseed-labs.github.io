@@ -40,6 +40,14 @@ test("the disk is named by its sha256 and matches disk.json", () => {
   assert.equal(statSync(file(SITE, m.disk.url)).size, meta.size);
 });
 
+test("both sites ship the logo and the icon from site/", () => {
+  for (const dir of [SITE, FIXTURE_SITE]) {
+    for (const name of ["logo.svg", "favicon.svg"]) {
+      assert.deepEqual(readFileSync(join(dir, name)), readFileSync(join(ROOT, "site", name)), `${dir}/${name}`);
+    }
+  }
+});
+
 test("the client, the stylesheet and wland's wasm are named by their content, and the client's chunks by esbuild's hash", () => {
   const m = manifest(SITE);
   for (const url of [m.app, m.style, m.wlandWasm]) {
