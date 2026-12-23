@@ -1,0 +1,111 @@
+// The instructions' steps (guided instructions spec 4.3). Without this module every step shows
+// in order. With it, one step shows at a time: the one the URL's hash names (or holds), else the
+// one last shown in this lab, else the first. Steps not shown are hidden="until-found", so
+// find-in-page still searches them and opens the step that holds a match. The step bar marks each
+// task's last Check result.
+import { MSG } from "./messages.ts";
+
+export const stepKey = (labId: string) => `webseed:${labId}:step`;
+
+/** The step to open first: the hash's, else the saved one, else the first. */
+export function initialStep(ids: readonly string[], fromHash: string | null, saved: string | null): string {
+  if (fromHash !== null && ids.includes(fromHash)) return fromHash;
+  if (saved !== null && ids.includes(saved)) return saved;
+  return ids[0];
+}
+
+export class Steps {
+  #doc: Document;
+  #win: Window;
+  #key: string;
+  #store: Pick<Storage, "getItem" | "setItem">;
+  #article: HTMLElement;
+  #sections: HTMLElement[];
+
+  /** Starts the steps of the page's instructions; null when the page has none. */
+  static start(doc: Document, win: Window, labId: string, store: Pick<Storage, "getItem" | "setItem">): Steps | null {
+    const article = doc.querySelector<HTMLElement>("article.instructions");
+    const sections = [...doc.querySelectorAll<HTMLElement>("article.instructions > section.step")];
+    if (!article || sections.length === 0) return null;
+    return new Steps(doc, win, labId, store, article, sections);
+  }
+
+  private constructor(doc: Document, win: Window, labId: string, store: Pick<Storage, "getItem" | "setItem">, article: HTMLElement, sections: HTMLElement[]) {
+    this.#doc = doc;
+    this.#win = win;
+    this.#key = stepKey(labId);
+    this.#store = store;
+    this.#article = article;
+    this.#sections = sections;
+    for (const s of sections) s.addEventListener("beforematch", () => this.#show(s.id));
+    win.addEventListener("hashchange", () => this.#follow());
+    const { step, target } = this.#fromHash();
+    let saved: string | null = null;
+    try {
+      saved = store.getItem(this.#key);
+    } catch {
+      // Storage refused: open the first step.
+    }
+    this.#show(initialStep(sections.map((s) => s.id), step, saved), step !== null);
+    if (target) target.scrollIntoView({ block: "start" });
+    else if (step !== null) this.#toTop();
+  }
+
+  /** Marks a task's last Check result in the step bar. */
+  mark(taskId: string, passed: boolean): void {
+    const link = this.#doc.querySelector<HTMLElement>(`nav.steps a[data-task="${taskId}"]`);
+    if (!link) return;
+    link.dataset.result = passed ? "passed" : "notyet";
+    const state = link.querySelector("[data-state]");
+    if (state) state.textContent = passed ? MSG.steps.passed : MSG.steps.notYet;
+  }
+
+  /** The step the hash names or holds, and the element it names inside that step (null for the step itself). */
+  #fromHash(): { step: string | null; target: HTMLElement | null } {
+    let id = "";
+    try {
+      id = decodeURIComponent(this.#win.location.hash.slice(1));
+    } catch {
+      // A malformed hash names nothing.
+    }
+    const el = id ? this.#doc.getElementById(id) : null;
+    const section = el?.closest<HTMLElement>("section.step") ?? null;
+    if (!el || !section || !this.#sections.includes(section)) return { step: null, target: null };
+    return { step: section.id, target: el === section ? null : el };
+  }
+
+  /** A new hash (a step bar or pager link, or the browser's Back): show its step and move focus to it. */
+  #follow(): void {
+    const { step, target } = this.#fromHash();
+    if (step === null) return;
+    this.#show(step);
+    if (target) target.scrollIntoView({ block: "start" });
+    else this.#toTop();
+    this.#doc.getElementById(`${step}-title`)?.focus({ preventScroll: true });
+  }
+
+  #show(id: string, save = true): void {
+    for (const s of this.#sections) {
+      if (s.id === id) s.removeAttribute("hidden");
+      else s.setAttribute("hidden", "until-found");
+    }
+    for (const a of this.#doc.querySelectorAll<HTMLAnchorElement>("nav.steps a")) {
+      if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "step");
+      else a.removeAttribute("aria-current");
+    }
+    if (!save) return;
+    try {
+      this.#store.setItem(this.#key, id);
+    } catch {
+      // Storage refused: the step is not remembered.
+    }
+  }
+
+  /** The new step's top into view: the pane scrolls beside the workspace; in one column, the page does. */
+  #toTop(): void {
+    const a = this.#article;
+    const overflow = this.#win.getComputedStyle(a).overflowY;
+    if (overflow === "auto" || overflow === "scroll") a.scrollTop = 0;
+    else if (a.getBoundingClientRect().top < 0) a.scrollIntoView({ block: "start" });
+  }
+}

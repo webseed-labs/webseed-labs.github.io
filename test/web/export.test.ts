@@ -26,7 +26,7 @@ after(async () => {
 test("Export downloads the student's work, packed in the guest", { timeout: 240_000 }, async () => {
   const site = JSON.parse(readFileSync(join(FIXTURE_SITE, "build.json"), "utf8")) as SiteManifest;
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   // The lab's welcome box comes before the prompt, and stays out of the transcript (below).
   await waitForText(page, "#pane-0", /WebSeed · Hello \(test fixture\) · seed@VM[\s\S]*› Say hello with echo hello\.[\s\S]*seed@VM:~\$ /);
@@ -59,7 +59,7 @@ test("Export downloads the student's work, packed in the guest", { timeout: 240_
 
 test("a closed terminal's transcript stays in Export", { timeout: 240_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await page.getByRole("button", { name: MSG.newTerminal }).click();
   await waitForText(page, "#pane-1", /seed@VM:~\$ /);

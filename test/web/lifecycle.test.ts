@@ -27,7 +27,7 @@ async function passCheck(page: Page): Promise<void> {
 
 test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab starts fresh", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await passCheck(page);
 
@@ -62,7 +62,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
 
 test("a machine that powers off shows Stopped with Restart, which boots it again", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await typeLine(page, 0, "echo dees | sudo -S poweroff");
   await waitForText(page, "#state", new RegExp(`^${MSG.state.stopped}$`));
@@ -75,7 +75,7 @@ test("a machine that powers off shows Stopped with Restart, which boots it again
 
 test("a failed setup shows its output and offers Reset lab, which repairs it", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   // The fixture's setup.sh installs a program under /opt/seed/run; a plain file there makes it fail.
   await typeLine(page, 0, "echo dees | sudo -S sh -c 'rm -rf /opt/seed/run && touch /opt/seed/run && sync'; echo BROKE-$((1+1))");
@@ -92,7 +92,7 @@ test("a failed setup shows its output and offers Reset lab, which repairs it", {
 
 test("work typed just before the tab is hidden and closed is there on the next visit (spec 8.7)", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   // No `sync` here: the page's own save on hide has to make this durable (ext4 delays writing a new file).
   await typeLine(page, 0, "rm -f ~/lab/late.txt; head -c 30000 /dev/zero | tr '\\0' 'x' > ~/lab/late.txt; echo WROTE-$((1+1))");
@@ -104,7 +104,7 @@ test("work typed just before the tab is hidden and closed is there on the next v
   await page.waitForTimeout(1_500);
   await page.close();
   const again = await chrome.context.newPage();
-  await again.goto(`${server.url}/labs/hello/`);
+  await again.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(again);
   await typeLine(again, 0, "echo LEN-$(wc -c < ~/lab/late.txt)-END");
   await waitForText(again, "#pane-0", /LEN-30000-END/);

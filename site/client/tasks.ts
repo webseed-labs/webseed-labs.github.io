@@ -37,13 +37,16 @@ export class Checks {
   #labId: string;
   #store: Pick<Storage, "getItem" | "setItem">;
   #vm: CheckRunner | null = null;
+  #onResult: (taskId: string, passed: boolean) => void;
 
-  constructor(doc: Document, labId: string, store: Pick<Storage, "getItem" | "setItem">) {
+  constructor(doc: Document, labId: string, store: Pick<Storage, "getItem" | "setItem">, onResult: (taskId: string, passed: boolean) => void = () => {}) {
     this.#doc = doc;
     this.#labId = labId;
     this.#store = store;
+    this.#onResult = onResult;
     for (const [id, r] of Object.entries(loadResults(store, labId))) {
       this.#show(id, r.passed ? MSG.check.passed : MSG.check.notYet, r.passed, r.at, "");
+      this.#onResult(id, r.passed);
     }
     for (const box of this.#boxes()) {
       const id = box.dataset.check ?? "";
@@ -100,6 +103,7 @@ export class Checks {
         // Storage full or refused: the result is still shown.
       }
       this.#show(id, outcome.passed ? MSG.check.passed : MSG.check.notYet, outcome.passed, at, outcome.hint);
+      this.#onResult(id, outcome.passed);
     } else {
       this.#show(id, MSG.check.unfinished, false, null, outcome.hint);
     }

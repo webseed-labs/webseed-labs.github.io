@@ -15,14 +15,16 @@ import { MSG } from "./messages.ts";
 import { resetLab } from "./reset.ts";
 import { clearResults, loadResults } from "./results.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
+import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
 
 const ui = new Ui(document);
 const config = readConfig(document);
-// Stored results show at once, before the machine boots.
-const checks = new Checks(document, config.id, pageStore);
+// One step of the instructions at a time; stored Check results show at once, in their tasks and the step bar, before the machine boots.
+const steps = Steps.start(document, window, config.id, pageStore);
+const checks = new Checks(document, config.id, pageStore, (id, passed) => steps?.mark(id, passed));
 let creating: Promise<WorkerKernel> | null = null;
 let terms: Terminals | null = null;
 let stopped = false;

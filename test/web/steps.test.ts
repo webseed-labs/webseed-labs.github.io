@@ -1,0 +1,117 @@
+// The instructions' steps in Chrome (guided instructions spec 4.3), on the fixture site's guided lab.
+// The disk is never fetched: these tests need only the page.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import type { SiteServer } from "../../site/serve.ts";
+import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
+
+let server: SiteServer;
+let chrome: Chrome;
+let noJs: Chrome;
+before(async () => {
+  server = await startServer(FIXTURE_SITE);
+  chrome = await openChrome();
+  noJs = await openChrome({ javaScriptEnabled: false });
+  // The first visit installs the service worker and reloads once; get that out of the way.
+  const page = await open("/labs/guided/");
+  await page.waitForFunction(() => crossOriginIsolated, null, { timeout: 30_000 });
+  await page.close();
+});
+after(async () => {
+  await chrome?.close();
+  await noJs?.close();
+  await server?.close();
+});
+
+async function open(path: string, browser = chrome): Promise<Page> {
+  const page = await browser.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.goto(`${server.url}${path}`);
+  return page;
+}
+
+/** The ids of the steps shown. */
+const shown = (page: Page) => page.locator("section.step:not([hidden])").evaluateAll((s) => s.map((e) => e.id));
+
+async function expectShown(page: Page, ids: string[]): Promise<void> {
+  await page.waitForFunction((want) => {
+    const got = [...document.querySelectorAll("section.step:not([hidden])")].map((e) => e.id);
+    return JSON.stringify(got) === JSON.stringify(want);
+  }, ids, { timeout: 5_000 }).catch(() => {});
+  assert.deepEqual(await shown(page), ids);
+}
+
+test("without JavaScript, every step shows, in order, and the step bar links to each", async () => {
+  const page = await open("/labs/guided/", noJs);
+  assert.deepEqual(await shown(page), ["concepts", "environment", "task-01", "task-02"]);
+  for (const id of ["concepts-title", "environment-title", "task-01-title", "task-02-title"]) assert.ok(await page.locator(`#${id}`).isVisible(), id);
+  assert.deepEqual(await page.locator("nav.steps a").evaluateAll((a) => a.map((e) => e.getAttribute("href"))), ["#concepts", "#environment", "#task-01", "#task-02"]);
+  await page.close();
+});
+
+test("one step shows at a time; Next, Back, the step bar and the browser's Back move between them", async () => {
+  const page = await open("/labs/guided/");
+  await page.evaluate(() => localStorage.removeItem("webseed:guided:step"));
+  await page.reload();
+  await expectShown(page, ["concepts"]);
+  assert.equal(await page.locator('nav.steps a[aria-current="step"]').getAttribute("href"), "#concepts");
+
+  await page.locator("#concepts .pager a.next").click();
+  await expectShown(page, ["environment"]);
+  assert.equal(await page.evaluate(() => document.activeElement?.id), "environment-title", "focus moves to the step's heading");
+  assert.equal(await page.locator('nav.steps a[aria-current="step"]').getAttribute("href"), "#environment");
+
+  await page.locator('nav.steps a[href="#task-02"]').click();
+  await expectShown(page, ["task-02"]);
+  await page.goBack();
+  await expectShown(page, ["environment"]);
+  await page.locator("#environment .pager a.back").click();
+  await expectShown(page, ["concepts"]);
+  await page.close();
+});
+
+test("a hash opens its step, an element's hash opens the step holding it, and a reload reopens the step last shown", async () => {
+  let page = await open("/labs/guided/#task-02");
+  await expectShown(page, ["task-02"]);
+  await page.close();
+  page = await open("/labs/guided/");
+  await expectShown(page, ["task-02"]);
+  await page.close();
+  page = await open("/labs/guided/#task-01-title");
+  await expectShown(page, ["task-01"]);
+  await page.close();
+});
+
+test("find-in-page opens the step that holds the match", async () => {
+  const page = await open("/labs/guided/#concepts");
+  await expectShown(page, ["concepts"]);
+  await page.evaluate(() => document.getElementById("task-02")!.dispatchEvent(new Event("beforematch")));
+  await expectShown(page, ["task-02"]);
+  await page.close();
+});
+
+test("the step bar marks a task's last Check result, for sight and for screen readers", async () => {
+  const page = await chrome.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.addInitScript(() => localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })));
+  await page.goto(`${server.url}/labs/guided/#task-02`);
+  const link = page.locator('nav.steps a[data-task="01"]');
+  await page.waitForFunction(() => document.querySelector('nav.steps a[data-task="01"]')?.getAttribute("data-result") === "passed", null, { timeout: 5_000 });
+  assert.equal(await link.getAttribute("title"), "Task 1: Find the file");
+  assert.equal(await page.getByRole("link", { name: "Task 1: Find the file, passed" }).count(), 1);
+  assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
+  await page.close();
+});
+
+test("a self-check answer opens in place, and Differs from SEED starts folded", async () => {
+  const page = await open("/labs/guided/#concepts");
+  const q = page.locator("#concepts details.selfcheck").first();
+  assert.equal(await q.locator(".answer").isVisible(), false);
+  await q.locator("summary").click();
+  assert.ok(await q.locator(".answer").isVisible());
+  await page.locator('nav.steps a[href="#environment"]').click();
+  await expectShown(page, ["environment"]);
+  assert.equal(await page.locator("#environment details.differs").getAttribute("open"), null);
+  await page.close();
+});
