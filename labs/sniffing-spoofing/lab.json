@@ -9,7 +9,7 @@
     {
       "label": "seed@VM",
       "welcome": [
-        "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic.",
+        "This is the attacker, `10.9.0.1`. It is on the LAN.",
         "Sniff with `sudo python3 sniffer.py` or `sudo tcpdump -i seednet`. The C programs need `-lpcap`.",
         "The other tabs are root shells on the hosts; `seedhosts` lists them.",
         "The instructions are on the left. Check tests a task; Export saves a copy of your work."
@@ -27,7 +27,7 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Using Scapy to sniff and spoof packets", "check": true },
-    { "id": "02", "title": "Writing programs to sniff and spoof packets", "check": true }
+    { "id": "01", "title": "Using Scapy to sniff and spoof packets", "check": true, "goal": "Use Scapy to sniff with filters, spoof ICMP packets and trace a route, then answer each echo request you sniff with a forged reply." },
+    { "id": "02", "title": "Writing programs to sniff and spoof packets", "check": true, "goal": "Write C programs that sniff with libpcap and spoof with raw sockets, capture a telnet password, then answer sniffed echo requests with forged replies." }
   ]
 }
