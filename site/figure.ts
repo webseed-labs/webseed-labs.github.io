@@ -13,6 +13,7 @@ const ATTRIBUTES = new Set([
 const TAG = /<(\/?)([A-Za-z][\w:-]*)((?:\s+[A-Za-z][\w:-]*\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/g;
 const ATTRIBUTE = /\s+([A-Za-z][\w:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/y;
 const OWN_ID = /^#[\w-]+$/;
+const MARKER = /^(none|url\(#[\w-]+\))$/;
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -56,7 +57,10 @@ export function inlineFigure(svg: string, o: { prefix: string; label: string }):
       if (!ATTRIBUTES.has(key)) throw new Error(`the ${key} attribute is not allowed in a figure`);
       if ((key === "fill" || key === "stroke") && value !== "none") throw new Error(`${key}="${value}": colours come from the stylesheet's classes`);
       if (key === "href" && !OWN_ID.test(value)) throw new Error(`href="${value}": a figure links only to its own ids`);
-      for (const u of value.matchAll(/url\(([^)]*)\)/g)) if (!OWN_ID.test(u[1])) throw new Error(`url(${u[1]}): a figure refers only to its own ids`);
+      if (/[&\\]/.test(value)) throw new Error(`${key}="${value}": a figure's attribute values are plain text, without entities or escapes`);
+      if (key === "marker-start" || key === "marker-end") {
+        if (!MARKER.test(value)) throw new Error(`${key}="${value}": a marker is none or url(#id) of the figure's own marker`);
+      } else if (/url\s*\(/i.test(value)) throw new Error(`${key}="${value}": only marker-start and marker-end refer to ids with url()`);
       if (isRoot && (key === "width" || key === "height")) continue;
       if (key === "id") value = o.prefix + value;
       if (key === "href") value = `#${o.prefix}${value.slice(1)}`;

@@ -31,7 +31,11 @@ const refused: Array<[string, string, RegExp]> = [
   ["a colour", `<svg viewBox="0 0 1 1"><rect fill="red"/></svg>`, /fill="red": colours come from the stylesheet's classes/],
   ["a paint server elsewhere", `<svg viewBox="0 0 1 1"><rect fill="url(http://e.example/x)"/></svg>`, /colours come from the stylesheet's classes/],
   ["a link elsewhere", `<svg viewBox="0 0 1 1"><use href="http://e.example/y#a"/></svg>`, /a figure links only to its own ids/],
-  ["a url() elsewhere", `<svg viewBox="0 0 1 1"><line marker-end="url(http://e.example/m)"/></svg>`, /a figure refers only to its own ids/],
+  ["a url() elsewhere", `<svg viewBox="0 0 1 1"><line marker-end="url(http://e.example/m)"/></svg>`, /a marker is none or url\(#id\) of the figure's own marker/],
+  ["an upper-case URL() marker", `<svg viewBox="0 0 1 1"><line marker-end="URL(http://e.example/m)"/></svg>`, /a marker is none or url\(#id\)/],
+  ["a CSS escape in a marker", `<svg viewBox="0 0 1 1"><line marker-end="u\\72l(http://e.example/m)"/></svg>`, /without entities or escapes/],
+  ["an entity in a value", `<svg viewBox="0 0 1 1"><rect class="a&amp;b"/></svg>`, /without entities or escapes/],
+  ["a url() outside a marker", `<svg viewBox="0 0 1 1"><rect transform="translate(1 2)" class="url(#a)"/></svg>`, /only marker-start and marker-end refer to ids with url\(\)/],
   ["no viewBox", `<svg><rect/></svg>`, /the svg element needs a viewBox/],
   ["an unclosed element", `<svg viewBox="0 0 1 1"><g>`, /<g> is not closed/],
   ["two roots", `<svg viewBox="0 0 1 1"></svg><svg viewBox="0 0 1 1"></svg>`, /a figure is one <svg> element/],
@@ -47,3 +51,8 @@ for (const [name, svg, message] of refused) {
     assert.throws(() => inlineFigure(svg, o), message);
   });
 }
+
+test("a marker of none is accepted and kept", () => {
+  const svg = inlineFigure(`<svg viewBox="0 0 1 1"><line marker-end="none"/></svg>`, o);
+  assert.match(svg, /<line marker-end="none"\/>/);
+});
