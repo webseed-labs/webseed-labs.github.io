@@ -72,11 +72,13 @@ window.onload = function() { forge_post();}
 
 In Line ①, the value `2` sets the access level of a field to public. This is needed, otherwise, the access level will be set by default to private, so others cannot see this field. It should be noted that when copy-and-pasting the above code from a PDF file, the single quote character in the program may become something else (but still looks like a single quote). That will cause syntax errors. Replacing all the single quote symbols with the one typed from your keyboard will fix those errors.
 
-### Questions
+> **Note:** In `~/lab/attacker/editprofile.html`, the sample code's Line ① is on one line.
 
-In addition to describing your attack in full details, you also need to answer the following questions in your report:
+> **Questions:** In addition to describing your attack in full details, you also need to answer the following questions in your report:
+>
+> - **Question 1:** The forged HTTP request needs Alice's user id (guid) to work properly. If Boby targets Alice specifically, before the attack, he can find ways to get Alice's user id. Boby does not know Alice's Elgg password, so he cannot log into Alice's account to get the information. Please describe how Boby can solve this problem.
+> - **Question 2:** If Boby would like to launch the attack to anybody who visits his malicious web page. In this case, he does not know who is visiting the web page beforehand. Can he still launch the CSRF attack to modify the victim's Elgg profile? Please explain.
 
-- **Question 1:** The forged HTTP request needs Alice's user id (guid) to work properly. If Boby targets Alice specifically, before the attack, he can find ways to get Alice's user id. Boby does not know Alice's Elgg password, so he cannot log into Alice's account to get the information. Please describe how Boby can solve this problem.
-- **Question 2:** If Boby would like to launch the attack to anybody who visits his malicious web page. In this case, he does not know who is visiting the web page beforehand. Can he still launch the CSRF attack to modify the victim's Elgg profile? Please explain.
+> **Differs from SEED:** SEED's handout uses the "HTTP Header Live" add-on to look at the request; this text names Firefox's Network tool instead.
 
-> **Differs from SEED:** Firefox's Network tool replaces "HTTP Header Live". The sample code above is SEED's; in `~/lab/attacker/editprofile.html`, Line ① is on one line. **Check** empties Alice's profile (every field, and her display name back to Alice) and puts a made-up text in her brief description, then logs in as Alice in a hidden tab of your Firefox and opens `http://www.attacker32.com/editprofile.html`. It passes when her brief description says "Samy is my Hero" afterwards (in any mix of capitals), where everybody can see it, changed from that visit. Nobody else may use Elgg while it runs.
+> **Check:** the Check empties Alice's profile (every field, and her display name back to Alice) and puts a made-up text in her brief description, then logs in as Alice in a hidden tab of your Firefox and opens `http://www.attacker32.com/editprofile.html`. It passes when her brief description says "Samy is my Hero" afterwards (in any mix of capitals), where everybody can see it, changed from that visit. Do not use Elgg while it runs: if anyone else uses it meanwhile, the Check cannot tell what its visit did, and fails.
