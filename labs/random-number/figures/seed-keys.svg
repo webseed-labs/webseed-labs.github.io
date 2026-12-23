@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 268">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- Column headings -->
+  <text class="label-muted" x="61" y="22" text-anchor="middle">possible seeds</text>
+  <text class="label-muted" x="374" y="22" text-anchor="middle">128-bit keys</text>
+
+  <!-- One fixed generator for every seed -->
+  <rect class="node server" x="136" y="46" width="120" height="186" rx="6"/>
+  <text class="label-strong" x="196" y="136" text-anchor="middle">generator</text>
+  <text class="label-muted" x="196" y="156" text-anchor="middle">fixed algorithm</text>
+
+  <!-- The space of all 128-bit keys; the generator reaches only N of them -->
+  <rect class="region" x="284" y="34" width="180" height="222" rx="6"/>
+  <text class="label-muted" x="374" y="247" text-anchor="middle">2¹²⁸ in all</text>
+
+  <!-- Each seed gives one key -->
+  <rect class="region" x="16" y="51" width="90" height="26" rx="4"/>
+  <text x="61" y="69" text-anchor="middle">seed 1</text>
+  <line class="flow" x1="106" y1="64" x2="135" y2="64" marker-end="url(#arrow)"/>
+  <line class="flow" x1="256" y1="64" x2="328" y2="64" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="329" y="51" width="90" height="26" rx="4"/>
+  <text x="374" y="69" text-anchor="middle">key 1</text>
+
+  <rect class="region" x="16" y="91" width="90" height="26" rx="4"/>
+  <text x="61" y="109" text-anchor="middle">seed 2</text>
+  <line class="flow" x1="106" y1="104" x2="135" y2="104" marker-end="url(#arrow)"/>
+  <line class="flow" x1="256" y1="104" x2="328" y2="104" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="329" y="91" width="90" height="26" rx="4"/>
+  <text x="374" y="109" text-anchor="middle">key 2</text>
+
+  <rect class="region" x="16" y="131" width="90" height="26" rx="4"/>
+  <text x="61" y="149" text-anchor="middle">seed 3</text>
+  <line class="flow" x1="106" y1="144" x2="135" y2="144" marker-end="url(#arrow)"/>
+  <line class="flow" x1="256" y1="144" x2="328" y2="144" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="329" y="131" width="90" height="26" rx="4"/>
+  <text x="374" y="149" text-anchor="middle">key 3</text>
+
+  <text class="label-muted" x="61" y="186" text-anchor="middle">⋮</text>
+  <text class="label-muted" x="374" y="186" text-anchor="middle">⋮</text>
+
+  <rect class="region" x="16" y="201" width="90" height="26" rx="4"/>
+  <text x="61" y="219" text-anchor="middle">seed N</text>
+  <line class="flow" x1="106" y1="214" x2="135" y2="214" marker-end="url(#arrow)"/>
+  <line class="flow" x1="256" y1="214" x2="328" y2="214" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="329" y="201" width="90" height="26" rx="4"/>
+  <text x="374" y="219" text-anchor="middle">key N</text>
+</svg>

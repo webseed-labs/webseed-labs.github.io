@@ -17,10 +17,10 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Generate Encryption Key in a Wrong Way", "check": false },
-    { "id": "02", "title": "Guessing the Key", "check": true },
-    { "id": "03", "title": "Measure the Entropy of Kernel", "check": false },
-    { "id": "04", "title": "Get Pseudo Random Numbers from /dev/random", "check": false },
-    { "id": "05", "title": "Get Random Numbers from /dev/urandom", "check": false }
+    { "id": "01", "title": "Generate Encryption Key in a Wrong Way", "check": false, "goal": "Run a key generator that seeds itself with the time, with and without its seeding line, and explain what srand() and time() do." },
+    { "id": "02", "title": "Guessing the Key", "check": true, "goal": "Find the AES key Alice made with the Task 1 program, by trying every key it could have made in the two hours before her file was saved." },
+    { "id": "03", "title": "Measure the Entropy of Kernel", "check": false, "goal": "Watch the kernel's entropy estimate while you use the machine, and report what you see." },
+    { "id": "04", "title": "Get Pseudo Random Numbers from /dev/random", "check": false, "goal": "Read from /dev/random while you watch the entropy estimate, explain what you see, and answer SEED's question on denial of service." },
+    { "id": "05", "title": "Get Random Numbers from /dev/urandom", "check": false, "goal": "Test the output of /dev/urandom with ent, and write a program that reads a 256-bit key from it." }
   ]
 }

@@ -17,8 +17,10 @@ $ date -d "2018-04-15 15:00:00" +%s
 1523818800
 ```
 
+> **Note:** This machine's time zone is New York (`America/New_York`), so the `date` command gives the number in the example above, and the times in this task are New York times.
+
 Write the key you find, as 32 hexadecimal digits, to `~/lab/key.txt`.
 
-**Check:** passes when `~/lab/key.txt` holds Alice's key. Upper or lower case, a `0x` in front and spaces or newlines do not matter.
+> **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so the Check can test the task.
 
-> **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task. This machine's time zone is New York (`America/New_York`), so the `date` command gives the numbers in the example above, and the times in this task are New York times.
+> **Check:** the Check passes when `~/lab/key.txt` holds Alice's key. Upper or lower case, a `0x` in front and spaces or newlines do not matter. It reads the file and changes nothing.
