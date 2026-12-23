@@ -10,4 +10,4 @@ Buffer's address inside bof():     0x0000fffffffff100
 ==== Returned Properly ====
 ```
 
-**Check:** as for Level 1, with server 4. If you use a reverse shell, keep it open while you press Check.
+> **Check:** the Check passes when server 4's log shows output from your shellcode's command (SEED's `(^_^) SUCCESS SUCCESS (^_^)`, `Hello 64`, or the output of `id`), or while a program your payload started on server 4, such as a reverse shell, is still running. If you use a reverse shell, keep it open while you press Check.

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 276">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <text class="label-muted" x="220" y="18" text-anchor="middle">higher addresses</text>
+
+  <!-- The caller's frame: its locals, and its frame record (saved x29, then x30 above it) at the bottom -->
+  <path class="flow" d="M146 32H140V132H146"/>
+  <text class="label-strong" x="132" y="87" text-anchor="end">caller's frame</text>
+  <rect class="region" x="150" y="30" width="140" height="48"/>
+  <text x="214" y="59" text-anchor="middle">caller's locals</text>
+  <rect class="node" x="150" y="106" width="140" height="28"/>
+  <text x="214" y="125" text-anchor="middle">saved x29</text>
+  <rect class="node attacker" x="150" y="78" width="140" height="28"/>
+  <text x="214" y="97" text-anchor="middle">saved x30</text>
+
+  <!-- The vulnerable function's frame: its buffer, and its own frame record at the bottom -->
+  <path class="flow" d="M146 136H140V244H146"/>
+  <text class="label-strong" x="132" y="185" text-anchor="end">vulnerable</text>
+  <text class="label-strong" x="132" y="203" text-anchor="end">function's frame</text>
+  <rect class="region highlight" x="150" y="134" width="140" height="56"/>
+  <text x="214" y="167" text-anchor="middle">buffer</text>
+  <rect class="node" x="150" y="190" width="140" height="28"/>
+  <text x="214" y="209" text-anchor="middle">saved x30</text>
+  <rect class="node" x="150" y="218" width="140" height="28"/>
+  <text x="214" y="237" text-anchor="middle">saved x29</text>
+
+  <text class="label-muted" x="220" y="266" text-anchor="middle">lower addresses</text>
+
+  <!-- The overflow: from the start of the buffer upward, into the caller's frame record -->
+  <line class="flow attack" x1="276" y1="186" x2="276" y2="86" marker-end="url(#arrow)"/>
+  <text x="300" y="85">return address used</text>
+  <text x="300" y="102">when the caller returns</text>
+  <text x="300" y="160">the overflow</text>
+  <text x="300" y="177">writes upward</text>
+</svg>

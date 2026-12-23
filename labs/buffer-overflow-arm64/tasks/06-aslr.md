@@ -12,4 +12,4 @@ Turn it off again before the other tasks:
 $ sudo /sbin/sysctl -w kernel.randomize_va_space=0
 ```
 
-> **Differs from SEED:** when you restart the lab, ASLR is off again.
+> **Note:** restarting the lab also turns ASLR off.
