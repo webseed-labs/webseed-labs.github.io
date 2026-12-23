@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The Set-UID program: a check, a window, then a use of the same name -->
+  <text class="label-strong" x="112" y="33" text-anchor="end">Set-UID</text>
+  <text class="label-strong" x="112" y="50" text-anchor="end">program</text>
+  <rect class="node server" x="124" y="14" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="184" y="33" text-anchor="middle">check</text>
+  <text class="label-muted" x="184" y="50" text-anchor="middle">user allowed?</text>
+  <text class="label-muted" x="298" y="30" text-anchor="middle">window</text>
+  <line class="flow" x1="244" y1="38" x2="350" y2="38" marker-end="url(#arrow)"/>
+  <rect class="node server" x="352" y="14" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="412" y="33" text-anchor="middle">use</text>
+  <text class="label-muted" x="412" y="50" text-anchor="middle">open as root</text>
+
+  <!-- What the name points to: the user's file at the check, a protected file at the use -->
+  <text class="label-strong" x="112" y="120" text-anchor="end">the name</text>
+  <rect class="region" x="124" y="100" width="174" height="30" rx="4"/>
+  <text x="211" y="120" text-anchor="middle">→ user's file</text>
+  <rect class="region highlight" x="298" y="100" width="174" height="30" rx="4"/>
+  <text x="385" y="120" text-anchor="middle">→ protected file</text>
+  <line class="flow" x1="184" y1="58" x2="184" y2="98" marker-end="url(#arrow)"/>
+  <line class="flow" x1="412" y1="58" x2="412" y2="98" marker-end="url(#arrow)"/>
+
+  <!-- The attacker changes the name inside the window -->
+  <text class="label-strong" x="112" y="185" text-anchor="end">attacker</text>
+  <rect class="node attacker" x="238" y="158" width="120" height="44" rx="6"/>
+  <text x="298" y="177" text-anchor="middle">points the name</text>
+  <text x="298" y="194" text-anchor="middle">elsewhere</text>
+  <line class="flow attack" x1="298" y1="158" x2="298" y2="132" marker-end="url(#arrow-attack)"/>
+
+  <!-- Time runs left to right -->
+  <text class="label-muted" x="112" y="231" text-anchor="end">time</text>
+  <line class="flow" x1="124" y1="226" x2="470" y2="226" marker-end="url(#arrow)"/>
+</svg>

@@ -20,4 +20,6 @@ After this task, please remove this entry from the password file. In the next ta
 
 **Warning.** In the past, some students accidentally emptied the `/etc/passwd` file during the attack (this could be caused by some race condition problems inside the OS kernel). If you lose the password file, you will not be able to log in again. To avoid this trouble, please make a copy of the original password file or take a snapshot of the VM. This way, you can easily recover from the mishap.
 
-> **Differs from SEED:** WebSeed has already made the copy the warning asks for, at `/var/lib/seed/passwd.orig`. To restore `/etc/passwd` from it, run `sudo cp /var/lib/seed/passwd.orig /etc/passwd`. The `su test` command asks for a password. Press Return at the prompt.
+> **Note:** the copy the warning asks for is already at `/var/lib/seed/passwd.orig`. To restore `/etc/passwd` from it, run `sudo cp /var/lib/seed/passwd.orig /etc/passwd`. To log into the `test` account, run `su test`. It asks for a password: press Return at the prompt.
+
+> **Differs from SEED:** SEED asks you to make the copy of the password file yourself, or take a snapshot of the VM. Here WebSeed has made the copy.
