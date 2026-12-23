@@ -115,3 +115,9 @@ test("a callout body starts with a capital, unless it starts with code", () => {
     '<details class="differs"><summary>Differs from SEED</summary>\n<p>No containers.</p>\n</details>\n',
   );
 });
+
+test("a table sits in a box that scrolls on its own, so a wide one never widens the page", () => {
+  const { html } = render("| a | b |\n|---|---|\n| 1 | 2 |\n");
+  assert.match(html, /^<div class="table"><table>\n<thead>[\s\S]*<\/table>\n<\/div>\n$/);
+  assert.equal(html.match(/<table>/g)?.length, 1);
+});

@@ -1,7 +1,7 @@
 // Lab Markdown, rendered at build time (spec 8; guided instructions spec 3.3, 3.4). Plain
 // Markdown shows raw HTML as text and refuses images and links that leave the site; a lab's
 // files add self-check questions, labelled callouts, Check notes and inline figures.
-import { Marked, type Token, type Tokens } from "marked";
+import { Marked, Renderer, type Token, type Tokens } from "marked";
 import { inlineFigure } from "./figure.ts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -133,6 +133,10 @@ export function labMarkdown(
       },
       code(token) {
         return token.lang === "question" ? question(token.text) : false;
+      },
+      // A wide table scrolls in its own box rather than widening the step (a phone is 390 px wide).
+      table(token) {
+        return `<div class="table">${Renderer.prototype.table.call(this, token)}</div>\n`;
       },
       blockquote(token) {
         const first = token.tokens[0];
