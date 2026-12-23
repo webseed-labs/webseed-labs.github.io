@@ -77,8 +77,12 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   const config = labConfig(lab, urls);
   assert.deepEqual(config.checks, ["01"]);
   const html = renderLabPage(lab, config, assets);
-  assert.match(html, /<h2 id="task-01-title">Task 1: Say hello<\/h2>/);
-  assert.match(html, /<h2 id="task-02-title">Task 2: Look around<\/h2>/);
+  assert.match(html, /<h2 id="task-01-title" tabindex="-1">Task 1: Say hello<\/h2>/);
+  assert.match(html, /<h2 id="task-02-title" tabindex="-1">Task 2: Look around<\/h2>/);
+  // An unguided lab: an Introduction step, then the tasks; "Differs from SEED" notes stay open.
+  assert.deepEqual([...html.matchAll(/<section class="step[^"]*" id="([^"]+)"/g)].map((m) => m[1]), ["introduction", "task-01", "task-02"]);
+  assert.match(html, /<h2 id="introduction-title" tabindex="-1">Introduction<\/h2>/);
+  assert.match(html, /<li><a href="#introduction">Introduction<\/a><\/li>/);
   assert.equal(html.match(/data-check="/g)?.length, 1);
   assert.match(html, /data-check="01"/);
   // Until the page's code runs, the top bar and the workspace say it is loading, with a moving bar;
@@ -107,6 +111,42 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   // Not a web lab: no Browser tab, and no wland.
   assert.equal(config.wlandWasm, undefined);
   assert.doesNotMatch(html, /tab-browser|pane-browser|wland/);
+});
+
+test("a guided lab's instructions are steps: Concepts, Lab environment, then each task", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  const html = renderLabPage(lab, labConfig(lab, urls), assets);
+  const article = html.slice(html.indexOf('<article class="instructions"'), html.indexOf("</article>"));
+  assert.deepEqual([...article.matchAll(/<section class="step[^"]*" id="([^"]+)"/g)].map((m) => m[1]), ["concepts", "environment", "task-01", "task-02"]);
+  // The step bar: words for the first two steps, numbers for tasks, with the full title for screen readers and as a tooltip.
+  assert.match(article, /^<article class="instructions" aria-label="Instructions">\n<nav class="steps" aria-label="Lab steps"><ol>\n<li><a href="#concepts">Concepts<\/a><\/li>\n<li><a href="#environment">Environment<\/a><\/li>\n<li><a class="task" href="#task-01" data-task="01" title="Task 1: Find the file"><span aria-hidden="true">1<\/span><span class="sr">Task 1: Find the file<\/span><span class="sr" data-state><\/span><svg class="tick"/);
+  assert.match(article, /<section class="step" id="concepts" aria-labelledby="concepts-title">\n<h2 id="concepts-title" tabindex="-1">Concepts<\/h2>/);
+  assert.match(article, /<h2 id="environment-title" tabindex="-1">Lab environment<\/h2>/);
+  assert.match(article, /<section class="step task" id="task-01" aria-labelledby="task-01-title">\n<h2 id="task-01-title" tabindex="-1">Task 1: Find the file<\/h2>\n<p class="goal">Find the file the lab left for you\.<\/p>/);
+  // The Concepts step: the figure inlined, the self-check, a Note.
+  assert.match(article, /<figure class="fig"><svg role="img" aria-label="A box sends an arrow to a server" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 480 120">/);
+  assert.match(article, /<marker id="guided-demo-arrow"/);
+  assert.match(article, /<figcaption>The demo figure<\/figcaption>/);
+  assert.equal(article.match(/<details class="selfcheck">/g)?.length, 2);
+  assert.match(article, /<div class="callout note"><p class="callout-label">Note<\/p>/);
+  // Differs from SEED folds in a guided lab; Questions is a panel; the Check note is in the Check box, above the button.
+  assert.match(article, /<details class="differs"><summary>Differs from SEED<\/summary>/);
+  assert.match(article, /<div class="callout questions"><p class="callout-label">Questions<\/p>/);
+  assert.match(article, /<div class="check" data-check="01">\n<div class="check-note"><p>Check passes when <code>~\/lab\/found<\/code> exists\.<\/p>\n<\/div>\n<button type="button" disabled>Check task 1<\/button>\n<div class="result" aria-live="polite"><\/div>\n<\/div>/);
+  // Pagers: no Back on the first step, no Next on the last.
+  assert.match(article, /<div class="pager"><a class="next" href="#environment"><small>Next<\/small><span>Lab environment<\/span><\/a><\/div>\n<\/section>/);
+  assert.match(article, /<div class="pager"><a class="back" href="#concepts"><small>Back<\/small><span>Concepts<\/span><\/a><a class="next" href="#task-01"><small>Next<\/small><span>Task 1: Find the file<\/span><\/a><\/div>/);
+  assert.match(article, /<div class="pager"><a class="back" href="#task-01"><small>Back<\/small><span>Task 1: Find the file<\/span><\/a><\/div>\n<\/section>\n<footer class="credit">/);
+  // The credit is outside the steps, so every step shows it.
+  assert.match(article, /<footer class="credit">\n<p>Adapted from SEED Labs' <a href="https:\/\/seedsecuritylabs.org\/Labs_20.04\/Crypto\/Crypto_Encryption\/">Guided \(test fixture\)<\/a>, by Wenliang Du, under CC BY-NC-SA 4.0\.<\/p>\n<\/footer>\n$/);
+});
+
+test("a guided lab's figure must be shown, and its learn.md headings start at ###", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  const extra = { ...lab, files: [...lab.files, { path: "figures/spare.svg", data: new TextEncoder().encode('<svg viewBox="0 0 1 1"></svg>') }] };
+  assert.throws(() => renderLabPage(extra, labConfig(extra, urls), assets), /^Error: guided\/figures\/spare\.svg: no lab Markdown shows this figure/);
+  const heading = { ...lab, files: lab.files.map((f) => (f.path === "learn.md" ? { ...f, data: new TextEncoder().encode("## Too big\n") } : f)) };
+  assert.throws(() => renderLabPage(heading, labConfig(heading, urls), assets), /^Error: guided\/learn\.md: headings here start at ###/);
 });
 
 test("a web lab's page has a Browser tab and pane, and its configuration names wland's wasm", async () => {
