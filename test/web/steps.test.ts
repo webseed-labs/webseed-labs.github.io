@@ -127,6 +127,8 @@ test("the step bar marks a task's last Check result, for sight and for screen re
   assert.equal(await link.getAttribute("title"), "Task 1: Find the file");
   assert.equal(await page.getByRole("link", { name: "Task 1: Find the file, passed" }).count(), 1);
   assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
+  assert.ok(await link.locator(".tick").isVisible(), "a passed task shows the drawn tick");
+  assert.equal(await page.locator('nav.steps a[data-task="02"] .tick').isVisible(), false);
   await page.close();
 });
 
@@ -136,6 +138,8 @@ test("a self-check answer opens in place, and Differs from SEED starts folded", 
   assert.equal(await q.locator(".answer").isVisible(), false);
   await q.locator("summary").click();
   assert.ok(await q.locator(".answer").isVisible());
+  assert.equal(await q.locator(".reveal .show").isVisible(), false, "the toggle says Hide answer once open");
+  assert.ok(await q.locator(".reveal .hide").isVisible());
   await page.locator('nav.steps a[href="#environment"]').click();
   await expectShown(page, ["environment"]);
   assert.equal(await page.locator("#environment details.differs").getAttribute("open"), null);
