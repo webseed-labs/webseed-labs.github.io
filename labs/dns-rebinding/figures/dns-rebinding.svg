@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 248">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The answers the attacker's name server gives for the name, before and after -->
+  <text class="label-strong" x="73" y="27" text-anchor="middle">DNS answer for</text>
+  <text class="mono" x="73" y="44" text-anchor="middle">evil.example</text>
+
+  <!-- The three parties: the victim's browser, the attacker's web server, a device on the home network -->
+  <rect class="node victim" x="152" y="8" width="90" height="44" rx="6"/>
+  <text class="label-strong" x="197" y="27" text-anchor="middle">victim's</text>
+  <text class="label-muted" x="197" y="44" text-anchor="middle">browser</text>
+  <rect class="node attacker" x="262" y="8" width="100" height="44" rx="6"/>
+  <text class="label-strong" x="312" y="27" text-anchor="middle">attacker's</text>
+  <text class="label-muted" x="312" y="44" text-anchor="middle">web server</text>
+  <rect class="node server" x="380" y="8" width="94" height="44" rx="6"/>
+  <text class="label-strong" x="427" y="27" text-anchor="middle">device</text>
+  <text class="label-muted" x="427" y="44" text-anchor="middle">at home</text>
+
+  <!-- Each party's line, top to bottom in time -->
+  <line class="node" x1="197" y1="52" x2="197" y2="240"/>
+  <!-- The attacker's line has gaps where the labels of step 3 sit, so that no line crosses them -->
+  <line class="node" x1="312" y1="52" x2="312" y2="162"/>
+  <line class="node" x1="312" y1="181" x2="312" y2="202"/>
+  <line class="node" x1="312" y1="221" x2="312" y2="240"/>
+  <line class="node" x1="427" y1="52" x2="427" y2="240"/>
+
+  <!-- 1: the name leads to the attacker's web server, which sends the page and its script -->
+  <rect class="region" x="6" y="68" width="134" height="28" rx="4"/>
+  <text x="73" y="87" text-anchor="middle">attacker's server</text>
+  <text x="254" y="76" text-anchor="middle"><tspan class="label-strong">1</tspan> page, script</text>
+  <line class="flow" x1="312" y1="84" x2="199" y2="84" marker-end="url(#arrow)"/>
+  <rect class="region" x="152" y="112" width="90" height="28" rx="4"/>
+  <text x="197" y="131" text-anchor="middle">script runs</text>
+
+  <!-- 2: the short TTL ends, and the new answer leads to the device -->
+  <line class="flow" x1="28" y1="96" x2="28" y2="168" marker-end="url(#arrow)"/>
+  <text x="40" y="128"><tspan class="label-strong">2</tspan> TTL ends,</text>
+  <text x="40" y="146">new answer</text>
+  <rect class="region highlight" x="6" y="170" width="134" height="28" rx="4"/>
+  <text x="73" y="189" text-anchor="middle">home device</text>
+
+  <!-- 3: the script's request for the same name goes to the device, and the answer comes back to it -->
+  <text x="312" y="176" text-anchor="middle"><tspan class="label-strong">3</tspan> request to <tspan class="mono">evil.example</tspan></text>
+  <line class="flow attack" x1="197" y1="184" x2="425" y2="184" marker-end="url(#arrow-attack)"/>
+  <text x="312" y="216" text-anchor="middle">answer, same origin</text>
+  <line class="flow attack dashed" x1="427" y1="224" x2="199" y2="224" marker-end="url(#arrow-attack)"/>
+</svg>
