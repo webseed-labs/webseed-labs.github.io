@@ -3,7 +3,7 @@
 // another seed shell; a tab's × (or Delete on the tab) closes it and hangs up
 // its session. A closed tab's transcript stays for Export. A web lab's Browser
 // tab (spec 8.4) stays after the terminal tabs.
-import { WTerm } from "@wterm/dom";
+import type { WTerm } from "@wterm/dom";
 import type { Pty, WorkerKernel } from "unkernel/web";
 import { cleanText } from "../../src/lab/check.ts";
 import type { Terminal } from "../../src/lab/manifest.ts";
@@ -42,6 +42,8 @@ interface Tab {
 export class Terminals {
   #doc: Document;
   #vm: WorkerKernel;
+  /** The terminal's class: boot.ts imports it after the page's own code has run. */
+  #WTerm: typeof WTerm;
   #wasmUrl: string;
   /** The lab's title, for the welcome boxes. */
   #title: string;
@@ -57,9 +59,10 @@ export class Terminals {
   #setupSettled = true;
   #browser: BrowserTab | null = null;
 
-  constructor(doc: Document, vm: WorkerKernel, wasmUrl: string, title: string) {
+  constructor(doc: Document, vm: WorkerKernel, wterm: typeof WTerm, wasmUrl: string, title: string) {
     this.#doc = doc;
     this.#vm = vm;
+    this.#WTerm = wterm;
     this.#wasmUrl = wasmUrl;
     this.#title = title;
     this.#tabsEl = doc.getElementById("tabs")!;
@@ -134,7 +137,7 @@ export class Terminals {
     host.className = "term";
     pane.append(host);
     this.#panesEl.append(pane);
-    const term = new WTerm(host, { wasmUrl: this.#wasmUrl, autoResize: true, cursorBlink: true });
+    const term = new this.#WTerm(host, { wasmUrl: this.#wasmUrl, autoResize: true, cursorBlink: true });
     const ready = term.init();
     const tab: Tab = { label, item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
     this.#tabs.push(tab);

@@ -12,7 +12,7 @@ $ ./stack-L1 < ../attack-code/badfile
 
 Describe and explain what you see.
 
-> **Differs from SEED:** on SEED's Ubuntu VM, GCC turns StackGuard on by default (it uses `-fstack-protector-strong`), so removing `-fno-stack-protector` is enough there. Debian's GCC, which this lab uses, does not, so you must ask for it with `-fstack-protector-strong`.
+> **Differs from SEED:** SEED asks you only to remove `-fno-stack-protector`, because GCC on SEED's Ubuntu VM turns StackGuard on by default (it uses `-fstack-protector-strong`). Debian's GCC, which this lab uses, does not, so here you replace the flag with `-fstack-protector-strong`.
 
 ### Task 7.b: Non-executable stack
 

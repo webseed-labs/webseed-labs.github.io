@@ -4,8 +4,6 @@ Hosts A and B are communicating using Telnet, and Host M wants to intercept thei
 
 First, Host M conducts an ARP cache poisoning attack on both A and B, such that in A's ARP cache, B's IP address maps to M's MAC address, and in B's ARP cache, A's IP address also maps to M's MAC address. After this step, packets sent between A and B will all be sent to M. We will use the ARP cache poisoning attack from Task 1 to achieve this goal. It is better that you send out the spoofed packets constantly (e.g. every 5 seconds); otherwise, the fake entries may be replaced by the real ones.
 
-> **Differs from SEED:** Check passes while both caches are poisoned at the same time: `hosta` maps `10.9.0.6` to M's MAC address, and `hostb` maps `10.9.0.5` to M's MAC address. Both entries have to come from ARP packets; an entry you add by hand does not pass. Run Check while your program is sending.
-
 ### Step 2 (Testing)
 
 After the attack is successful, please try to ping each other between Hosts A and B, and report your observation. Please show the packets (SEED uses Wireshark; use `tcpdump` on the `seed@VM` tab) in your report. Before doing this step, please make sure that the IP forwarding on Host M is turned off. You can do that with the following command:
@@ -93,3 +91,5 @@ It should be noted that the code above captures all the TCP packets, including t
 #### Behavior of Telnet
 
 In Telnet, typically, every character we type in the Telnet window triggers an individual TCP packet, but if you type very fast, some characters may be sent together in the same packet. That is why in a typical Telnet packet from client to server, the payload only contains one character. The character sent to the server will be echoed back by the server, and the client will then display the character in its window. Therefore, what we see in the client window is not the direct result of the typing; whatever we type in the client window takes a round trip before it is displayed. If the network is disconnected, whatever we typed on the client window will not be displayed, until the network is recovered. Similarly, if attackers change the character to `Z` during the round trip, `Z` will be displayed at the Telnet client window, even though that is not what you have typed.
+
+> **Check:** the Check tests Step 1. It passes while both caches are poisoned at the same time: `hosta`'s maps B's IP address, `10.9.0.6`, to M's MAC address, and `hostb`'s maps A's IP address, `10.9.0.5`, to M's MAC address. Both entries must come from ARP packets; an entry you add by hand does not pass. Press Check while your program is sending.

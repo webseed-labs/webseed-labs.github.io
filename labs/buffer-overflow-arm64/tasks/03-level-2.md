@@ -19,4 +19,4 @@ The buffer's size is in `server-code/Makefile`, but you may not use it: a real a
 
 Build **one** payload that works for any buffer size in that range, and use it to get a root shell (a reverse shell). Trying one size at a time (brute force) does not earn full credit, because the more tries an attack needs, the more likely it is to be detected. Describe your method in your report, with evidence.
 
-**Check:** as for Level 1, with server 2. If you use a reverse shell, keep it open while you press Check.
+> **Check:** the Check passes when server 2's log shows output from your shellcode's command (SEED's `(^_^) SUCCESS SUCCESS (^_^)`, `Hello 64`, or the output of `id`), or while a program your payload started on server 2, such as a reverse shell, is still running. If you use a reverse shell, keep it open while you press Check.

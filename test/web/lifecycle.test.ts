@@ -17,6 +17,8 @@ after(async () => {
 });
 
 const RESULT = '[data-check="01"] .result';
+/** Task 1's link in the step bar, which marks its last Check result. */
+const MARKED = 'nav.steps a[data-task="01"]';
 
 async function passCheck(page: Page): Promise<void> {
   await typeLine(page, 0, "echo 42 > ~/lab/answer.txt; sync; echo SAVED-$((1+1))");
@@ -27,9 +29,10 @@ async function passCheck(page: Page): Promise<void> {
 
 test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab starts fresh", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await passCheck(page);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), "passed");
 
   page.once("dialog", (d) => {
     assert.equal(d.message(), MSG.resetConfirm);
@@ -46,6 +49,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   await page.reload();
   await waitForReady(page);
   assert.match((await page.locator(RESULT).textContent()) ?? "", /^Passed/);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), "passed", "the step bar's mark survives a reload");
   assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
   await typeLine(page, 0, "cat ~/lab/answer.txt; echo SURVIVED-$((1+1))");
   await waitForText(page, "#pane-0", /42\s[\s\S]*SURVIVED-2/);
@@ -53,6 +57,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   page.once("dialog", (d) => void d.accept());
   await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), page.locator("#reset").click()]);
   await waitForReady(page);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), null, "Reset cleared the step bar's mark");
   assert.equal(await page.locator(RESULT).textContent(), "");
   assert.equal(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
   await typeLine(page, 0, "ls ~/lab/answer.txt 2>&1; echo FRESH-$((1+1))");
@@ -62,7 +67,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
 
 test("a machine that powers off shows Stopped with Restart, which boots it again", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await typeLine(page, 0, "echo dees | sudo -S poweroff");
   await waitForText(page, "#state", new RegExp(`^${MSG.state.stopped}$`));
@@ -75,7 +80,7 @@ test("a machine that powers off shows Stopped with Restart, which boots it again
 
 test("a failed setup shows its output and offers Reset lab, which repairs it", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   // The fixture's setup.sh installs a program under /opt/seed/run; a plain file there makes it fail.
   await typeLine(page, 0, "echo dees | sudo -S sh -c 'rm -rf /opt/seed/run && touch /opt/seed/run && sync'; echo BROKE-$((1+1))");
@@ -92,7 +97,7 @@ test("a failed setup shows its output and offers Reset lab, which repairs it", {
 
 test("work typed just before the tab is hidden and closed is there on the next visit (spec 8.7)", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   // No `sync` here: the page's own save on hide has to make this durable (ext4 delays writing a new file).
   await typeLine(page, 0, "rm -f ~/lab/late.txt; head -c 30000 /dev/zero | tr '\\0' 'x' > ~/lab/late.txt; echo WROTE-$((1+1))");
@@ -104,7 +109,7 @@ test("work typed just before the tab is hidden and closed is there on the next v
   await page.waitForTimeout(1_500);
   await page.close();
   const again = await chrome.context.newPage();
-  await again.goto(`${server.url}/labs/hello/`);
+  await again.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(again);
   await typeLine(again, 0, "echo LEN-$(wc -c < ~/lab/late.txt)-END");
   await waitForText(again, "#pane-0", /LEN-30000-END/);

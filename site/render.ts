@@ -2,11 +2,14 @@
 // and the licences. Pure: site/build.ts passes everything in. Task text is
 // Markdown rendered here, at build time, so the instructions read without
 // JavaScript.
-import { Marked, type Token } from "marked";
 import type { Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
 import { MSG } from "./client/messages.ts";
+import { esc, markdown } from "./markdown.ts";
+import { renderInstructions } from "./instructions.ts";
+
+export { esc, markdown };
 
 export interface PageAssets {
   /** Stylesheet URLs, in order. */
@@ -29,64 +32,6 @@ export interface LicenseLinks {
   sdk: { version: string; dir: string };
   wterm: { version: string; dir: string };
   wland: { version: string; dir: string };
-}
-
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-
-export function esc(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ESCAPES[c]);
-}
-
-const SCHEME = /^\s*([a-z][a-z0-9+.-]*):/i;
-
-/**
- * Fails the build on an image from another site (R5) or a link that is not http(s) or mailto.
- * The browser decodes HTML character references in an href (h&#116;tps:, jav&#97;script:,
- * &colon;, &Tab;), so one that could spell a scheme or a separator is refused unread: an image
- * href may have no "&" at all, and a link's none before its first "/", "?" or "#". Tabs and
- * newlines inside a URL are ignored by browsers, so they are dropped before the tests.
- */
-function checkUrl(token: Token): void {
-  if (token.type !== "image" && token.type !== "link") return;
-  const href = token.href.replace(/[\t\n\r]/g, "");
-  if (token.type === "image" && (href.includes("&") || SCHEME.test(href) || href.startsWith("//"))) {
-    throw new Error(`Markdown images must come from this site, not ${token.href}`);
-  }
-  if (token.type === "link") {
-    if (href.slice(0, href.search(/[/?#]|$/)).includes("&")) {
-      throw new Error(`Markdown links may not use character references before the first "/" (${token.href})`);
-    }
-    const scheme = SCHEME.exec(href)?.[1].toLowerCase();
-    if (scheme && !["http", "https", "mailto"].includes(scheme)) {
-      throw new Error(`Markdown links may not use ${scheme}: (${token.href})`);
-    }
-  }
-}
-
-// Lab Markdown has no raw HTML (labs/README.md); any that slips in is shown as text.
-const md = new Marked({ gfm: true, async: false, walkTokens: checkUrl, renderer: { html: (token) => esc(token.text) } });
-
-/** Renders Markdown; `where` (the lab and file) leads any error, and marked's "report this" advice is dropped. */
-export function markdown(src: string, where = "Markdown"): string {
-  try {
-    return md.parse(src) as string;
-  } catch (e) {
-    const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
-    throw new Error(`${where}: ${message}`);
-  }
-}
-
-/** A lab file's Markdown, rendered; a bad link names the lab and file. */
-function labMarkdown(lab: Lab, path: string): string {
-  const file = lab.files.find((f) => f.path === path);
-  if (!file) throw new Error(`${lab.manifest.id}: no ${path}`);
-  return markdown(new TextDecoder().decode(file.data), `${lab.manifest.id}/${path}`);
-}
-
-function taskMarkdown(lab: Lab, id: string): string {
-  const file = lab.files.find((f) => f.path.startsWith(`tasks/${id}-`) && f.path.endsWith(".md"));
-  if (!file) throw new Error(`${lab.manifest.id}: no task file for task ${id}`);
-  return labMarkdown(lab, file.path);
 }
 
 function page(o: { title: string; styles: string[]; head?: string; bodyClass: string; body: string }): string {
@@ -146,25 +91,6 @@ function browserTab(): { label: string; tab: string; pane: string } {
 
 export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets): string {
   const m = lab.manifest;
-  const tasks = m.tasks
-    .map((t) => {
-      const n = Number(t.id);
-      const check = t.check
-        ? `<div class="check" data-check="${esc(t.id)}">
-<button type="button" disabled>Check task ${n}</button>
-<div class="result" aria-live="polite"></div>
-</div>`
-        : "";
-      return `<section class="task" id="task-${esc(t.id)}" aria-labelledby="task-${esc(t.id)}-title">
-<h2 id="task-${esc(t.id)}-title">Task ${n}: ${esc(t.title)}</h2>
-${taskMarkdown(lab, t.id)}${check}
-</section>`;
-    })
-    .join("\n");
-  const adapted =
-    m.status === "adapted"
-      ? `<p class="note">WebSeed has adapted this lab: some of SEED's tasks are changed or left out, and the "Differs from SEED" notes say which.</p>`
-      : "";
   const browser = m.vm.browser ? browserTab() : { label: "Terminals", tab: "", pane: "" };
   const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
   const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
@@ -188,12 +114,7 @@ ${preload}
 <div class="banner" id="banner" role="alert" hidden></div>
 <main class="split">
 <article class="instructions" aria-label="Instructions">
-<p class="credit">Adapted from SEED Labs' <a href="${esc(m.seed)}">${esc(m.title)}</a>, by Wenliang Du, under CC BY-NC-SA 4.0.</p>
-${adapted}
-<section class="intro">
-${labMarkdown(lab, "intro.md")}
-</section>
-${tasks}
+${renderInstructions(lab)}
 </article>
 <section class="workspace" aria-label="Workspace">
 <div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}</div>

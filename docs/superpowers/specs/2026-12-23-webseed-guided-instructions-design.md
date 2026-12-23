@@ -39,13 +39,15 @@ A lab with `learn.md` is a **guided** lab. The pilot makes four labs guided; the
 - `### Key terms`: four to eight terms, as a list of `**Term**: definition`.
 - `### Check yourself`: three to five self-check questions (section 3.3).
 - Optionally, a last line pointing to further reading (the SEED book's chapter, already cited in some intros).
-- 600 to 900 words in all. Headings are `###` or deeper: the step's own heading is the `h2`.
+- 600 to 1000 words in all, counting every word in the file (questions, answers and key terms too). Headings are `###` or deeper: the step's own heading is the `h2`.
 - Voice: plain Australian English, "you", short sentences, no inflated claims (PRODUCT.md).
 - **No answers.** It explains mechanisms at textbook level. It never gives a lab's payloads, addresses, offsets, keys, the steps of an attack in this lab, or answers to its report questions or Checks.
 
 ### 3.2 `intro.md` (the Lab environment step)
 
 In a guided lab, `intro.md` holds the environment only: files, hosts and addresses, accounts, services, how the Checks behave, and its "Differs from SEED" note. Its headings are `###` or deeper. In other labs it is unchanged and its step is called "Introduction".
+
+In a guided lab the task files' headings (SEED's subtasks, such as "Task 2.A") are also `###` or deeper, since each step's own heading is the `h2`; the build fails on a `#` or `##`. In other labs a task file may still use `##`.
 
 ### 3.3 Markdown conventions
 
@@ -71,11 +73,11 @@ Lab Markdown still has no raw HTML. The renderer gives meaning to these forms:
 
 ### 3.4 Figures
 
-- Files `labs/<id>/figures/<name>.svg` (`<name>` matches `^[a-z0-9-]+$`), referenced only from the lab's Markdown as `figures/<name>.svg`. The loader accepts `figures/`; the build fails on a figure that is missing or unused.
+- Files `labs/<id>/figures/<name>.svg` (`<name>` matches `^[a-z0-9-]+$`), referenced only from the lab's Markdown as `figures/<name>.svg`. The loader accepts `figures/`; the build fails on a figure that is missing, unused or shown twice, and on any other image under `figures/`.
 - The build inlines each figure into the page as `<figure class="fig">` holding the SVG with `role="img"` and an `aria-label` from the Markdown alt text, followed by a `<figcaption>` when the image has a title (`![alt](figures/x.svg "Caption")` puts "Caption" there).
 - Inline, the figure takes the page's colours from classes the stylesheet defines, so it follows light and dark. The figure vocabulary (section 4.6) is the only styling a figure uses: no `style` attributes, no `<style>` element, and `fill` or `stroke` attributes only as `none`.
-- Safety: the build accepts only these elements: `svg g path rect circle ellipse line polyline polygon text tspan title desc defs marker use`; no attribute starting with `on`; `href` only as `#id`; `url(...)` only as `url(#id)`. Each figure's `id`s, and their references, are prefixed with `<lab-id>-<name>-`, so two figures on one page cannot collide.
-- Size: the viewBox is about 560 units wide and text is 14 units, so text reads at about 14 px in the desktop pane. Below that width, the figure scrolls sideways inside its frame instead of shrinking under 28 rem.
+- Safety: the build accepts only these elements: `svg g path rect circle ellipse line polyline polygon text tspan title desc defs marker use`; no attribute starting with `on`; `href` only as `#id`; `url(...)` only as `url(#id)`, and only in `marker-start` and `marker-end` (which are `none` or `url(#id)`); attribute values are plain text, without `&` or `\`. Each figure's `id`s, and their references, are prefixed with `<lab-id>_<name>_`; neither a lab id nor a figure name holds `_`, so two figures on one page cannot collide. A figure is shown once in its lab, so its ids are not repeated.
+- Size: the viewBox is about 480 units wide and text is 14 units, so text reads at 12 to 14 px in the desktop pane. The figure scales down with the pane to 24 rem wide, and below that scrolls sideways inside its frame.
 
 ### 3.5 `lab.json`
 
@@ -89,7 +91,7 @@ Each task may have `goal`: one sentence of plain text, 1 to 160 characters, no M
 article.instructions
   nav.steps            step bar (sticky)
   section.step#concepts          Concepts (guided labs)
-  section.step#environment       Lab environment / Introduction
+  section.step#environment       Lab environment (guided labs; #introduction, "Introduction", in others)
   section.step.task#task-NN      one per task
   footer.credit        SEED credit, and the "adapted" note
 ```
@@ -102,7 +104,7 @@ article.instructions
 ### 4.2 Step bar
 
 - `nav.steps` with `aria-label="Lab steps"`, an ordered list of links to `#concepts`, `#environment` and each `#task-NN`.
-- Labels: "Concepts", "Lab environment" (or "Introduction"), then each task's number alone (`0`, `1`, …). A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
+- Labels: "Concepts", "Environment" (its heading says "Lab environment"; in an unguided lab, "Introduction"), then each task's number alone (`0`, `1`, …). A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
 - Each task link shows its last Check result as a small drawn mark (inline SVG, not a character): a tick for passed, a dot for not yet. The current step is marked with `aria-current="step"` and the accent colour.
 - It stays at the top of the pane while the step scrolls (`position: sticky`), and wraps onto a second line when a lab has many tasks.
 
@@ -116,6 +118,7 @@ With JavaScript (a small module, `site/client/steps.ts`):
 - The URL hash names the step. A link in the step bar or a pager changes the hash; `hashchange` shows that step, scrolls the pane to its top, and moves focus to the step's `h2` (without scrolling the page). The browser's Back button goes back a step.
 - A hash naming an element inside a step (a heading anchor, `#task-03-title`) shows that step and scrolls to the element.
 - On load without a hash, the page opens the step last shown for this lab (`localStorage` `webseed:<lab-id>:step`), else the first step. On load the page does not move focus.
+- When the hash on load names no step, and when find-in-page opens a step, the page writes that step into the hash with `history.replaceState` (no new history entry), so every entry names its step and Back always returns to the step shown there.
 - Check results update the step bar: the Checks module reports each shown result (stored on load, and each new run) to the step bar. A Check that did not finish changes nothing. Reset lab clears the marks with the stored results.
 
 ### 4.4 Inside a step
@@ -165,7 +168,8 @@ After the pilot is approved: the same content for the other 26 labs (one plan, a
 
 ## 7. Testing
 
-- Host: the `goal` field (valid, too long, Markdown-free); the loader accepts `learn.md` and `figures/*.svg`; the build fails on a bad question block, a misplaced Check note, a missing, unused or unsafe figure, and `#`/`##` headings in a guided lab's `learn.md` or `intro.md`; the rendered page has the step bar, sections, goals, pagers, callouts, question `<details>`, the inlined figure with prefixed ids, and the credit outside the steps; a guided lab folds Differs, an unguided lab does not.
+- Fixture: a guided test lab, `test/fixtures/labs/guided`, with every convention, for the host and Chrome tests; `hello` stays unguided.
+- Host: the `goal` field (valid, too long, Markdown-free); the loader accepts `learn.md` and `figures/*.svg`; the build fails on a bad question block, a misplaced Check note, a missing, unused or unsafe figure, and `#`/`##` headings in a guided lab's `learn.md`, `intro.md` or task files; the rendered page has the step bar, sections, goals, pagers, callouts, question `<details>`, the inlined figure with prefixed ids, and the credit outside the steps; a guided lab folds Differs, an unguided lab does not.
 - Content: each pilot lab has `learn.md` with one figure, three to five questions and four to eight key terms, and a goal for every task.
 - Chrome: without JavaScript every step shows; with it, one step shows, Next and Back work, a hash opens its step, browser Back returns a step, the step is restored after a reload, focus moves to the step heading, a Check result marks the step bar, `beforematch` switches step; the budgets still pass.
 - Visual check: the four pilot labs at 1440 × 900 and 390 × 844, light and dark.

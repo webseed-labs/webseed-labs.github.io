@@ -14,6 +14,8 @@ To conduct experiments on CSP, we will set up several websites. There is a file 
 $ sudo apache2ctl graceful
 ```
 
+> **Note:** If Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file. If Apache cannot read your edited `apache_csp.conf` when the lab starts, the lab keeps it as `apache_csp.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 7 say so. SEED's original files are in `~/lab` (`~/lab/apache_csp.conf` and `~/lab/csp`).
+
 **DNS setup.** `/etc/hosts` already maps the five names to `10.9.0.5`, the address of the web server.
 
 ### The web page for the experiment
@@ -97,6 +99,8 @@ CSP is set by the web server as an HTTP header. There are two typical ways to se
 <?php include 'index.html';?>
 ```
 
+> **Note:** The PHP program is `/var/www/csp/phpindex.php`: edit it with `sudo`. PHP uses a changed `phpindex.php` within two seconds.
+
 ### Lab tasks
 
 Please visit the following URLs in Firefox:
@@ -113,4 +117,6 @@ http://www.example32c.com
 4. Change the server configuration on `example32c` (modify the PHP code), so Areas 1, 2, 4, 5, and 6 all display OK. Please include your modified configuration in the lab report.
 5. Please explain why CSP can help prevent Cross-Site Scripting attacks.
 
-> **Differs from SEED:** the sites already run, with SEED's `apache_csp.conf` in `/etc/apache2/sites-available` and SEED's `csp` folder as `/var/www/csp`. Edit them there with `sudo` (the PHP program is `/var/www/csp/phpindex.php`); there is no image to rebuild and no container to copy files into. PHP uses a changed `phpindex.php` within two seconds; after a change to `apache_csp.conf`, run `sudo apache2ctl graceful` (if Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file). If Apache cannot read your edited `apache_csp.conf` when the lab starts, the lab keeps it as `apache_csp.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 7 say so. SEED's original files are in `~/lab` (`~/lab/apache_csp.conf` and `~/lab/csp`). **Check** opens both pages in a hidden tab of your Firefox. It passes when Areas 5 and 6 show OK on `example32b` (item 3) and Areas 1, 2, 4, 5 and 6 on `example32c` (item 4), while Area 3 still shows Failed on both (each page still has a policy that blocks inline code without a nonce), and both sites still send SEED's page and scripts unchanged.
+> **Differs from SEED:** SEED builds the sites into its web server's container image. Here they already run, with SEED's `apache_csp.conf` in `/etc/apache2/sites-available` and SEED's `csp` folder as `/var/www/csp`: there is no image to rebuild and no container to copy files into.
+
+> **Check:** the Check opens `http://www.example32b.com` and `http://www.example32c.com` in a hidden tab of your Firefox. It passes when Areas 5 and 6 show OK on `example32b` (item 3) and Areas 1, 2, 4, 5 and 6 on `example32c` (item 4), while Area 3 still shows Failed on both, and both sites still send SEED's page and scripts unchanged.

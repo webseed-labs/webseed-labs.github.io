@@ -20,6 +20,12 @@ test("a valid manifest parses unchanged", () => {
   assert.deepEqual(parseManifest(valid()), valid());
 });
 
+test("a task may have a goal", () => {
+  const m: any = valid();
+  m.tasks[1].goal = "Get a root shell from the Level-1 server.";
+  assert.equal(parseManifest(m).tasks[1].goal, "Get a root shell from the Level-1 server.");
+});
+
 const cases: Array<[string, (m: any) => void, RegExp]> = [
   ["an unknown field", (m) => { m.extra = 1; }, /extra: unknown field/],
   ["a bad id", (m) => { m.id = "Buffer_Overflow"; }, /id: must be lowercase words joined by hyphens/],
@@ -43,6 +49,11 @@ const cases: Array<[string, (m: any) => void, RegExp]> = [
   ["a task id that is not two digits", (m) => { m.tasks[0].id = "1"; }, /tasks\[0\].id: must be two digits/],
   ["a duplicate task id", (m) => { m.tasks[1].id = "01"; }, /tasks\[1\].id: duplicate id 01/],
   ["a check that is not a boolean", (m) => { m.tasks[0].check = "yes"; }, /tasks\[0\].check: must be true or false/],
+  ["a goal that is not a string", (m) => { m.tasks[0].goal = 3; }, /tasks\[0\].goal: must be one sentence of plain text/],
+  ["an empty goal", (m) => { m.tasks[0].goal = ""; }, /tasks\[0\].goal: must be one sentence of plain text/],
+  ["a goal too long", (m) => { m.tasks[0].goal = "x".repeat(161); }, /tasks\[0\].goal: must be one sentence of plain text/],
+  ["a goal with Markdown", (m) => { m.tasks[0].goal = "Run `ls` first."; }, /tasks\[0\].goal: must be one sentence of plain text/],
+  ["a goal with spaces around it", (m) => { m.tasks[0].goal = " Run it. "; }, /tasks\[0\].goal: must be one sentence of plain text/],
 ];
 
 for (const [name, change, message] of cases) {

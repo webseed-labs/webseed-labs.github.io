@@ -39,8 +39,6 @@ If your exploit works, the server runs the command in your shellcode, and its ou
 
 **Reverse shell.** Running a fixed command is not what an attacker wants. They want a root shell on the server, to type any command. Change the command string in your shellcode to start a reverse shell (below), and include screenshots and an explanation in your report.
 
-**Check:** passes when server 1's log shows output from your shellcode's command (SEED's `(^_^) SUCCESS SUCCESS (^_^)`, `Hello 64`, or the output of `id`), or while a reverse shell started by your payload is running.
-
 ### Reverse shells
 
 A reverse shell is a shell on a remote machine that connects back to the attacker. Its input, output and errors go through a network connection. At the attacker's end, `nc` listens for that connection. Start it in your second terminal:
@@ -62,3 +60,5 @@ then make the server run:
 - `2>&1`: so do its errors (file descriptor 2)
 
 When the shell starts, `nc` prints `Connection received on 10.9.0.5 ...`, and what you type runs on the server.
+
+> **Check:** the Check passes when server 1's log shows output from your shellcode's command (SEED's `(^_^) SUCCESS SUCCESS (^_^)`, `Hello 64`, or the output of `id`), or while a program your payload started on server 1, such as a reverse shell, is still running. If you use a reverse shell, keep it open while you press Check.

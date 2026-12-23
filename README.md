@@ -23,7 +23,7 @@ npm run test:web      builds both sites, then runs the Chrome tests (needs Googl
 - `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`; for the web labs `seed-browser`, `web.sh`, `victim.py`, `elgg.py`, `twophase.py` and Firefox's policy and preferences).
 - `labs/` holds the lab packages: the crypto, software, network and web labs (30 in all). See `labs/README.md`.
 - `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
-- `site/` is the static site: `build.ts`, `render.ts` (pages), `serve.ts` (a local server that behaves like GitHub Pages), `sw.js` and `client/` (the lab page's code).
+- `site/` is the static site: `build.ts`, `render.ts` (pages), `instructions.ts` (a lab's instructions as steps), `markdown.ts` (lab Markdown and its conventions), `figure.ts` (figures), `serve.ts` (a local server that behaves like GitHub Pages), `sw.js` and `client/` (the lab page's code).
 - `test/` holds the fast host tests, `fixtures/`, `vm/` (tests that boot the disk) and `web/` (Chrome tests on the built sites).
 - `out/` is build output and is git-ignored. Reference solutions are kept privately.
 

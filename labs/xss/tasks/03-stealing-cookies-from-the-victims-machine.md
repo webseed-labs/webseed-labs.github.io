@@ -10,4 +10,8 @@ $ nc -lknv 5555
 
 The `-l` option is used to specify that `nc` should listen for an incoming connection rather than initiate a connection to a remote host. The `-nv` option is used to have `nc` give more verbose output. The `-k` option means when a connection is completed, listen for another one.
 
-> **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out. The attacker's machine, `10.9.0.1`, is this machine: run `nc` in the `seed@VM` tab, and open another terminal with **+** for other commands. `nc` never answers the browser, so a page that loads an image from it keeps loading until you stop `nc` (Ctrl+C); until then, that page's `onload` handlers do not run. **Check** logs in as Alice in a hidden tab of your Firefox, opens Samy's profile, and watches port 5555 at `10.9.0.1` during that visit. It passes when a request there carries Alice's Elgg session cookie. Your `nc` can keep running: it sees the request as usual. If nothing listens on port 5555, the Check listens there itself during the visit.
+> **Note:** The attacker's machine, `10.9.0.1`, is this machine: run `nc` in the `seed@VM` tab, and open another terminal with **+** for other commands. `nc` never answers the browser, so a page that loads an image from it keeps loading until you stop `nc` (Ctrl+C); until then, that page's `onload` handlers do not run.
+
+> **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out.
+
+> **Check:** the Check logs in as Alice in a hidden tab of your Firefox, opens Samy's profile, and watches port 5555 at `10.9.0.1` during that visit. It passes when a request there carries Alice's Elgg session cookie. Your `nc` can keep running: it sees the request as usual. If nothing listens on port 5555, the Check listens there itself during the visit.

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 262">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- One LAN: A, M and B on a switch -->
+  <rect class="node server" x="168" y="8" width="284" height="26" rx="6"/>
+  <text class="label-muted" x="310" y="26" text-anchor="middle">switch</text>
+  <line class="node" x1="200" y1="34" x2="200" y2="52"/>
+  <line class="node" x1="310" y1="34" x2="310" y2="52"/>
+  <line class="node" x1="420" y1="34" x2="420" y2="52"/>
+
+  <rect class="node victim" x="168" y="52" width="64" height="44" rx="6"/>
+  <text class="label-strong" x="200" y="79" text-anchor="middle">A</text>
+  <rect class="node attacker" x="268" y="52" width="84" height="44" rx="6"/>
+  <text class="label-strong" x="310" y="71" text-anchor="middle">M</text>
+  <text class="label-muted" x="310" y="88" text-anchor="middle">attacker</text>
+  <rect class="node victim" x="388" y="52" width="64" height="44" rx="6"/>
+  <text class="label-strong" x="420" y="79" text-anchor="middle">B</text>
+
+  <!-- Each host's line, top to bottom in time -->
+  <line class="node" x1="200" y1="96" x2="200" y2="254"/>
+  <line class="node" x1="310" y1="96" x2="310" y2="254"/>
+  <line class="node" x1="420" y1="96" x2="420" y2="254"/>
+
+  <!-- A's ARP cache, before and after -->
+  <text class="label-strong" x="12" y="79">A's ARP cache</text>
+  <rect class="region" x="12" y="114" width="138" height="28" rx="4"/>
+  <text x="81" y="133" text-anchor="middle">B's IP → B's MAC</text>
+  <line class="flow" x1="81" y1="142" x2="81" y2="216" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="12" y="218" width="138" height="28" rx="4"/>
+  <text x="81" y="237" text-anchor="middle">B's IP → M's MAC</text>
+
+  <!-- Before: A sends to B directly -->
+  <text x="255" y="120" text-anchor="middle">packets for B</text>
+  <line class="flow" x1="200" y1="128" x2="418" y2="128" marker-end="url(#arrow)"/>
+
+  <!-- M's forged ARP message rewrites A's entry for B -->
+  <text x="255" y="172" text-anchor="middle">forged ARP</text>
+  <line class="flow attack" x1="310" y1="180" x2="202" y2="180" marker-end="url(#arrow-attack)"/>
+
+  <!-- After: A's packets for B go to M, which forwards them to B -->
+  <text x="255" y="224" text-anchor="middle">packets for B</text>
+  <line class="flow attack dashed" x1="200" y1="232" x2="308" y2="232" marker-end="url(#arrow-attack)"/>
+  <text x="365" y="224" text-anchor="middle">forwarded</text>
+  <line class="flow attack dashed" x1="310" y1="232" x2="418" y2="232" marker-end="url(#arrow-attack)"/>
+</svg>

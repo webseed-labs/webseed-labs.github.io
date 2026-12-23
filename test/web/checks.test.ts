@@ -18,7 +18,7 @@ const RESULT = '[data-check="01"] .result';
 
 test("Check gives the hint, then passes, and the result is kept", { timeout: 240_000 }, async () => {
   const page = await chrome.context.newPage();
-  await page.goto(`${server.url}/labs/hello/`);
+  await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   assert.equal(await page.locator('[data-check="02"]').count(), 0, "task 2 has no Check");
 
@@ -34,6 +34,7 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   await page.locator('[data-check="01"] button').click();
   assert.equal(await page.locator(OTHER).isDisabled(), true, "other Check buttons are off while a Check runs");
   await waitForText(page, RESULT, /^Not yet/);
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "notyet", "the step bar shows the result");
   assert.equal(await page.locator(OTHER).isDisabled(), false, "and back on when it ends");
   await page.evaluate(() => document.querySelector('[data-check="02"]')?.remove());
   assert.equal(await page.locator(`${RESULT} pre`).textContent(), "Write the answer into ~/lab/answer.txt.");
@@ -42,6 +43,7 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   await waitForText(page, "#pane-0", /SAVED-2/);
   await page.locator('[data-check="01"] button').click();
   await waitForText(page, RESULT, /^Passed/);
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "passed");
   const stored = JSON.parse((await page.evaluate(() => localStorage.getItem("webseed:hello:checks"))) ?? "{}");
   assert.equal(stored["01"].passed, true);
   assert.ok(!Number.isNaN(Date.parse(stored["01"].at)));

@@ -12,7 +12,7 @@
         "This is the attacker, `10.9.0.1`. It sees all the LAN's traffic. Write your programs in `~/lab`.",
         "Watch the LAN: `sudo tcpdump -i seednet -n tcp`. Scapy programs that sniff should set `iface=\"seednet\"`.",
         "The other tabs are root shells on X-Terminal and the trusted server; `seedhosts` lists them.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

@@ -1,6 +1,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import type { Request } from "playwright-core";
 import { loadLabs } from "../../src/lab/load.ts";
+import { MSG } from "../../site/client/messages.ts";
 import type { SiteServer } from "../../site/serve.ts";
 import { SITE, openChrome, startServer, waitForText, type Chrome } from "./support.ts";
 
@@ -78,4 +80,27 @@ test("with JavaScript, the workspace shows the machine's progress with a bar unt
   assert.equal(await page.locator("#boot").count(), 0, "the terminals took its place");
   assert.equal(await page.locator("#needs").count(), 0, "the no-JavaScript text is never shown");
   await page.close();
+});
+
+test("a guided lab's page, XSS, asks for nothing from other hosts (R5)", async () => {
+  // Every request of the page and its workers, from the first byte (the service worker's reload included) until the
+  // machine gives up for want of its disk. Nothing is clicked, so no navigation leaves the site.
+  const urls: string[] = [];
+  const onRequest = (r: Request) => void urls.push(r.url());
+  chrome.context.on("request", onRequest);
+  try {
+    const page = await chrome.context.newPage();
+    await page.route("**/disk/**", (route) => route.abort());
+    await page.goto(`${server.url}/labs/xss/`);
+    await waitForText(page, "#state", new RegExp(`^${MSG.state.failed}$`), 60_000);
+    await page.waitForLoadState("load");
+    await page.close();
+  } finally {
+    chrome.context.off("request", onRequest);
+  }
+  const paths = urls.map((u) => new URL(u).pathname);
+  for (const want of [/^\/labs\/xss\/$/, /^\/style-/, /^\/app-/, /\/web\.mjs$/, /\/wterm\.js$/, /^\/chunk-browser-/, /^\/labs\/xss\/bundle-/]) {
+    assert.ok(paths.some((p) => want.test(p)), `the page asked for ${want}`);
+  }
+  assert.deepEqual(urls.filter((u) => !u.startsWith(`${server.url}/`)), []);
 });

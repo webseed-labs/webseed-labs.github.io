@@ -17,6 +17,8 @@ export interface Task {
   id: string;
   title: string;
   check: boolean;
+  /** One sentence of plain text: what the student achieves in the task (guided instructions spec 3.5). */
+  goal?: string;
 }
 
 export interface LabManifest {
@@ -43,6 +45,8 @@ const TASK_ID = /^[0-9]{2}$/;
 const WELCOME_LINES = 8;
 /** A welcome line: printable text only, since the page adds its own colours. */
 const WELCOME_LINE = /^[^\x00-\x1f\x7f-\x9f]{1,200}$/;
+/** A task's goal: plain text, 1 to 160 characters, no Markdown (it is shown as text) and no control characters. */
+const GOAL = /^[^\x00-\x1f\x7f-\x9f`*[\]<>]{1,160}$/;
 
 function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -117,12 +121,15 @@ export function parseManifest(value: unknown): LabManifest {
     tasks.forEach((t: unknown, i) => {
       const at = `tasks[${i}]`;
       if (!isObject(t)) return bad(at, "must be an object");
-      known(t, ["id", "title", "check"], `${at}.`);
+      known(t, ["id", "title", "check", "goal"], `${at}.`);
       if (typeof t.id !== "string" || !TASK_ID.test(t.id)) bad(`${at}.id`, "must be two digits");
       else if (seen.has(t.id)) bad(`${at}.id`, `duplicate id ${t.id}`);
       else seen.add(t.id);
       if (!isText(t.title)) bad(`${at}.title`, "must be a non-empty string");
       if (typeof t.check !== "boolean") bad(`${at}.check`, "must be true or false");
+      if (t.goal !== undefined && (typeof t.goal !== "string" || !GOAL.test(t.goal) || t.goal.trim() !== t.goal)) {
+        bad(`${at}.goal`, "must be one sentence of plain text, 1 to 160 characters, without Markdown (` * [ ] < >) or spaces around it");
+      }
     });
   }
 

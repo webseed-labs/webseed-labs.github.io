@@ -11,6 +11,8 @@
   --bad: #a3141e;
   --note: #fff6d6;
   --note-fg: #3d3000;
+  --accent-soft: #e8f0fe;
+  --on-accent: #ffffff;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.5;
 }
@@ -26,6 +28,8 @@
     --bad: #ff9a9a;
     --note: #3a3000;
     --note-fg: #ffe9a8;
+    --accent-soft: #1b2a41;
+    --on-accent: #0b1d3a;
   }
 }
 * { box-sizing: border-box; }
@@ -36,7 +40,7 @@ pre { background: var(--panel); padding: 0.75rem; overflow-x: auto; border-radiu
 blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line); color: var(--muted); }
 button { font: inherit; padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
-button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .home, .prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
 .lede { font-size: 1.15rem; }
 .labs li { margin: 0.4rem 0; }
@@ -53,7 +57,6 @@ main.home > h1 { display: flex; align-items: center; gap: 1rem; }
 body.lab { display: flex; flex-direction: column; height: 100vh; height: 100dvh; } /* the bar, banner and notices take what they need; .split gets the rest */
 body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .split { display: grid; grid-template-columns: minmax(20rem, 2fr) 3fr; grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
-.instructions { overflow-y: auto; padding: 1rem 1.5rem; border-right: 1px solid var(--line); }
 .workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; padding: 0.4rem 0.5rem 0; border-bottom: 1px solid var(--line); }
 .tabs .tab { display: inline-flex; }
@@ -78,16 +81,124 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .boot p { margin: 0; color: var(--muted); }
 .boot progress { width: min(20rem, 80%); accent-color: var(--accent); }
 .boot progress[hidden] { display: none; }
-.task { border-top: 1px solid var(--line); margin-top: 1.5rem; }
-.check { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.75rem; margin: 1rem 0; }
+
+/* The instructions (guided instructions spec 4): a step bar, one step at a time, a calm reading column.
+   min-width: 0, so a wide figure or pre scrolls in its own frame instead of widening the column. */
+.instructions { min-width: 0; overflow-y: auto; padding: 0 1.75rem 2rem; border-right: 1px solid var(--line); line-height: 1.6; scrollbar-color: var(--line) transparent; }
+.instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.instructions a { text-underline-offset: 0.15em; }
+.instructions [id] { scroll-margin-top: 6.5rem; } /* clear of the sticky step bar, even when it wraps onto two lines */
+.steps { position: sticky; top: 0; z-index: 1; margin: 0 -1.75rem; padding: 0.65rem 1.75rem; background: var(--bg); border-bottom: 1px solid var(--line); }
+.steps ol { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; } /* places a task's number and Check mark, outside the link's clip */
+.steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--fg); font-size: 0.875rem; line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
+/* A task link's name ("Task 1: …", then ", passed") is read, not seen. Its .sr texts stay inline and full size, so
+   every screen reader finds them and Chrome joins them with no space; clip-path hides them and the link clips their overflow. */
+.steps a.task { width: 2rem; padding: 0; overflow: hidden; white-space: nowrap; }
+.steps a.task > span[aria-hidden] { position: absolute; inset: 0; line-height: 2rem; }
+.steps .sr { clip-path: inset(50%); }
+.steps a:hover { border-color: var(--muted); }
+.steps a[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+.steps .tick { display: none; position: absolute; top: -0.3rem; right: -0.3rem; width: 0.95rem; height: 0.95rem; }
+.steps .tick circle { fill: var(--ok); }
+.steps .tick path { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.steps a[data-result="passed"] .tick { display: block; }
+.steps a[data-result="notyet"]::after { content: ""; position: absolute; top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--bad); }
+
+.step { max-width: 68ch; padding-top: 1.5rem; }
+.step[hidden] { padding: 0; } /* hidden="until-found" keeps the box, so it must take no room */
+.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of a lab not yet guided */
+.step > h2:first-child { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.25; } /* the step's own heading */
+.step > h2:first-child:focus { outline: none; }
+.step > h2:first-child:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+.step h3 { margin: 2.25rem 0 0.6rem; font-size: 1.2rem; line-height: 1.3; text-wrap: balance; }
+.step h2 + h3 { margin-top: 1.25rem; } /* a step that opens with a section */
+.step h4 { margin: 1.75rem 0 0.5rem; font-size: 1rem; }
+.step p, .step ul, .step ol, .step table, .step pre { margin: 0 0 1rem; }
+.step li + li { margin-top: 0.3rem; }
+.step .goal { margin: 0 0 1.75rem; font-size: 1.125rem; line-height: 1.5; }
+.step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; line-height: 1.5; }
+.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--panel); font-size: 0.875em; }
+.callout :not(pre) > code, details.differs :not(pre) > code, .check :not(pre) > code { background: var(--bg); } /* on a panel, the page colour tints it */
+.step table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.step th, .step td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.step th { font-weight: 600; border-bottom-color: var(--muted); }
+
+.callout { margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.callout.questions { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.callout .callout-label { margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 600; }
+.callout.differs .callout-label { color: var(--muted); }
+.callout pre, details.differs pre { background: var(--bg); }
+.callout > :last-child, details.differs > :last-child, .selfcheck .answer > :last-child, .check-note > :last-child { margin-bottom: 0; }
+details.differs { margin: 0 0 1.25rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 8px; }
+details.differs > summary { padding: 0.6rem 0; color: var(--muted); font-size: 0.875rem; cursor: pointer; }
+details.differs[open] { padding-bottom: 0.85rem; }
+
+.selfcheck { padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
+:not(.selfcheck) + .selfcheck { border-top: 1px solid var(--line); }
+.selfcheck + :not(.selfcheck, .pager) { margin-top: 1.25rem; }
+.selfcheck > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; list-style: none; cursor: pointer; }
+.selfcheck > summary::-webkit-details-marker { display: none; }
+.selfcheck .q { flex: 1 1 18rem; font-weight: 600; }
+.selfcheck .reveal { color: var(--accent); font-size: 0.875rem; white-space: nowrap; }
+.selfcheck summary:hover .reveal { text-decoration: underline; }
+.reveal .hide, .selfcheck[open] .reveal .show { display: none; }
+.selfcheck[open] .reveal .hide { display: inline; }
+.selfcheck .answer { margin-top: 0.6rem; }
+
+.fig { margin: 1.75rem 0; padding: 1rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 24rem; height: auto; }
+.fig figcaption { margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+/* The figure vocabulary (spec 4.6): a figure takes every colour from these classes, so it follows light and dark. */
+.fig text { fill: var(--fg); font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.fig .label-muted { fill: var(--muted); }
+.fig .label-strong { font-weight: 600; }
+.fig .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+.fig .node, .fig .region { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.fig .node.attacker { stroke: var(--bad); }
+.fig .node.victim { stroke: var(--accent); }
+.fig .node.server { stroke: var(--muted); }
+.fig .region.highlight { fill: var(--accent-soft); stroke: var(--accent); }
+.fig .flow { fill: none; stroke: var(--fg); stroke-width: 1.5; }
+.fig .flow.attack { stroke: var(--bad); }
+.fig .flow.dashed { stroke-dasharray: 5 4; }
+.fig .head { fill: var(--fg); }
+.fig .head.attack { fill: var(--bad); }
+
+.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.check-note { flex-basis: 100%; color: var(--muted); font-size: 0.9rem; }
+.check button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+.pager { display: flex; gap: 1rem; margin: 2.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
+.pager a { display: flex; flex-direction: column; gap: 0.1rem; max-width: 48%; text-decoration: none; }
+.pager .next { margin-left: auto; text-align: right; }
+.pager small { color: var(--muted); font-size: 0.8125rem; }
+.pager span { font-weight: 600; }
+.pager a:hover span { text-decoration: underline; }
+
+.instructions > .credit { max-width: 68ch; margin: 2.5rem 0 0; color: var(--muted); font-size: 0.85rem; }
+.credit p { margin: 0 0 0.5rem; }
+
+@media print {
+  .step[hidden] { display: block; content-visibility: visible; padding-top: 1.5rem; }
+  .steps, .pager { display: none; }
+  body.lab { display: block; height: auto; }
+  .split { display: block; }
+  .instructions { height: auto; overflow: visible; border-right: none; }
+  .workspace, .banner, .notice, .bar .state, .bar .actions { display: none; }
+}
+
 .result .passed { color: var(--ok); font-weight: 600; }
 .result .notyet { color: var(--bad); font-weight: 600; }
 .result time { color: var(--muted); margin-left: 0.5rem; font-size: 0.9em; }
-.result pre { width: 100%; margin: 0.4rem 0 0; white-space: pre-wrap; }
-.credit, .note { color: var(--muted); font-size: 0.9em; }
+.result pre { width: 100%; margin: 0.4rem 0 0; white-space: pre-wrap; background: var(--bg); }
 @media (max-width: 60rem) {
   body.lab { display: block; height: auto; }
   .split { grid-template-columns: 1fr; grid-template-rows: auto; }
-  .instructions { border-right: none; }
   .workspace { height: 80vh; }
+  .instructions { overflow: visible; padding: 0 1.25rem 1.5rem; border-right: none; } /* the page scrolls, so the step bar sticks to the viewport */
+  .steps { margin: 0 -1.25rem; padding: 0.6rem 1.25rem; }
+}
+@media (max-width: 30rem) {
+  .fig { margin-inline: -1.25rem; padding-inline: 0; border-inline: none; border-radius: 0; } /* a phone's full width, so a figure fits at 390 px without scrolling */
 }

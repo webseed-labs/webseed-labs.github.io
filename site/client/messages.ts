@@ -49,6 +49,8 @@ export const MSG = {
   waitingForSetup: "[This host starts when the lab's setup finishes.]",
   transcriptDropped: "[Earlier output was not kept: WebSeed keeps the last 2 MB of each terminal.]",
   check: { running: "Checking…", passed: "Passed", notYet: "Not yet", unfinished: "Check did not finish" },
+  /** The step bar's words for a task's Check result, after the task's title (for screen readers). */
+  steps: { passed: ", passed", notYet: ", not passed yet" },
   /** A web lab's Browser tab (spec 8.4): the lab machine's Firefox. */
   browser: {
     tab: "Browser",

@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { labMarkdown, type LabMarkdownContext } from "../site/markdown.ts";
+
+const SVG = `<svg viewBox="0 0 10 10"><rect class="node" x="1" y="1" width="8" height="8"/></svg>`;
+const ctx = (guided = true): LabMarkdownContext => ({ labId: "lab", guided, figures: new Map([["figures/box.svg", SVG]]), used: new Set() });
+const render = (src: string, o: { minHeading?: number; check?: boolean } = {}, c = ctx()) => labMarkdown(src, c, { file: "lab/x.md", ...o });
+
+test("a question block is a question whose answer opens in place", () => {
+  const { html } = render("```question\nWhy *this*?\n---\nBecause `that`.\n\nMore.\n```\n");
+  assert.equal(
+    html,
+    '<details class="selfcheck"><summary><span class="q">Why <em>this</em>?</span> <span class="reveal"><span class="show">Show answer</span><span class="hide">Hide answer</span></span></summary>\n<div class="answer">\n<p>Because <code>that</code>.</p>\n<p>More.</p>\n</div></details>\n',
+  );
+});
+
+test("a question block needs one --- line, a question and an answer", () => {
+  assert.throws(() => render("```question\nWhy?\nBecause.\n```\n"), /^Error: lab\/x\.md: a question block is a question, a line holding only ---, then the answer/);
+  assert.throws(() => render("```question\nWhy?\n---\nA\n---\nB\n```\n"), /a question block is a question, a line holding only ---/);
+  assert.throws(() => render("```question\n---\nBecause.\n```\n"), /a question block needs both a question and an answer/);
+});
+
+test("other code blocks render as code", () => {
+  assert.equal(render("```\n$ ls\n```\n").html, "<pre><code>$ ls\n</code></pre>\n");
+});
+
+test("Questions and Note callouts are labelled panels; other blockquotes stay blockquotes", () => {
+  assert.equal(
+    render("> **Questions:** Answer these.\n>\n> 1. Why?\n").html,
+    '<div class="callout questions"><p class="callout-label">Questions</p>\n<p>Answer these.</p>\n<ol>\n<li>Why?</li>\n</ol>\n</div>\n',
+  );
+  assert.equal(render("> **Note:** Keep a copy.\n").html, '<div class="callout note"><p class="callout-label">Note</p>\n<p>Keep a copy.</p>\n</div>\n');
+  assert.equal(render("> **Tip:** not a label.\n").html, "<blockquote>\n<p><strong>Tip:</strong> not a label.</p>\n</blockquote>\n");
+});
+
+test("Differs from SEED is folded in a guided lab and open in others", () => {
+  assert.equal(render("> **Differs from SEED:** No containers.\n").html, '<details class="differs"><summary>Differs from SEED</summary>\n<p>No containers.</p>\n</details>\n');
+  assert.equal(
+    render("> **Differs from SEED:** No containers.\n", {}, ctx(false)).html,
+    '<div class="callout differs"><p class="callout-label">Differs from SEED</p>\n<p>No containers.</p>\n</div>\n',
+  );
+});
+
+test("a Check note is taken out of a checked task's text, once", () => {
+  const r = render("Do it.\n\n> **Check:** Looks for the file.\n", { check: true });
+  assert.equal(r.html, "<p>Do it.</p>\n");
+  assert.equal(r.checkNote, "<p>Looks for the file.</p>\n");
+  assert.equal(render("Do it.\n", { check: true }).checkNote, null);
+  assert.throws(() => render("> **Check:** Looks.\n"), /^Error: lab\/x\.md: a Check note belongs in the text of a task with a Check/);
+  assert.throws(() => render("> **Check:** A.\n\n> **Check:** B.\n", { check: true }), /a task has at most one Check note/);
+});
+
+test("a figure is inlined from the lab's figures, with its caption, and noted as used", () => {
+  const c = ctx();
+  const { html } = render('Before.\n\n![A box](figures/box.svg "The box")\n', {}, c);
+  assert.equal(
+    html,
+    '<p>Before.</p>\n<figure class="fig"><svg role="img" aria-label="A box" viewBox="0 0 10 10"><rect class="node" x="1" y="1" width="8" height="8"/></svg><figcaption>The box</figcaption></figure>\n',
+  );
+  assert.deepEqual([...c.used], ["figures/box.svg"]);
+  assert.doesNotMatch(render("![A box](figures/box.svg)\n").html, /figcaption/);
+});
+
+test("a figure's ids are prefixed with <lab>_<name>_, so two figures cannot collide", () => {
+  // Hyphens join words in lab ids and figure names, but neither holds "_": with "-" as the separator,
+  // figure a's id b-c and figure a-b's id c would both become lab-a-b-c.
+  const figures = new Map([
+    ["figures/a.svg", '<svg viewBox="0 0 1 1"><marker id="b-c"/><path d="M0 0" marker-end="url(#b-c)"/></svg>'],
+    ["figures/a-b.svg", '<svg viewBox="0 0 1 1"><marker id="c"/><path d="M0 0" marker-end="url(#c)"/></svg>'],
+  ]);
+  const { html } = render("![A](figures/a.svg)\n\n![A-B](figures/a-b.svg)\n", {}, { ...ctx(), figures });
+  assert.deepEqual([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), ["lab_a_b-c", "lab_a-b_c"]);
+  assert.deepEqual([...html.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]), ["lab_a_b-c", "lab_a-b_c"]);
+});
+
+test("a figure is shown once in its lab", () => {
+  assert.throws(() => render("![A box](figures/box.svg)\n\n![A box](figures/box.svg)\n"), /^Error: lab\/x\.md: figures\/box\.svg: a figure is shown once/);
+  // The context is the lab's: a second file showing the figure again fails too.
+  const c = ctx();
+  render("![A box](figures/box.svg)\n", {}, c);
+  assert.throws(() => render("![A box](figures/box.svg)\n", {}, c), /figures\/box\.svg: a figure is shown once/);
+});
+
+test("an image under figures/ must name a figure, figures/<name>.svg", () => {
+  for (const src of ["![x](figures/Bad.svg)\n", "![x](figures/a_b.svg)\n", "![x](figures/sub/a.svg)\n", "![x](figures/a.png)\n", "See ![x](figures/Bad.svg) here.\n"]) {
+    assert.throws(() => render(src), /^Error: lab\/x\.md: figures\/[^:]+: a figure is figures\/<name>\.svg, <name> in lowercase letters, digits and hyphens/, src);
+  }
+});
+
+test("a figure must exist, have alt text, be safe and stand alone", () => {
+  assert.throws(() => render("![A box](figures/none.svg)\n"), /^Error: lab\/x\.md: no figures\/none\.svg in the lab/);
+  assert.throws(() => render("![](figures/box.svg)\n"), /figures\/box\.svg needs alt text/);
+  assert.throws(() => render("See ![A box](figures/box.svg) here.\n"), /a figure \(figures\/box\.svg\) must be a paragraph of its own/);
+  const bad: LabMarkdownContext = { ...ctx(), figures: new Map([["figures/box.svg", '<svg viewBox="0 0 1 1" onload="x()"></svg>']]) };
+  assert.throws(() => render("![A box](figures/box.svg)\n", {}, bad), /lab\/x\.md: figures\/box\.svg: the onload attribute is not allowed/);
+});
+
+test("headings start at minHeading", () => {
+  assert.throws(() => render("## Big\n", { minHeading: 3 }), /^Error: lab\/x\.md: headings here start at ###: the step's own heading comes first/);
+  assert.match(render("### Fine\n", { minHeading: 3 }).html, /<h3>Fine<\/h3>/);
+  assert.match(render("## Fine without a minimum\n").html, /<h2>/);
+});
+
+test("raw HTML is text, and links and images keep the site's rules", () => {
+  assert.match(render("Hi <b>x</b>\n").html, /&lt;b&gt;/);
+  assert.throws(() => render("![x](https://example.org/a.png)\n"), /^Error: lab\/x\.md: Markdown images must come from this site/);
+  assert.throws(() => render("[x](javascript:alert(1))\n"), /may not use javascript:/);
+});
+
+test("a callout body starts with a capital, unless it starts with code", () => {
+  assert.equal(render("> **Note:** keep a copy.\n").html, '<div class="callout note"><p class="callout-label">Note</p>\n<p>Keep a copy.</p>\n</div>\n');
+  assert.equal(render("> **Note:** `ls` lists files.\n").html, '<div class="callout note"><p class="callout-label">Note</p>\n<p><code>ls</code> lists files.</p>\n</div>\n');
+  assert.equal(
+    render("> **Differs from SEED:** no containers.\n").html,
+    '<details class="differs"><summary>Differs from SEED</summary>\n<p>No containers.</p>\n</details>\n',
+  );
+});

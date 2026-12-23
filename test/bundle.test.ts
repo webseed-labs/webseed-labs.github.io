@@ -20,7 +20,7 @@ test("the bundle holds what the guest needs, and nothing else", async () => {
     "lib/greet.sh",
     "setup.sh",
   ]);
-  for (const path of ["intro.md", "build.sh", "service/hello.c", "tasks/01-say-hello.md"]) assert.equal(inBundle(path), false, path);
+  for (const path of ["intro.md", "learn.md", "figures/demo.svg", "build.sh", "service/hello.c", "tasks/01-say-hello.md"]) assert.equal(inBundle(path), false, path);
 });
 
 test("text stays text, and binary files become base64 that round-trips", async () => {

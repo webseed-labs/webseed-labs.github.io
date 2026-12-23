@@ -43,11 +43,11 @@ Address     HWtype  HWaddress           Flags Mask  Iface
 10.9.0.6    ether   02:42:0a:09:00:06   C           eth0
 ```
 
-There are many ways to conduct an ARP cache poisoning attack. You need to try the following three methods, and report whether each method works or not.
+> **Note:** M's MAC address is in the `link/ether` field of `ip link show eth0` on `hostm`.
 
-> **Differs from SEED:** The prompts and the `arp -n` output show this lab's hosts. Your Scapy prints the field types a little differently from the output shown. M's MAC address is in the `link/ether` field of `ip link show eth0` on `hostm`.
->
-> Check passes while `hosta`'s ARP cache maps `10.9.0.6` to M's MAC address, and the entry came from ARP packets. Run it while the entry is in the cache. An entry you add by hand does not pass.
+> **Differs from SEED:** The prompts and the `arp -n` output show this lab's hosts. Your Scapy prints the field types a little differently from the output shown.
+
+There are many ways to conduct an ARP cache poisoning attack. You need to try the following three methods, and report whether each method works or not.
 
 ### Task 1.A (using ARP request)
 
@@ -69,3 +69,5 @@ An ARP gratuitous packet is a special ARP request packet. It is used when a host
 - The source and destination IP addresses are the same, and they are the IP address of the host issuing the gratuitous ARP.
 - The destination MAC addresses in both the ARP header and the Ethernet header are the broadcast MAC address (`ff:ff:ff:ff:ff:ff`).
 - No reply is expected.
+
+> **Check:** the Check passes while `hosta`'s ARP cache maps B's IP address, `10.9.0.6`, to M's MAC address, in an entry that ARP packets made. An entry you add by hand does not pass. Press Check while the entry is in the cache.

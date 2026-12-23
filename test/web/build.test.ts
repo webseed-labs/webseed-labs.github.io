@@ -29,7 +29,7 @@ test("the site has a page and a bundle for every lab", async () => {
     assert.equal(bundle, `/labs/${id}/bundle-${sha(json).slice(0, 12)}.json`);
     assert.equal(JSON.parse(json.toString()).id, id);
   }
-  assert.deepEqual(Object.keys(manifest(FIXTURE_SITE).labs).sort(), ["browser", "hello"]);
+  assert.deepEqual(Object.keys(manifest(FIXTURE_SITE).labs).sort(), ["browser", "guided", "hello"]);
 });
 
 test("the disk is named by its sha256 and matches disk.json", () => {

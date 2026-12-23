@@ -1,0 +1,13 @@
+{
+  "id": "guided",
+  "title": "Guided (test fixture)",
+  "category": "crypto",
+  "status": "faithful",
+  "seed": "https://seedsecuritylabs.org/Labs_20.04/Crypto/Crypto_Encryption/",
+  "vm": { "memoryMiB": 512, "cpus": 2, "browser": false },
+  "terminals": [{ "label": "seed@VM", "welcome": ["Look in `~/lab`."] }],
+  "tasks": [
+    { "id": "01", "title": "Find the file", "check": true, "goal": "Find the file the lab left for you." },
+    { "id": "02", "title": "Read it", "check": false, "goal": "Read the file and note what it says." }
+  ]
+}

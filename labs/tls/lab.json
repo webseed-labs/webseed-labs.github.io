@@ -12,7 +12,7 @@
         "This is SEED's VM, `10.9.0.1`, the victim in Task 3. The web sites are `www.example.com`, `.org` and `.net`.",
         "Your files are in `~/lab/volumes`. See the sites' names with `getent hosts www.example.com`.",
         "The other tabs are root shells on `client`, `server` and `proxy`; `seedhosts` lists them.",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

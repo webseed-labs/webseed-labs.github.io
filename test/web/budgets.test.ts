@@ -93,6 +93,11 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
     const box = page.locator("[data-check]").first();
     if ((await box.count()) > 0) {
       checkId = (await box.getAttribute("data-check")) ?? "";
+      // The Check is on its task's step: show that step first.
+      await page.evaluate((id) => {
+        location.hash = `task-${id}`;
+      }, checkId);
+      await box.locator("button").waitFor({ state: "visible" });
       await box.locator("button").click();
       await page.waitForFunction((name) => performance.getEntriesByName(name).length > 0, checkMeasure(checkId), { timeout: 60_000 });
       checkMs = await page.evaluate((name) => performance.getEntriesByName(name)[0].duration, checkMeasure(checkId));

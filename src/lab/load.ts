@@ -21,8 +21,8 @@ export interface Lab {
 
 export const LABS_DIR = join(ROOT, "labs");
 
-const TOP_FILES = new Set(["lab.json", "intro.md", "setup.sh", "build.sh"]);
-const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks"]);
+const TOP_FILES = new Set(["lab.json", "intro.md", "learn.md", "setup.sh", "build.sh"]);
+const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks", "figures"]);
 const IGNORED = new Set([".DS_Store"]);
 
 export const byPath = (a: LabFile, b: LabFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -81,6 +81,13 @@ export async function loadLab(dir: string): Promise<Lab> {
     const task = m ? manifest.tasks.find((t) => t.id === m[1]) : undefined;
     if (!task?.check) problems.push(`${f.path} belongs to no task with check: true`);
   }
+  for (const f of files.filter((f) => f.path.startsWith("figures/"))) {
+    if (!/^figures\/[a-z0-9-]+\.svg$/.test(f.path)) problems.push(`${f.path}: figures/ holds only <name>.svg files, <name> in lowercase letters, digits and hyphens`);
+  }
+  // A guided lab (guided instructions spec 3): learn.md is its Concepts step, and every task has a goal.
+  if (find("learn.md")) {
+    for (const t of manifest.tasks) if (t.goal === undefined) problems.push(`task ${t.id} needs a goal: a guided lab (one with learn.md) has one for every task`);
+  }
   if (problems.length > 0) throw new Error(`${dir}:\n  ${problems.join("\n  ")}`);
   return { dir, manifest, files };
 }
@@ -92,4 +99,9 @@ export async function loadLabs(labsDir: string = LABS_DIR): Promise<Lab[]> {
     .map((e) => e.name)
     .sort();
   return Promise.all(names.map((name) => loadLab(join(labsDir, name))));
+}
+
+/** A guided lab has a Concepts step, learn.md (guided instructions spec 3). */
+export function isGuided(lab: Lab): boolean {
+  return lab.files.some((f) => f.path === "learn.md");
 }

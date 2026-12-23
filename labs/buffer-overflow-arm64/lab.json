@@ -12,7 +12,7 @@
         "This is the attacker's machine, `10.9.0.1`. The servers for levels 1 to 4 are at `10.9.0.5` to `10.9.0.8`, port 9090.",
         "Your files are in `~/lab`: `shellcode/`, `attack-code/` and `server-code/`.",
         "Start with Task 1: `cd ~/lab/shellcode`",
-        "The instructions are on the left. Check tests a task; Export saves your work to hand in."
+        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
       ]
     },
     {
@@ -25,12 +25,12 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Get familiar with the shellcode", "check": false },
-    { "id": "02", "title": "Level-1 attack", "check": true },
-    { "id": "03", "title": "Level-2 attack", "check": true },
-    { "id": "04", "title": "Level-3 attack", "check": true },
-    { "id": "05", "title": "Level-4 attack", "check": true },
-    { "id": "06", "title": "Experimenting with address randomisation", "check": false },
-    { "id": "07", "title": "Experimenting with other countermeasures", "check": false }
+    { "id": "01", "title": "Get familiar with the shellcode", "check": false, "goal": "Run SEED's arm64 shellcode, and change its command so that it deletes a file." },
+    { "id": "02", "title": "Level-1 attack", "check": true, "goal": "Use the Level 1 server's hints to make it run your shellcode, then get a root shell on it with a reverse shell." },
+    { "id": "03", "title": "Level-2 attack", "check": true, "goal": "Get a root shell on the Level 2 server with one payload that works for any buffer size from 100 to 200 bytes." },
+    { "id": "04", "title": "Level-3 attack", "check": true, "goal": "Get a root shell on the Level 3 server, whose strcpy() stops copying at the first zero byte in your payload." },
+    { "id": "05", "title": "Level-4 attack", "check": true, "goal": "Get a root shell on the Level 4 server, which also uses strcpy() but has a much smaller buffer." },
+    { "id": "06", "title": "Experimenting with address randomisation", "check": false, "goal": "Turn on address randomisation, watch two servers' addresses change from run to run, and see why that makes the attack harder." },
+    { "id": "07", "title": "Experimenting with other countermeasures", "check": false, "goal": "Build programs with StackGuard and with a non-executable stack, and see what each countermeasure stops." }
   ]
 }

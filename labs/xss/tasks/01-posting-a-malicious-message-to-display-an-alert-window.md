@@ -10,4 +10,8 @@ In this case, the JavaScript code is short enough to be typed into the short des
 
 In the above example, the page will fetch the JavaScript program from `http://www.example.com`, which can be any web server.
 
-> **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out. The machine has no Internet, so there is no `www.example.com`. To serve a file of your own, put it in `/var/www/csp` with `sudo`: `http://www.example60.com/` and `http://www.example70.com/` serve that folder (they are the CSP sites of Task 7). Your profile is Samy's: log in as `samy` (password `seedsamy`). **Check** logs in as Alice in a hidden tab of your Firefox and opens Samy's profile. It passes when an alert window opens in that tab.
+> **Note:** Your profile is Samy's: log in as `samy` (password `seedsamy`). The machine has no Internet, so there is no `www.example.com`. To serve a file of your own, put it in `/var/www/csp` with `sudo`: `http://www.example60.com/` and `http://www.example70.com/` serve that folder (they are the CSP sites of Task 7).
+
+> **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out.
+
+> **Check:** the Check logs in as Alice in a hidden tab of your Firefox and opens Samy's profile. It passes when an alert window opens in that tab.
