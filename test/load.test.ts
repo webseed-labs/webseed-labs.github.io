@@ -4,7 +4,7 @@ import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "../src/paths.ts";
-import { loadLab, loadLabs } from "../src/lab/load.ts";
+import { isGuided, loadLab, loadLabs } from "../src/lab/load.ts";
 
 const FIXTURE = join(ROOT, "test", "fixtures", "labs", "hello");
 
@@ -49,6 +49,8 @@ const broken: Array<[string, (dir: string) => Promise<void>, RegExp, string?]> =
   ["a task file starting with a heading", (d) => writeFile(join(d, "tasks", "02-look-around.md"), "# Look\n"), /tasks\/02-look-around.md must not start with a heading/],
   ["a stray top-level file", (d) => writeFile(join(d, "notes.txt"), "x\n"), /notes.txt: not part of a lab package/],
   ["a stray top-level directory", async (d) => { await mkdir(join(d, "docs")); await writeFile(join(d, "docs", "a.md"), "x\n"); }, /docs\/a.md: not part of a lab package/],
+  ["a figure that is not <name>.svg", async (d) => { await mkdir(join(d, "figures")); await writeFile(join(d, "figures", "Big Picture.png"), "x"); }, /figures\/Big Picture.png: figures\/ holds only <name>.svg files/],
+  ["a guided lab with a task without a goal", (d) => writeFile(join(d, "learn.md"), "Concepts.\n"), /task 01 needs a goal: a guided lab \(one with learn.md\) has one for every task/],
   ["an invalid lab.json", (d) => writeFile(join(d, "lab.json"), "{}"), /lab.json:/],
   ["an id that differs from the directory", async () => {}, /id "hello" differs from the directory name/, "other"],
 ];
