@@ -60,6 +60,7 @@ export interface LabMarkdownContext {
   used: Set<string>;
 }
 
+/** A figure's name, like a lab's id, never holds "_", so "<lab>_<name>_" prefixes cannot collide (spec 3.4). */
 const FIGURE = /^figures\/([a-z0-9-]+)\.svg$/;
 /** A blockquote that starts with one of these bold labels is a callout (spec 3.3). */
 const CALLOUTS: Record<string, "questions" | "note" | "check" | "differs"> = {
@@ -76,8 +77,8 @@ const callout = (kind: "questions" | "note" | "differs", body: string) =>
 /**
  * Renders one of a lab's Markdown files. `file` ("xss/learn.md") leads every error. `minHeading`
  * is the shallowest heading allowed: 3 in every file of a guided lab (learn.md, intro.md and its
- * tasks), whose step heading is the h2. `check` is true for the text of a task with a Check, the one place for a Check note,
- * which is returned apart, for the Check box.
+ * tasks), whose step heading is the h2. `check` is true for the text of a task with a Check, the
+ * one place for a Check note, which is returned apart, for the Check box.
  */
 export function labMarkdown(
   src: string,
@@ -94,9 +95,11 @@ export function labMarkdown(
     const svg = ctx.figures.get(img.href);
     if (svg === undefined) return fail(`no ${img.href} in the lab`);
     if (!img.text.trim()) return fail(`${img.href} needs alt text: it is the figure's accessible name`);
+    // Its ids are the page's: a second copy would repeat them.
+    if (ctx.used.has(img.href)) return fail(`${img.href}: a figure is shown once`);
     let inline: string;
     try {
-      inline = inlineFigure(svg, { prefix: `${ctx.labId}-${FIGURE.exec(img.href)![1]}-`, label: img.text });
+      inline = inlineFigure(svg, { prefix: `${ctx.labId}_${FIGURE.exec(img.href)![1]}_`, label: img.text });
     } catch (e) {
       return fail(`${img.href}: ${(e as Error).message}`);
     }
@@ -125,6 +128,10 @@ export function labMarkdown(
     walkTokens(token) {
       checkUrl(token);
       if (token.type === "heading" && token.depth < minHeading) fail(`headings here start at ${"#".repeat(minHeading)}: the step's own heading comes first`);
+      // Anything else under figures/ would be a plain <img> of a file the loader refuses.
+      if (token.type === "image" && token.href.startsWith("figures/") && !FIGURE.test(token.href)) {
+        fail(`${token.href}: a figure is figures/<name>.svg, <name> in lowercase letters, digits and hyphens`);
+      }
     },
     renderer: {
       html: (token) => esc(token.text),

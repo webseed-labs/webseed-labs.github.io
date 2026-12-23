@@ -61,15 +61,15 @@ export function renderInstructions(lab: Lab): string {
   const bar = steps
     .map((s) =>
       s.task
-        ? `<li><a class="task" href="#${s.id}" data-task="${esc(s.task.id)}" title="${esc(s.heading)}"><span aria-hidden="true">${s.label}</span><span class="sr">${esc(s.heading)}</span><span class="sr" data-state></span>${TICK}</a></li>`
-        : `<li><a href="#${s.id}">${s.label}</a></li>`,
+        ? `<li><a class="task" href="#${esc(s.id)}" data-task="${esc(s.task.id)}" title="${esc(s.heading)}"><span aria-hidden="true">${esc(s.label)}</span><span class="sr">${esc(s.heading)}</span><span class="sr" data-state></span>${TICK}</a></li>`
+        : `<li><a href="#${esc(s.id)}">${esc(s.label)}</a></li>`,
     )
     .join("\n");
   const link = (s: Step, dir: "back" | "next") =>
-    `<a class="${dir}" href="#${s.id}"><small>${dir === "back" ? "Back" : "Next"}</small><span>${esc(s.heading)}</span></a>`;
+    `<a class="${dir}" href="#${esc(s.id)}"><small>${dir === "back" ? "Back" : "Next"}</small><span>${esc(s.heading)}</span></a>`;
   const sections = steps.map((s, i) => {
     const pager = `<div class="pager">${i > 0 ? link(steps[i - 1], "back") : ""}${i < steps.length - 1 ? link(steps[i + 1], "next") : ""}</div>`;
-    return `<section class="step${s.task ? " task" : ""}" id="${s.id}" aria-labelledby="${s.id}-title">\n<h2 id="${s.id}-title" tabindex="-1">${esc(s.heading)}</h2>\n${s.body}${pager}\n</section>`;
+    return `<section class="step${s.task ? " task" : ""}" id="${esc(s.id)}" aria-labelledby="${esc(s.id)}-title">\n<h2 id="${esc(s.id)}-title" tabindex="-1">${esc(s.heading)}</h2>\n${s.body}${pager}\n</section>`;
   });
   const adapted =
     m.status === "adapted"

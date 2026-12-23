@@ -125,7 +125,7 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.match(article, /<section class="step task" id="task-01" aria-labelledby="task-01-title">\n<h2 id="task-01-title" tabindex="-1">Task 1: Find the file<\/h2>\n<p class="goal">Find the file the lab left for you\.<\/p>/);
   // The Concepts step: the figure inlined, the self-check, a Note.
   assert.match(article, /<figure class="fig"><svg role="img" aria-label="A box sends an arrow to a server" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 480 120">/);
-  assert.match(article, /<marker id="guided-demo-arrow"/);
+  assert.match(article, /<marker id="guided_demo_arrow"/);
   assert.match(article, /<figcaption>The demo figure<\/figcaption>/);
   assert.equal(article.match(/<details class="selfcheck">/g)?.length, 2);
   assert.match(article, /<div class="callout note"><p class="callout-label">Note<\/p>/);

@@ -39,7 +39,7 @@ A lab with `learn.md` is a **guided** lab. The pilot makes four labs guided; the
 - `### Key terms`: four to eight terms, as a list of `**Term**: definition`.
 - `### Check yourself`: three to five self-check questions (section 3.3).
 - Optionally, a last line pointing to further reading (the SEED book's chapter, already cited in some intros).
-- 600 to 900 words in all. Headings are `###` or deeper: the step's own heading is the `h2`.
+- 600 to 1000 words in all, counting every word in the file (questions, answers and key terms too). Headings are `###` or deeper: the step's own heading is the `h2`.
 - Voice: plain Australian English, "you", short sentences, no inflated claims (PRODUCT.md).
 - **No answers.** It explains mechanisms at textbook level. It never gives a lab's payloads, addresses, offsets, keys, the steps of an attack in this lab, or answers to its report questions or Checks.
 
@@ -73,10 +73,10 @@ Lab Markdown still has no raw HTML. The renderer gives meaning to these forms:
 
 ### 3.4 Figures
 
-- Files `labs/<id>/figures/<name>.svg` (`<name>` matches `^[a-z0-9-]+$`), referenced only from the lab's Markdown as `figures/<name>.svg`. The loader accepts `figures/`; the build fails on a figure that is missing or unused.
+- Files `labs/<id>/figures/<name>.svg` (`<name>` matches `^[a-z0-9-]+$`), referenced only from the lab's Markdown as `figures/<name>.svg`. The loader accepts `figures/`; the build fails on a figure that is missing, unused or shown twice, and on any other image under `figures/`.
 - The build inlines each figure into the page as `<figure class="fig">` holding the SVG with `role="img"` and an `aria-label` from the Markdown alt text, followed by a `<figcaption>` when the image has a title (`![alt](figures/x.svg "Caption")` puts "Caption" there).
 - Inline, the figure takes the page's colours from classes the stylesheet defines, so it follows light and dark. The figure vocabulary (section 4.6) is the only styling a figure uses: no `style` attributes, no `<style>` element, and `fill` or `stroke` attributes only as `none`.
-- Safety: the build accepts only these elements: `svg g path rect circle ellipse line polyline polygon text tspan title desc defs marker use`; no attribute starting with `on`; `href` only as `#id`; `url(...)` only as `url(#id)`, and only in `marker-start` and `marker-end` (which are `none` or `url(#id)`); attribute values are plain text, without `&` or `\`. Each figure's `id`s, and their references, are prefixed with `<lab-id>-<name>-`, so two figures on one page cannot collide.
+- Safety: the build accepts only these elements: `svg g path rect circle ellipse line polyline polygon text tspan title desc defs marker use`; no attribute starting with `on`; `href` only as `#id`; `url(...)` only as `url(#id)`, and only in `marker-start` and `marker-end` (which are `none` or `url(#id)`); attribute values are plain text, without `&` or `\`. Each figure's `id`s, and their references, are prefixed with `<lab-id>_<name>_`; neither a lab id nor a figure name holds `_`, so two figures on one page cannot collide. A figure is shown once in its lab, so its ids are not repeated.
 - Size: the viewBox is about 480 units wide and text is 14 units, so text reads at 12 to 14 px in the desktop pane. The figure scales down with the pane to 24 rem wide, and below that scrolls sideways inside its frame.
 
 ### 3.5 `lab.json`

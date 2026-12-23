@@ -17,6 +17,8 @@ after(async () => {
 });
 
 const RESULT = '[data-check="01"] .result';
+/** Task 1's link in the step bar, which marks its last Check result. */
+const MARKED = 'nav.steps a[data-task="01"]';
 
 async function passCheck(page: Page): Promise<void> {
   await typeLine(page, 0, "echo 42 > ~/lab/answer.txt; sync; echo SAVED-$((1+1))");
@@ -30,6 +32,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await passCheck(page);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), "passed");
 
   page.once("dialog", (d) => {
     assert.equal(d.message(), MSG.resetConfirm);
@@ -46,6 +49,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   await page.reload();
   await waitForReady(page);
   assert.match((await page.locator(RESULT).textContent()) ?? "", /^Passed/);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), "passed", "the step bar's mark survives a reload");
   assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
   await typeLine(page, 0, "cat ~/lab/answer.txt; echo SURVIVED-$((1+1))");
   await waitForText(page, "#pane-0", /42\s[\s\S]*SURVIVED-2/);
@@ -53,6 +57,7 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   page.once("dialog", (d) => void d.accept());
   await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), page.locator("#reset").click()]);
   await waitForReady(page);
+  assert.equal(await page.locator(MARKED).getAttribute("data-result"), null, "Reset cleared the step bar's mark");
   assert.equal(await page.locator(RESULT).textContent(), "");
   assert.equal(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
   await typeLine(page, 0, "ls ~/lab/answer.txt 2>&1; echo FRESH-$((1+1))");

@@ -2,10 +2,11 @@
 // The disk is never fetched: these tests need only the page.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { errors, type Page, type Route } from "playwright-core";
+import { errors, type Page, type Request, type Route } from "playwright-core";
 import { MARK } from "../../site/client/marks.ts";
+import { MSG } from "../../site/client/messages.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, waitForText, type Chrome } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -170,6 +171,27 @@ test("on a slow first visit, one step shows before the machine's code arrives; t
   assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "passed");
   assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
   await page.close();
+});
+
+test("a guided lab's page asks for nothing from other hosts (R5)", async () => {
+  // Every request of the page and its workers, from the first byte until the machine gives up for want of its disk.
+  // Nothing is clicked, so no navigation leaves the site. browser.test.ts does the same for a whole boot.
+  const urls: string[] = [];
+  const onRequest = (r: Request) => void urls.push(r.url());
+  chrome.context.on("request", onRequest);
+  try {
+    const page = await open("/labs/guided/#concepts");
+    await waitForText(page, "#state", new RegExp(`^${MSG.state.failed}$`), 30_000);
+    await page.waitForLoadState("load");
+    await page.close();
+  } finally {
+    chrome.context.off("request", onRequest);
+  }
+  const paths = urls.map((u) => new URL(u).pathname);
+  for (const want of [/^\/labs\/guided\/$/, /^\/style-/, /^\/app-/, /\/web\.mjs$/, /\/wterm\.js$/, /^\/labs\/guided\/bundle-/]) {
+    assert.ok(paths.some((p) => want.test(p)), `the page asked for ${want}`);
+  }
+  assert.deepEqual(urls.filter((u) => !u.startsWith(`${server.url}/`)), []);
 });
 
 test("a self-check answer opens in place, and Differs from SEED starts folded", async () => {

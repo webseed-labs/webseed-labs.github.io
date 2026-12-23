@@ -61,6 +61,32 @@ test("a figure is inlined from the lab's figures, with its caption, and noted as
   assert.doesNotMatch(render("![A box](figures/box.svg)\n").html, /figcaption/);
 });
 
+test("a figure's ids are prefixed with <lab>_<name>_, so two figures cannot collide", () => {
+  // Hyphens join words in lab ids and figure names, but neither holds "_": with "-" as the separator,
+  // figure a's id b-c and figure a-b's id c would both become lab-a-b-c.
+  const figures = new Map([
+    ["figures/a.svg", '<svg viewBox="0 0 1 1"><marker id="b-c"/><path d="M0 0" marker-end="url(#b-c)"/></svg>'],
+    ["figures/a-b.svg", '<svg viewBox="0 0 1 1"><marker id="c"/><path d="M0 0" marker-end="url(#c)"/></svg>'],
+  ]);
+  const { html } = render("![A](figures/a.svg)\n\n![A-B](figures/a-b.svg)\n", {}, { ...ctx(), figures });
+  assert.deepEqual([...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]), ["lab_a_b-c", "lab_a-b_c"]);
+  assert.deepEqual([...html.matchAll(/url\(#([^)]+)\)/g)].map((m) => m[1]), ["lab_a_b-c", "lab_a-b_c"]);
+});
+
+test("a figure is shown once in its lab", () => {
+  assert.throws(() => render("![A box](figures/box.svg)\n\n![A box](figures/box.svg)\n"), /^Error: lab\/x\.md: figures\/box\.svg: a figure is shown once/);
+  // The context is the lab's: a second file showing the figure again fails too.
+  const c = ctx();
+  render("![A box](figures/box.svg)\n", {}, c);
+  assert.throws(() => render("![A box](figures/box.svg)\n", {}, c), /figures\/box\.svg: a figure is shown once/);
+});
+
+test("an image under figures/ must name a figure, figures/<name>.svg", () => {
+  for (const src of ["![x](figures/Bad.svg)\n", "![x](figures/a_b.svg)\n", "![x](figures/sub/a.svg)\n", "![x](figures/a.png)\n", "See ![x](figures/Bad.svg) here.\n"]) {
+    assert.throws(() => render(src), /^Error: lab\/x\.md: figures\/[^:]+: a figure is figures\/<name>\.svg, <name> in lowercase letters, digits and hyphens/, src);
+  }
+});
+
 test("a figure must exist, have alt text, be safe and stand alone", () => {
   assert.throws(() => render("![A box](figures/none.svg)\n"), /^Error: lab\/x\.md: no figures\/none\.svg in the lab/);
   assert.throws(() => render("![](figures/box.svg)\n"), /figures\/box\.svg needs alt text/);

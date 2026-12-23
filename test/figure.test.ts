@@ -6,13 +6,13 @@ import { ROOT } from "../src/paths.ts";
 import { inlineFigure } from "../site/figure.ts";
 
 const demo = readFileSync(join(ROOT, "test/fixtures/labs/guided/figures/demo.svg"), "utf8");
-const o = { prefix: "guided-demo-", label: "A box & a server" };
+const o = { prefix: "guided_demo_", label: "A box & a server" };
 
 test("a figure is inlined with its accessible name and prefixed ids, without a fixed size", () => {
   const svg = inlineFigure(`<?xml version="1.0"?>\n<!-- made by hand -->\n${demo.replace('viewBox="0 0 480 120"', 'viewBox="0 0 480 120" width="480" height="120"')}`, o);
   assert.match(svg, /^<svg role="img" aria-label="A box &amp; a server" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 480 120">/);
-  assert.match(svg, /<marker id="guided-demo-arrow" /);
-  assert.match(svg, /marker-end="url\(#guided-demo-arrow\)"/);
+  assert.match(svg, /<marker id="guided_demo_arrow" /);
+  assert.match(svg, /marker-end="url\(#guided_demo_arrow\)"/);
   assert.doesNotMatch(svg, /width="480"|<\?xml|<!--/);
   assert.match(svg, /<text x="80" y="65" text-anchor="middle">A box<\/text>/);
   assert.match(svg, /<\/svg>$/);
@@ -20,7 +20,7 @@ test("a figure is inlined with its accessible name and prefixed ids, without a f
 
 test("a use element's href is prefixed too", () => {
   const svg = inlineFigure(`<svg viewBox="0 0 10 10"><defs><circle id="dot" r="1"/></defs><use href="#dot" x="5" y="5"/></svg>`, o);
-  assert.match(svg, /<circle id="guided-demo-dot" r="1"\/><\/defs><use href="#guided-demo-dot" x="5" y="5"\/>/);
+  assert.match(svg, /<circle id="guided_demo_dot" r="1"\/><\/defs><use href="#guided_demo_dot" x="5" y="5"\/>/);
 });
 
 const refused: Array<[string, string, RegExp]> = [
