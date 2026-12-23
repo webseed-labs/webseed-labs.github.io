@@ -10,4 +10,6 @@ To simplify the task, before you stop the trusted server, ping it once from X-Te
 # arp -s [Server's IP] [Server's MAC]
 ```
 
-> **Differs from SEED:** SEED stops the trusted server's container. Here the trusted server is a network namespace, so you mute it from its own tab with `ip link set eth0 down`. Its MAC address is on the `link/ether` line of `ip link show eth0`; read it before you mute the machine. `arp -n` on X-Terminal shows the ARP cache. This task has no Check.
+> **Note:** to stop the trusted server, mute it from its own tab (`trusted`) with `ip link set eth0 down`. Its MAC address is on the `link/ether` line of `ip link show eth0`; read it before you mute the machine. `arp -n` on X-Terminal shows the ARP cache.
+
+> **Differs from SEED:** SEED stops the trusted server's container. Here the trusted server is a network namespace, so you mute its network interface instead.

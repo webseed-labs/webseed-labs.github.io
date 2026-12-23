@@ -143,6 +143,8 @@ Write another sniff-and-spoof program. It sniffs the TCP traffic going to port 9
 
 If both connections are set up, `rshd` runs the command in the `rsh` data. Look in the `/tmp` folder: is `/tmp/xyz` there, and does its timestamp match the present time? Include your evidence in your report.
 
-**Check:** passes when `/tmp/xyz` exists, belongs to `seed`, is newer than this lab session, and X-Terminal's `rsh` server made it for a spoofed connection from the trusted server.
+> **Note:** remove an old `/tmp/xyz` before you try again, so you can see the new one appear.
 
-> **Differs from SEED:** `tcpdump` replaces Wireshark, and the sniffing interface is `seednet`. The Check looks for the outcome SEED asks about, a fresh `/tmp/xyz`. Because the machines share one file system, a file that anyone could create is not enough: the Check also needs X-Terminal's `rsh` server to have run the command that made it, for a spoofed connection from `10.9.0.6`. An `rsh` session that a real machine opens, from the trusted server or from the attacker, does not count. Remove an old `/tmp/xyz` before you try again, so you can see the new one appear. X-Terminal gives up on a silent peer sooner than a normal Linux does (`tcp_orphan_retries` is 3), so a finished attack does not block the next one on the same ports.
+> **Differs from SEED:** `tcpdump` replaces Wireshark, and the sniffing interface is `seednet`. X-Terminal gives up on a silent peer sooner than a normal Linux does (`tcp_orphan_retries` is 3), so a finished attack does not block the next one on the same ports.
+
+> **Check:** the Check passes when `/tmp/xyz` exists, belongs to `seed`, is newer than this lab session, and X-Terminal's `rsh` server made it for a spoofed connection from the trusted server, `10.9.0.6`. Because the machines share one file system, a file that anyone could create is not enough: the Check also needs X-Terminal's `rsh` server to have run the command that made it. An `rsh` session that a real machine opens, from the trusted server or from the attacker, does not count.
