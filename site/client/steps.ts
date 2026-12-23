@@ -37,7 +37,10 @@ export class Steps {
     this.#store = store;
     this.#article = article;
     this.#sections = sections;
-    for (const s of sections) s.addEventListener("beforematch", () => this.#show(s.id));
+    for (const s of sections) s.addEventListener("beforematch", () => {
+      this.#show(s.id);
+      this.#name(s.id);
+    });
     win.addEventListener("hashchange", () => this.#follow());
     const { step, target } = this.#fromHash();
     let saved: string | null = null;
@@ -46,7 +49,10 @@ export class Steps {
     } catch {
       // Storage refused: open the first step.
     }
-    this.#show(initialStep(sections.map((s) => s.id), step, saved), step !== null);
+    const first = initialStep(sections.map((s) => s.id), step, saved);
+    this.#show(first, step !== null);
+    // A hash inside a step stays; otherwise the URL names the step shown, so Back returns to it.
+    if (step === null) this.#name(first);
     if (target) target.scrollIntoView({ block: "start" });
     else if (step !== null) this.#toTop();
   }
@@ -82,6 +88,15 @@ export class Steps {
     if (target) target.scrollIntoView({ block: "start" });
     else this.#toTop();
     this.#doc.getElementById(`${step}-title`)?.focus({ preventScroll: true });
+  }
+
+  /** Makes the URL's hash name the step shown, without a history entry, a scroll or a hashchange. */
+  #name(id: string): void {
+    try {
+      this.#win.history.replaceState(this.#win.history.state, "", `#${id}`);
+    } catch {
+      // Refused: the URL stays as it is.
+    }
   }
 
   #show(id: string, save = true): void {

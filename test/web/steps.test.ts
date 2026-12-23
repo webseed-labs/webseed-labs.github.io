@@ -2,7 +2,7 @@
 // The disk is never fetched: these tests need only the page.
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import type { Page } from "playwright-core";
+import { errors, type Page } from "playwright-core";
 import type { SiteServer } from "../../site/serve.ts";
 import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
 
@@ -28,7 +28,13 @@ async function open(path: string, browser = chrome): Promise<Page> {
   const page = await browser.context.newPage();
   await page.route("**/disk/**", (route) => route.abort());
   await page.goto(`${server.url}${path}`);
+  if (browser === chrome) await booted(page);
   return page;
+}
+
+/** The page has booted: the one-time isolation reload is over and the step bar is live. */
+async function booted(page: Page): Promise<void> {
+  await page.waitForFunction(() => crossOriginIsolated && document.querySelector("nav.steps a[aria-current]") !== null, null, { timeout: 30_000 });
 }
 
 /** The ids of the steps shown. */
@@ -38,7 +44,9 @@ async function expectShown(page: Page, ids: string[]): Promise<void> {
   await page.waitForFunction((want) => {
     const got = [...document.querySelectorAll("section.step:not([hidden])")].map((e) => e.id);
     return JSON.stringify(got) === JSON.stringify(want);
-  }, ids, { timeout: 5_000 }).catch(() => {});
+  }, ids, { timeout: 5_000 }).catch((e) => {
+    if (!(e instanceof errors.TimeoutError)) throw e; // a navigation or closed page is not "not yet"
+  });
   assert.deepEqual(await shown(page), ids);
 }
 
@@ -54,8 +62,10 @@ test("one step shows at a time; Next, Back, the step bar and the browser's Back 
   const page = await open("/labs/guided/");
   await page.evaluate(() => localStorage.removeItem("webseed:guided:step"));
   await page.reload();
+  await booted(page);
   await expectShown(page, ["concepts"]);
   assert.equal(await page.locator('nav.steps a[aria-current="step"]').getAttribute("href"), "#concepts");
+  assert.equal(await page.evaluate(() => location.hash), "#concepts", "the URL names the step shown");
 
   await page.locator("#concepts .pager a.next").click();
   await expectShown(page, ["environment"]);
@@ -68,6 +78,21 @@ test("one step shows at a time; Next, Back, the step bar and the browser's Back 
   await expectShown(page, ["environment"]);
   await page.locator("#environment .pager a.back").click();
   await expectShown(page, ["concepts"]);
+  await page.close();
+});
+
+test("the first step is named in the URL, so the browser's Back returns to it", async () => {
+  const page = await open("/labs/guided/");
+  await page.evaluate(() => localStorage.removeItem("webseed:guided:step"));
+  await page.reload();
+  await booted(page);
+  await expectShown(page, ["concepts"]);
+  assert.equal(await page.evaluate(() => location.hash), "#concepts");
+  await page.locator("#concepts .pager a.next").click();
+  await expectShown(page, ["environment"]);
+  await page.goBack();
+  await expectShown(page, ["concepts"]);
+  assert.equal(await page.evaluate(() => location.hash), "#concepts");
   await page.close();
 });
 
@@ -88,6 +113,7 @@ test("find-in-page opens the step that holds the match", async () => {
   await expectShown(page, ["concepts"]);
   await page.evaluate(() => document.getElementById("task-02")!.dispatchEvent(new Event("beforematch")));
   await expectShown(page, ["task-02"]);
+  assert.equal(await page.evaluate(() => location.hash), "#task-02", "the URL follows the step find-in-page opened");
   await page.close();
 });
 
