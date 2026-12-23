@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- Two networks: V, M and R on one LAN; R also on D's network -->
+  <rect class="node server" x="124" y="8" width="242" height="24" rx="6"/>
+  <text class="label-muted" x="245" y="25" text-anchor="middle">LAN</text>
+  <rect class="node server" x="378" y="8" width="98" height="24" rx="6"/>
+  <text class="label-muted" x="427" y="25" text-anchor="middle">D's network</text>
+  <line class="node" x1="160" y1="32" x2="160" y2="50"/>
+  <line class="node" x1="284" y1="32" x2="284" y2="50"/>
+  <line class="node" x1="354" y1="32" x2="354" y2="50"/>
+  <line class="node" x1="394" y1="32" x2="394" y2="50"/>
+  <line class="node" x1="444" y1="32" x2="444" y2="50"/>
+
+  <rect class="node victim" x="130" y="50" width="60" height="44" rx="6"/>
+  <text class="label-strong" x="160" y="69" text-anchor="middle">V</text>
+  <text class="label-muted" x="160" y="86" text-anchor="middle">victim</text>
+  <rect class="node attacker" x="246" y="50" width="76" height="44" rx="6"/>
+  <text class="label-strong" x="284" y="69" text-anchor="middle">M</text>
+  <text class="label-muted" x="284" y="86" text-anchor="middle">attacker</text>
+  <rect class="node" x="342" y="50" width="64" height="44" rx="6"/>
+  <text class="label-strong" x="374" y="69" text-anchor="middle">R</text>
+  <text class="label-muted" x="374" y="86" text-anchor="middle">router</text>
+  <rect class="node" x="418" y="50" width="52" height="44" rx="6"/>
+  <text class="label-strong" x="444" y="77" text-anchor="middle">D</text>
+
+  <!-- Each machine's line, top to bottom in time -->
+  <line class="node" x1="160" y1="94" x2="160" y2="262"/>
+  <line class="node" x1="284" y1="94" x2="284" y2="262"/>
+  <line class="node" x1="374" y1="94" x2="374" y2="262"/>
+  <line class="node" x1="444" y1="94" x2="444" y2="262"/>
+
+  <!-- V's route to D, before and after -->
+  <text class="label-strong" x="8" y="77">V's route to D</text>
+  <rect class="region" x="8" y="114" width="104" height="28" rx="4"/>
+  <text x="60" y="133" text-anchor="middle">D via R</text>
+  <line class="flow" x1="60" y1="142" x2="60" y2="216" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="8" y="218" width="104" height="28" rx="4"/>
+  <text x="60" y="237" text-anchor="middle">D via M</text>
+
+  <!-- Before: V's packets for D go to R, which forwards them to D -->
+  <text x="222" y="120" text-anchor="middle">packets for D</text>
+  <line class="flow" x1="160" y1="128" x2="372" y2="128" marker-end="url(#arrow)"/>
+  <line class="flow" x1="374" y1="128" x2="442" y2="128" marker-end="url(#arrow)"/>
+
+  <!-- M's forged redirect names M as V's first hop for D -->
+  <text x="222" y="172" text-anchor="middle">forged redirect</text>
+  <line class="flow attack" x1="284" y1="180" x2="162" y2="180" marker-end="url(#arrow-attack)"/>
+
+  <!-- After: V's packets for D go to M, which forwards them to R -->
+  <text x="222" y="224" text-anchor="middle">packets for D</text>
+  <line class="flow attack dashed" x1="160" y1="232" x2="282" y2="232" marker-end="url(#arrow-attack)"/>
+  <text x="329" y="224" text-anchor="middle">forwarded</text>
+  <line class="flow attack dashed" x1="284" y1="232" x2="372" y2="232" marker-end="url(#arrow-attack)"/>
+  <line class="flow" x1="374" y1="232" x2="442" y2="232" marker-end="url(#arrow)"/>
+</svg>
