@@ -388,7 +388,7 @@ These helpers are about 100 lines of shell in total. They do not read Compose fi
 
 ### 8.2 Lab page layout
 
-- **Left: instructions.** The lab's introduction and tasks, prerendered. Each task with a check has a Check button and its last result (passed, or the hint with a time).
+- **Left: instructions,** prerendered, as steps: Concepts (in a guided lab: the ideas the lab relies on, a figure, key terms and a self-check), Lab environment (or an unguided lab's Introduction), then each task with its goal. A step bar at the top shows where the student is and each task's last Check result; Back and Next end every step. One step shows at a time, from the URL's hash; without JavaScript every step shows in order. Each task with a check has a Check box: what the Check does, the button, and its last result (passed, or the hint with a time). Details: `2026-12-23-webseed-guided-instructions-design.md`.
 - **Right: workspace.** Terminal tabs from `lab.json`, plus a `+` for another `seed@VM` shell. Web labs add a Browser tab with the guest Firefox's window.
 - **Top bar:** lab title, machine state (downloading, booting, setting up, ready, stopped), Reset lab, Export.
 - **While the machine starts:** until the terminals open, the workspace shows the same state in large text with a progress bar: moving while the page loads and checks the browser, filling as the disk downloads (megabytes so far of the total), moving again while the machine boots, and gone once something has stopped it (the banner says why). The page's HTML says "Loading the page" until its code runs, so a slow first load is not mistaken for a missing feature (found by a user on GitHub Pages: the right pane said the machine needed JavaScript while the code was still downloading).
