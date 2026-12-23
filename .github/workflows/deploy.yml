@@ -123,13 +123,22 @@ jobs:
       - name: VM tests
         env:
           WEBSEED_BUDGET_SLACK: "3"
-        run: node --test --test-concurrency=1 test/vm/*.test.ts
+        run: |
+          set -o pipefail
+          mkdir -p out
+          node --test --test-concurrency=1 --test-reporter=spec test/vm/*.test.ts 2>&1 | tee out/vm-tests.log
       - name: Build the sites
         run: node site/build.ts && node site/build.ts --labs test/fixtures/labs --out out/site-fixture
       - name: Chrome tests
         env:
           WEBSEED_BUDGET_SLACK: "3"
-        run: node --test --test-concurrency=1 test/web/*.test.ts
+        run: |
+          set -o pipefail
+          node --test --test-concurrency=1 --test-reporter=spec test/web/*.test.ts 2>&1 | tee out/web-tests.log
+      # The failed tests' names and errors as annotations, which anyone can read; the log needs a sign-in.
+      - name: Name the failed tests
+        if: failure()
+        run: node scripts/annotate-failures.ts out/vm-tests.log out/web-tests.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:

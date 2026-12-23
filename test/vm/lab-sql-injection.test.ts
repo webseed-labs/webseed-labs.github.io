@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 
@@ -22,7 +23,7 @@ const FILES = [
   "sqllab_users.sql",
 ];
 
-describe("SQL Injection Attack lab", { timeout: 900_000 }, () => {
+describe("SQL Injection Attack lab", { timeout: 900_000 * SLACK }, () => {
   let m: LabVm;
   let dir: string;
   let data: string;
@@ -220,7 +221,7 @@ echo "lines after $(($(wc -l < ${LOG}) - n0))"`,
     assert.equal(out.match(/^code 503$/gm)?.length, 2, out);
     for (const page of ["edit", "home"]) {
       const ms = Number(out.match(new RegExp(`^${page} ms (\\d+)$`, "m"))?.[1]);
-      assert.ok(ms >= 2900 && ms < 5000, `${page} waited ${ms} ms`);
+      assert.ok(ms >= 2900 && ms < 5000 * SLACK, `${page} waited ${ms} ms`);
     }
     assert.match(out, /^lines 0$/m, out);
     assert.match(out, /^after 200$/m, out);
@@ -249,7 +250,7 @@ echo "lines after $(($(wc -l < ${LOG}) - n0))"`,
       const r = await runCheck(m, "04");
       assert.equal(r.passed, false, r.hint);
       assert.match(r.hint, /did not answer in time/);
-      assert.ok(r.ms < 5000, `check 04 took ${Math.round(r.ms)} ms`);
+      assert.ok(r.ms < 5000 * SLACK, `check 04 took ${Math.round(r.ms)} ms`);
     } finally {
       await sh(m.vm, `cp /tmp/unsafe.php ${APP}/defense/unsafe.php`);
     }

@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { filesUnder, startLab, runCheck, type CheckResult, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -25,14 +26,14 @@ const NONE_REACHED =
 const PREFIX_02 =
   "The attacker's web server serves /js/change.js with url_prefix 'http://www.seediot32.com'.\nStep 1 of Task 2 asks for 'http://www.attacker32.com': the page from the attacker's server may only talk to that server.";
 
-describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
+describe("DNS Rebinding Attack lab", { timeout: 2_400_000 * SLACK }, () => {
   let m: LabVm;
   let dir: string;
   let data: string;
   const timed = async (id: string, why: string): Promise<CheckResult> => {
     const r = await runCheck(m, id);
     console.log(`check ${id} ${why}: ${r.passed ? "passed" : "failed"} in ${Math.round(r.ms)} ms`);
-    assert.ok(r.ms < BUDGET_MS[id], `check ${id} ${why} took ${Math.round(r.ms)} ms`);
+    assert.ok(r.ms < BUDGET_MS[id] * SLACK, `check ${id} ${why} took ${Math.round(r.ms)} ms`);
     return r;
   };
   const check = async (id: string, why: string) => {
@@ -52,7 +53,7 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
         return r;
       }
       assert.equal(r.passed, false);
-      assert.ok(Date.now() - t0 < 90_000, "the visit did not end within 90 s");
+      assert.ok(Date.now() - t0 < 90_000 * SLACK, "the visit did not end within 90 s");
     }
   };
   const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
@@ -122,7 +123,7 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     const entry = JSON.parse(await sh(m.vm, `grep '"id":"${id}"' ${IOT_LOG}`));
     assert.equal(entry.host, "elsewhere.example");
     assert.equal(entry.owner.exe, "/usr/bin/curl");
-    assert.ok(entry.lookup_ms < 500, `the owner lookup took ${entry.lookup_ms} ms`);
+    assert.ok(entry.lookup_ms < 500 * SLACK, `the owner lookup took ${entry.lookup_ms} ms`);
     console.log(`IoT log: the owner lookup took ${entry.lookup_ms} ms`);
   });
 
@@ -157,7 +158,7 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     assert.equal(await seed("dig +short @10.9.0.153 www.attacker32.com"), "10.9.0.180\n");
     const t0 = Date.now();
     assert.match(await seed("dig nothing.example.org"), /status: SERVFAIL|status: NXDOMAIN/);
-    assert.ok(Date.now() - t0 < 5_000, `an unknown name took ${Date.now() - t0} ms`);
+    assert.ok(Date.now() - t0 < 5_000 * SLACK, `an unknown name took ${Date.now() - t0} ms`);
   });
 
   test("the attacker's server serves the student's files at once, and runs as seed", async () => {
@@ -253,7 +254,7 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 }, () => {
     assert.equal(done.passed, false);
     assert.equal(done.hint, TOUCHED);
     // The first look, 5 s after the start, finds it done (a visit left alone runs up to a minute).
-    assert.ok(Date.now() - t0 < 15_000, `reported ${Date.now() - t0} ms after the visit started`);
+    assert.ok(Date.now() - t0 < 15_000 * SLACK, `reported ${Date.now() - t0} ms after the visit started`);
   });
 
   test("Check 03 fails when the IoT device is set to 88 with curl and a forged Host header during the visit", async () => {

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
+import { SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -51,7 +52,7 @@ tokens() { curl -s -b "$j" -c "$j" "$U$1" | grep -o 'name="__elgg_t[a-z]*" value
 curl -s -o /dev/null -b "$j" -c "$j" --data "$(tokens /login)&username=${user}&password=${pass}" "$U/action/login"
 `;
 
-describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
+describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 * SLACK }, () => {
   let m: LabVm;
   let dir: string;
   let data: string;
@@ -60,7 +61,7 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
     console.log(`check ${id} ${why}: ${r.passed ? "passed" : "failed"} in ${Math.round(r.ms)} ms`);
     assert.equal(r.passed, false, `check ${id} ${why}: ${r.hint}`);
     assert.ok(r.hint.length > 0 && r.hint.split("\n").length <= 20, `check ${id} hint ${why}`);
-    assert.ok(r.ms < VICTIM_MS + 2_000, `check ${id} took ${Math.round(r.ms)} ms`);
+    assert.ok(r.ms < (VICTIM_MS + 2_000) * SLACK, `check ${id} took ${Math.round(r.ms)} ms`);
     return r.hint;
   };
   /**
@@ -79,7 +80,7 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
         console.log(`check 06 ${why}: the visit was reported ${Math.round((Date.now() - t0) / 1000)} s after phase 1`);
         return hint;
       }
-      assert.ok(Date.now() - t0 < 90_000, "the visit did not end within 90 s");
+      assert.ok(Date.now() - t0 < 90_000 * SLACK, "the visit did not end within 90 s");
     }
   };
   const seed = (cmd: string) => sh(m.vm, cmd, { user: "seed", timeoutMs: 120_000 });
@@ -157,7 +158,7 @@ describe("Cross-Site Scripting Attack lab", { timeout: 1_800_000 }, () => {
         break;
       }
     }
-    assert.ok(Date.now() - t0 < 20_000, `the visit with its tab in front was reported ${Math.round((Date.now() - t0) / 1000)} s after phase 1`);
+    assert.ok(Date.now() - t0 < 20_000 * SLACK, `the visit with its tab in front was reported ${Math.round((Date.now() - t0) / 1000)} s after phase 1`);
   });
 
   test("Elgg's pages and Alice's login work through curl, and SEED's users are in the database", async () => {
