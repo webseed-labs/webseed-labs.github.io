@@ -22,4 +22,4 @@ Netcat prints `Connection received on 10.9.0.5 ...`, and its prompt is now a she
 
 In this task you have no access to the victim. Inject the reverse-shell command into a telnet session between `user1` and the victim with session hijacking, and get a reverse shell on the victim.
 
-**Check:** passes while a shell on the victim is connected to port 9090 on your machine.
+> **Check:** the Check looks on the victim for a shell connected to port 9090 on your machine, `10.9.0.1`. It passes while that connection is open, so keep `nc` and the shell running while you press it.

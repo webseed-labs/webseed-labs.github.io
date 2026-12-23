@@ -35,9 +35,9 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "SYN flooding attack", "check": true },
-    { "id": "02", "title": "TCP RST attacks on telnet connections", "check": false },
-    { "id": "03", "title": "TCP session hijacking", "check": false },
-    { "id": "04", "title": "Creating a reverse shell with TCP session hijacking", "check": true }
+    { "id": "01", "title": "SYN flooding attack", "check": true, "goal": "Fill the victim's queue of half-open connections with spoofed SYNs, first from Python and then from C, so that user1 cannot telnet to it." },
+    { "id": "02", "title": "TCP RST attacks on telnet connections", "check": false, "goal": "Break a telnet session between user1 and the victim by spoofing a TCP RST packet with Scapy." },
+    { "id": "03", "title": "TCP session hijacking", "check": false, "goal": "Inject a command of yours into a telnet session between user1 and the victim, so that the telnet server runs it." },
+    { "id": "04", "title": "Creating a reverse shell with TCP session hijacking", "check": true, "goal": "Hijack a telnet session between user1 and the victim to run a reverse-shell command, and get a shell on the victim that connects back to you." }
   ]
 }
