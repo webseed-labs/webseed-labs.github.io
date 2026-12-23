@@ -46,7 +46,8 @@ export function renderInstructions(lab: Lab): string {
     const file = lab.files.find((f) => f.path.startsWith(`tasks/${t.id}-`) && f.path.endsWith(".md"));
     if (!file) throw new Error(`${m.id}: no task file for task ${t.id}`);
     const n = Number(t.id);
-    const r = labMarkdown(decode(file.data), ctx, { file: `${m.id}/${file.path}`, check: t.check });
+    // In a guided lab a task's own sections are ### or deeper, below the step's h2; other labs keep SEED's ## subtasks.
+    const r = labMarkdown(decode(file.data), ctx, { file: `${m.id}/${file.path}`, minHeading: guided ? 3 : 1, check: t.check });
     const goal = t.goal ? `<p class="goal">${esc(t.goal)}</p>\n` : "";
     const check = t.check
       ? `<div class="check" data-check="${esc(t.id)}">\n${r.checkNote ? `<div class="check-note">${r.checkNote}</div>\n` : ""}<button type="button" disabled>Check task ${n}</button>\n<div class="result" aria-live="polite"></div>\n</div>\n`

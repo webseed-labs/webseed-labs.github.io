@@ -47,6 +47,8 @@ A lab with `learn.md` is a **guided** lab. The pilot makes four labs guided; the
 
 In a guided lab, `intro.md` holds the environment only: files, hosts and addresses, accounts, services, how the Checks behave, and its "Differs from SEED" note. Its headings are `###` or deeper. In other labs it is unchanged and its step is called "Introduction".
 
+In a guided lab the task files' headings (SEED's subtasks, such as "Task 2.A") are also `###` or deeper, since each step's own heading is the `h2`; the build fails on a `#` or `##`. In other labs a task file may still use `##`.
+
 ### 3.3 Markdown conventions
 
 Lab Markdown still has no raw HTML. The renderer gives meaning to these forms:
@@ -167,7 +169,7 @@ After the pilot is approved: the same content for the other 26 labs (one plan, a
 ## 7. Testing
 
 - Fixture: a guided test lab, `test/fixtures/labs/guided`, with every convention, for the host and Chrome tests; `hello` stays unguided.
-- Host: the `goal` field (valid, too long, Markdown-free); the loader accepts `learn.md` and `figures/*.svg`; the build fails on a bad question block, a misplaced Check note, a missing, unused or unsafe figure, and `#`/`##` headings in a guided lab's `learn.md` or `intro.md`; the rendered page has the step bar, sections, goals, pagers, callouts, question `<details>`, the inlined figure with prefixed ids, and the credit outside the steps; a guided lab folds Differs, an unguided lab does not.
+- Host: the `goal` field (valid, too long, Markdown-free); the loader accepts `learn.md` and `figures/*.svg`; the build fails on a bad question block, a misplaced Check note, a missing, unused or unsafe figure, and `#`/`##` headings in a guided lab's `learn.md`, `intro.md` or task files; the rendered page has the step bar, sections, goals, pagers, callouts, question `<details>`, the inlined figure with prefixed ids, and the credit outside the steps; a guided lab folds Differs, an unguided lab does not.
 - Content: each pilot lab has `learn.md` with one figure, three to five questions and four to eight key terms, and a goal for every task.
 - Chrome: without JavaScript every step shows; with it, one step shows, Next and Back work, a hash opens its step, browser Back returns a step, the step is restored after a reload, focus moves to the step heading, a Check result marks the step bar, `beforematch` switches step; the budgets still pass.
 - Visual check: the four pilot labs at 1440 × 900 and 390 × 844, light and dark.

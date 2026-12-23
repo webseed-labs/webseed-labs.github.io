@@ -149,6 +149,21 @@ test("a guided lab's figure must be shown, and its learn.md headings start at ##
   assert.throws(() => renderLabPage(heading, labConfig(heading, urls), assets), /^Error: guided\/learn\.md: headings here start at ###/);
 });
 
+test("a guided lab's task headings start at ###, below the step's own h2; an unguided lab's task may use ##", async () => {
+  const withTask = (lab: Awaited<ReturnType<typeof loadLab>>, path: string, text: string) => ({
+    ...lab,
+    files: lab.files.map((f) => (f.path === path ? { ...f, data: new TextEncoder().encode(text) } : f)),
+  });
+  const guided = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  const bad = withTask(guided, "tasks/02-read-it.md", "## Task 2.A: A part\n\nRead the file.\n");
+  assert.throws(() => renderLabPage(bad, labConfig(bad, urls), assets), /^Error: guided\/tasks\/02-read-it\.md: headings here start at ###/);
+  const good = withTask(guided, "tasks/02-read-it.md", "### Task 2.A: A part\n\nRead the file.\n");
+  assert.match(renderLabPage(good, labConfig(good, urls), assets), /<h3>Task 2\.A: A part<\/h3>/);
+  const hello = await loadLab(join(ROOT, "test/fixtures/labs/hello"));
+  const unguided = withTask(hello, "tasks/02-look-around.md", "## Task 2.A: A part\n\nLook around.\n");
+  assert.match(renderLabPage(unguided, labConfig(unguided, urls), assets), /<h2>Task 2\.A: A part<\/h2>/);
+});
+
 test("a web lab's page has a Browser tab and pane, and its configuration names wland's wasm", async () => {
   const lab = await loadLab(join(ROOT, "test/fixtures/labs/browser"));
   const config = labConfig(lab, urls);

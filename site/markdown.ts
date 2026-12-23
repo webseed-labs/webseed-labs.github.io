@@ -75,8 +75,8 @@ const callout = (kind: "questions" | "note" | "differs", body: string) =>
 
 /**
  * Renders one of a lab's Markdown files. `file` ("xss/learn.md") leads every error. `minHeading`
- * is the shallowest heading allowed: 3 in learn.md and a guided lab's intro.md, whose step heading
- * is the h2. `check` is true for the text of a task with a Check, the one place for a Check note,
+ * is the shallowest heading allowed: 3 in every file of a guided lab (learn.md, intro.md and its
+ * tasks), whose step heading is the h2. `check` is true for the text of a task with a Check, the one place for a Check note,
  * which is returned apart, for the Check box.
  */
 export function labMarkdown(
