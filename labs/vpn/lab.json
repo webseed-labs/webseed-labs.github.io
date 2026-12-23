@@ -50,11 +50,11 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "VM Setup", "check": false },
-    { "id": "02", "title": "Creating a VPN Tunnel using TUN/TAP", "check": true },
-    { "id": "03", "title": "Encrypting the Tunnel", "check": true },
-    { "id": "04", "title": "Authenticating the VPN Server", "check": false },
-    { "id": "05", "title": "Authenticating the VPN Client", "check": false },
-    { "id": "06", "title": "Supporting Multiple Clients", "check": false }
+    { "id": "01", "title": "VM Setup", "check": false, "goal": "Meet the VPN client, the VPN server and Host V, and see that the client can reach the server but not the private network." },
+    { "id": "02", "title": "Creating a VPN Tunnel using TUN/TAP", "check": true, "goal": "Build a tunnel between client and server with TUN interfaces, route the private network through it, and reach Host V with ping and telnet." },
+    { "id": "03", "title": "Encrypting the Tunnel", "check": true, "goal": "Carry your tunnel over TCP inside a TLS session, and show with tcpdump that its traffic is encrypted." },
+    { "id": "04", "title": "Authenticating the VPN Server", "check": false, "goal": "Make your client verify the server's certificate, issued by your own CA, and its name, and show it rejecting a server that is not the intended one." },
+    { "id": "05", "title": "Authenticating the VPN Client", "check": false, "goal": "Make the server ask for a user name and password, check them against its shadow file, and refuse the tunnel if they do not match." },
+    { "id": "06", "title": "Supporting Multiple Clients", "check": false, "goal": "Let one VPN server keep tunnels to client and client2 at the same time, each with its own TLS session." }
   ]
 }
