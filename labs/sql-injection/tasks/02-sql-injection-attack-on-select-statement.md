@@ -2,6 +2,8 @@ SQL injection is basically a technique through which attackers can execute their
 
 We will use the login page from `www.seed-server.com` for this task. The login page, "Employee Profile Login", asks users to provide a user name and a password. The web application authenticates users based on these two pieces of data, so only employees who know their passwords are allowed to log in. Your job, as an attacker, is to log into the web application without knowing any employee's credential.
 
+> **Note:** The login page is Firefox's home page, in the Browser tab.
+
 To help you get started with this task, we explain how authentication is implemented in the web application. The PHP code `unsafe_home.php`, located in the `/var/www/SQL_Injection` directory, is used to conduct user authentication. The following code snippet shows how users are authenticated.
 
 ```php
@@ -60,4 +62,6 @@ WHERE name='$name' and password='$pwd';
 
 You can replace the value of `$name` with your injection string and test it using the MySQL console (Task 1). This approach can help you construct an injection string without syntax errors before launching the real attack.
 
-> **Differs from SEED:** SEED shows a picture of the login page; here it is in the Browser tab. Error messages come from MariaDB, not MySQL: they say "check the manual that corresponds to your MariaDB server version". SEED's guideline gives an example injection string; WebSeed leaves it out. **Check** passes once the login page has logged in as Admin with a password that is not Admin's, from Firefox (Task 2.1) or from `curl` (Task 2.2). Task 2.3 has no Check.
+> **Differs from SEED:** SEED shows a picture of the login page; WebSeed leaves it out, since the page itself is in the Browser tab. Error messages come from MariaDB, not MySQL: they say "check the manual that corresponds to your MariaDB server version". SEED's guideline gives an example injection string; WebSeed leaves it out.
+
+> **Check:** the Check reads the lab's log of the login page. It passes once the login page has logged in as Admin with a password that is not Admin's, from Firefox (Task 2.1) or from `curl` (Task 2.2). Task 2.3 has no Check.

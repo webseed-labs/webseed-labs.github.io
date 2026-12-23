@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 280">
+  <!-- The drawing is 326 units wide, so it is moved to the middle of the 480 -->
+  <g transform="translate(67 0)">
+    <!-- 1: the program's query, with a slot for the user's input between two quotes -->
+    <text class="label-strong" x="10" y="20">In the program</text>
+    <rect class="node" x="10" y="30" width="134" height="30" rx="4"/>
+    <text class="mono" x="77" y="50" text-anchor="middle">WHERE name = '</text>
+    <rect class="region" x="150" y="30" width="110" height="30" rx="4"/>
+    <text class="label-muted" x="205" y="50" text-anchor="middle">input</text>
+    <rect class="node" x="266" y="30" width="28" height="30" rx="4"/>
+    <text class="mono" x="280" y="50" text-anchor="middle">'</text>
+
+    <!-- 2: ordinary input stays between the quotes, as one value -->
+    <text class="label-strong" x="10" y="100">Ordinary input</text>
+    <rect class="node" x="10" y="110" width="134" height="30" rx="4"/>
+    <text class="mono" x="77" y="130" text-anchor="middle">WHERE name = '</text>
+    <rect class="region highlight" x="150" y="110" width="60" height="30" rx="4"/>
+    <text class="mono" x="180" y="130" text-anchor="middle">alice</text>
+    <rect class="node" x="216" y="110" width="28" height="30" rx="4"/>
+    <text class="mono" x="230" y="130" text-anchor="middle">'</text>
+    <text class="label-muted" x="258" y="130">one value</text>
+
+    <!-- 3: input holding a quote: the quote ends the value, and the rest of the input is read as SQL -->
+    <text class="label-strong" x="10" y="180">Input with a quote</text>
+    <text class="label-muted" x="226" y="190" text-anchor="middle">the input</text>
+    <path class="flow" d="M150 204V198H302V204"/>
+    <rect class="node" x="10" y="208" width="134" height="30" rx="4"/>
+    <text class="mono" x="77" y="228" text-anchor="middle">WHERE name = '</text>
+    <rect class="region highlight" x="150" y="208" width="30" height="30" rx="4"/>
+    <text class="mono" x="165" y="228" text-anchor="middle">x</text>
+    <rect class="node attacker" x="186" y="208" width="28" height="30" rx="4"/>
+    <text class="mono" x="200" y="228" text-anchor="middle">'</text>
+    <rect class="node attacker" x="220" y="208" width="82" height="30" rx="4"/>
+    <text x="261" y="228" text-anchor="middle">more SQL</text>
+    <rect class="node" x="308" y="208" width="28" height="30" rx="4"/>
+    <text class="mono" x="322" y="228" text-anchor="middle">'</text>
+    <text class="label-muted" x="165" y="262" text-anchor="middle">value</text>
+    <path class="flow attack" d="M186 242V248H302V242"/>
+    <text class="label-strong" x="244" y="268" text-anchor="middle">read as SQL</text>
+  </g>
+</svg>
