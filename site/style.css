@@ -107,7 +107,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 
 .step { max-width: 68ch; padding-top: 1.5rem; }
 .step[hidden] { padding: 0; } /* hidden="until-found" keeps the box, so it must take no room */
-.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of a lab not yet guided */
+.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of an unguided lab (only the test fixtures) */
 .step > h2:first-child { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.25; } /* the step's own heading */
 .step > h2:first-child:focus { outline: none; }
 .step > h2:first-child:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
