@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 316">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The root CA and its key pair -->
+  <rect class="node server" x="8" y="8" width="150" height="96" rx="6"/>
+  <text class="label-strong" x="83" y="30" text-anchor="middle">root CA</text>
+  <rect class="region" x="20" y="40" width="126" height="24" rx="4"/>
+  <text x="83" y="57" text-anchor="middle">public key</text>
+  <rect class="region" x="20" y="70" width="126" height="24" rx="4"/>
+  <text x="83" y="87" text-anchor="middle">private key</text>
+
+  <!-- The browser holds a copy of the root CA's public key in its trust store -->
+  <rect class="node victim" x="292" y="8" width="180" height="96" rx="6"/>
+  <text class="label-strong" x="382" y="30" text-anchor="middle">browser</text>
+  <rect class="region highlight" x="302" y="40" width="160" height="24" rx="4"/>
+  <text x="382" y="57" text-anchor="middle">root CA's public key</text>
+  <text class="label-muted" x="382" y="88" text-anchor="middle">in its trust store</text>
+  <text class="label-muted" x="225" y="44" text-anchor="middle">preinstalled copy</text>
+  <line class="flow dashed" x1="146" y1="52" x2="300" y2="52" marker-end="url(#arrow)"/>
+
+  <!-- The server's certificate -->
+  <rect class="node" x="110" y="146" width="180" height="160" rx="6"/>
+  <text class="label-strong" x="200" y="168" text-anchor="middle">server's certificate</text>
+  <rect class="region" x="122" y="180" width="156" height="24" rx="4"/>
+  <text x="200" y="197" text-anchor="middle">subject names</text>
+  <rect class="region" x="122" y="210" width="156" height="24" rx="4"/>
+  <text x="200" y="227" text-anchor="middle">public key</text>
+  <rect class="region" x="122" y="240" width="156" height="24" rx="4"/>
+  <text x="200" y="257" text-anchor="middle">issuer: root CA</text>
+  <rect class="region highlight" x="122" y="270" width="156" height="24" rx="4"/>
+  <text x="200" y="287" text-anchor="middle">CA's signature</text>
+
+  <!-- The root CA's private key makes the signature -->
+  <path class="flow" d="M40 104V282H120" marker-end="url(#arrow)"/>
+  <text x="80" y="274" text-anchor="middle">signs</text>
+
+  <!-- The browser checks the name, and the signature with the root CA's public key -->
+  <path class="flow" d="M430 104V192H280" marker-end="url(#arrow)"/>
+  <text x="355" y="184" text-anchor="middle">check name</text>
+  <path class="flow" d="M456 104V282H280" marker-end="url(#arrow)"/>
+  <text x="368" y="274" text-anchor="middle">check signature</text>
+</svg>

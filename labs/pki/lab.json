@@ -16,11 +16,11 @@
     }
   ],
   "tasks": [
-    { "id": "01", "title": "Becoming a Certificate Authority (CA)", "check": true },
-    { "id": "02", "title": "Generating a Certificate Request for Your Web Server", "check": true },
-    { "id": "03", "title": "Generating a Certificate for your server", "check": true },
-    { "id": "04", "title": "Deploying Certificate in an Apache-Based HTTPS Website", "check": true },
-    { "id": "05", "title": "Launching a Man-In-The-Middle Attack", "check": false },
-    { "id": "06", "title": "Launching a Man-In-The-Middle Attack with a Compromised CA", "check": true }
+    { "id": "01", "title": "Becoming a Certificate Authority (CA)", "check": true, "goal": "Become a root CA: make its key and self-signed certificate with OpenSSL, and read what the certificate and the key contain." },
+    { "id": "02", "title": "Generating a Certificate Request for Your Web Server", "check": true, "goal": "Generate a key pair and a certificate signing request for your web server, with its name and two alternative names." },
+    { "id": "03", "title": "Generating a Certificate for your server", "check": true, "goal": "Sign your server's request with your CA to make its certificate, and check that the alternative names were copied into it." },
+    { "id": "04", "title": "Deploying Certificate in an Apache-Based HTTPS Website", "check": true, "goal": "Deploy your certificate in an Apache HTTPS site for your server, and show that you can visit the site over HTTPS." },
+    { "id": "05", "title": "Launching a Man-In-The-Middle Attack", "check": false, "goal": "Set up a fake www.example.com on your server, point the name at it in /etc/hosts, and see what happens when you visit it." },
+    { "id": "06", "title": "Launching a Man-In-The-Middle Attack with a Compromised CA", "check": true, "goal": "Act as an attacker who has stolen your CA's private key, and make a fake www.example.com that clients accept without complaint." }
   ]
 }

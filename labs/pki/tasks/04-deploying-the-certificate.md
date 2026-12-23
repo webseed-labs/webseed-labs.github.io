@@ -19,6 +19,8 @@ The example sets up the HTTPS site `https://www.bank32.com` (port `443` is the d
 
 You also need to tell Apache where the server certificate (line 1) and the private key (line 2) are. They are in the `/certs` folder.
 
+> **Note:** Apache runs on this machine. Change its site file, `/etc/apache2/sites-available/bank32_apache_ssl.conf`, and the files in `/certs` in place with `sudo`. The `#` prompt in the commands below means root: run them with `sudo`, as in `sudo service apache2 start`.
+
 To make the website work, Apache's `ssl` module must be enabled, and so must the site. The commands are below. They are already run on this machine.
 
 ```
@@ -47,8 +49,14 @@ Use the example as a guide to set up an HTTPS server for your website. Describe 
 
 ### Browsing the website
 
-Visit your web server (use `https` at the beginning of the URL, not `http`). Describe and explain your observations. Most likely, you will not succeed. This is because ... (SEED leaves the reasons out; explain them in your report). Fix the problem and show that you can visit the HTTPS website.
+Visit your web server (use `https` at the beginning of the URL, not `http`).
 
-**Check:** passes when Apache, on `10.9.0.80:443`, gives for the first name in your `server.crt` a certificate that verifies against your `ca.crt` for that host name.
+> **Questions:** Describe and explain your observations. Most likely, you will not succeed. This is because ... (SEED leaves the reasons out; explain them in your report).
 
-> **Differs from SEED:** SEED runs Apache in a container and shares a folder with it, and you use Firefox. Here Apache runs on this machine, so you change `/etc/apache2/sites-available/bank32_apache_ssl.conf` and `/certs` in place with `sudo`, and start it with `sudo service apache2 start`. There is no browser, so you visit the site with `curl`. SEED's steps for loading a certificate into Firefox do not apply: to trust your CA, use `curl --cacert ca.crt`, or add it to `/usr/local/share/ca-certificates` and run `update-ca-certificates`. You can also look at what Apache sends with `openssl s_client -connect 10.9.0.80:443 -servername <name>`.
+Fix the problem and show that you can visit the HTTPS website.
+
+> **Note:** There is no browser here. Visit the site with `curl`, and see what Apache sends with `openssl s_client -connect 10.9.0.80:443 -servername <name>`. `curl --cacert FILE` makes that `curl` command trust the CA certificates in `FILE` instead of the machine's. To make the whole machine trust a CA certificate, copy it to `/usr/local/share/ca-certificates` and run `sudo update-ca-certificates`. As in SEED, why the visit fails, and what to give these tools, is up to you.
+
+> **Differs from SEED:** SEED runs Apache in a container, shares a folder with it, and uses Firefox. Here Apache runs on this machine and there is no browser, so SEED's paragraph on the shared folder and its steps for loading a certificate into Firefox are left out.
+
+> **Check:** the Check passes when Apache, on `10.9.0.80:443`, gives for the first DNS name in your `server.crt` a certificate that verifies against your own CA's `ca.crt` for that host name. Apache must be running: do not stop it or move its files while the Check runs.
