@@ -19,10 +19,10 @@
     { "label": "attacker-ns", "host": "attacker-ns", "welcome": ["A root shell on `attacker-ns`, `10.9.0.153`: the attacker's name server.", "Its configuration is in `/etc/bind`."] }
   ],
   "tasks": [
-    { "id": "01", "title": "Directly Spoofing Response to User", "check": true },
-    { "id": "02", "title": "DNS Cache Poisoning Attack -- Spoofing Answers", "check": true },
-    { "id": "03", "title": "Spoofing NS Records", "check": true },
-    { "id": "04", "title": "Spoofing NS Records for Another Domain", "check": false },
-    { "id": "05", "title": "Spoofing Records in the Additional Section", "check": false }
+    { "id": "01", "title": "Directly Spoofing Response to User", "check": true, "goal": "Write a Scapy program that sniffs the user's DNS query for www.example.com and sends back a forged answer that arrives before the real one." },
+    { "id": "02", "title": "DNS Cache Poisoning Attack -- Spoofing Answers", "check": true, "goal": "Poison the local DNS server's cache, so that it gives your forged address for www.example.com to every user who asks, until the record expires." },
+    { "id": "03", "title": "Spoofing NS Records", "check": true, "goal": "Add a forged NS record to your reply, so that the local DNS server asks ns.attacker32.com about every name in example.com." },
+    { "id": "04", "title": "Spoofing NS Records for Another Domain", "check": false, "goal": "Add an NS record for google.com to the same forged reply, and find out which of the two NS records the local DNS server caches." },
+    { "id": "05", "title": "Spoofing Records in the Additional Section", "check": false, "goal": "Add records to the Additional section of your forged reply, and find out which of them the local DNS server caches, and why." }
   ]
 }

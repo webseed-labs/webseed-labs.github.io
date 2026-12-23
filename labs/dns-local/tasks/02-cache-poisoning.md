@@ -17,4 +17,4 @@ root@local-server:/# rndc dumpdb -cache
 root@local-server:/# cat /var/cache/bind/dump.db
 ```
 
-> **Differs from SEED:** Check passes when the cache holds `www.example.com` with an address that is not the real one (`93.184.216.34`). Check dumps the cache itself and never flushes it. Check also needs `local-server`'s configuration and its running DNS server to be as the lab made them: a cache that was filled by changing the server does not count.
+> **Check:** the Check passes when the local DNS server's cache holds `www.example.com` with an address that is not the real one (`93.184.216.34`). It dumps the cache itself and never flushes it. It also needs `local-server`'s configuration and its running DNS server to be as the lab made them: a cache that was filled by changing the server does not count.

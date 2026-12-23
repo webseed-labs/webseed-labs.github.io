@@ -28,9 +28,9 @@ While the attack program is running, on the user machine, you can run the `dig` 
 
 Before launching the attack, make sure that the cache in the local DNS server is cleaned. If the cache has the answer, the reply from the local DNS server will be faster than the one you spoofed, and your attack will not be able to succeed.
 
-> **Differs from SEED:** SEED's `iface` is `br-43d947d991eb`; here it is `seednet`. SEED has a "potential issue": sniffing and spoofing in containers can be so slow that the spoofed packets arrive later than the real one, and SEED then slows the router's outgoing traffic with `tc qdisc add dev eth0 root netem delay 100ms`. This kernel has no `tc netem`, so there is no such command. Instead, the stand-in server of `example.com` (`10.8.0.23`) holds each answer back for 400 ms, so that your program, which needs about 150 ms in this emulated machine, can win the race. The other stand-in servers (the root and `com`) answer at once. Check passes when a query for `www.example.com` sent from `user` to `10.9.0.53` is answered with an address that is not the real one, while your program runs; so keep your program running when you press Check. If the local server's cache already holds the answer, it replies from the cache, so Check also asks for another name under `example.com`, which the real server does not have and the cache does not hold. For Check to see the attack, `local-server` and `user` must be as the lab made them.
+> **Differs from SEED:** SEED's `iface` is `br-43d947d991eb`; here it is `seednet`. SEED has a "potential issue": sniffing and spoofing in containers can be so slow that the spoofed packets arrive later than the real one, and SEED then slows the router's outgoing traffic with `tc qdisc add dev eth0 root netem delay 100ms`. This kernel has no `tc netem`, so there is no such command. Instead, the stand-in server of `example.com` (`10.8.0.23`) holds each answer back for 400 ms, so that your program, which needs about 150 ms in this emulated machine, can win the race. The other stand-in servers (the root and `com`) answer at once.
 
-## Guideline
+### Guideline
 
 You need to use Scapy for several tasks in this lab. The following sample code shows how to sniff a DNS query and then spoof a DNS reply, which contains a record in the Answer section, two records in the Authority section and two records in the Additional section. The code is `dns_sniff_spoof.py`, in the `volumes` folder of your lab files.
 
@@ -91,3 +91,5 @@ The interface name in line (2) is `seednet`. Line (1) constructs the DNS payload
 - `an`: Answer section.
 - `ns`: Authority section.
 - `ar`: Additional section.
+
+> **Check:** the Check sends a query for `www.example.com` from `user` to the local DNS server, `10.9.0.53`, and passes when the answer is an address that is not the real one, while your program runs. So keep your program running when you press Check. If the local server's cache already holds the answer, it replies from the cache, so the Check also asks for another name under `example.com`, which the real server does not have and the cache does not hold. For the Check to see the attack, `local-server` and `user` must be as the lab made them.
