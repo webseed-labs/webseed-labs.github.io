@@ -82,7 +82,7 @@ const WAITER = "'[s]eed-browser wait|[v]ictim\\.py wait '";
 const markerWithin = (seconds: number) => `for i in $(seq ${seconds * 10}); do test -s ${READY} && exit 0; sleep 0.1; done; exit 1`;
 
 /** Runs Python with the victim library imported; returns its stdout. */
-async function py(m: Vm, script: string, timeoutMs = 60_000): Promise<string> {
+async function py(m: Vm, script: string, timeoutMs = 60_000 * SLACK): Promise<string> {
   const r = await run(m.vm, "python3 -", { input: PY + script, timeoutMs });
   if (r.exitCode !== 0) throw new Error(`python exit ${r.exitCode}\n--- stdout ---\n${r.stdout}\n--- stderr ---\n${r.stderr}`);
   return r.stdout;
@@ -120,7 +120,7 @@ call(4, "session.end")
 ws.close()
 `;
 
-describe("web.sh, seed-browser and the victim library", { timeout: 900_000 }, () => {
+describe("web.sh, seed-browser and the victim library", { timeout: 900_000 * SLACK }, () => {
   let m: Vm;
   let dir: string;
   before(async () => {
@@ -395,7 +395,7 @@ with Victim() as v:
 with Victim() as v:
     t = v.tab()
     t.goto("http://www.web-test.com/frame.html")
-    t.wait(1.5)
+    t.wait(${1.5 * SLACK})
     print(json.dumps(t.prompts))
     print(t.eval("document.title"))
 `),
@@ -1224,7 +1224,7 @@ os.unlink("${READY}")
   });
 });
 
-describe("startLab starts Firefox for a browser lab", { timeout: 900_000 }, () => {
+describe("startLab starts Firefox for a browser lab", { timeout: 900_000 * SLACK }, () => {
   // disk/rootfs over the disk's helpers from the first boot, since setup.sh needs them.
   const mounts: MountsOption = FROM_DISK
     ? {}
