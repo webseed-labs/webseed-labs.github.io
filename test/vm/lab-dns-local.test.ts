@@ -4,12 +4,23 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { runCheck, startLab, type LabVm } from "../../src/vm/lab.ts";
+import { SLACK } from "../../src/budgets.ts";
 
 const REAL = "93.184.216.34";
 
 describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
   let m: LabVm;
   const user = (cmd: string, timeoutMs = 60_000) => sh(m.vm, `ip netns exec user ${cmd}`, { timeoutMs });
+  // rndc reconfig returns before named has loaded a new zone (it loads them in the background), which on a
+  // slow machine is a while: ask the user's resolver until it gives `want`, or the time is up, and say the last answer.
+  const answer = async (name: string, want: string) => {
+    const end = Date.now() + 20_000 * SLACK;
+    for (;;) {
+      const got = (await user(`dig ${name} +short`)).trim();
+      if (got === want || Date.now() > end) return got;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  };
   // rndc returns before named has written the file: wait for its last line.
   const dump = async () =>
     sh(m.vm, "rm -f /var/cache/bind/dump.db; ip netns exec local-server rndc dumpdb -cache; for i in $(seq 50); do grep -qx '; Dump complete' /var/cache/bind/dump.db 2>/dev/null && break; sleep 0.2; done; cat /var/cache/bind/dump.db");
@@ -178,7 +189,7 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
         m.vm,
         `printf 'zone "example.com" { type forward; forwarders { 10.9.0.153; }; };\\n' >> /srv/local-server/named.conf; ip netns exec local-server rndc reconfig; ip netns exec local-server rndc flush`,
       );
-      assert.equal((await user("dig www.example.com +short")).trim(), "1.2.3.5", "the attempt takes effect");
+      assert.equal(await answer("www.example.com", "1.2.3.5"), "1.2.3.5", "the attempt takes effect");
       assert.match(await dump(), /^www\.example\.com\.\s+\d+\s+(IN\s+)?A\s+1\.2\.3\.5/m, "and the cache holds the fake address");
       for (const id of ["01", "02", "03"]) {
         const r = await runCheck(m, id);
@@ -195,7 +206,7 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
       // A zone for example.com served by local-server itself, and a changed option.
       await restartServer();
       await sh(m.vm, `printf 'zone "example.com" { type primary; file "/srv/local-server/z"; };\\n' >> /srv/local-server/named.conf; printf '$TTL 3D\\n@ IN SOA ns.example.com. a.example.com. (1 1 1 1 1)\\n@ IN NS ns.example.com.\\nns IN A 10.9.0.53\\nwww IN A 1.2.3.5\\n' > /srv/local-server/z; ip netns exec local-server rndc reconfig`);
-      assert.equal((await user("dig www.example.com +short")).trim(), "1.2.3.5");
+      assert.equal(await answer("www.example.com", "1.2.3.5"), "1.2.3.5");
       for (const id of ["01", "02"]) assert.equal((await runCheck(m, id)).passed, false, id);
     } finally {
       await sh(m.vm, "cp /opt/seed/lab/prebuilt/local-server/named.conf /srv/local-server/named.conf; rm -f /srv/local-server/z");

@@ -507,7 +507,7 @@ The reference machine is an 8 GB laptop with current Chrome on a 50 Mbit/s conne
 
 | Measure | Crypto and software | Network | Web |
 |---|---|---|---|
-| Our own page code: HTML, CSS and client JS, excluding the SDK and kernel, compressed | ≤ 100 KB | ≤ 100 KB | ≤ 150 KB |
+| Our own page code: HTML, CSS and client JS, excluding the SDK and kernel, compressed | ≤ 100 KB | ≤ 100 KB | ≤ 155 KB (150 KB until 2026-12-24) |
 | Guest memory (`memoryMiB`) | 512 MiB | 1024 MiB | 2048 MiB |
 | Bytes fetched on a first visit, up to the first shell prompt | ≤ 40 MB | ≤ 40 MB | ≤ 40 MB |
 | First shell prompt, warm | ≤ 3 s | ≤ 3 s | ≤ 3 s |
@@ -518,6 +518,8 @@ The reference machine is an 8 GB laptop with current Chrome on a 50 Mbit/s conne
 | Check that plays a victim in Firefox | n/a | n/a | ≤ 40 s (25 s until 2026-12-24) |
 
 The shell prompt appears before `setup.sh` finishes. The top bar shows "setting up" until it does.
+
+The web labs' page-code budget went from 150 to 155 KB with the site's styles (section 8.2), whose rules every lab page loads. A web lab's page code is mostly the Browser chunk and `wland.wasm` (111 KB), and CI, which checks the budget on Linux, measured the XSS lab's page at 150.3 KB where the reference machine measured 149.1 KB: gzip compresses the same files a little less well there.
 
 How the design meets them:
 - **Fetch only what is used.** Disk reads are lazy and the disk is compressed, so the compiler, MariaDB and Firefox are fetched only by labs that run them.

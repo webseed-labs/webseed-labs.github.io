@@ -1057,6 +1057,22 @@ def slow():
         time.sleep(0.1)
     each(signal.SIGCONT)
 s = threading.Thread(target=slow)
+# Firefox answers a BiDi connection's session.status a while after its port opens: on a cold start, more than
+# the wait's 2 s. Until then, as the wait would only find Firefox not there yet: it opens a session only some
+# 20 s after its port, so, slowed besides, it still answers the wait's session.new after the wait and LATE_S.
+end = time.monotonic() + ${30 * SLACK}
+while True:
+    try:
+        b = victim._Bidi(victim.PORT, time.monotonic() + 5)
+        try:
+            b.recv(time.monotonic() + 5, [b.send("session.status", {})])
+            break
+        finally:
+            b.close()
+    except Exception:
+        if time.monotonic() > end:
+            raise
+        time.sleep(0.2)
 # Slowed from the wait's session.new on (before, the wait could not even connect in time).
 send = victim._Bidi.send
 def send_then_slow(self, method, params):
@@ -1066,12 +1082,12 @@ def send_then_slow(self, method, params):
     return n
 victim._Bidi.send = send_then_slow
 victim.LATE_S = 1
-print(victim.wait_ready(2))
+print(victim.wait_ready(${2 * SLACK}))
 if s.is_alive():
     s.join()
 print(json.dumps(["slowed", s.ident is not None]))
 `,
-      90_000,
+      90_000 * SLACK,
     );
     assert.equal(gaveUp, '1\n["slowed", true]\n');
     await sh(m.vm, "seed-browser wait 150", { timeoutMs: 170_000 });

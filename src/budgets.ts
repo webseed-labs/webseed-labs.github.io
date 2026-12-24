@@ -21,5 +21,5 @@ export const BUDGET = {
   /** Spike S5: compiling a lab program. */
   compileMs: 10_000,
   /** Our own page code per lab page (HTML, CSS and client JS, gzip), by category (spec 10). Bytes, so no SLACK. */
-  pageCodeBytes: { crypto: 100_000, software: 100_000, network: 100_000, web: 150_000 } as Record<Category, number>,
+  pageCodeBytes: { crypto: 100_000, software: 100_000, network: 100_000, web: 155_000 } as Record<Category, number>,
 };
