@@ -18,6 +18,8 @@ type Style = keyof typeof STYLE | null;
 
 /** Below this many columns a box leaves too little room, so the lines are printed without one. */
 const MIN_BOX_COLS = 30;
+/** The widest a box gets: wider, and the terminal shrinking afterwards (a narrower window, the divider moved) would wrap its rows. */
+const MAX_BOX_COLS = 60;
 const BULLET = "›";
 
 /** A run of text in one style; a word is the pieces between two spaces. */
@@ -133,8 +135,8 @@ export function welcomeBanner(o: { title: string; label: string; lines: string[]
   ];
   const lines = o.lines.map((l) => words(l));
   const boxed = o.cols >= MIN_BOX_COLS;
-  // The text's width: the box fits its text, but never more than the terminal.
-  const room = boxed ? o.cols - 4 : o.cols;
+  // The text's width: the box fits its text, but never more than the terminal or MAX_BOX_COLS.
+  const room = boxed ? Math.min(o.cols, MAX_BOX_COLS) - 4 : o.cols;
   const natural = Math.max(rowWidth(header), ...lines.map((l) => 2 + rowWidth(l)));
   const inner = Math.min(room, natural);
 

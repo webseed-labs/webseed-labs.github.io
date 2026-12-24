@@ -59,3 +59,10 @@ test("control characters in the text are dropped", () => {
   // Only the banner's own colours and row ends remain.
   assert.doesNotMatch(r.replace(ANSI, "").replace(/\r\n/g, ""), /[\x00-\x1f\x7f-\x9f]/);
 });
+
+test("the box is never wider than 60 columns, so a terminal made narrower later still shows it whole", () => {
+  const long = "Watch what a server prints with `tail -f /var/log/seed/bof-server-1.log` while you attack it from the other terminal.";
+  const r = rows(welcomeBanner({ ...lab, lines: [long], cols: 200 }));
+  for (const row of r) assert.ok(row.length <= 60, `"${row}" is ${row.length} wide`);
+  assert.ok(new Set(r.map((row) => row.length)).size === 1, "every row is as wide as the box");
+});
