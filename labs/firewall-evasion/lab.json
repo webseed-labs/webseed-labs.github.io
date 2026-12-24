@@ -12,7 +12,7 @@
       "welcome": [
         "A root shell on `router`, the firewall: `10.8.0.11` (`eth0`, outside) and `192.168.20.11` (`eth1`, inside).",
         "Its NAT and firewall rules are already set (Task 0). List them with `iptables -L -n -v` and `iptables -t nat -L -n -v`.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {
@@ -44,7 +44,7 @@
       "welcome": [
         "This is the VM, `10.8.0.1`: the gateway to the Internet. The blocked web sites are stand-ins served from here.",
         "The other tabs are root shells on the machines. `seedhosts` lists them, and `seedsh hosta1` opens one (`hosta2`, `hostb2` and the others too).",
-        "SEED's lab files are in `~/lab` here, and `/home/seed/lab` on the machines. The instructions are on the left."
+        "SEED's lab files are in `~/lab` here, and `/home/seed/lab` on the machines. The instructions are next to this terminal."
       ]
     }
   ],

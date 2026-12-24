@@ -13,7 +13,7 @@
         "A root shell on `router`, the firewall: `10.9.0.11` (`eth0`, outside) and `192.168.60.11` (`eth1`, inside).",
         "Set your rules here. List them with `iptables -L -n -v`, and the nat table with `iptables -t nat -L -n -v`.",
         "Do not flush the raw table (`iptables -t raw -F`): its one rule keeps connection tracking on, which Task 3.A needs.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

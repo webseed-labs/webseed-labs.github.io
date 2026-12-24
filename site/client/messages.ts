@@ -21,7 +21,7 @@ export const MSG = {
     resetting: "Resetting the lab",
   },
   unsupported: (problems: string[]) =>
-    `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions on the left still work.`,
+    `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions still work.`,
   oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower.",
   elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
   noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
@@ -44,6 +44,12 @@ export const MSG = {
   resetLab: "Reset lab",
   newTerminal: "Open another seed@VM terminal",
   closeTerminal: (label: string) => `Close ${label}`,
+  /** The divider between the instructions and the workspace (site/client/split.ts). */
+  split: {
+    label: "Resize the instructions",
+    hint: "Drag to resize, or double-click to reset",
+  },
+  dismiss: "Dismiss",
   sessionEnded: "[This terminal's session has ended.]",
   terminalClosed: "[This terminal was closed.]",
   waitingForSetup: "[This host starts when the lab's setup finishes.]",

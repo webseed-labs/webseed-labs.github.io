@@ -18,6 +18,7 @@ import { MSG } from "./messages.ts";
 import { resetLab } from "./reset.ts";
 import { clearResults, loadResults } from "./results.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
+import { Split } from "./split.ts";
 import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
@@ -29,6 +30,8 @@ const ui = new Ui(document);
 const config = readConfig(document);
 // One step of the instructions at a time; stored Check results show at once, in their tasks and the step bar, before the machine boots.
 const steps = Steps.start(document, window, config.id, pageStore);
+// The divider between the instructions and the workspace moves at once, before the machine boots.
+const split = Split.start(document, window, pageStore);
 const checks = new Checks(document, config.id, pageStore, (id, passed) => steps?.mark(id, passed));
 let creating: Promise<WorkerKernel> | null = null;
 let terms: Terminals | null = null;
@@ -87,6 +90,7 @@ async function openBrowser(vm: WorkerKernel, t: Terminals, code: Promise<typeof 
     const { BrowserPane } = await code;
     const browser = await BrowserPane.open(vm, { pane, tab: document.getElementById("tab-browser")!, wasm: config.wlandWasm });
     t.onBrowserShow((on) => browser.show(on));
+    split?.onDrag((on) => browser.hold(on));
     return browser;
   } catch (e) {
     console.error(e);

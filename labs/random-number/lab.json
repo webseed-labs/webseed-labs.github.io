@@ -12,7 +12,7 @@
         "Your files are in `~/lab`: SEED's key generator `keygen.c` (Task 1) and the `/dev/urandom` reader `urandom.c` (Task 5). Build both with `cd ~/lab && make`.",
         "This machine's time zone is New York, as in Task 2's handout. Write the key you find in Task 2 to `~/lab/key.txt`, so Check can test it.",
         "`watch` and `ent` are installed. There is no mouse or Internet here.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],

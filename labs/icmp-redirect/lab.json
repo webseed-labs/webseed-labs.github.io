@@ -11,7 +11,7 @@
       "welcome": [
         "This is the attacker, `10.9.0.1`. Send the spoofed redirects from here with `sudo python3`.",
         "The victim is in the `victim` tab. Watch the LAN with `sudo tcpdump -i seednet -n icmp`.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

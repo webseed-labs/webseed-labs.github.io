@@ -12,7 +12,7 @@
         "This is the attacker's machine, `10.9.0.1`. The servers for levels 1 to 4 are at `10.9.0.5` to `10.9.0.8`, port 9090.",
         "Your files are in `~/lab`: `shellcode/`, `attack-code/` and `server-code/`.",
         "Start with Task 1: `cd ~/lab/shellcode`",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

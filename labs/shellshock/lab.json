@@ -12,7 +12,7 @@
         "This is the attacker, `10.9.0.1`. The web server, `www.seed-server.com`, is at `10.9.0.5`.",
         "Your files are in `~/lab`. The CGI programs the server runs are in `/usr/lib/cgi-bin`.",
         "The vulnerable bash is `/bin/bash_shellshock`. Start with Task 1.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

@@ -13,7 +13,7 @@
         "The IoT device, `www.seedIoT32.com`, is at `192.168.60.80`. The attacker's web server, `www.attacker32.com`, is at `10.9.0.180`; it serves your files in `~/lab/volumes/rebind_server`.",
         "Firefox is in the Browser tab and opens the thermostat. Its DNS cache time is already 10 s.",
         "Start by testing the setup: `dig www.attacker32.com` and `dig ns.attacker32.com`. Then do Task 1.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

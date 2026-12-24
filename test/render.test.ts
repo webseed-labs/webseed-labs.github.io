@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { LABS_DIR, loadLab, loadLabs } from "../src/lab/load.ts";
 import { ROOT } from "../src/paths.ts";
 import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
+import { SPLIT_HEAD } from "../site/client/split.ts";
 import { labMarkdown } from "../site/markdown.ts";
 import { esc, labConfig, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
 
@@ -107,7 +108,11 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   for (const href of assets.preload) assert.match(html, new RegExp(`<link rel="modulepreload" href="${href.replace(/[.\/]/g, "\\$&")}">`));
   assert.match(html, /<link rel="stylesheet" href="\/style-abc.css">/);
   assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
-  assert.match(html, /<a class="home" href="\/"><img src="\/favicon.svg" alt="" width="24" height="24">WebSeed<\/a>/);
+  assert.match(html, /<a class="home" href="\/"><img src="\/favicon.svg" alt="" width="24" height="24"><span class="brand">WebSeed<\/span><\/a>/);
+  // The divider between the instructions and the workspace: a plain line until the page's code makes it move,
+  // at the place last left, which the head applies before the page is drawn.
+  assert.match(html, /<\/article>\n<div class="divider" id="divider"><\/div>\n<section class="workspace"/);
+  assert.ok(html.indexOf(`<script>${SPLIT_HEAD}</script>`) < html.indexOf("<body"), "the stored split applies in the head");
   // Credit to SEED and the original lab on every lab page (spec 16).
   assert.match(html, /Wenliang Du/);
   assert.match(html, new RegExp(`<a href="${lab.manifest.seed.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}">`));
@@ -123,7 +128,7 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   const article = html.slice(html.indexOf('<article class="instructions"'), html.indexOf("</article>"));
   assert.deepEqual([...article.matchAll(/<section class="step[^"]*" id="([^"]+)"/g)].map((m) => m[1]), ["concepts", "environment", "task-01", "task-02"]);
   // The step bar: words for the first two steps, numbers for tasks, with the full title for screen readers and as a tooltip.
-  assert.match(article, /^<article class="instructions" aria-label="Instructions">\n<nav class="steps" aria-label="Lab steps"><ol>\n<li><a href="#concepts">Concepts<\/a><\/li>\n<li><a href="#environment">Environment<\/a><\/li>\n<li><a class="task" href="#task-01" data-task="01" title="Task 1: Find the file"><span aria-hidden="true">1<\/span><span class="sr">Task 1: Find the file<\/span><span class="sr" data-state><\/span><svg class="tick"/);
+  assert.match(article, /^<article class="instructions" id="instructions" aria-label="Instructions">\n<nav class="steps" aria-label="Lab steps"><ol>\n<li><a href="#concepts">Concepts<\/a><\/li>\n<li><a href="#environment">Environment<\/a><\/li>\n<li><a class="task" href="#task-01" data-task="01" title="Task 1: Find the file"><span aria-hidden="true">1<\/span><span class="sr">Task 1: Find the file<\/span><span class="sr" data-state><\/span><svg class="tick"/);
   assert.match(article, /<section class="step" id="concepts" aria-labelledby="concepts-title">\n<h2 id="concepts-title" tabindex="-1">Concepts<\/h2>/);
   assert.match(article, /<h2 id="environment-title" tabindex="-1">Lab environment<\/h2>/);
   assert.match(article, /<section class="step task" id="task-01" aria-labelledby="task-01-title">\n<h2 id="task-01-title" tabindex="-1">Task 1: Find the file<\/h2>\n<p class="goal">Find the file the lab left for you\.<\/p>/);

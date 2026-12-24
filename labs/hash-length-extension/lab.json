@@ -12,7 +12,7 @@
         "The web server is `www.seedlab-hashlen.com` (10.9.0.80). Send requests to it with `curl`.",
         "The server's files are in `~/lab/image_flask/app`: the key list is `LabHome/key.txt` and the code is `www/lab.py`.",
         "After you edit `www/lab.py`, run `sudo restart-server` to make the server use your change.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],

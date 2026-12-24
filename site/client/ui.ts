@@ -1,5 +1,7 @@
 // The lab page's status line, banner, notices and top-bar buttons (spec 8.2
 // and 12). Everything is set as text, never as HTML.
+import { MSG } from "./messages.ts";
+
 export interface BannerAction {
   label: string;
   run: () => void;
@@ -60,13 +62,21 @@ export class Ui {
     banner.hidden = true;
   }
 
-  /** Adds a lasting notice below the banner. */
+  /** Adds a notice below the banner. It lasts until the student dismisses it, which a small screen needs. */
   notice(text: string): void {
+    const box = this.#doc.createElement("div");
+    box.className = "notice";
     const p = this.#doc.createElement("p");
-    p.className = "notice";
     p.setAttribute("role", "status");
     p.textContent = text;
-    this.#get("banner").after(p);
+    const close = this.#doc.createElement("button");
+    close.type = "button";
+    close.className = "dismiss";
+    close.setAttribute("aria-label", MSG.dismiss);
+    close.textContent = "×";
+    close.addEventListener("click", () => box.remove());
+    box.append(p, close);
+    this.#get("banner").after(box);
   }
 
   button(id: "export" | "reset"): HTMLButtonElement {

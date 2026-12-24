@@ -139,6 +139,21 @@ export class BrowserPane {
     else this.#wl?.windows()[0]?.raise();
   }
 
+  /**
+   * While the divider is dragged, Firefox keeps its window's size (the pane clips it or shows
+   * its background), then resizes once at the end: resizing it each frame would make it redraw
+   * the page each frame.
+   */
+  hold(on: boolean): void {
+    const out = this.#wl?.output;
+    if (!out) return;
+    if (!on) out.setSize(null);
+    else {
+      const { width, height } = out.state();
+      if (width > 0 && height > 0) out.setSize({ width, height });
+    }
+  }
+
   /** Setup did not finish, so Firefox does not start. */
   setupFailed(): void {
     if (this.#state === "waiting") this.#show(MSG.browser.setupFailed);

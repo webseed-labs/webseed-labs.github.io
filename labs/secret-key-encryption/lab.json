@@ -12,7 +12,7 @@
         "Your files are in `~/lab`: the ciphertext, `freq.py`, the pictures and `words.txt`.",
         "Start with Task 1: `cd ~/lab && ./freq.py`",
         "Show a picture in the terminal with `seedview FILE.bmp`.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

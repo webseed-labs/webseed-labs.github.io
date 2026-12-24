@@ -66,6 +66,10 @@ test("without service workers the page says it runs on one CPU", { timeout: 120_
     const after = await measure();
     assert.equal(after.notices, before.notices + 1);
     assert.ok(after.bottom <= after.height, `${after.notices} notices: the workspace ends at ${after.bottom}, the viewport is ${after.height}`);
+    // A notice can be dismissed, which gives its room back to the split.
+    const oneCpu = page.locator(".notice", { hasText: MSG.oneCpu }).first();
+    await oneCpu.getByRole("button", { name: MSG.dismiss }).click();
+    assert.equal((await measure()).notices, after.notices - 1);
   } finally {
     await chrome.close();
   }

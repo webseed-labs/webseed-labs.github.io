@@ -14,6 +14,17 @@ export function initialStep(ids: readonly string[], fromHash: string | null, sav
   return ids[0];
 }
 
+/** The step bar's link into view, when the bar is one row that scrolls sideways (style.css). */
+function reveal(link: HTMLElement): void {
+  const row = link.closest("ol");
+  if (!row || row.scrollWidth <= row.clientWidth) return;
+  const r = row.getBoundingClientRect();
+  const l = link.getBoundingClientRect();
+  const margin = 32; // clear of the faded ends
+  if (l.left < r.left + margin) row.scrollLeft -= r.left + margin - l.left;
+  else if (l.right > r.right - margin) row.scrollLeft += l.right - (r.right - margin);
+}
+
 export class Steps {
   #doc: Document;
   #win: Window;
@@ -105,8 +116,10 @@ export class Steps {
       else s.setAttribute("hidden", "until-found");
     }
     for (const a of this.#doc.querySelectorAll<HTMLAnchorElement>("nav.steps a")) {
-      if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "step");
-      else a.removeAttribute("aria-current");
+      if (a.getAttribute("href") === `#${id}`) {
+        a.setAttribute("aria-current", "step");
+        reveal(a);
+      } else a.removeAttribute("aria-current");
     }
     if (!save) return;
     try {
@@ -116,7 +129,7 @@ export class Steps {
     }
   }
 
-  /** The new step's top into view: the pane scrolls beside the workspace; in one column, the page does. */
+  /** The new step's top into view: the pane scrolls (style.css), or else the page does. */
   #toTop(): void {
     const a = this.#article;
     const overflow = this.#win.getComputedStyle(a).overflowY;

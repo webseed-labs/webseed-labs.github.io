@@ -12,7 +12,7 @@
         "The Level 1 oracle is `nc 10.9.0.80 5000`. The Level 2 oracle is `nc 10.9.0.80 6000`.",
         "`~/lab/manual_attack.py` is the starting point for Task 2. Run it with `cd ~/lab && python3 manual_attack.py`.",
         "Task 3 asks you to write the plaintext to `~/lab/level2.txt`, so Check can test it.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],

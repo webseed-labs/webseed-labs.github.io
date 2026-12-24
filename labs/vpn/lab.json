@@ -11,7 +11,7 @@
       "welcome": [
         "This is the VM, `10.9.0.1`: the gateway of the \"Internet\" `10.9.0.0/24`. Write your code here, in `~/lab/volumes`.",
         "The other tabs are root shells on the machines. On them the same folder is `/home/seed/lab/volumes`.",
-        "`seedhosts` lists the machines, and `seedsh server` opens one. The instructions are on the left."
+        "`seedhosts` lists the machines, and `seedsh server` opens one. The instructions are next to this terminal."
       ]
     },
     {

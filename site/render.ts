@@ -6,6 +6,7 @@ import type { Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
 import { MSG } from "./client/messages.ts";
+import { SPLIT_HEAD } from "./client/split.ts";
 import { esc } from "./markdown.ts";
 import { renderInstructions } from "./instructions.ts";
 
@@ -41,7 +42,7 @@ function page(o: { title: string; styles: string[]; head?: string; bodyClass: st
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
 <title>${esc(o.title)}</title>
 ${links}
@@ -93,7 +94,8 @@ export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets):
   const m = lab.manifest;
   const browser = m.vm.browser ? browserTab() : { label: "Terminals", tab: "", pane: "" };
   const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
-  const head = `<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
+  const head = `<script>${SPLIT_HEAD}</script>
+<script type="importmap">${scriptJson({ imports: assets.importMap })}</script>
 ${preload}
 <script type="application/json" id="${CONFIG_ID}">${scriptJson(config)}</script>
 <script type="module" src="${esc(assets.app)}"></script>
@@ -102,7 +104,7 @@ ${preload}
   // shows the machine's progress in both (Ui.state), and the terminals take the workspace's place.
   const loading = esc(MSG.state.loading);
   const body = `<header class="bar">
-<a class="home" href="/"><img src="/favicon.svg" alt="" width="24" height="24">WebSeed</a>
+<a class="home" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span class="brand">WebSeed</span></a>
 <h1>${esc(m.title)}</h1>
 <p class="state" id="state" role="status">${loading}</p>
 <noscript><p class="state">Needs JavaScript</p></noscript>
@@ -113,9 +115,10 @@ ${preload}
 </header>
 <div class="banner" id="banner" role="alert" hidden></div>
 <main class="split">
-<article class="instructions" aria-label="Instructions">
+<article class="instructions" id="instructions" aria-label="Instructions">
 ${renderInstructions(lab)}
 </article>
+<div class="divider" id="divider"></div>
 <section class="workspace" aria-label="Workspace">
 <div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}</div>
 <div class="panes" id="panes">

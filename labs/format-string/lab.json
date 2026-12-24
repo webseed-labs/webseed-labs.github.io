@@ -12,7 +12,7 @@
         "This is the attacker's machine, `10.9.0.1`. The two servers are `server-1` at `10.9.0.5` and `server-2` at `10.9.0.6`, port 9090.",
         "Your files are in `~/lab`: `server-code/` and `attack-code/`.",
         "Start with Task 1: `echo hello | nc 10.9.0.5 9090`",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     },
     {

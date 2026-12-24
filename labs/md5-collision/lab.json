@@ -12,7 +12,7 @@
         "`~/lab` is your work folder. It starts empty. Keep your files there.",
         "`md5collgen` is installed. Start with Task 1: `cd ~/lab && md5collgen -p prefix.txt -o out1.bin out2.bin`",
         "View binary files with `hexedit FILE` or `xxd FILE`.",
-        "The instructions are on the left. Check tests a task; Export saves a copy of your work."
+        "The instructions are next to this terminal. Check tests a task; Export saves a copy of your work."
       ]
     }
   ],
