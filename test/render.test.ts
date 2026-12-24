@@ -96,8 +96,12 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   // Until the page's code runs, the top bar and the workspace say it is loading, with a moving bar;
   // without JavaScript, both are hidden and the page says what the machine needs.
   assert.match(html, /<p class="state" id="state" role="status">Loading the page<\/p>/);
-  assert.match(html, /<div class="boot" id="boot"><p id="boot-text">Loading the page<\/p><progress id="boot-bar" aria-labelledby="boot-text"><\/progress><\/div>/);
-  assert.match(html, /<noscript><style>#state, #boot \{ display: none; \}<\/style><\/noscript>/);
+  assert.match(html, /<div class="boot" id="boot"><p id="boot-text">Loading the page<\/p><progress id="boot-bar" aria-labelledby="boot-text"><\/progress><p class="boot-note">You can read the instructions while the lab machine starts\.<\/p><\/div>/);
+  assert.match(html, /<noscript><style>#state, #boot, #export, #reset, \.skip \{ display: none; \}<\/style><\/noscript>/);
+  // A skip link leads the page, to the workspace, which takes focus; the tab row says how to leave a terminal.
+  assert.match(html, /<body[^>]*>\n?<a class="skip" href="#panes">Go to the terminal<\/a>/);
+  assert.match(html, /<div class="panes" id="panes" tabindex="-1">/);
+  assert.match(html, /<p class="keys terminal" aria-hidden="true">Esc, then Tab: leave the terminal<\/p>/);
   assert.match(html, /<noscript><p class="state">Needs JavaScript<\/p><\/noscript>/);
   assert.match(html, /<button type="button" id="export" disabled>/);
   assert.match(html, /<button type="button" id="reset" disabled>/);
@@ -134,7 +138,7 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.match(article, /^<article class="instructions" id="instructions" aria-label="Instructions">\n<nav class="steps" aria-label="Lab steps"><ol>\n<li><a href="#concepts">Concepts<\/a><\/li>\n<li><a href="#environment">Environment<\/a><\/li>\n<li><a class="task" href="#task-01" data-task="01" title="Task 1: Find the file"><span aria-hidden="true">1<\/span><span class="sr">Task 1: Find the file<\/span><span class="sr" data-state><\/span><svg class="tick"/);
   assert.match(article, /<section class="step" id="concepts" aria-labelledby="concepts-title">\n<h2 id="concepts-title" tabindex="-1">Concepts<\/h2>/);
   assert.match(article, /<h2 id="environment-title" tabindex="-1">Lab environment<\/h2>/);
-  assert.match(article, /<section class="step task" id="task-01" aria-labelledby="task-01-title">\n<h2 id="task-01-title" tabindex="-1">Task 1: Find the file<\/h2>\n<p class="goal">Find the file the lab left for you\.<\/p>/);
+  assert.match(article, /<section class="step task" id="task-01" aria-labelledby="task-01-title">\n<h2 id="task-01-title" tabindex="-1">Task 1: Find the file<\/h2>\n<div class="goal"><p class="goal-label">Goal<\/p>\n<p>Find the file the lab left for you\.<\/p><\/div>/);
   // The Concepts step: the figure inlined, the self-check, a Note.
   assert.match(article, /<figure class="fig"><svg role="img" aria-label="A box sends an arrow to a server" xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 480 120">/);
   assert.match(article, /<marker id="guided_demo_arrow"/);
@@ -149,8 +153,27 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.match(article, /<div class="pager"><a class="next" href="#environment"><small>Next<\/small><span>Lab environment<\/span><\/a><\/div>\n<\/section>/);
   assert.match(article, /<div class="pager"><a class="back" href="#concepts"><small>Back<\/small><span>Concepts<\/span><\/a><a class="next" href="#task-01"><small>Next<\/small><span>Task 1: Find the file<\/span><\/a><\/div>/);
   assert.match(article, /<div class="pager"><a class="back" href="#task-01"><small>Back<\/small><span>Task 1: Find the file<\/span><\/a><\/div>\n<\/section>\n<footer class="credit">/);
+  // A step with three ### sections or more opens with an outline of them; each section's heading has an id in its step.
+  assert.match(article, /<h2 id="concepts-title" tabindex="-1">Concepts<\/h2>\n<nav class="outline" aria-label="In this step"><p>In this step<\/p><ol><li><a href="#concepts-what-a-fixture-is">What a fixture is<\/a><\/li><li><a href="#concepts-key-terms">Key terms<\/a><\/li><li><a href="#concepts-check-yourself">Check yourself<\/a><\/li><\/ol><\/nav>/);
+  assert.match(article, /<h3 id="concepts-key-terms" tabindex="-1">Key terms<\/h3>\n<dl class="terms">\n<div><dt><strong>Fixture<\/strong><\/dt><dd>a fixed input for a test\.<\/dd><\/div>/);
+  assert.doesNotMatch(article.slice(article.indexOf('id="environment"')), /class="outline"/, "fewer than three sections: no outline");
+  // The environment's sections are fact cards, then the tasks, each linked, saying which has a Check; Differs from SEED comes last.
+  assert.match(article, /<h2 id="environment-title" tabindex="-1">Lab environment<\/h2>\n<div class="facts">\n<section class="fact" aria-labelledby="environment-files">\n<h3 id="environment-files" tabindex="-1">Files<\/h3>\n<p>Your files are in <code>~\/lab<\/code>\.<\/p>\n<\/section>\n<\/div>\n<div class="tasklist">/);
+  assert.match(article, /<li><a href="#task-01"><span class="num" aria-hidden="true">1<\/span><span class="name">Task 1: Find the file<\/span><span class="has-check">Check<\/span><\/a><\/li>\n<li><a href="#task-02"><span class="num" aria-hidden="true">2<\/span><span class="name">Task 2: Read it<\/span><\/a><\/li>\n<\/ol>\n<\/div>\n<details class="differs">/);
+  // The last step says what Export keeps, with an Export button the page's code shows.
+  assert.match(article, /<div class="finish">\n<p>This is the last task\. Export saves a copy of your work[^<]*<\/p>\n<button type="button" data-export hidden>Export<\/button>\n<\/div>\n<div class="pager"><a class="back" href="#task-01">/);
+  assert.equal(article.match(/class="finish"/g)?.length, 1);
   // The credit is outside the steps, so every step shows it.
   assert.match(article, /<footer class="credit">\n<p>Adapted from SEED Labs' <a href="https:\/\/seedsecuritylabs.org\/Labs_20.04\/Crypto\/Crypto_Encryption\/">Guided \(test fixture\)<\/a>, by Wenliang Du, under CC BY-NC-SA 4.0\.<\/p>\n<\/footer>\n$/);
+});
+
+test("a guided lab's task 0 is Prep in the step bar, in words", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  const m = { ...lab.manifest, tasks: [{ id: "00", title: "Set up", check: false, goal: "Get ready." }, ...lab.manifest.tasks] };
+  const prep = { ...lab, manifest: m, files: [...lab.files, { path: "tasks/00-set-up.md", data: new TextEncoder().encode("Set up.\n") }] };
+  const html = renderLabPage(prep, labConfig(prep, urls), assets);
+  assert.match(html, /<li><a class="task word" href="#task-00" data-task="00" title="Task 0: Set up"><span aria-hidden="true">Prep<\/span><span class="sr">Task 0: Set up<\/span>/);
+  assert.match(html, /<li><a href="#task-00"><span class="num" aria-hidden="true">Prep<\/span><span class="name">Task 0: Set up<\/span><\/a><\/li>/);
 });
 
 test("a guided lab's figure must be shown, and its learn.md headings start at ###", async () => {
@@ -170,7 +193,7 @@ test("a guided lab's task headings start at ###, below the step's own h2; an ung
   const bad = withTask(guided, "tasks/02-read-it.md", "## Task 2.A: A part\n\nRead the file.\n");
   assert.throws(() => renderLabPage(bad, labConfig(bad, urls), assets), /^Error: guided\/tasks\/02-read-it\.md: headings here start at ###/);
   const good = withTask(guided, "tasks/02-read-it.md", "### Task 2.A: A part\n\nRead the file.\n");
-  assert.match(renderLabPage(good, labConfig(good, urls), assets), /<h3>Task 2\.A: A part<\/h3>/);
+  assert.match(renderLabPage(good, labConfig(good, urls), assets), /<h3 id="task-02-task-2-a-a-part" tabindex="-1">Task 2\.A: A part<\/h3>/);
   const hello = await loadLab(join(ROOT, "test/fixtures/labs/hello"));
   const unguided = withTask(hello, "tasks/02-look-around.md", "## Task 2.A: A part\n\nLook around.\n");
   assert.match(renderLabPage(unguided, labConfig(unguided, urls), assets), /<h2>Task 2\.A: A part<\/h2>/);
@@ -256,14 +279,14 @@ test("the home page's sketch is a lab page in that lab's own words, hidden from 
   // The terminal's own welcome box, its colours as spans, then the prompt.
   const term = /<pre class="sketch-term">([\s\S]*)<\/pre>/.exec(sketch)![1]!;
   const text = term.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
-  assert.match(text, /^╭─+╮\n│ WebSeed · Secret-Key/);
-  const inside = text.split("\n").filter((r) => r.startsWith("│")).map((r) => r.slice(1, -1).trim()).join(" ").replace(/\s+/g, " ");
+  assert.match(text, /^│ WebSeed · Secret-Key/);
+  const inside = text.split("\n").filter((r) => r.startsWith("│")).map((r) => r.slice(1).trim()).join(" ").replace(/\s+/g, " ");
   assert.equal(inside, "WebSeed · Secret-Key Encryption Lab · seed@VM › Your files are in ~/lab: the ciphertext, freq.py, the pictures and words.txt.");
-  assert.match(text, /╰─+╯\n\nseed@VM:~\$ $/);
+  assert.match(text, /words\.txt\.\n\nseed@VM:~\$ $/);
   assert.match(term, /<span class="t2 b">WebSeed<\/span>/);
   assert.match(term, /<span class="t6">~\/lab<\/span>/);
   assert.doesNotMatch(term, /\x1b/);
-  for (const row of text.split("\n").filter((r) => r.startsWith("│"))) assert.equal([...row].length, 34, row);
+  for (const row of text.split("\n").filter((r) => r.startsWith("│"))) assert.ok([...row].length <= 34, row);
 });
 
 test("every page sets its style before it paints, and has the style picker", async () => {

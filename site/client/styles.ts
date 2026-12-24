@@ -17,12 +17,14 @@ export const STYLE_KEY = "webseed:style";
 /**
  * The script in every page's head. Before the page is first drawn it sets the stored style on
  * the root (Classic if there is none, it is unknown, or site data is blocked); then it ticks the
- * picker's radio for it, applies and stores a pick, and follows a pick made in another tab.
+ * picker's radio for it, applies and stores a pick, and follows a pick made in another tab. A pick
+ * made with a pointer closes the menu; one made with the arrow keys leaves it open, to go on.
  * Without JavaScript the root has no data-style, so style.css hides the picker.
  */
 export const STYLE_HEAD = `(()=>{const d=document,r=d.documentElement,k=${JSON.stringify(STYLE_KEY)},ok=${JSON.stringify(STYLES.map((s) => s.id))};
 const set=s=>{r.dataset.style=ok.includes(s)?s:ok[0];for(const i of d.querySelectorAll('input[name="style"]'))i.checked=i.value===r.dataset.style};
 let s=null;try{s=localStorage.getItem(k)}catch{}set(s);
 d.addEventListener("DOMContentLoaded",()=>set(r.dataset.style));
-d.addEventListener("change",e=>{const i=e.target;if(i.name!=="style")return;set(i.value);try{localStorage.setItem(k,r.dataset.style)}catch{}});
+let p=0;d.addEventListener("pointerdown",e=>{if(e.target.closest?.(".style-menu"))p=Date.now()},true);
+d.addEventListener("change",e=>{const i=e.target;if(i.name!=="style")return;set(i.value);try{localStorage.setItem(k,r.dataset.style)}catch{}if(Date.now()-p<2e3)i.closest("[popover]")?.hidePopover?.()});
 addEventListener("storage",e=>{if(e.key===k)set(e.newValue)})})()`;

@@ -106,6 +106,24 @@ export class BrowserPane {
     this.#text = this.#status.querySelector("p")!;
     this.#button = this.#status.querySelector("button")!;
     this.#button.addEventListener("click", () => void this.start());
+    // wland gives Firefox every key, Tab too. As in a terminal (wterm), Escape then Tab leaves it:
+    // Firefox gets the Escape, and the Tab moves the page's focus on. A capture listener on the
+    // pane sees the keys before wland's own, on its input inside the pane.
+    let escaped = false;
+    pane.addEventListener(
+      "keydown",
+      (e) => {
+        const plain = !e.ctrlKey && !e.altKey && !e.metaKey;
+        if (e.key === "Tab" && escaped && plain) {
+          e.stopImmediatePropagation();
+          this.#wl?.input.blur();
+        }
+        escaped = e.key === "Escape" && plain && !e.shiftKey;
+      },
+      { capture: true },
+    );
+    // An Escape counts only for the Tab straight after it, while Firefox still has the keys.
+    pane.addEventListener("focusout", () => (escaped = false));
   }
 
   /** wland in the pane's container, listening for the guest's relay. */
@@ -201,6 +219,8 @@ export class BrowserPane {
     const wl = this.#wl;
     if (!wl || this.#gone()) return;
     const list = wl.windows();
+    // The pane has no taskbar to bring a minimised window back from: it comes straight back.
+    for (const w of list) if (w.minimized) w.restore();
     for (const w of list) {
       if (this.#maximised.has(w.key)) continue;
       this.#maximised.add(w.key);

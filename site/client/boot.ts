@@ -8,6 +8,7 @@ import { bundleToTree, type Bundle } from "../../src/lab/bundle-tree.ts";
 import { cleanText } from "../../src/lab/check.ts";
 import { saveDataDisk } from "../../src/lab/persist.ts";
 import type { BrowserPane } from "./browser.ts";
+import { Commands } from "./commands.ts";
 import { readConfig } from "./config.ts";
 import { ensureIsolation } from "./isolation.ts";
 import { wireExport } from "./export.ts";
@@ -26,18 +27,27 @@ import { Ui } from "./ui.ts";
 
 type Sdk = typeof import("unkernel/web");
 
-const ui = new Ui(document);
+const ui = new Ui(document, pageStore);
 const config = readConfig(document);
+/** Dismissed once, the notice that the browser may clear the lab's files stays away. */
+const NOT_PERSISTED_KEY = "webseed:notice:not-persisted";
 // One step of the instructions at a time; stored Check results show at once, in their tasks and the step bar, before the machine boots.
 const steps = Steps.start(document, window, config.id, pageStore);
 // The divider between the instructions and the workspace moves at once, before the machine boots.
 const split = Split.start(document, window, pageStore);
 const checks = new Checks(document, config.id, pageStore, (id, passed) => steps?.mark(id, passed));
+// Command blocks copy at once; they paste into a terminal once the machine runs.
+const commands = Commands.start(document);
 let creating: Promise<WorkerKernel> | null = null;
 let terms: Terminals | null = null;
 let stopped = false;
 const started = new Date();
 let resetting = false;
+// The skip link: to the terminal shown last, or, while the machine starts, to the workspace.
+document.querySelector("a.skip")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  if (!terms?.focusTerminal()) document.getElementById("panes")?.focus();
+});
 /** Set by any Reset attempt: from then on this page never carries its boot further. */
 let aborted = false;
 /** How long a Reset waits for a machine still being created. */
@@ -105,6 +115,7 @@ function enterStopped(): void {
   stopped = true;
   terms?.endAll();
   checks.disable();
+  commands?.disable();
   ui.button("export").disabled = true;
   ui.state(MSG.state.stopped, "none");
 }
@@ -129,6 +140,7 @@ async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
   resetButton.disabled = true;
   ui.button("export").disabled = true;
   checks.disable();
+  commands?.disable();
   ui.state(MSG.state.resetting);
   try {
     // A machine still being created must finish first: its worker holds the disk.
@@ -179,7 +191,7 @@ async function main(): Promise<void> {
   const storage = await storagePlan(
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
-  for (const n of storage.notices) ui.notice(n);
+  for (const n of storage.notices) ui.notice(n, n === MSG.notPersisted ? NOT_PERSISTED_KEY : undefined);
   const resetButton = ui.button("reset");
   resetButton.disabled = false;
   resetButton.addEventListener("click", () => void reset(sdk, storage.opfs));
@@ -197,7 +209,7 @@ async function main(): Promise<void> {
       dataDisk: storage.dataDisk,
       tree,
       onProgress: (p) => {
-        if (!aborted) ui.state(MSG.progress(p), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy");
+        if (!aborted) ui.state(MSG.progress(p, false), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy", MSG.progress(p));
       },
       onDiskError: () => {
         if (!aborted) ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() });
@@ -250,6 +262,10 @@ async function main(): Promise<void> {
   const browser = browserCode ? openBrowser(vm, t, browserCode) : Promise.resolve(null);
   const [, ok] = await Promise.all([opening, setup]);
   if (stopped || aborted) return;
+  // The first terminal takes the keyboard now, unless the student has put it somewhere already.
+  const active = document.activeElement;
+  if (!active || active === document.body) t.focusTerminal();
+  commands?.enable((text) => t.paste(text));
   if (ok) {
     ui.state(MSG.state.ready);
     checks.enable(vm);

@@ -187,6 +187,24 @@ test("a self-check answer opens in place, and Differs from SEED starts folded", 
   await page.close();
 });
 
+test("a command block's Copy copies only the commands; Paste in terminal waits for the machine", async () => {
+  await chrome.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.url });
+  const page = await open("/labs/guided/#task-02");
+  const block = page.locator("#task-02 .cmd");
+  const copy = block.getByRole("button", { name: MSG.commands.copy });
+  const paste = block.getByRole("button", { name: MSG.commands.paste });
+  assert.equal(await paste.isDisabled(), true, "no machine runs here: the disk is refused");
+  await copy.click();
+  await page.waitForFunction(async () => (await navigator.clipboard.readText()) !== "");
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "cd ~/lab\ncat found");
+  assert.equal(await block.locator(".said").textContent(), MSG.commands.copied);
+  // The status line is out of sight but held in its block: placed against the page, it stretched the page below the window.
+  assert.ok(await block.locator(".said").evaluate((said) => (said as HTMLElement).offsetParent === said.closest(".cmd")));
+  // Prompts and notes are not part of a selection either.
+  assert.deepEqual(await block.locator(".p, .n").evaluateAll((e) => e.map((x) => getComputedStyle(x).userSelect)), ["none", "none", "none"]);
+  await page.close();
+});
+
 test("printing a lab page lays out one column and shows every step", async () => {
   const page = await open("/labs/guided/");
   await page.setViewportSize({ width: 1100, height: 800 });
@@ -196,5 +214,6 @@ test("printing a lab page lays out one column and shows every step", async () =>
   assert.equal(pane.overflowY, "visible");
   assert.ok(pane.scroll <= pane.client + 1, `scrollHeight ${pane.scroll} fits clientHeight ${pane.client}`);
   assert.equal(await page.locator(".workspace").isVisible(), false);
+  assert.equal(await page.locator(".cmd-bar").first().isVisible(), false, "no buttons on paper");
   await page.close();
 });

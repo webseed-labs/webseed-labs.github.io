@@ -1,6 +1,6 @@
 // The Check buttons (spec 8.5). Each runs checks/NN.sh as root in the guest,
 // then shows and keeps the result. Hints are guest output, shown as text only.
-import { CHECK_TIMEOUT_MS, TIMEOUT_HINT, checkCommand, checkHint, cleanText } from "../../src/lab/check.ts";
+import { CHECK_TIMEOUT_MS, NOT_READY, TIMEOUT_HINT, checkCommand, checkHint, cleanText, notReady } from "../../src/lab/check.ts";
 import { checkMeasure } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { loadResults, saveResult } from "./results.ts";
@@ -17,15 +17,25 @@ export interface CheckRunner {
 export interface CheckOutcome {
   passed: boolean;
   hint: string;
-  /** False when the check timed out or could not run: nothing is stored. */
+  /** False when the check timed out, could not run, or could not check just now (`notReady`): nothing is stored. */
   finished: boolean;
+  /** The lab could not check the work just now (NOT_READY): the student runs the Check again soon. */
+  notReady?: true;
 }
+
+/** How long "Checking…" shows before the page says a Check can take longer. */
+const SLOW_MS = 3_000;
 
 export async function check(vm: CheckRunner, id: string): Promise<CheckOutcome> {
   const [file, args] = checkCommand(id);
   try {
     const r = await vm.exec(file, args, { user: "root", signal: AbortSignal.timeout(CHECK_TIMEOUT_MS) });
-    return { passed: r.exitCode === 0, hint: checkHint(r.stdout, r.stderr), finished: true };
+    const hint = checkHint(r.stdout, r.stderr);
+    if (r.exitCode !== 0 && notReady(hint)) {
+      // victim.py's "still starting" also comes while Firefox's window shows but its page still loads.
+      return { passed: false, hint: hint === NOT_READY.STARTING ? MSG.check.starting : hint, finished: false, notReady: true };
+    }
+    return { passed: r.exitCode === 0, hint, finished: true };
   } catch (e) {
     const aborted = typeof e === "object" && e !== null && (e as { code?: unknown }).code === "ABORTED";
     return { passed: false, hint: aborted ? TIMEOUT_HINT : cleanText(e instanceof Error ? e.message : String(e)), finished: false };
@@ -45,7 +55,7 @@ export class Checks {
     this.#store = store;
     this.#onResult = onResult;
     for (const [id, r] of Object.entries(loadResults(store, labId))) {
-      this.#show(id, r.passed ? MSG.check.passed : MSG.check.notYet, r.passed, r.at, "");
+      this.#show(id, r.passed ? MSG.check.passed : MSG.check.notYet, r.passed, r.at, r.hint ?? "");
       this.#onResult(id, r.passed);
     }
     for (const box of this.#boxes()) {
@@ -92,18 +102,23 @@ export class Checks {
 
   async #runOne(vm: CheckRunner, id: string): Promise<void> {
     this.#show(id, MSG.check.running, null, null, "");
+    const slow = setTimeout(() => this.#show(id, MSG.check.slow, null, null, ""), SLOW_MS);
     const start = performance.now();
     const outcome = await check(vm, id);
+    clearTimeout(slow);
     performance.measure(checkMeasure(id), { start });
     if (outcome.finished) {
       const at = new Date().toISOString();
       try {
-        saveResult(this.#store, this.#labId, id, { passed: outcome.passed, at });
+        saveResult(this.#store, this.#labId, id, { passed: outcome.passed, at, hint: outcome.hint });
       } catch {
         // Storage full or refused: the result is still shown.
       }
       this.#show(id, outcome.passed ? MSG.check.passed : MSG.check.notYet, outcome.passed, at, outcome.hint);
       this.#onResult(id, outcome.passed);
+    } else if (outcome.notReady) {
+      // Not a result: no mark in the step bar, nothing kept, the last result (if any) still stands in storage.
+      this.#show(id, MSG.check.notChecked, null, null, outcome.hint);
     } else {
       this.#show(id, MSG.check.unfinished, false, null, outcome.hint);
     }
@@ -123,9 +138,11 @@ export class Checks {
       nodes.push(time);
     }
     if (hint) {
-      const pre = this.#doc.createElement("pre");
-      pre.textContent = hint;
-      nodes.push(pre);
+      // Guest text, as text, in the page's own type: its line breaks stay (style.css).
+      const p = this.#doc.createElement("p");
+      p.className = "hint";
+      p.textContent = hint;
+      nodes.push(p);
     }
     result.replaceChildren(...nodes);
   }

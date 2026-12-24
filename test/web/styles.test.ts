@@ -66,6 +66,8 @@ test("a picked style applies at once, downloads its own fonts, and holds on the 
   const other = await open("/licenses.html");
   await pick(page, "Cyberpunk");
   assert.deepEqual(await state(page), { style: "cyberpunk", checked: "cyberpunk", stored: "cyberpunk", bg: "rgb(11, 10, 20)" });
+  // A pick made with the pointer closes the menu.
+  assert.equal(await page.locator("#style-menu").evaluate((m) => m.matches(":popover-open")), false);
   await page.waitForLoadState("networkidle");
   assert.ok(fonts.length > 0 && fonts.every((f) => f.startsWith("/fonts/chakra-petch/")), fonts.join(" "));
   // The other tab follows, without a reload.

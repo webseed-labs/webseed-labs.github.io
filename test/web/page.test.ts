@@ -75,7 +75,9 @@ test("with JavaScript, the workspace shows the machine's progress with a bar unt
   const shown = seen.filter((s) => s.boot !== null);
   assert.ok(shown.some((s) => s.state === "Starting the lab machine"), JSON.stringify(seen));
   for (const s of shown) {
-    assert.equal(s.boot, s.state, JSON.stringify(seen));
+    // The top bar says it short; the workspace adds how far the download has come.
+    const detail = s.boot === s.state || (s.state === "Downloading the lab machine" && /^Downloading the lab machine \(\d+ of \d+ MB\)$/.test(s.boot!));
+    assert.ok(detail, JSON.stringify(s));
     assert.ok(s.bar, JSON.stringify(s));
   }
   assert.equal(await page.locator("#boot").count(), 0, "the terminals took its place");

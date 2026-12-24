@@ -4,7 +4,7 @@ Shimomura often ran remote commands on X-Terminal from the trusted server. To av
 
 Set up the `.rhosts` file on X-Terminal. In the `x-terminal` tab you are root. Switch to the `seed` account:
 
-```
+```console
 # su seed          <- switch to the seed account
 $ cd               <- go to seed's home directory
 $ touch .rhosts    <- create an empty file
@@ -14,7 +14,7 @@ $ chmod 644 .rhosts
 
 To check your setup, run this on the trusted server (the `trusted` tab):
 
-```
+```console
 # su seed          <- switch to the seed account
 $ rsh [X-Terminal's IP] date
 ```

@@ -1,8 +1,10 @@
 // The terminal tabs (spec 8.3). Each tab is one vm.spawn() session: a login
 // shell as seed, or `seedsh <host>` as root for a host tab. A `+` opens
-// another seed shell; a tab's × (or Delete on the tab) closes it and hangs up
-// its session. A closed tab's transcript stays for Export. A web lab's Browser
-// tab (spec 8.4) stays after the terminal tabs.
+// another seed shell; a seed shell's × (or Delete on the tab) closes it and
+// hangs up its session. A host tab has no ×: nothing could open it again. A
+// closed tab's transcript stays for Export. A web lab's Browser tab (spec 8.4)
+// stays after the terminal tabs. Opening tabs never moves the keyboard focus:
+// the student may be reading, or tabbing through the page, while they open.
 import type { WTerm } from "@wterm/dom";
 import type { Pty, WorkerKernel } from "unkernel/web";
 import { cleanText } from "../../src/lab/check.ts";
@@ -27,6 +29,8 @@ interface BrowserTab {
 
 interface Tab {
   label: string;
+  /** A host's root shell (seedsh), which stays open. */
+  host: boolean;
   /** The tab and its close button. */
   item: HTMLElement;
   button: HTMLButtonElement;
@@ -58,6 +62,8 @@ export class Terminals {
   #setup: Promise<void> = Promise.resolve();
   #setupSettled = true;
   #browser: BrowserTab | null = null;
+  /** The terminal tab shown last, also while the Browser tab is: commands are pasted into it. */
+  #last = 0;
 
   constructor(doc: Document, vm: WorkerKernel, wterm: typeof WTerm, wasmUrl: string, title: string) {
     this.#doc = doc;
@@ -79,13 +85,15 @@ export class Terminals {
     this.#add.className = "add";
     this.#add.textContent = "+";
     this.#add.setAttribute("aria-label", MSG.newTerminal);
+    this.#add.title = MSG.newTerminal;
     this.#add.addEventListener("click", () => {
       // open() adds the tab before it first waits, so tab i exists at once.
       const i = this.#tabs.length;
       void this.open({ label: "seed@VM" }, `seed@VM (${this.#shells + 1})`);
       this.select(i);
     });
-    this.#tabsEl.replaceChildren(...(this.#browser ? [this.#browser.item] : []), this.#add);
+    const keys = [...this.#tabsEl.querySelectorAll(".keys")];
+    this.#tabsEl.replaceChildren(...(this.#browser ? [this.#browser.item] : []), this.#add, ...keys);
     this.#tabsEl.addEventListener("keydown", (e) => this.#arrows(e));
   }
 
@@ -116,17 +124,20 @@ export class Terminals {
     button.setAttribute("aria-controls", `pane-${i}`);
     button.textContent = label;
     button.addEventListener("click", () => this.select(i));
-    const close = this.#doc.createElement("button");
-    close.type = "button";
-    close.className = "close";
-    close.tabIndex = -1; // the keyboard closes the focused tab with Delete
-    close.textContent = "×";
-    close.setAttribute("aria-label", MSG.closeTerminal(label));
-    close.addEventListener("click", () => this.close(i));
     const item = this.#doc.createElement("span");
     item.className = "tab";
     item.setAttribute("role", "presentation");
-    item.append(button, close);
+    item.append(button);
+    if (!t.host) {
+      const close = this.#doc.createElement("button");
+      close.type = "button";
+      close.className = "close";
+      close.tabIndex = -1; // the keyboard closes the focused tab with Delete
+      close.textContent = "×";
+      close.setAttribute("aria-label", MSG.closeTerminal(label));
+      close.addEventListener("click", () => this.close(i));
+      item.append(close);
+    }
     this.#tabsEl.insertBefore(item, this.#browser?.item ?? this.#add);
     const pane = this.#doc.createElement("div");
     pane.className = "pane";
@@ -135,15 +146,17 @@ export class Terminals {
     pane.setAttribute("aria-labelledby", `tab-${i}`);
     const host = this.#doc.createElement("div");
     host.className = "term";
+    // wterm names its input after this (rather than "Terminal").
+    host.setAttribute("aria-label", MSG.terminalName(label));
     pane.append(host);
     this.#panesEl.append(pane);
     const term = new this.#WTerm(host, { wasmUrl: this.#wasmUrl, autoResize: true, cursorBlink: true });
     const ready = term.init();
-    const tab: Tab = { label, item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
+    const tab: Tab = { label, host: Boolean(t.host), item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
     this.#tabs.push(tab);
-    // Show the first tab at once; later tabs open behind the selected one.
+    // Show the first tab at once; later tabs open behind the selected one. Neither takes the focus.
     if (this.#browser?.shown) this.selectBrowser();
-    else this.select(i === 0 ? 0 : this.#selected());
+    else this.select(i === 0 ? 0 : this.#selected(), false);
     await ready;
     if (t.welcome && !tab.closed) {
       // Screen only: the box is not the student's work, so the transcript leaves it out.
@@ -153,6 +166,9 @@ export class Terminals {
       if (t.host && !this.#setupSettled) {
         this.write(i, `${MSG.waitingForSetup}\n`);
         await this.#setup;
+        // The line is out of date now: off the screen with it (the transcript keeps it).
+        const rows = Math.max(1, Math.ceil(MSG.waitingForSetup.length / Math.max(1, term.cols)));
+        if (!tab.closed) term.write(new TextEncoder().encode(`\x1b[${rows}A\r\x1b[J`));
       }
       if (tab.closed) return;
       const { cols, rows } = term;
@@ -210,7 +226,9 @@ export class Terminals {
     else this.#add.focus();
   }
 
-  select(i: number): void {
+  /** Shows terminal tab `i`, and gives it the keyboard unless `focus` is false. */
+  select(i: number, focus = true): void {
+    if (this.#tabs[i]) this.#last = i;
     this.#tabs.forEach((t, j) => {
       const on = i === j;
       t.button.setAttribute("aria-selected", String(on));
@@ -227,7 +245,41 @@ export class Terminals {
         b.onShow(false);
       }
     }
-    this.#tabs[i]?.term.focus();
+    if (focus) this.#tabs[i]?.term.focus();
+  }
+
+  /** The terminal to paste into or to focus: the one shown last, else the first still open. */
+  #terminal(): Tab | null {
+    const usable = (t: Tab | undefined) => t && !t.closed && t.pty && !t.button.classList.contains("ended");
+    const last = this.#tabs[this.#last];
+    return usable(last) ? last! : (this.#tabs.find(usable) ?? null);
+  }
+
+  /** Shows the terminal (see #terminal) and gives it the keyboard; false if there is none. */
+  focusTerminal(): boolean {
+    const tab = this.#terminal();
+    if (!tab) return false;
+    this.select(this.#tabs.indexOf(tab));
+    return true;
+  }
+
+  /**
+   * Puts `text` at the terminal's prompt as a paste, shows that terminal and focuses it, so the
+   * student reads it there and presses Enter to run it. Where the shell takes bracketed paste
+   * (bash does), nothing runs before that Enter. Returns the terminal's label, or null if none is open.
+   */
+  paste(text: string): { label: string; pasted: boolean } | null {
+    const tab = this.#terminal();
+    if (!tab?.pty) return null;
+    this.select(this.#tabs.indexOf(tab));
+    // As wterm's own paste does: no ESC, so the text cannot end the bracketed paste early.
+    const safe = text.replace(/\x1b/g, "");
+    // Bash at its prompt asks for a bracketed paste, which it holds until Enter. Without one, each
+    // line would run as it arrives, so only a single line goes to whatever is reading the terminal.
+    const bracketed = tab.term.bridge?.bracketedPaste() ?? false;
+    if (!bracketed && safe.includes("\n")) return { label: tab.label, pasted: false };
+    void tab.pty.write(bracketed ? `\x1b[200~${safe}\x1b[201~` : safe).catch(() => {});
+    return { label: tab.label, pasted: true };
   }
 
   /** Shows the Browser tab, after the terminal tabs; returns its pane (null if the lab has none). */
@@ -326,7 +378,7 @@ export class Terminals {
   /** The tab list's keys: arrows move between tabs, Delete closes the focused one. */
   #arrows(e: KeyboardEvent): void {
     const at = this.#tabs.findIndex((t) => t.button === e.target);
-    if (e.key === "Delete" && at >= 0) {
+    if (e.key === "Delete" && at >= 0 && !this.#tabs[at].host) {
       e.preventDefault();
       const next = this.#neighbour(at);
       this.close(at);

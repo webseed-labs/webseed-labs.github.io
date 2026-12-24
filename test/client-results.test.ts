@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clearResults, loadResults, resultsKey, saveResult } from "../site/client/results.ts";
+import { HINT_KEPT, clearResults, loadResults, resultsKey, saveResult } from "../site/client/results.ts";
 
 function memory() {
   const map = new Map<string, string>();
@@ -49,4 +49,18 @@ test("refused storage loses the results quietly, without throwing", () => {
   assert.deepEqual(saveResult(s, "x", "01", { passed: true, at: "2026-12-19T00:00:00Z" }), { "01": { passed: true, at: "2026-12-19T00:00:00Z" } });
   assert.deepEqual(loadResults(s, "x"), {});
   clearResults(s, "x");
+});
+
+test("a result keeps what the Check said, cut to HINT_KEPT characters", () => {
+  const s = memory();
+  saveResult(s, "x", "01", { passed: false, at: "2026-12-19T00:00:00Z", hint: "No key file yet." });
+  saveResult(s, "x", "02", { passed: false, at: "2026-12-19T00:00:00Z", hint: "y".repeat(HINT_KEPT + 50) });
+  saveResult(s, "x", "03", { passed: true, at: "2026-12-19T00:00:00Z", hint: "" });
+  const r = loadResults(s, "x");
+  assert.equal(r["01"]!.hint, "No key file yet.");
+  assert.equal(r["02"]!.hint!.length, HINT_KEPT);
+  assert.deepEqual(r["03"], { passed: true, at: "2026-12-19T00:00:00Z" });
+  // A hint that is not text is dropped; the result stays.
+  s.setItem(resultsKey("y"), '{"01":{"passed":true,"at":"2026-12-19T00:00:00Z","hint":{"html":"<b>"}}}');
+  assert.deepEqual(loadResults(s, "y"), { "01": { passed: true, at: "2026-12-19T00:00:00Z" } });
 });

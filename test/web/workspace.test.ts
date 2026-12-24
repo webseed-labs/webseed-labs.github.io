@@ -48,6 +48,37 @@ test("a crypto lab boots to a shell as seed that runs commands", { timeout: 240_
   }
 });
 
+test("the skip link and Paste in terminal take the student to the terminal, with the commands at its prompt", { timeout: 240_000 }, async () => {
+  const { page, stop } = await openLab("secret-key-encryption");
+  try {
+    await waitForText(page, "#pane-0", /seed@VM:~\$ /);
+    const inTerminal = () => page.evaluate(() => document.getElementById("pane-0")!.contains(document.activeElement));
+    // The skip link (the page's first stop for Tab, render.test.ts) shows while focused, and leads into the terminal.
+    const skip = page.getByRole("link", { name: MSG.skip });
+    await skip.focus();
+    assert.ok(await skip.isVisible());
+    await page.keyboard.press("Enter");
+    assert.ok(await inTerminal(), "focus is in the terminal");
+    // While a terminal has focus, the tab row says how to leave it.
+    assert.ok(await page.locator(".tabs .keys.terminal").isVisible());
+
+    await page.locator('nav.steps a[href="#task-01"]').click();
+    const block = page.locator("#task-01 .cmd").filter({ hasText: "./freq.py" });
+    const paste = block.getByRole("button", { name: MSG.commands.paste });
+    assert.equal(await paste.isDisabled(), false);
+    await paste.click();
+    await block.locator(".said").filter({ hasText: MSG.commands.pasted("seed@VM") }).waitFor({ state: "attached" });
+    // The commands wait at the prompt, not run, until the student presses Enter there.
+    await waitForText(page, "#pane-0", /seed@VM:~\$ cd ~\/lab[\s\S]*\.\/freq\.py/);
+    assert.ok(await inTerminal());
+    await page.keyboard.press("Enter");
+    await waitForText(page, "#pane-0", /seed@VM:~\/lab\$ /);
+  } finally {
+    stop();
+    await page.close();
+  }
+});
+
 test("closing a terminal tab hangs up its shell and shows its neighbour", { timeout: 240_000 }, async () => {
   const { page, stop } = await openLab("secret-key-encryption");
   try {

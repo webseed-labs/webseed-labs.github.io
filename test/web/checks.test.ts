@@ -37,7 +37,7 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "notyet", "the step bar shows the result");
   assert.equal(await page.locator(OTHER).isDisabled(), false, "and back on when it ends");
   await page.evaluate(() => document.querySelector('[data-check="02"]')?.remove());
-  assert.equal(await page.locator(`${RESULT} pre`).textContent(), "Write the answer into ~/lab/answer.txt.");
+  assert.equal(await page.locator(`${RESULT} .hint`).textContent(), "Write the answer into ~/lab/answer.txt.");
 
   await typeLine(page, 0, "echo 42 > ~/lab/answer.txt; sync; echo SAVED-$((1+1))");
   await waitForText(page, "#pane-0", /SAVED-2/);

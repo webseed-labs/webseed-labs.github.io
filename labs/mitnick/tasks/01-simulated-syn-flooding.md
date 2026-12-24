@@ -6,7 +6,7 @@ In the real attack, the trusted server's MAC address was already in X-Terminal's
 
 To simplify the task, before you stop the trusted server, ping it once from X-Terminal. Then use the `arp` command to make sure its MAC address is in the cache. The operating system can delete a cache entry if it fails to reach a destination with the cached MAC address. To simplify your attack, run this command on X-Terminal, as root, to add a permanent entry to the ARP cache:
 
-```
+```console
 # arp -s [Server's IP] [Server's MAC]
 ```
 

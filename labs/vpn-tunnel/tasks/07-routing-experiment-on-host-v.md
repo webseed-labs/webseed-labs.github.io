@@ -2,7 +2,7 @@ In a real VPN system, the traffic is encrypted (this part is not covered in this
 
 In the real world, Host V may be a few hops away from the VPN server, and the default routing entry may not guarantee to route the return packet back to the VPN server. Routing tables inside a private network have to be set up properly to ensure that packets going to the other end of the tunnel are routed to the VPN server. To simulate this scenario, remove the default entry from Host V, and add a more specific entry to the routing table, so the return packets can be routed back to the VPN server. You can use these commands to remove the default entry and add a new entry:
 
-```
+```console
 // Delete the default entry
 # ip route del default
 

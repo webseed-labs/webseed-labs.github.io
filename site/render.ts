@@ -122,7 +122,11 @@ function browserTab(): { label: string; tab: string; pane: string } {
   };
 }
 
-export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets): string {
+/**
+ * A lab's page. `download` is its measured first visit (site/measured.json), which the workspace
+ * mentions while the machine starts.
+ */
+export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets, download?: Download): string {
   const m = lab.manifest;
   const browser = m.vm.browser ? browserTab() : { label: "Terminals", tab: "", pane: "" };
   const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
@@ -131,11 +135,14 @@ export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets):
 ${preload}
 <script type="application/json" id="${CONFIG_ID}">${scriptJson(config)}</script>
 <script type="module" src="${esc(assets.app)}"></script>
-<noscript><style>#state, #boot { display: none; }</style></noscript>`;
+<noscript><style>#state, #boot, #export, #reset, .skip { display: none; }</style></noscript>`;
   // Until the page's code runs, the top bar and the workspace say it is loading; the code then
   // shows the machine's progress in both (Ui.state), and the terminals take the workspace's place.
   const loading = esc(MSG.state.loading);
-  const body = `<header class="bar">
+  const mb = download ? Math.ceil(download.bytes / 1e6) : null;
+  const keys = `<p class="keys terminal" aria-hidden="true">${esc(MSG.keys.terminal)}</p>${m.vm.browser ? `<p class="keys browser" aria-hidden="true">${esc(MSG.keys.browser)}</p>` : ""}`;
+  const body = `<a class="skip" href="#panes">${esc(MSG.skip)}</a>
+<header class="bar">
 <a class="home" href="/"><img src="/favicon.svg" alt="" width="24" height="24"><span class="brand">WebSeed</span></a>
 <h1>${esc(m.title)}</h1>
 <p class="state" id="state" role="status">${loading}</p>
@@ -153,9 +160,9 @@ ${renderInstructions(lab)}
 </article>
 <div class="divider" id="divider"></div>
 <section class="workspace" aria-label="Workspace">
-<div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}</div>
-<div class="panes" id="panes">
-<div class="boot" id="boot"><p id="boot-text">${loading}</p><progress id="boot-bar" aria-labelledby="boot-text"></progress></div>
+<div class="tabs" id="tabs" role="tablist" aria-label="${browser.label}">${browser.tab}${keys}</div>
+<div class="panes" id="panes" tabindex="-1">
+<div class="boot" id="boot"><p id="boot-text">${loading}</p><progress id="boot-bar" aria-labelledby="boot-text"></progress><p class="boot-note">${esc(MSG.bootNote(mb))}</p></div>
 <noscript><p class="needs" id="needs">The lab machine needs JavaScript and a recent Chrome, Edge, Firefox or Safari (see the <a href="/">requirements</a>). The instructions work without them.</p></noscript>${browser.pane ? `\n${browser.pane}` : ""}
 </div>
 </section>

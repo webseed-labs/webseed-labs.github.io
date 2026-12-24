@@ -21,7 +21,73 @@ test("a question block needs one --- line, a question and an answer", () => {
 });
 
 test("other code blocks render as code", () => {
-  assert.equal(render("```\n$ ls\n```\n").html, "<pre><code>$ ls\n</code></pre>\n");
+  assert.equal(render("```\nkey = 00112233\n```\n").html, "<pre><code>key = 00112233\n</code></pre>\n");
+  assert.equal(render("```c\n$ not a prompt in C\n```\n").html, '<pre><code class="language-c">$ not a prompt in C\n</code></pre>\n');
+});
+
+test("a block starting with a $ prompt is a command block: the prompt cannot be selected, output is apart", () => {
+  assert.equal(
+    render("```\n$ ls -l\ntotal 0\n```\n").html,
+    '<div class="cmd"><pre><code><span class="c"><span class="p" aria-hidden="true">$ </span>ls -l</span>\n<span class="o">total 0</span></code></pre></div>\n',
+  );
+});
+
+test("a command's note, two spaces then // or <-, is kept apart from the command", () => {
+  const { html } = render("```\n$ sudo rndc flush  // empty the cache\n$ su seed  <- as seed\n$ echo a//b\n```\n");
+  assert.match(html, /<span class="c"><span class="p" aria-hidden="true">\$ <\/span>sudo rndc flush<span class="n">  \/\/ empty the cache<\/span><\/span>/);
+  assert.match(html, /su seed<span class="n">  &lt;- as seed<\/span>/);
+  assert.match(html, /<\/span>echo a\/\/b<\/span>/, "// inside a command is not a note");
+});
+
+test("a command ending in a backslash continues on the next line", () => {
+  const { html } = render("```\n$ openssl enc -aes-128-cbc \\\n    -in plain.txt\nout\n```\n");
+  assert.match(html, /aes-128-cbc \\<\/span>\n<span class="c">    -in plain\.txt<\/span>\n<span class="o">out<\/span>/);
+});
+
+test("lines after bash's > prompt continue the command; elsewhere > is output", () => {
+  const { html } = render("```\n$ python3 -c '\n> import sys\n> ' x.bin\nok\n> not a continuation\n```\n");
+  assert.match(html, /<span class="c"><span class="p" aria-hidden="true">&gt; <\/span>import sys<\/span>\n<span class="c"><span class="p" aria-hidden="true">&gt; <\/span>&#39; x\.bin<\/span>\n<span class="o">ok<\/span>\n<span class="o">&gt; not a continuation<\/span>/);
+});
+
+test("a console block also takes root's # prompt; elsewhere # is a comment", () => {
+  const { html } = render("```console\n# iptables -L\n$ whoami\nseed\n```\n");
+  assert.match(html, /<span class="p" aria-hidden="true"># <\/span>iptables -L/);
+  assert.match(html, /<span class="p" aria-hidden="true">\$ <\/span>whoami/);
+  assert.equal(render("```\n# a comment\n```\n").html, "<pre><code># a comment\n</code></pre>\n");
+});
+
+test("a command block escapes what it shows", () => {
+  assert.match(render("```\n$ echo '<script>' > x\n```\n").html, /echo &#39;&lt;script&gt;&#39; &gt; x/);
+});
+
+test("a list whose every item defines a **term** becomes term cards", () => {
+  assert.equal(
+    render("- **IV**: a value that starts the chain.\n- **Padding** (PKCS#7): fills the last block.\n").html,
+    '<dl class="terms">\n<div><dt><strong>IV</strong></dt><dd>a value that starts the chain.</dd></div>\n<div><dt><strong>Padding</strong> (PKCS#7)</dt><dd>fills the last block.</dd></div>\n</dl>\n',
+  );
+});
+
+test("a list with one item, or one item that is not a term, stays a list", () => {
+  assert.equal(render("- **IV**: a value.\n").html, "<ul>\n<li><strong>IV</strong>: a value.</li>\n</ul>\n");
+  assert.match(render("- **IV**: a value.\n- run it again\n").html, /^<ul>/);
+});
+
+test("a step's ### headings get ids in the step, and come back for its outline", () => {
+  const r = labMarkdown("### Block ciphers\n\nText.\n\n### Block *ciphers*\n\n### Title\n", ctx(), { file: "lab/x.md", step: "concepts" });
+  assert.match(r.html, /^<h3 id="concepts-block-ciphers" tabindex="-1">Block ciphers<\/h3>/);
+  assert.deepEqual(
+    r.sections.map((x) => x.id),
+    ["concepts-block-ciphers", "concepts-block-ciphers-2", "concepts-title-2"],
+    "ids are unique, and never the step heading's own -title",
+  );
+  assert.equal(r.sections[1].html, "Block <em>ciphers</em>");
+  assert.deepEqual(render("### Plain\n").sections, [], "without a step, headings are left alone");
+  assert.equal(render("### Plain\n").html, "<h3>Plain</h3>\n");
+});
+
+test("an ordered list starting past 1 sets the stepper's counter", () => {
+  assert.match(render("3. Third\n4. Fourth\n").html, /^<ol start="3" style="counter-reset: step 2">/);
+  assert.match(render("1. First\n").html, /^<ol>/);
 });
 
 test("Questions and Note callouts are labelled panels; other blockquotes stay blockquotes", () => {

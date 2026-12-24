@@ -16,9 +16,13 @@ const STYLE = {
 } as const;
 type Style = keyof typeof STYLE | null;
 
-/** Below this many columns a box leaves too little room, so the lines are printed without one. */
+/** Below this many columns the rule leaves too little room, so the lines are printed without it. */
 const MIN_BOX_COLS = 30;
-/** The widest a box gets: wider, and the terminal shrinking afterwards (a narrower window, the divider moved) would wrap its rows. */
+/**
+ * The widest the text gets. The box is a rule down its left side only, with no right edge or
+ * padding, so a terminal that narrows afterwards (a narrower window, the divider moved) wraps
+ * a long row as text, not as broken box art.
+ */
 const MAX_BOX_COLS = 60;
 const BULLET = "›";
 
@@ -123,7 +127,7 @@ const rowWidth = (row: Word[]) => row.reduce((n, w) => n + width(w), 0) + Math.m
 
 /**
  * The welcome box for a terminal `cols` wide: the lab's title and the tab's
- * label, then each line after a bullet. Rows end with "\r\n"; a blank row follows.
+ * label, then each line after a bullet, beside a rule. Rows end with "\r\n"; a blank row follows.
  */
 export function welcomeBanner(o: { title: string; label: string; lines: string[]; cols: number }): string {
   const header: Word[] = [
@@ -136,7 +140,7 @@ export function welcomeBanner(o: { title: string; label: string; lines: string[]
   const lines = o.lines.map((l) => words(l));
   const boxed = o.cols >= MIN_BOX_COLS;
   // The text's width: the box fits its text, but never more than the terminal or MAX_BOX_COLS.
-  const room = boxed ? Math.min(o.cols, MAX_BOX_COLS) - 4 : o.cols;
+  const room = boxed ? Math.min(o.cols, MAX_BOX_COLS) - 2 : o.cols;
   const natural = Math.max(rowWidth(header), ...lines.map((l) => 2 + rowWidth(l)));
   const inner = Math.min(room, natural);
 
@@ -152,8 +156,6 @@ export function welcomeBanner(o: { title: string; label: string; lines: string[]
   }
 
   if (!boxed) return out.map(([text]) => text).join("\r\n") + "\r\n\r\n";
-  const bar = (left: string, right: string) => `${STYLE.border}${left}${"─".repeat(inner + 2)}${right}${RESET}`;
   const side = `${STYLE.border}│${RESET}`;
-  const body = out.map(([text, w]) => `${side} ${text}${" ".repeat(inner - w)} ${side}`);
-  return [bar("╭", "╮"), ...body, bar("╰", "╯")].join("\r\n") + "\r\n\r\n";
+  return out.map(([text]) => (text ? `${side} ${text}` : side)).join("\r\n") + "\r\n\r\n";
 }

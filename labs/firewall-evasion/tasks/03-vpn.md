@@ -9,13 +9,13 @@ PermitTunnel    yes
 
 To create a VPN tunnel from a client to a server, we run the following `ssh` command. This command creates a TUN interface `tun0` on the VPN client and server machines, and then connects these two TUN interfaces using an encrypted TCP connection. Both zeros in option `0:0` mean `tun0`. A detailed explanation of the `-w` option can be found in the manual of SSH.
 
-```
+```console
 # ssh -w 0:0 root@<VPN Server's IP>
 ```
 
 It should also be noted that creating TUN interfaces requires the root privilege, so we need to have the root privilege on both ends of the tunnel. That is why we run it inside the root account, and also SSH into the root account on the server. The above command only creates a tunnel; further configuration is needed on both ends of the tunnel. The following improved command includes some of the configuration commands:
 
-```
+```console
 # ssh -w 0:0 root@<VPN Server's IP> \
       -o "PermitLocalCommand=yes" \
       -o "LocalCommand= ip addr add 192.168.53.88/24 dev tun0 && \
@@ -39,7 +39,7 @@ It should be noted that when a packet generated on the VPN client is sent to the
 
 To solve this problem, we will set up our own NAT server on the VPN server, so when packets from `192.168.53.88` go out, their source IP addresses are always replaced by the VPN server `A`'s IP address (`10.8.0.99`). We can use the following command to create a NAT server on the `eth0` interface of the VPN server.
 
-```
+```console
 # iptables -t nat -A POSTROUTING -j MASQUERADE -o eth0
 ```
 

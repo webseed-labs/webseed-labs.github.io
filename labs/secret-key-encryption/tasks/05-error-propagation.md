@@ -11,11 +11,11 @@ One way to flip a bit without a hex editor: this flips the lowest bit of byte 55
 
 ```
 $ python3 -c '
-import sys
-data = bytearray(open(sys.argv[1], "rb").read())
-data[54] ^= 0x01
-open(sys.argv[1], "wb").write(data)
-' cipher.bin
+> import sys
+> data = bytearray(open(sys.argv[1], "rb").read())
+> data[54] ^= 0x01
+> open(sys.argv[1], "wb").write(data)
+> ' cipher.bin
 ```
 
 > **Differs from SEED:** SEED suggests the bless hex editor for step 3.

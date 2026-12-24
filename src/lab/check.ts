@@ -46,6 +46,26 @@ export function capBytes(text: string, maxBytes: number): string {
   return new TextDecoder().decode(bytes.subarray(0, end));
 }
 
+/**
+ * What victim.py (disk/rootfs/usr/local/lib/seed/victim.py) says when a web lab's Check could not
+ * look at the student's work just now: the browser was busy, still starting, stuck or slow. A
+ * Check whose whole output is one of these has not judged the work, so the page records nothing
+ * (test/check.test.ts keeps these in step with victim.py).
+ */
+export const NOT_READY = {
+  BUSY: "Another Check is using the browser. Try again in a minute.",
+  NOT_RUNNING: "Firefox is not running. Open the Browser tab, wait for Firefox, then run the Check again.",
+  STARTING: "Firefox is still starting. Wait for its window to appear, then run the Check again.",
+  STUCK: "Firefox's remote control was stuck, so Firefox was restarted. Run the Check again in a minute.",
+  TIMEOUT: "The browser did not answer in time. Run the Check again.",
+  ENDED: "The Check's browser session has already ended. Run the Check again.",
+} as const;
+
+/** Whether a failed Check's hint says only that it could not check just now (NOT_READY). */
+export function notReady(hint: string): boolean {
+  return (Object.values(NOT_READY) as string[]).includes(hint.trim());
+}
+
 /** The hint from a check's output: stdout then stderr, cleaned, the first HINT_LINES lines, trimmed and capped. */
 export function checkHint(stdout: string, stderr: string): string {
   const lines = cleanText(`${stdout}${stderr}`, Infinity).split("\n").slice(0, HINT_LINES);

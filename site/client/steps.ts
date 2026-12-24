@@ -98,7 +98,9 @@ export class Steps {
     this.#show(step);
     if (target) target.scrollIntoView({ block: "start" });
     else this.#toTop();
-    this.#doc.getElementById(`${step}-title`)?.focus({ preventScroll: true });
+    // A section's heading (an outline's link) takes the focus if it can; else the step's own heading.
+    const focus = target?.hasAttribute("tabindex") ? target : this.#doc.getElementById(`${step}-title`);
+    focus?.focus({ preventScroll: true });
   }
 
   /** Makes the URL's hash name the step shown, without a history entry, a scroll or a hashchange. */

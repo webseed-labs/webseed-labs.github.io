@@ -38,7 +38,7 @@ while True:
 
 Your ultimate goal is to access the hosts inside the private network `192.168.60.0/24` using the tunnel. `ping` Host V, and see whether the ICMP packet is sent to the VPN server through the tunnel. If not, what are the problems? You need to solve this problem, so the `ping` packet is sent through the tunnel. This is done through routing: packets going to the `192.168.60.0/24` network should be routed to the TUN interface and be given to the `tun_client.py` program. This command shows how to add an entry to the routing table:
 
-```
+```console
 # ip route add <network> dev <interface> via <router ip>
 ```
 

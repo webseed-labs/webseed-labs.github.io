@@ -69,6 +69,9 @@ Lab Markdown still has no raw HTML. The renderer gives meaning to these forms:
   - `> **Note:** …`: a practical note, rendered as a labelled panel.
   - `> **Differs from SEED:** …`: in a guided lab, folded (`<details>`, summary "Differs from SEED"). In other labs it stays open, as a labelled panel, since its notes may still hold practical instructions.
   - Any other blockquote renders as a plain blockquote.
+- **Command block:** a fenced block with no info string whose first line starts with `$ `, or one with the info string `console`, where root's `# ` is a prompt too (elsewhere `# ` is too often a comment). Lines after a prompt are commands; a command ending in `\` continues on the next line, and so do the lines after it that start with bash's `> ` prompt (a quoted script spread over lines). A note after a command, two spaces or more then `//` or `<-` (`$ cd  <- as seed`), is the author's. Every other line is the command's output. It renders in the terminal's colours as `div.cmd`: prompts and notes cannot be selected, output is dimmed, and the page adds Copy and Paste in terminal, which take the commands alone (section 4.4).
+- **Term cards:** a bulleted list of two items or more, each `**term**: meaning` (a few words may follow the bold term, such as `**Padding** (PKCS#7): …`), renders as a `dl.terms` of cards. A list with any other item stays a list.
+- **Steps:** an ordered list renders as a stepper, numbered badges joined by a rail; a list that starts past 1 keeps its numbers.
 - In a guided lab, practical instructions live in the running text or a Note, and Check behaviour in a Check note, so folding "Differs from SEED" hides nothing a student needs. "Differs from SEED" keeps only what differs from SEED's handout.
 
 ### 3.4 Figures
@@ -97,14 +100,16 @@ article.instructions
 ```
 
 - Each step section has an `h2` (Concepts; Lab environment or Introduction; "Task N: Title"), focusable with `tabindex="-1"`. A task's `h2` keeps its id `task-NN-title`.
-- A task step: `h2`, the goal (`p.goal`), the task's Markdown, the Check box when the task has a Check (its Check note, then the button and result), then the pager.
+- Each `###` heading has an id in its step (`concepts-block-ciphers`; a repeated heading gets `-2`) and `tabindex="-1"`. A step with three `###` sections or more opens with an outline of them (`nav.outline`, "In this step"), whose links show the section and move focus to its heading.
+- A task step: `h2`, the goal (`div.goal`: a small "Goal" label over the sentence), the task's Markdown, the Check box when the task has a Check (its Check note, then the button and result), then the pager. The last step also ends with `div.finish`: what Export keeps, and an Export button the page's code shows, which works as the top bar's.
+- The Lab environment step of a guided lab is cards: each `###` section of `intro.md` is a `section.fact`, in a grid (`div.facts`), then the tasks (`div.tasklist`, "The tasks": each task's number, title and whether it has a Check, linked to its step), then the folded "Differs from SEED".
 - Every step ends with a pager: a link back to the previous step and on to the next, each naming the step ("Back: Lab environment", "Next: Task 2: Posting a malicious message…"). The first step has no back link; the last has no next link.
 - The credit is outside the steps, so every step shows it.
 
 ### 4.2 Step bar
 
 - `nav.steps` with `aria-label="Lab steps"`, an ordered list of links to `#concepts`, `#environment` and each `#task-NN`.
-- Labels: "Concepts", "Environment" (its heading says "Lab environment"; in an unguided lab, "Introduction"), then each task's number alone (`0`, `1`, …). A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
+- Labels: "Concepts", "Environment" (its heading says "Lab environment"; in an unguided lab, "Introduction"), then each task's number alone (`1`, `2`, …), except a task 0, which prepares for the others (SEED numbers it so) and says "Prep". A task link's accessible name is "Task N: Title", plus its Check state once known ("passed", "not passed yet").
 - Each task link shows its last Check result as a small drawn mark (inline SVG, not a character): a tick for passed, a dot for not yet. The current step is marked with `aria-current="step"` and the accent colour.
 - It stays at the top of the pane while the step scrolls (`position: sticky`), and wraps onto a second line when a lab has many tasks.
 
@@ -123,10 +128,13 @@ With JavaScript (a small module, `site/client/steps.ts`):
 
 ### 4.4 Inside a step
 
-- Reading column: body 1 rem, line height 1.6, measure at most 68 ch, more space above a heading than below it.
+- Reading column: body 1 rem, line height 1.6, measure at most 62 ch (the pane is beside a terminal), more space above a heading than below it.
 - `h2` for the step, `h3` for its sections, a clear size and weight step between them.
-- The goal: a lede, slightly larger than body text, under the `h2`.
+- The goal: a tinted card under the `h2`, its "Goal" label small, the sentence slightly larger than body text.
 - Code blocks: the panel colour, a 1 px line, comfortable padding, horizontal scroll; inline code tinted.
+- Command blocks: the terminal's own colours and font, the prompt in its green, output dimmed. A bar above the commands holds Copy (at once; if the clipboard refuses, the commands are selected instead, and a status line says to copy them) and Paste in terminal (once the machine runs: it puts the commands at the prompt of the terminal last used, as a bracketed paste, and moves focus there; nothing runs until the student presses Enter). A status line says what each did, for screen readers.
+- Term cards: two columns of small bordered cards (one in a narrow pane), the term above its meaning.
+- Ordered lists: a stepper, each step's number in a badge on a thin rail.
 - Tables: full width of the column, 1 px rules, header row set apart.
 - Callouts (Questions, Note, open Differs): a tinted panel with a 1 px border and a small bold label on its own line. No thick coloured side bar.
 - Folded Differs from SEED: a quiet `<details>` row, muted text, opens in place.
@@ -135,7 +143,7 @@ With JavaScript (a small module, `site/client/steps.ts`):
 
 ### 4.5 States
 
-- Check states as today (running, passed, not yet, did not finish), plus the step-bar mark.
+- Check states as today (running, passed, not yet, did not finish), plus the step-bar mark. After 3 s, "Checking…" adds that a Check can take up to 45 seconds. A Check that could not check just now (a victim Check while Firefox starts, or while another Check uses it: `src/lab/check.ts` `NOT_READY`, victim.py's own words) says "Not checked", neutrally, with its hint, and changes no stored result or mark. A stored result keeps its hint, so it shows again on the next visit.
 - No-JS and unsupported browsers: all steps show (section 4.3).
 - Narrow screens (below 60 rem, one column): the step bar sticks to the top of the viewport while the instructions scroll and leaves with them; a step change scrolls the instructions' top into view.
 - Print: all steps show.

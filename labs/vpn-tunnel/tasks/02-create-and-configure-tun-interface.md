@@ -47,7 +47,7 @@ root@client:/home/seed/lab/volumes# ./tun.py
 
 Once the program is running, it blocks. Open another shell on `client` (`seedsh client` in another tab), and print all the interfaces. Report your observation after running:
 
-```
+```console
 # ip address
 ```
 
@@ -57,7 +57,7 @@ You should find an interface called `tun0`. Your job is to change `tun.py` so th
 
 At this point the TUN interface is not usable, because it has not been configured. There are two things to do before it can be used. First, assign an IP address to it. Second, bring it up, because it is still in the down state. These two commands do that:
 
-```
+```console
 // Assign IP address to the interface
 # ip addr add 192.168.53.99/24 dev tun0
 

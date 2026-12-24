@@ -29,7 +29,7 @@ This machine has no Internet, so one host, `internet` (`10.8.0.20`, on the outsi
 - *Turning off DNSSEC.* DNSSEC is introduced to protect against spoofing attacks on DNS servers. To show how attacks work without this protection mechanism, we have turned off the protection in the configuration file.
 - *DNS cache.* During the attack, you need to inspect the DNS cache on the local DNS server. The following two commands are related to the DNS cache. The first command dumps the content of the cache to the file `/var/cache/bind/dump.db`, and the second command clears the cache. Run them in the `local-server` tab; `rndc` there needs no key option.
 
-```
+```console
 # rndc dumpdb -cache    // Dump the cache to the specified file
 # rndc flush            // Flush the DNS cache
 ```

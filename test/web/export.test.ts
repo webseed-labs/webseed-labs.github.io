@@ -54,6 +54,15 @@ test("Export downloads the student's work, packed in the guest", { timeout: 240_
   assert.equal(meta.build, site.build);
   assert.match(meta.note, /not tamper-proof/);
   assert.equal(await page.locator("#export").isDisabled(), false);
+  // The last step's Export is the top bar's twin: shown, and on and off with it.
+  await page.locator("nav.steps a").last().click();
+  const twin = page.locator(".finish [data-export]");
+  assert.ok(await twin.isVisible());
+  assert.equal(await twin.isDisabled(), false);
+  await page.locator("#export").evaluate((b) => ((b as HTMLButtonElement).disabled = true));
+  await page.waitForFunction(() => (document.querySelector(".finish [data-export]") as HTMLButtonElement).disabled);
+  await page.locator("#export").evaluate((b) => ((b as HTMLButtonElement).disabled = false));
+  await page.waitForFunction(() => !(document.querySelector(".finish [data-export]") as HTMLButtonElement).disabled);
   await page.close();
 });
 

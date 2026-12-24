@@ -23,7 +23,7 @@ You also need to tell Apache where the server certificate (line 1) and the priva
 
 To make the website work, Apache's `ssl` module must be enabled, and so must the site. The commands are below. They are already run on this machine.
 
-```
+```console
 # a2enmod ssl                 // Enable the SSL module
 # a2ensite bank32_apache_ssl  // Enable the sites described in this file
 ```
@@ -32,7 +32,7 @@ To make the website work, Apache's `ssl` module must be enabled, and so must the
 
 Apache is not started automatically, because you need to type the password to unlock the private key. Run this command to start the server (related commands are listed too):
 
-```
+```console
 // Start the server
 # service apache2 start
 

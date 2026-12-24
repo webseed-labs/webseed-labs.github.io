@@ -97,8 +97,11 @@ blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line)
 button, .button { font: inherit; font-family: var(--font-ui); padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-.button:focus-visible, .check button:focus-visible, .steps a[aria-current="step"]:focus-visible { outline-color: var(--fg); } /* filled with the accent: a ring of it would not show */
+.button:focus-visible, .check button:focus-visible, .finish button:focus-visible, .steps a[aria-current="step"]:focus-visible { outline-color: var(--fg); } /* filled with the accent: a ring of it would not show */
 .prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
+/* The lab page's skip link to the terminal: off screen until it has the keyboard. */
+.skip { position: absolute; top: 0.5rem; left: 0.75rem; z-index: 10; padding: 0.4rem 0.8rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-family: var(--font-ui); font-weight: 600; text-decoration: none; translate: 0 -300%; }
+.skip:focus-visible { translate: none; outline-color: var(--fg); }
 .prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
 .status, .meta { color: var(--muted); font-size: 0.9em; }
 
@@ -153,7 +156,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
    they need, and the split the rest. The split puts the instructions and the workspace one above the
    other, or side by side on a wide or landscape screen, with the divider between them
    (site/client/split.ts). Each side keeps room for its job: a step's text, a terminal's prompt. */
-body.lab { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+body.lab { --bar-h: calc(3.3rem + 1px); display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
 body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .split { --axis: y; display: grid; grid-template-rows: clamp(7rem, var(--split-y, 45%), calc(100% - 10rem)) 1px minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); flex: 1; min-height: 0; }
 .instructions { grid-area: 1 / 1; }
@@ -178,9 +181,17 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
   .divider[role]::before { inset: 0 -0.4rem; }
   .divider[role]::after { width: 5px; height: 2rem; }
 }
-.workspace { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.workspace { container: workspace / inline-size; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 /* The tabs stay on one row, which scrolls sideways when they do not fit, so the terminal keeps its height. */
-.tabs { display: flex; gap: 0.25rem; padding: 0.4rem 0.5rem 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.tabs { display: flex; align-items: flex-end; gap: 0.25rem; min-height: var(--bar-h); padding: 0.4rem 0.5rem 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
+.tabs .add { position: sticky; right: 0; background: var(--panel); } /* in reach when the tabs scroll */
+/* The keys that leave a terminal or Firefox, at the row's end while one has the keyboard. */
+.tabs .keys { display: none; align-self: center; margin: 0 0 0 auto; padding: 0 0.25rem 0 0.75rem; color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
+/* Only where the tab row has room for it: a phone has neither the room nor an Escape key. */
+@container workspace (min-width: 36rem) { .workspace:has(.pane:not(.browser):focus-within) .keys.terminal, .workspace:has(.pane.browser:focus-within) .keys.browser { display: block; } }
+.panes:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.pane:not(.browser):focus-within .wterm { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pane.browser:focus-within { outline: 2px solid var(--accent); outline-offset: -2px; }
 .tabs > * { flex: none; }
 .tabs button:focus-visible { outline-offset: -3px; } /* inside the row, which clips */
 .tabs .tab { display: inline-flex; }
@@ -215,6 +226,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .boot p { margin: 0; color: var(--muted); }
 .boot progress { width: min(20rem, 80%); accent-color: var(--accent); }
 .boot progress[hidden] { display: none; }
+.boot .boot-note { max-width: 26rem; font-size: 0.875rem; }
 
 /* The instructions (guided instructions spec 4): a step bar, one step at a time, a calm reading column.
    min-width: 0, so a wide figure or pre scrolls in its own frame instead of widening the column.
@@ -223,7 +235,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
 .instructions [id] { scroll-margin-top: 6.5rem; } /* clear of the sticky step bar, even when it wraps onto two lines */
-.steps { --pad: 1.75rem; position: sticky; top: 0; z-index: 1; padding: 0.65rem var(--pad); background: var(--bg); border-bottom: 1px solid var(--line); }
+.steps { --pad: 1.75rem; position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; justify-content: center; min-height: var(--bar-h); padding: 0.65rem var(--pad); background: var(--bg); border-bottom: 1px solid var(--line); }
 .steps ol { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
 .steps li { position: relative; flex: none; } /* places a task's number and Check mark, outside the link's clip */
 /* Where the instructions get little height (one above the other, or a short screen), the step bar keeps to
@@ -236,6 +248,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
    every screen reader finds them and Chrome joins them with no space; clip-path hides them and the link clips their overflow. */
 .steps a.task { width: 2rem; padding: 0; overflow: hidden; white-space: nowrap; }
 .steps a.task > span[aria-hidden] { position: absolute; inset: 0; line-height: 2rem; }
+.steps a.task.word { width: 3.4rem; } /* "Prep": a task 0 */
 .steps .sr { clip-path: inset(50%); }
 .steps a:hover { border-color: var(--muted); }
 .steps a[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
@@ -243,9 +256,12 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .steps .tick circle { fill: var(--ok); }
 .steps .tick path { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .steps a[data-result="passed"] .tick { display: block; }
-.steps a[data-result="notyet"]::after { content: ""; position: absolute; top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--bad); }
+.steps a[data-result="notyet"]::after { content: ""; position: absolute; top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); } /* tried, not there yet: not an error */
 
-.step { max-width: 68ch; margin-inline: 1.75rem; padding-top: 1.5rem; }
+.step { max-width: 62ch; margin-inline: 1.75rem; padding-top: 1.5rem; }
+.step p, .step li, .step dd, .fig figcaption { text-wrap: pretty; }
+.step h3[tabindex]:focus { outline: none; }
+.step h3[tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .step[hidden] { padding: 0; } /* hidden="until-found" keeps the box, so it must take no room */
 .step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of an unguided lab (only the test fixtures) */
 .step > h2:first-child { margin: 0 0 0.75rem; font-size: 1.5rem; line-height: 1.25; } /* the step's own heading */
@@ -256,7 +272,16 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .step h4 { margin: 1.75rem 0 0.5rem; font-size: 1rem; }
 .step p, .step ul, .step ol, .step table, .step pre { margin: 0 0 1rem; }
 .step li + li { margin-top: 0.3rem; }
-.step .goal { margin: 0 0 1.75rem; font-size: 1.125rem; line-height: 1.5; }
+/* A task's goal, first: what the task is for, in a sentence. */
+.step .goal { margin: 0 0 1.75rem; padding: 0.8rem 1rem 0.9rem; border-radius: var(--radius-lg); background: var(--accent-soft); }
+.step .goal p { margin: 0; font-size: 1.0625rem; line-height: 1.5; }
+.step .goal .goal-label { margin-bottom: 0.15rem; color: var(--accent); font-family: var(--font-ui); font-size: 0.8125rem; font-weight: 600; }
+/* A list of steps to follow: numbered on a rail, so it reads as an order (not as choices). */
+.step > ol { counter-reset: step; padding-left: 0; list-style: none; }
+.step > ol > li { position: relative; padding-left: 2.5rem; counter-increment: step; }
+.step > ol > li + li { margin-top: 1.1rem; }
+.step > ol > li::before { content: counter(step); position: absolute; top: -0.05rem; left: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 0.875rem/1.75rem var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
+.step > ol > li:not(:last-child)::after { content: ""; position: absolute; top: 2rem; bottom: -0.9rem; left: 0.875rem; width: 1px; background: var(--line); }
 .step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 0.875rem; line-height: 1.5; }
 .step :not(pre) > code { padding: 0.1em 0.3em; border-radius: var(--radius); background: var(--panel); font-size: 0.875em; overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
 .callout :not(pre) > code, details.differs :not(pre) > code, .check :not(pre) > code { background: var(--bg); } /* on a panel, the page colour tints it */
@@ -276,6 +301,52 @@ details.differs { margin: 0 0 1.25rem; padding: 0 1rem; border: var(--frame); bo
 details.differs > summary { padding: 0.6rem 0; color: var(--muted); font-size: 0.875rem; cursor: pointer; }
 details.differs[open] { padding-bottom: 0.85rem; }
 
+/* A long step's outline: its sections, as links. */
+.outline { margin: 0 0 1.75rem; padding: 0.75rem 1rem 0.85rem; border: var(--frame); border-radius: var(--radius-lg); }
+.outline p { margin: 0 0 0.35rem; color: var(--muted); font-family: var(--font-ui); font-size: 0.8125rem; font-weight: 600; }
+.outline ol { margin: 0; padding-left: 1.25rem; columns: 2 13rem; column-gap: 2rem; }
+.outline li { break-inside: avoid; }
+.outline li + li { margin-top: 0.15rem; }
+.outline a { text-decoration: none; }
+.outline a:hover { text-decoration: underline; }
+/* Key terms: one card each, in columns (definitions differ in length, so no grid rows). */
+.terms { columns: 2 15rem; column-gap: 0.65rem; margin: 0 0 1.25rem; }
+.terms > div { break-inside: avoid; margin: 0 0 0.65rem; padding: 0.7rem 0.85rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
+.terms dt { font-family: var(--font-ui); font-weight: 600; }
+.terms dt strong { font-weight: inherit; }
+.terms dd { margin: 0.15rem 0 0; font-size: 0.9375rem; line-height: 1.5; }
+/* The lab environment's facts: a card each, to come back to during a task. */
+.facts { display: grid; gap: 0.75rem; margin: 0 0 1.75rem; }
+.fact { padding: 0.85rem 1rem 0.1rem; border: var(--frame); border-radius: var(--radius-lg); }
+.fact > h3 { margin: 0 0 0.45rem; font-size: 1.05rem; }
+.fact > :last-child { margin-bottom: 0.85rem; }
+/* The lab's tasks, after the environment: each a link to its step, with whether it has a Check. */
+.tasklist { margin: 0 0 1.5rem; }
+.tasklist h3 { margin: 0 0 0.6rem; }
+.tasklist ol { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.tasklist li + li { margin-top: 0; }
+.tasklist a { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); color: var(--fg); text-decoration: none; }
+.tasklist a:hover { border-color: var(--accent); }
+.tasklist .num { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.35rem; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font: 600 0.875rem/1.75rem var(--font-ui); text-align: center; }
+.tasklist .name { flex: 1; min-width: 0; }
+.tasklist .has-check { flex: none; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--muted); font-family: var(--font-ui); font-size: 0.75rem; line-height: 1.5rem; }
+/* The lab's end, on its last step: what to keep, and Export. */
+.finish { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); }
+.finish p { flex: 1 1 18rem; margin: 0; }
+/* A shell session (site/markdown.ts): in the terminal's colours, its prompts and notes not selectable,
+   with Copy and Paste in terminal (site/client/commands.ts). */
+.cmd { position: relative; margin: 0 0 1rem; border-radius: var(--radius-lg); background: var(--t-bg); color: var(--t-fg); --t-dim: color-mix(in srgb, var(--t-fg) 70%, var(--t-bg)); }
+.step .cmd pre { margin: 0; padding: 0.7rem 1rem 0.8rem; border: none; background: none; color: inherit; }
+.cmd ::selection { background: var(--t-sel); }
+.cmd .p { color: var(--t2); -webkit-user-select: none; user-select: none; }
+.cmd .n { font-style: italic; -webkit-user-select: none; user-select: none; }
+.cmd .n, .cmd .o { color: var(--t-dim); }
+.cmd-bar { display: flex; justify-content: flex-end; gap: 0.35rem; padding: 0.4rem 0.45rem 0; }
+.cmd-bar + pre { padding-top: 0.2rem; }
+.cmd-bar button { padding: 0.15rem 0.65rem; border-color: color-mix(in srgb, var(--t-fg) 35%, transparent); background: transparent; color: var(--t-fg); font-size: 0.8125rem; }
+.cmd-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--t-fg) 14%, transparent); }
+.cmd-bar button:focus-visible { outline-color: var(--t-fg); outline-offset: 1px; }
+.cmd-bar .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .selfcheck { padding: 0.8rem 0; border-bottom: 1px solid var(--line); }
 :not(.selfcheck) + .selfcheck { border-top: 1px solid var(--line); }
 .selfcheck + :not(.selfcheck, .pager) { margin-top: 1.25rem; }
@@ -310,7 +381,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .check-note { flex-basis: 100%; color: var(--muted); font-size: 0.9rem; }
-.check button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.check button, .finish button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 .pager { display: flex; gap: 1rem; margin: 2.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
 .pager a { display: flex; flex-direction: column; gap: 0.1rem; max-width: 48%; text-decoration: none; }
@@ -319,7 +390,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .pager span { font-family: var(--font-ui); font-weight: 600; }
 .pager a:hover span { text-decoration: underline; }
 
-.instructions > .credit { max-width: 68ch; margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
+.instructions > .credit { max-width: 62ch; margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
 .credit p { margin: 0 0 0.5rem; }
 
 @media print {
@@ -328,18 +399,21 @@ details.differs[open] { padding-bottom: 0.85rem; }
   body.lab { display: block; height: auto; }
   .split { display: block; }
   .instructions { height: auto; overflow: visible; border-right: none; }
-  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick { display: none; }
+  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick, .skip, .cmd-bar, .finish button { display: none; }
+  .cmd { border: 1px solid var(--line); background: none; color: inherit; }
+  .cmd .p { color: inherit; }
   body { background: none; }
 }
 
 .result .passed { color: var(--ok); font-weight: 600; }
-.result .notyet { color: var(--bad); font-weight: 600; }
+.result .notyet { color: var(--fg); font-weight: 600; } /* a try, not an error: red is for errors */
 .result time { color: var(--muted); margin-left: 0.5rem; font-size: 0.9em; }
-.result pre { width: 100%; margin: 0.4rem 0 0; white-space: pre-wrap; background: var(--bg); }
+.result .hint { margin: 0.4rem 0 0; white-space: pre-line; }
 @container instructions (max-width: 32rem) {
   .steps { --pad: 1.25rem; padding-block: 0.6rem; }
   .step, .instructions > .credit { margin-inline: 1.25rem; }
-  .fig { margin-inline: -1.25rem; padding-inline: 0; border-inline: none; border-radius: 0; } /* the column's full width, so a figure fits on a phone without scrolling */
+  .fig { margin-inline: -1.25rem; padding-inline: 0; border-inline: none; border-radius: 0; } /* the column's full width */
+  .fig svg { min-width: 27rem; } /* its 14 px labels stay above 12 px: a little sideways scroll on a phone instead */
 }
 
 /* The home and licences pages' bar (the home page's own rules are site/front.css). */
@@ -360,7 +434,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 /* Each style's own details, beyond its tokens. */
 /* Cyberpunk: cut corners, a neon edge under each bar, a faint grid behind the pages. */
 :root[data-style="cyberpunk"] {
-  & button:where(:not(.tabs button, .dismiss)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
+  & button:where(:not(.tabs button, .dismiss, .cmd-bar button)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
   & :focus-visible { outline-color: var(--accent-2); }
   & button:focus-visible, & .button:focus-visible { outline-offset: -5px; }
   & .bar, & .site-bar { border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--accent), var(--accent-2)) 1; }
@@ -371,8 +445,9 @@ details.differs[open] { padding-bottom: 0.85rem; }
 /* Steampunk: brass buttons, copper headings, double rules, a parchment's darker edges. */
 :root[data-style="steampunk"] {
   & h1, & h2 { color: var(--accent); }
-  & button:where(:not(.tabs button, .dismiss)), & .button { background: linear-gradient(#f7e6bb, #dcbb7b); border-color: #8a6a32; box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 1px rgb(60 40 10 / 30%); }
-  & .check button { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
+  & button:where(:not(.tabs button, .dismiss, .cmd-bar button)), & .button { background: linear-gradient(#f7e6bb, #dcbb7b); border-color: #8a6a32; box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 1px rgb(60 40 10 / 30%); }
+  & .check button, & .finish button { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
+  & .steps a.task, & .tasklist .num, & .step > ol > li::before { font-family: var(--font-body); } /* Cinzel's 1 reads as I */
   & .tabs button { font-family: var(--font-body); }
   & body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(120 80 30 / 16%)); } /* a parchment's darker edges, still as the page scrolls */
   & .bar, & .site-bar, & .steps { border-bottom: 3px double var(--line); }
@@ -386,8 +461,23 @@ details.differs[open] { padding-bottom: 0.85rem; }
   & .bar, & .site-bar { border-bottom: 3px solid var(--accent); }
 }
 
+/* A short screen (a laptop at 200 % zoom, a landscape phone): the bars take less of it. */
+@media (height < 34rem) {
+  body.lab { --bar-h: calc(2.8rem + 1px); }
+  .bar { padding-block: 0.25rem; }
+  .banner, .notice { padding-block: 0.35rem; }
+  .steps { padding-block: 0.4rem; }
+  .tabs { padding-top: 0.2rem; }
+}
+@media (36rem < width <= 64rem) and (height < 34rem) {
+  .bar { grid-template: "home title state actions" auto / auto minmax(0, 1fr) auto auto; }
+  .bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar .state { align-self: center; }
+}
+
 /* A finger needs bigger targets than a mouse (WCAG 2.5.5's 44 px), and a wider grab zone on the divider. */
 @media (pointer: coarse) {
+  body.lab { --bar-h: calc(3.8rem + 1px); }
   button { min-height: 2.75rem; }
   .steps a { min-width: 2.5rem; height: 2.5rem; line-height: calc(2.5rem - 2px); }
   .steps a.task { width: 2.5rem; }

@@ -9,9 +9,12 @@ export interface BannerAction {
 
 export class Ui {
   #doc: Document;
+  #store: Pick<Storage, "getItem" | "setItem"> | null;
 
-  constructor(doc: Document) {
+  /** `store` keeps the notices a student has dismissed for good (see notice()). */
+  constructor(doc: Document, store: Pick<Storage, "getItem" | "setItem"> | null = null) {
     this.#doc = doc;
+    this.#store = store;
   }
 
   #get(id: string): HTMLElement {
@@ -23,14 +26,16 @@ export class Ui {
   /**
    * The machine's state in the top bar, and in the workspace until the terminals take its place.
    * `bar` is how far a download has got (0 to 1), "busy" (a moving bar) while the page works,
-   * or "none" once it has stopped.
+   * or "none" once it has stopped. `detail` (the megabytes so far) goes in the workspace only:
+   * the top bar's line is a live region, which a screen reader would read at every change.
    */
-  state(text: string, bar: number | "busy" | "none" = "busy"): void {
-    this.#get("state").textContent = text;
+  state(text: string, bar: number | "busy" | "none" = "busy", detail = text): void {
+    const state = this.#get("state");
+    if (state.textContent !== text) state.textContent = text;
     const label = this.#doc.getElementById("boot-text");
     const progress = this.#doc.getElementById("boot-bar") as HTMLProgressElement | null;
     if (!label || !progress) return;
-    label.textContent = text;
+    label.textContent = detail;
     progress.hidden = bar === "none";
     if (typeof bar === "number") {
       progress.max = 1;
@@ -62,8 +67,16 @@ export class Ui {
     banner.hidden = true;
   }
 
-  /** Adds a notice below the banner. It lasts until the student dismisses it, which a small screen needs. */
-  notice(text: string): void {
+  /**
+   * Adds a notice below the banner. It lasts until the student dismisses it, which a small screen
+   * needs. With a `key`, a dismissal is kept, and the notice does not come back.
+   */
+  notice(text: string, key?: string): void {
+    try {
+      if (key && this.#store?.getItem(key)) return;
+    } catch {
+      // Storage refused: show it.
+    }
     const box = this.#doc.createElement("div");
     box.className = "notice";
     const p = this.#doc.createElement("p");
@@ -74,7 +87,14 @@ export class Ui {
     close.className = "dismiss";
     close.setAttribute("aria-label", MSG.dismiss);
     close.textContent = "×";
-    close.addEventListener("click", () => box.remove());
+    close.addEventListener("click", () => {
+      box.remove();
+      try {
+        if (key) this.#store?.setItem(key, "dismissed");
+      } catch {
+        // Storage refused: it shows again next time.
+      }
+    });
     box.append(p, close);
     this.#get("banner").after(box);
   }

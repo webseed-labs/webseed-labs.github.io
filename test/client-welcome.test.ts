@@ -12,12 +12,11 @@ const lab = {
   lines: ["The attacker's machine, `10.9.0.1`.", "Start with Task 1: `cd ~/lab/shellcode`"],
 };
 
-test("frames the lab's title and lines in a rounded box", () => {
+test("sets the lab's title and lines beside a rule down the left", () => {
   const r = rows(welcomeBanner({ ...lab, cols: 100 }));
-  assert.match(r[0], /^╭─+╮$/);
-  assert.match(r.at(-1)!, /^╰─+╯$/);
-  for (const row of r.slice(1, -1)) assert.match(row, /^│ .* │$/);
-  assert.ok(new Set(r.map((row) => row.length)).size === 1, "every row is as wide as the box");
+  for (const row of r) assert.match(row, /^│( |$)/);
+  assert.ok(!r.some((row) => /[╭╮╰╯─]/.test(row) || /│.*│/.test(row)), "no top, bottom or right edge");
+  assert.ok(r.some((row) => row === "│"), "a bare rule separates the title from the lines");
   const text = r.join("\n");
   assert.match(text, /WebSeed/);
   assert.match(text, /Buffer Overflow Attack Lab \(ARM64\)/);
@@ -26,9 +25,10 @@ test("frames the lab's title and lines in a rounded box", () => {
   assert.match(text, /› Start with Task 1: cd ~\/lab\/shellcode/);
 });
 
-test("fits the box to its text, not to a wide terminal", () => {
+test("rows end at their text: no padding to a common width", () => {
   const r = rows(welcomeBanner({ ...lab, cols: 200 }));
-  assert.ok(r[0].length < 80, `box is ${r[0].length} wide`);
+  for (const row of r) assert.doesNotMatch(row, / $/, `"${row}" ends in a space`);
+  assert.ok(new Set(r.map((row) => row.length)).size > 1);
 });
 
 test("colours what is written in backticks, and drops the backticks", () => {
@@ -43,7 +43,8 @@ test("wraps a long line inside a narrow terminal", () => {
   const long = "Watch what a server prints with `tail -f /var/log/seed/bof-server-1.log` while you attack it from the other terminal.";
   const r = rows(welcomeBanner({ ...lab, lines: [long], cols: 44 }));
   for (const row of r) assert.ok(row.length <= 44, `"${row}" is wider than 44`);
-  const words = r.slice(1, -1).map((row) => row.slice(2, -2).trim()).join(" ").replace(/^.*?›\s*/, "");
+  const at = r.findIndex((row) => row.includes("›"));
+  const words = r.slice(at).map((row) => row.slice(1).trim()).join(" ").replace(/^.*?›\s*/, "");
   assert.match(words.replace(/\s+/g, " "), /Watch what a server prints with tail -f \/var\/log\/seed\/bof-server-1\.log while you attack it from the other terminal\./);
 });
 
@@ -60,9 +61,9 @@ test("control characters in the text are dropped", () => {
   assert.doesNotMatch(r.replace(ANSI, "").replace(/\r\n/g, ""), /[\x00-\x1f\x7f-\x9f]/);
 });
 
-test("the box is never wider than 60 columns, so a terminal made narrower later still shows it whole", () => {
+test("rows are never wider than 60 columns, so a terminal made narrower later wraps text, not box art", () => {
   const long = "Watch what a server prints with `tail -f /var/log/seed/bof-server-1.log` while you attack it from the other terminal.";
   const r = rows(welcomeBanner({ ...lab, lines: [long], cols: 200 }));
   for (const row of r) assert.ok(row.length <= 60, `"${row}" is ${row.length} wide`);
-  assert.ok(new Set(r.map((row) => row.length)).size === 1, "every row is as wide as the box");
+  assert.ok(r.filter((row) => row.length > 1).length > 2, "the long line wraps");
 });

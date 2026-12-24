@@ -62,18 +62,80 @@ const callout = (kind: "questions" | "note" | "differs", body: string) =>
   `<div class="callout ${kind}"><p class="callout-label">${CALLOUT_NAMES[kind]}</p>\n${body}</div>\n`;
 
 /**
+ * A shell session's prompt: a code block with no language whose first line starts with "$ ", or a
+ * "console" block, where "# " (root's prompt) counts too. Elsewhere "# " is too often a comment.
+ */
+const SESSION_PROMPT = { plain: /^\$ /, console: /^[$#] / };
+/** An author's note after a command, two spaces or more away: "  // flush the cache", "  <- as seed". */
+const COMMAND_NOTE = /\s{2,}(?:\/\/|<-)\s.*$/;
+/** Bash's prompt for the next line of a command (PS2), as in "$ python3 -c '" then "> import sys". */
+const MORE_PROMPT = /^> /;
+
+/**
+ * A shell session as a command block (spec 8.2): each command line keeps its prompt and any note,
+ * but neither can be selected, and site/client/commands.ts copies or pastes only the commands.
+ * Output lines are dimmed. A command ending in "\" continues on the next line, and so does one
+ * followed by lines after bash's "> " prompt, as a quoted script spread over lines is.
+ */
+function session(text: string, prompt: RegExp): string {
+  let more = false;
+  let command = false;
+  const lines = text.split("\n").map((line) => {
+    if (more) {
+      more = line.endsWith("\\");
+      return `<span class="c">${esc(line)}</span>`;
+    }
+    if (command && MORE_PROMPT.test(line)) {
+      const rest = line.slice(2);
+      more = rest.endsWith("\\");
+      return `<span class="c"><span class="p" aria-hidden="true">&gt; </span>${esc(rest)}</span>`;
+    }
+    const p = prompt.exec(line);
+    command = p !== null;
+    if (!p) return line ? `<span class="o">${esc(line)}</span>` : "";
+    const rest = line.slice(p[0].length);
+    const note = COMMAND_NOTE.exec(rest);
+    const typed = note ? rest.slice(0, note.index) : rest;
+    more = typed.endsWith("\\");
+    return `<span class="c"><span class="p" aria-hidden="true">${esc(p[0])}</span>${esc(typed)}${note ? `<span class="n">${esc(note[0])}</span>` : ""}</span>`;
+  });
+  return `<div class="cmd"><pre><code>${lines.join("\n")}</code></pre></div>\n`;
+}
+
+/** A list whose every item defines a term, "**term**: what it means", becomes term cards. */
+const TERM = /^(\*\*[^*\n]+\*\*[^:\n]{0,40}?):\s+(\S[\s\S]*)$/;
+
+/** A heading's id within its step: "concepts-block-ciphers". */
+const slug = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/<[^>]*>|&[a-z0-9#]+;/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "section";
+
+/** A ### section of a step: its id and its heading's HTML. */
+export interface Section {
+  id: string;
+  html: string;
+}
+
+/**
  * Renders one of a lab's Markdown files. `file` ("xss/learn.md") leads every error. `minHeading`
  * is the shallowest heading allowed: 3 in every file of a guided lab (learn.md, intro.md and its
  * tasks), whose step heading is the h2. `check` is true for the text of a task with a Check, the
- * one place for a Check note, which is returned apart, for the Check box.
+ * one place for a Check note, which is returned apart, for the Check box. `step`, the id of the
+ * step that shows the file, gives each ### heading an id in it ("concepts-block-ciphers"), and
+ * the headings come back as `sections`, for the step's outline.
  */
 export function labMarkdown(
   src: string,
   ctx: LabMarkdownContext,
-  o: { file: string; minHeading?: number; check?: boolean },
-): { html: string; checkNote: string | null } {
+  o: { file: string; minHeading?: number; check?: boolean; step?: string },
+): { html: string; checkNote: string | null; sections: Section[] } {
   const minHeading = o.minHeading ?? 1;
   let checkNote: string | null = null;
+  const sections: Section[] = [];
+  const ids = new Set<string>();
   const fail = (what: string): never => {
     throw new Error(what);
   };
@@ -132,7 +194,36 @@ export function labMarkdown(
         return false;
       },
       code(token) {
-        return token.lang === "question" ? question(token.text) : false;
+        if (token.lang === "question") return question(token.text);
+        if (token.lang === "console") return session(token.text, SESSION_PROMPT.console);
+        if (!token.lang && SESSION_PROMPT.plain.test(token.text.trimStart())) return session(token.text, SESSION_PROMPT.plain);
+        return false;
+      },
+      heading(token) {
+        if (token.depth !== 3 || !o.step) return false;
+        const html = this.parser.parseInline(token.tokens) as string;
+        let id = `${o.step}-${slug(html)}`;
+        // "-title" is the step heading's own id (site/instructions.ts).
+        for (let n = 2; ids.has(id) || id === `${o.step}-title`; n++) id = `${o.step}-${slug(html)}-${n}`;
+        ids.add(id);
+        sections.push({ id, html });
+        return `<h3 id="${id}" tabindex="-1">${html}</h3>\n`;
+      },
+      list(token) {
+        if (token.ordered) {
+          // The stepper counts with its own counter (style.css), which a start past 1 must set.
+          const start = Number(token.start);
+          if (!(start > 1)) return false;
+          return (Renderer.prototype.list.call(this, token) as string).replace(/^<ol start="\d+">/, `<ol start="${start}" style="counter-reset: step ${start - 1}">`);
+        }
+        if (token.items.length < 2) return false;
+        const terms = token.items.map((item) => TERM.exec(item.text.trim()));
+        if (terms.some((t) => t === null)) return false;
+        const cards = (terms as RegExpExecArray[]).map(([, term, meaning]) => {
+          const dd = /\n\s*\n/.test(meaning) ? (m.parse(meaning) as string) : (m.parseInline(meaning) as string);
+          return `<div><dt>${m.parseInline(term) as string}</dt><dd>${dd}</dd></div>`;
+        });
+        return `<dl class="terms">\n${cards.join("\n")}\n</dl>\n`;
       },
       // A wide table scrolls in its own box rather than widening the step (a phone is 390 px wide).
       table(token) {
@@ -160,7 +251,7 @@ export function labMarkdown(
   });
 
   try {
-    return { html: m.parse(src) as string, checkNote };
+    return { html: m.parse(src) as string, checkNote, sections };
   } catch (e) {
     const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
     throw new Error(`${o.file}: ${message}`);

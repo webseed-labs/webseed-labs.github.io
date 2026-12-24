@@ -44,6 +44,8 @@ export const MSG = {
   resetLab: "Reset lab",
   newTerminal: "Open another seed@VM terminal",
   closeTerminal: (label: string) => `Close ${label}`,
+  /** A terminal's accessible name, after its tab. */
+  terminalName: (label: string) => `${label} terminal`,
   /** The divider between the instructions and the workspace (site/client/split.ts). */
   split: {
     label: "Resize the instructions",
@@ -54,7 +56,44 @@ export const MSG = {
   terminalClosed: "[This terminal was closed.]",
   waitingForSetup: "[This host starts when the lab's setup finishes.]",
   transcriptDropped: "[Earlier output was not kept: WebSeed keeps the last 2 MB of each terminal.]",
-  check: { running: "Checking…", passed: "Passed", notYet: "Not yet", unfinished: "Check did not finish" },
+  check: {
+    running: "Checking…",
+    /** After a few seconds: a web lab's Check opens a page in Firefox, which takes longer. */
+    slow: "Still checking… A Check can take up to 45 seconds.",
+    passed: "Passed",
+    notYet: "Not yet",
+    unfinished: "Check did not finish",
+    /** The lab could not check the task just now (Firefox busy or starting): nothing is recorded. */
+    notChecked: "Not checked",
+    /** victim.py's "still starting" can come while Firefox's window shows but Elgg still loads. */
+    starting: "Firefox is still starting up inside the lab machine. Give it a minute after its window appears, then run the Check again.",
+  },
+  /** The instructions' own words (site/instructions.ts and render.ts build them into the page). */
+  outline: "In this step",
+  goal: "Goal",
+  /** The step bar's label for a task 0, which prepares for the others. */
+  prep: "Prep",
+  taskList: { heading: "The tasks", check: "Check" },
+  finish:
+    "This is the last task. Export saves a copy of your work: your files in ~/lab, your shell history, the terminals' transcripts and your Check results.",
+  /** The skip link to the terminal, and the keys that leave a terminal or Firefox (wterm's, and browser.ts's). */
+  skip: "Go to the terminal",
+  keys: { terminal: "Esc, then Tab: leave the terminal", browser: "Esc, then Tab: leave Firefox" },
+  /** Under the progress bar while the machine starts; `mb` is the lab's measured first download. */
+  bootNote: (mb: number | null) =>
+    `You can read the instructions while the lab machine starts.${mb ? ` The first visit downloads about ${mb} MB; later visits use the browser's cache.` : ""}`,
+  /** A command block's buttons (site/client/commands.ts). */
+  commands: {
+    copy: "Copy",
+    copied: "Copied",
+    copyFailed: "Could not copy: select the commands instead",
+    paste: "Paste in terminal",
+    pasted: (label: string) => `Pasted into ${label}. Press Enter there to run it.`,
+    busy: "Not at a prompt",
+    /** Several lines would each run at once in a program that is not bash at its prompt. */
+    notPasted: (label: string) => `Not pasted: ${label} is running a program. Paste once it shows a prompt.`,
+  },
+  exported: "Exported",
   /** The step bar's words for a task's Check result, after the task's title (for screen readers). */
   steps: { passed: ", passed", notYet: ", not passed yet" },
   /** A web lab's Browser tab (spec 8.4): the lab machine's Firefox. */
@@ -75,10 +114,10 @@ export const MSG = {
   /** meta.json's note (spec 8.6). */
   exportNote:
     "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files.",
-  /** The status line while the machine boots. */
-  progress(p: BootProgress): string {
+  /** The status line while the machine boots; `detailed` adds the megabytes so far (the workspace's line, not the live top bar's). */
+  progress(p: BootProgress, detailed = true): string {
     if (p.stage === "download") {
-      return p.total > 0 ? `Downloading the lab machine (${mb(p.loaded)} of ${mb(p.total)} MB)` : "Downloading the lab machine";
+      return detailed && p.total > 0 ? `Downloading the lab machine (${mb(p.loaded)} of ${mb(p.total)} MB)` : "Downloading the lab machine";
     }
     if (p.stage === "compile" || p.stage === "compiled") return "Preparing the lab machine";
     return "Starting the lab machine";

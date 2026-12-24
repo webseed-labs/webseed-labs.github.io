@@ -12,14 +12,14 @@ The goal of the task is to use a series of experiments to help you understand th
 
 **ICMP experiment.** Run the following command, and check the connection tracking information on the router. Describe your observation. How long is the ICMP connection state kept?
 
-```
+```console
 // On 10.9.0.5, send out ICMP packets
 # ping 192.168.60.5
 ```
 
 **UDP experiment.** Run the following commands, and check the connection tracking information on the router. Describe your observation. How long is the UDP connection state kept?
 
-```
+```console
 // On 192.168.60.5, start a netcat UDP server
 # nc -lu 9090
 
@@ -30,7 +30,7 @@ The goal of the task is to use a series of experiments to help you understand th
 
 **TCP experiment.** Run the following commands, and check the connection tracking information on the router. Describe your observation. How long is the TCP connection state kept?
 
-```
+```console
 // On 192.168.60.5, start a netcat TCP server
 # nc -l 9090
 
