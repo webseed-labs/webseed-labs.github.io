@@ -8,25 +8,30 @@
 @font-face { font-family: "Cinzel"; src: url("/fonts/cinzel/latin-500-800.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
 @font-face { font-family: "Jost"; src: url("/fonts/jost/latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
-/* Classic, light: also the page without JavaScript. --t-* are the terminal's colours: in Classic, wterm's own. */
+/* Classic, light: also the page without JavaScript. WebSeed's own colours, from the SEED VM a student
+   knows: the terminal is its Ubuntu aubergine, with Tango's colours lifted to read on it; the accent is
+   that aubergine, lighter, and the second colour the prompt's and the mark's seed green. --t-* are the
+   terminal's colours, in every scheme. */
 :root, [data-for="classic"] {
   color-scheme: light dark;
-  --bg: #ffffff; --fg: #1b1b1b; --muted: #555555; --line: #d0d0d0; --panel: #f4f4f4;
-  --accent: #0b57d0; --accent-soft: #e8f0fe; --on-accent: #ffffff; --accent-2: #1e8e3e;
-  --ok: #146c2e; --bad: #a3141e; --note: #fff6d6; --note-fg: #3d3000;
+  --bg: #ffffff; --fg: #1d1a1e; --muted: #5a5360; --line: #dad3db; --panel: #f6f3f6;
+  --accent: #7b2469; --accent-soft: #f6e7f2; --on-accent: #ffffff; --accent-2: #4e9a06;
+  --ok: #2a6b12; --bad: #b3261e; --note: #fff4d1; --note-fg: #3d3000;
   --font-sys: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --font-body: var(--font-sys); --font-display: var(--font-sys); --font-ui: var(--font-sys);
   --display-weight: 700; --display-tracking: -0.01em;
   --radius: 4px; --radius-lg: 8px; --pill: 1rem;
   --frame: 1px solid var(--line);
-  --t-bg: #1e1e1e; --t-fg: #d4d4d4; --t-cursor: #aeafad;
+  --t-bg: #300a24; --t-fg: #eeeeec; --t-cursor: #eeeeec; --t-sel: rgb(238 238 236 / 25%);
+  --t0: #2e3436; --t1: #ef5350; --t2: #8ae234; --t3: #fce94f; --t4: #8fb3e6; --t5: #c89ad0; --t6: #34e2e2; --t7: #d3d7cf;
+  --t8: #8a8b88; --t9: #ff7070; --t10: #a8f060; --t11: #fff27a; --t12: #b0cdf2; --t13: #e0b8e0; --t14: #7ff2f2; --t15: #ffffff;
 }
 @media (prefers-color-scheme: dark) {
   :root, [data-for="classic"] {
-    --bg: #121212; --fg: #e8e8e8; --muted: #b0b0b0; --line: #3a3a3a; --panel: #1e1e1e;
-    --accent: #8ab4f8; --accent-soft: #1b2a41; --on-accent: #0b1d3a; --accent-2: #81c995;
-    --ok: #7ee2a0; --bad: #ff9a9a; --note: #3a3000; --note-fg: #ffe9a8;
+    --bg: #161216; --fg: #ece7ec; --muted: #b5adb7; --line: #3d343e; --panel: #221b22;
+    --accent: #eaa7dd; --accent-soft: #3b2037; --on-accent: #2c0a26; --accent-2: #8ae234;
+    --ok: #9be37a; --bad: #ff9a9a; --note: #3a3000; --note-fg: #ffe9a8;
   }
 }
 /* Cyberpunk: a night city's screen. Cyan and magenta on near-black, square cut corners, a faint grid. */
@@ -76,8 +81,8 @@
 @media print {
   :root[data-style] {
     color-scheme: light;
-    --bg: #ffffff; --fg: #1b1b1b; --muted: #555555; --line: #d0d0d0; --panel: #f4f4f4;
-    --accent: #0b57d0; --accent-soft: #e8f0fe; --on-accent: #ffffff; --ok: #146c2e; --bad: #a3141e; --note: #fff6d6; --note-fg: #3d3000;
+    --bg: #ffffff; --fg: #1d1a1e; --muted: #5a5360; --line: #dad3db; --panel: #f6f3f6;
+    --accent: #7b2469; --accent-soft: #f6e7f2; --on-accent: #ffffff; --accent-2: #4e9a06; --ok: #2a6b12; --bad: #b3261e; --note: #fff4d1; --note-fg: #3d3000;
   }
 }
 
@@ -92,6 +97,7 @@ blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line)
 button, .button { font: inherit; font-family: var(--font-ui); padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.button:focus-visible, .check button:focus-visible, .steps a[aria-current="step"]:focus-visible { outline-color: var(--fg); } /* filled with the accent: a ring of it would not show */
 .prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
 .prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
 .status, .meta { color: var(--muted); font-size: 0.9em; }
@@ -133,8 +139,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
   .bar { grid-template: "home title title" auto "state state actions" auto / auto minmax(0, 1fr) auto; gap: 0.4rem 0.75rem; padding: 0.5rem 0.75rem; }
   .bar h1 { align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the tab's title has it whole */
   .bar .state { align-self: center; }
-  .bar .brand, .style-button .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .style-button { padding-inline: 0.6rem; }
+  .bar .brand, .bar .style-button .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar .style-button { padding-inline: 0.6rem; }
 }
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }
 .notice { display: flex; align-items: flex-start; gap: 0.75rem; }
@@ -190,8 +196,9 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .tabs .tab[hidden] { display: none; }
 .tabs #tab-browser { border-right: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding-right: 0.9rem; } /* no close button */
 .pane.browser { padding: 0; }
-/* Beyond Classic, the terminal takes the style's colours; its font stays the same in every style, as wterm measures its cells by it. */
-:root[data-style]:not([data-style="classic"]) .wterm {
+/* The terminal takes the style's colours (:root outranks wterm's own .wterm rules, which load later); its font
+   stays the same in every style, as wterm measures its cells by it. */
+:root .wterm {
   --term-bg: var(--t-bg); --term-fg: var(--t-fg); --term-cursor: var(--t-cursor); --term-selection-bg: var(--t-sel);
   --term-color-0: var(--t0); --term-color-1: var(--t1); --term-color-2: var(--t2); --term-color-3: var(--t3);
   --term-color-4: var(--t4); --term-color-5: var(--t5); --term-color-6: var(--t6); --term-color-7: var(--t7);
@@ -345,7 +352,8 @@ details.differs[open] { padding-bottom: 0.85rem; }
   .site-bar { display: grid; grid-template: "home pick" auto "nav nav" auto / minmax(0, 1fr) auto; }
   .site-bar .home { grid-area: home; }
   .site-bar .style-pick { grid-area: pick; }
-  .site-bar nav { grid-area: nav; margin-left: 0; }
+  .site-bar nav { grid-area: nav; gap: 0.25rem 1.25rem; margin-left: 0; }
+  .site-bar nav a[href="/licenses.html"] { display: none; } /* the home page's footer links it: the other three fit on one row */
 }
 .prose h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem); line-height: 1.1; }
 

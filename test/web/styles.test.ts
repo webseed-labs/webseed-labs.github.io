@@ -88,7 +88,7 @@ test("a picked style applies at once, downloads its own fonts, and holds on the 
     });
   assert.deepEqual(await term(), ["#07060f", "#d8e3ff", "#00e1f0"]);
   await pick(lab.page, "Classic");
-  assert.deepEqual(await term(), ["#1e1e1e", "#d4d4d4", "#4ec9b0"]); // wterm's own
+  assert.deepEqual(await term(), ["#300a24", "#eeeeec", "#34e2e2"]); // the SEED VM's aubergine, not wterm's own
   assert.equal((await state(lab.page)).stored, "classic");
   await lab.page.close();
   await page.close();

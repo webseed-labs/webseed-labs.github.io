@@ -2,12 +2,14 @@
 // and the licences. Pure: site/build.ts passes everything in. Task text is
 // Markdown rendered here, at build time, so the instructions read without
 // JavaScript.
-import type { Lab } from "../src/lab/load.ts";
+import { isGuided, type Lab } from "../src/lab/load.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
 import { MSG } from "./client/messages.ts";
 import { SPLIT_HEAD } from "./client/split.ts";
 import { STYLE_HEAD, STYLES } from "./client/styles.ts";
+import { SUPPORT_CHECK } from "./client/support.ts";
+import { welcomeBanner } from "./client/welcome.ts";
 import { esc } from "./markdown.ts";
 import { renderInstructions } from "./instructions.ts";
 
@@ -169,56 +171,150 @@ const CATEGORY_NAMES: Record<Category, string> = {
   web: "Web security",
 };
 
-/** A sketch of a lab page for the home page's opening: drawn in the page's own style, hidden from assistive technology. */
-const LAB_SKETCH = `<div class="sketch" aria-hidden="true">
-<div class="sketch-steps"><span class="on">Concepts</span><span>1</span><span>2</span><span>3</span></div>
-<div class="sketch-text"><span></span><span></span><span></span><span></span></div>
-<div class="sketch-check"><span>Check task 1</span></div>
-<pre class="sketch-term">seed@VM:~$ cd lab
-seed@VM:~/lab$ <span class="cursor"></span></pre>
+/** The lab whose words the home page's sketch shows, and whose link it gives instructors (if the site has it). */
+const SKETCH_LAB = "secret-key-encryption";
+const REPO = "https://github.com/webseed-labs/webseed-labs.github.io";
+
+/** The mark (site/logo.svg) inline, for the home page's heading, so that front.css colours it from the style's tokens. */
+export function inlineMark(svg: string): string {
+  return svg
+    .replace(/<svg[^>]*>/, '<svg class="mark" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">')
+    .replace(/<style>[\s\S]*?<\/style>/, "")
+    .replace(/class="([wstm])"/g, 'class="mark-$1"')
+    .replace(/\s*\n\s*/g, "")
+    .trim();
+}
+
+/** The welcome box's colours (site/client/welcome.ts) as spans, which front.css paints in the style's terminal colours. */
+const SGR: Record<string, string> = { "90": "t8", "1;32": "t2 b", "1": "b", "2": "dim", "32": "t2", "36": "t6" };
+function ansiHtml(text: string): string {
+  let out = "";
+  let open = false;
+  text
+    .replace(/\r\n/g, "\n")
+    .split(/\x1b\[([0-9;]*)m/)
+    .forEach((part, i) => {
+      if (i % 2 === 0) {
+        out += esc(part);
+        return;
+      }
+      if (open) out += "</span>";
+      open = part in SGR;
+      if (open) out += `<span class="${SGR[part]}">`;
+    });
+  return out + (open ? "</span>" : "");
+}
+
+/**
+ * A lab page in miniature, for the home page's opening, in one lab's own words: its step bar at the first
+ * task with a Check, that task's heading and goal, and its first terminal's welcome box (its first line, as the
+ * terminal draws it 34 columns wide) above the prompt. Drawn in the page's own style; hidden from assistive
+ * technology, as it repeats what the lab page says.
+ */
+export function labSketch(labs: Lab[]): string {
+  const lab = labs.find((l) => l.manifest.id === SKETCH_LAB) ?? labs[0];
+  if (!lab) return "";
+  const m = lab.manifest;
+  const task = m.tasks.find((t) => t.check) ?? m.tasks[0]!;
+  const n = Number(task.id);
+  const labels = [...(isGuided(lab) ? ["Concepts", "Environment"] : ["Introduction"]), ...m.tasks.map((t) => String(Number(t.id)))];
+  const steps = labels.map((s) => `<span${s === String(n) ? ' class="on"' : ""}>${esc(s)}</span>`).join("");
+  const term = m.terminals[0]!;
+  const box = welcomeBanner({ title: m.title, label: term.label, lines: (term.welcome ?? []).slice(0, 1), cols: 34 });
+  const goal = task.goal ? `<p>${esc(task.goal)}</p>` : "";
+  const check = task.check ? `\n<div class="sketch-check"><span>Check task ${n}</span></div>` : "";
+  return `<div class="sketch" aria-hidden="true">
+<div class="sketch-steps">${steps}</div>
+<div class="sketch-text"><p class="sketch-title">Task ${n}: ${esc(task.title)}</p>${goal}</div>${check}
+<pre class="sketch-term">${ansiHtml(box)}seed@VM:~$ <span class="cursor"></span></pre>
 </div>`;
+}
 
-/** The self-hosted fonts of the styles other than Classic, each with its licence (site/fonts). */
-export const FONTS = [
-  { name: "Chakra Petch", dir: "chakra-petch", style: "Cyberpunk" },
-  { name: "Cinzel", dir: "cinzel", style: "Steampunk" },
-  { name: "Jost", dir: "jost", style: "Atompunk" },
-] as const;
+/** SEED's labs that WebSeed does not have, and why (spec 9, "Dropped"). */
+const NOT_HERE: ReadonlyArray<readonly [string, string]> = [
+  ["Buffer Overflow (Set-UID) and Return-to-libc", "they are 32-bit x86 labs, which SEED does not port to arm64."],
+  ["Dirty COW", "it needs a vulnerable kernel, and the lab machine runs Linux 7.3."],
+  ["Heartbleed", "it runs only on Ubuntu 12.04."],
+  ["Meltdown and Spectre", "the emulated CPU has no speculative-execution side channel."],
+  ["BGP, Morris Worm, DNS Infrastructure and DNSSEC", "they are built on SEED's Internet Emulator, with dozens of hosts."],
+  ["DNS Remote (Kaminsky)", "the lab machine's BIND, a current one, no longer caches the spoofed records the attack needs, and no setting brings SEED's behaviour back."],
+  ["Firewall VPN", "SEED has not published it; Firewall Evasion, which is here, replaced it."],
+  ["Clickjacking (Elgg)", "SEED's is a README with no handout or files. The Clickjacking lab here is SEED's Cupcakes version."],
+  ["Mobile and Blockchain", "they are outside WebSeed's scope."],
+];
 
-/** The home page; `css` is its own rules (site/front.css), inlined after the stylesheet. */
-export function renderHome(labs: Lab[], styles: string[], downloads: Record<string, Download> = {}, css = ""): string {
-  const groups = CATEGORIES.map((c) => {
-    const inCategory = labs
-      .filter((l) => l.manifest.category === c)
-      .sort((a, b) => a.manifest.title.localeCompare(b.manifest.title));
-    if (inCategory.length === 0) return "";
-    const items = inCategory
-      .map((l) => {
-        const m = l.manifest;
-        const d = downloads[m.id];
-        const size = d
-          ? ` <span class="meta">A first visit downloads about ${Math.ceil(d.bytes / 1e6)} MB (measured ${esc(d.date)}).</span>`
-          : "";
-        const status = m.status === "faithful" ? "Same tasks as SEED." : "Adapted.";
-        return `<li><a href="/labs/${esc(m.id)}/">${esc(m.title)}</a> <span class="status">${status}</span>${size}</li>`;
-      })
-      .join("\n");
-    return `<section class="category" aria-labelledby="cat-${c}">
+/** The labs' measured first-visit downloads, said once (spec 8.1): the most, in whole MB, and the range, with how many labs and when. */
+function firstVisit(downloads: Record<string, Download>): { most: string; detail: string } | null {
+  const all = Object.values(downloads);
+  if (all.length === 0) return null;
+  const mb = all.map((d) => d.bytes / 1e6);
+  const lo = Math.floor(Math.min(...mb));
+  const hi = Math.ceil(Math.max(...mb));
+  const date = all.map((d) => d.date).sort()[all.length - 1];
+  const range = lo === hi ? `about ${hi} MB` : `${lo} to ${hi} MB`;
+  const labs = all.length === 1 ? "one lab" : `${all.length} labs`;
+  return {
+    most: `The first visit to a lab downloads about ${hi} MB.`,
+    detail: `The first visit to a lab downloads its machine: ${range}, as measured on ${labs} on ${esc(date)}, and more once a web lab starts Firefox. Later visits use the browser's cache.`,
+  };
+}
+
+const HOME_LINKS = (base: string, current = "") =>
+  [
+    ["#labs", "Labs"],
+    ["#how", "How a lab works"],
+    ["#need", "What you need"],
+  ]
+    .map(([href, name]) => `<a href="${base}${href}">${name}</a>`)
+    .join("") + `<a href="/licenses.html"${current === "licences" ? ' aria-current="page"' : ""}>Licences</a>`;
+
+/** What the home page takes from the build: the labs' measured first visits (site/measured.json), its own rules (site/front.css, inlined after the stylesheet) and the mark (site/logo.svg). */
+export interface HomeExtras {
+  downloads?: Record<string, Download>;
+  css?: string;
+  mark?: string;
+}
+
+/** The home page. */
+export function renderHome(labs: Lab[], styles: string[], extras: HomeExtras = {}): string {
+  const { downloads = {}, css = "", mark = "" } = extras;
+  const byCategory = CATEGORIES.map((c) => ({
+    c,
+    labs: labs.filter((l) => l.manifest.category === c).sort((a, b) => a.manifest.title.localeCompare(b.manifest.title)),
+  })).filter((g) => g.labs.length > 0);
+  const groups = byCategory
+    .map(({ c, labs: inCategory }) => {
+      const items = inCategory
+        .map((l) => {
+          const m = l.manifest;
+          const status = m.status === "faithful" ? "Same tasks as SEED." : "Adapted.";
+          return `<li><a href="/labs/${esc(m.id)}/">${esc(m.title)}</a> <span class="status">${status}</span></li>`;
+        })
+        .join("\n");
+      return `<section class="category" aria-labelledby="cat-${c}">
 <h3 id="cat-${c}">${CATEGORY_NAMES[c]}</h3>
 <ul class="labs">
 ${items}
 </ul>
 </section>`;
-  }).join("\n");
-  const body = `${siteBar(`<a href="#labs">Labs</a><a href="#how">How it works</a><a href="/licenses.html">Licences</a>`)}
+    })
+    .join("\n");
+  const jump = byCategory.map(({ c, labs: l }) => `<a href="#cat-${c}">${CATEGORY_NAMES[c]} <span>${l.length}</span></a>`).join("");
+  const absent = NOT_HERE.map(([name, why]) => `<li><strong>${esc(name)}</strong>: ${esc(why)}</li>`).join("\n");
+  const size = firstVisit(downloads);
+  const example = (labs.find((l) => l.manifest.id === SKETCH_LAB) ?? labs[0])?.manifest.id ?? SKETCH_LAB;
+  const body = `${siteBar(HOME_LINKS(""))}
 <main class="front">
 <section class="hero" aria-labelledby="hero-title">
 <div class="hero-text">
-<h1 id="hero-title"><img class="mark" src="/logo.svg" alt="" width="96" height="96"><span>SEED Security Labs in your browser</span></h1>
+<h1 id="hero-title">${mark ? inlineMark(mark) : ""}<span>SEED Security Labs in your browser</span></h1>
 <p class="lede">Each lab starts a small Linux machine inside the page, with the lab's tools and services ready next to its instructions. You install nothing, and nothing you do is sent anywhere.</p>
 <p class="cta"><a class="button" href="#labs">Choose a lab</a> <a href="#need">What you need</a></p>
+<p class="req">Labs need a laptop or desktop with 8 GB of memory, and Chrome or Edge 137+, Firefox 153+ or Safari 27+.${size ? ` ${size.most}` : ""}</p>
+<p class="support" id="support" hidden></p>
+<script>${SUPPORT_CHECK}</script>
 </div>
-${LAB_SKETCH}
+${labSketch(labs)}
 </section>
 <section class="how" id="how" aria-labelledby="how-title">
 <h2 id="how-title">How a lab works</h2>
@@ -229,27 +325,41 @@ ${LAB_SKETCH}
 <div><dt>Export</dt><dd>Export downloads a copy of your files, shell history, terminal transcripts and Check results.</dd></div>
 </dl>
 </section>
-<section class="catalogue" id="labs" aria-labelledby="labs-title">
-<h2 id="labs-title">Labs</h2>
-<p>${labs.length} labs from SEED, in four areas. Each says whether it keeps SEED's tasks or adapts them, and an adapted lab's notes say what differs.</p>
-<div class="categories">
-${groups}
-</div>
-</section>
 <section class="need" id="need" aria-labelledby="need-title">
 <h2 id="need-title">What you need</h2>
 <ul>
-<li>A desktop browser that supports WebAssembly JavaScript Promise Integration: Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later.</li>
-<li>A laptop with 8 GB of memory or more.</li>
+<li>A laptop or desktop with 8 GB of memory or more. The labs are not made for a phone or tablet.</li>
+<li>A browser with WebAssembly JavaScript Promise Integration: Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later.</li>
+${size ? `<li>${size.detail}</li>\n` : ""}<li>A normal window, not a private one: the browser deletes a lab's files once its private windows close. If you use one, Export before you close it.</li>
 </ul>
+</section>
+<section class="catalogue" id="labs" aria-labelledby="labs-title">
+<h2 id="labs-title">Labs</h2>
+<p>${labs.length} of SEED Labs' hands-on security exercises, by Wenliang Du, in four areas. Each says whether it keeps SEED's tasks or adapts them, and an adapted lab's notes say what differs.</p>
+<nav class="jump" aria-label="Lab areas">${jump}</nav>
+<div class="categories">
+${groups}
+</div>
+<details class="absent">
+<summary>SEED labs that are not here, and why</summary>
+<ul>
+${absent}
+</ul>
+</details>
 </section>
 <section class="yours" aria-labelledby="yours-title">
 <h2 id="yours-title">Your work stays with you</h2>
-<p>The machine runs on your own computer, with no Internet connection. Each lab keeps your files in your browser's storage, so you can close the tab and carry on later, and Reset lab starts again. Nothing is sent anywhere: Export is how your work leaves the browser.</p>
+<p>The lab machine runs on your own computer and has no Internet connection. Each lab keeps your files in this browser's storage, so you can close the tab and carry on later, and Reset lab starts again. Export is how your work leaves the browser. WebSeed's <a href="${REPO}">source code is public</a>.</p>
 </section>
 <section class="teach" aria-labelledby="teach-title">
 <h2 id="teach-title">For instructors</h2>
-<p>Point students at a lab's link. There is no VM image to hand out, no server to run and no account to make. Checks give instant feedback, but they are not proof of anything: SEED's labs and their answers are public. WebSeed does not connect to a learning management system.</p>
+<ul>
+<li>Give students a lab's link, such as <a href="/labs/${esc(example)}/"><code>/labs/${esc(example)}/</code></a>. There is no VM image to hand out, no server to run and no account to make.</li>
+<li>A lab marked "Same tasks as SEED" keeps SEED's tasks, so an assignment written for SEED's handout still fits. An adapted lab's notes say what differs.</li>
+<li>Students can send you their Export: their files, shell history, terminal transcripts and Check results.</li>
+</ul>
+<p>Checks give instant feedback, but they are not proof of anything: SEED's labs and their answers are public. WebSeed does not connect to a learning management system.</p>
+<p class="cta"><a class="button" href="#labs">Choose a lab</a></p>
 </section>
 </main>
 <footer class="site-foot">
@@ -258,10 +368,17 @@ ${groups}
   return page({ title: "WebSeed: SEED labs in your browser", styles, head: css ? `<style>${css}</style>` : "", bodyClass: "front", body });
 }
 
+/** The self-hosted fonts of the styles other than Classic, each with its licence (site/fonts). */
+export const FONTS = [
+  { name: "Chakra Petch", dir: "chakra-petch", style: "Cyberpunk" },
+  { name: "Cinzel", dir: "cinzel", style: "Steampunk" },
+  { name: "Jost", dir: "jost", style: "Atompunk" },
+] as const;
+
 export function renderLicenses(styles: string[], links: LicenseLinks): string {
   const { sdk, wterm, wland } = links;
   const fonts = FONTS.map((f) => `<li>${esc(f.name)} (${f.style}): <a href="/fonts/${f.dir}/OFL.txt">OFL.txt</a>.</li>`).join("\n");
-  const body = `${siteBar(`<a href="/#labs">Labs</a><a href="/#how">How it works</a><a href="/licenses.html" aria-current="page">Licences</a>`)}
+  const body = `${siteBar(HOME_LINKS("/", "licences"))}
 <main class="prose">
 <h1>Licences</h1>
 <p><a href="/">WebSeed</a>'s own code is under the MIT licence.</p>

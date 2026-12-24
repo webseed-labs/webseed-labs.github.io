@@ -242,7 +242,7 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm });
     pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets)), bundle };
   }
-  emit(out, "index.html", renderHome(labs, [style], measured(), frontCss));
+  emit(out, "index.html", renderHome(labs, [style], { downloads: measured(), css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8") }));
   emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }));
 
   const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages };

@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { LABS_DIR, loadLab, loadLabs } from "../src/lab/load.ts";
 import { ROOT } from "../src/paths.ts";
 import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
 import { SPLIT_HEAD } from "../site/client/split.ts";
 import { labMarkdown } from "../site/markdown.ts";
-import { esc, FONTS, labConfig, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { esc, FONTS, inlineMark, labConfig, labSketch, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { SUPPORT_CHECK } from "../site/client/support.ts";
 import { STYLE_HEAD, STYLES } from "../site/client/styles.ts";
 
 const assets: PageAssets = {
@@ -196,25 +198,72 @@ test("every real lab renders, with every task's text", async () => {
   }
 });
 
-test("the home page lists the labs by category with their status and download size", async () => {
+test("the home page lists the labs by category with their status, and what a lab needs before the list", async () => {
   const labs = await loadLabs(LABS_DIR);
-  const html = renderHome(labs, ["/style-abc.css"], { "tcp-attacks": { bytes: 25_300_000, date: "2026-12-19" } });
-  for (const lab of labs) assert.match(html, new RegExp(`<a href="/labs/${lab.manifest.id}/">`));
+  const downloads = { "tcp-attacks": { bytes: 25_300_000, date: "2026-12-19" }, rsa: { bytes: 22_400_000, date: "2026-12-20" } };
+  const html = renderHome(labs, ["/style-abc.css"], { downloads });
+  for (const lab of labs) assert.match(html, new RegExp(`<li><a href="/labs/${lab.manifest.id}/">[^<]+</a> <span class="status">(Same tasks as SEED|Adapted)\\.</span></li>`));
   assert.match(html, /<h3 id="cat-crypto">Cryptography<\/h3>/);
   assert.match(html, /<h3 id="cat-network">Network security<\/h3>/);
   assert.match(html, /<h3 id="cat-web">Web security<\/h3>/);
-  assert.match(html, /A first visit downloads about 26 MB \(measured 2026-12-19\)/);
+  assert.match(html, /<nav class="jump" aria-label="Lab areas"><a href="#cat-crypto">Cryptography <span>\d+<\/span><\/a>/);
+  // The requirements, and the download said once: in the opening, before the sketch, and in full before the list.
+  const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf('<div class="sketch"'));
+  assert.match(hero, /<p class="req">Labs need a laptop or desktop with 8 GB of memory, and Chrome or Edge 137\+, Firefox 153\+ or Safari 27\+\. The first visit to a lab downloads about 26 MB\.<\/p>/);
+  assert.match(hero, new RegExp(`<p class="support" id="support" hidden></p>\n<script>${SUPPORT_CHECK.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</script>`));
+  assert.ok(html.indexOf('id="need"') < html.indexOf('id="labs"'), "What you need comes before the labs");
+  assert.match(html, /22 to 26 MB, as measured on 2 labs on 2026-12-20, and more once a web lab starts Firefox/);
   assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
+  assert.match(html, /not a private one: the browser deletes a lab's files once its private windows close/);
+  assert.doesNotMatch(html, /class="meta"/);
+  assert.doesNotMatch(renderHome(labs, ["/style-abc.css"]), /downloads about/, "with no measurements, no size");
+  // The labs SEED has and WebSeed does not, and the instructors' section ends on the way back to the labs.
+  assert.match(html, /<details class="absent">\n<summary>SEED labs that are not here, and why<\/summary>/);
+  assert.match(html, /<li><strong>Dirty COW<\/strong>: it needs a vulnerable kernel/);
+  assert.match(html, /<li>Give students a lab's link, such as <a href="\/labs\/secret-key-encryption\/"><code>\/labs\/secret-key-encryption\/<\/code><\/a>\./);
+  assert.match(html, /WebSeed does not connect to a learning management system\.<\/p>\n<p class="cta"><a class="button" href="#labs">Choose a lab<\/a><\/p>\n<\/section>\n<\/main>/);
   assert.match(html, /<a href="\/licenses.html">/);
   assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
-  assert.match(html, /<h1 id="hero-title"><img class="mark" src="\/logo.svg" alt="" width="96" height="96"><span>SEED Security Labs in your browser<\/span><\/h1>/);
   assert.match(html, /<a class="home" href="\/"><img src="\/favicon.svg" alt="" width="28" height="28"><span class="brand">WebSeed<\/span><\/a>/);
-  assert.match(html, /<a class="button" href="#labs">Choose a lab<\/a>/);
+  assert.match(html, /<nav aria-label="Site"><a href="#labs">Labs<\/a><a href="#how">How a lab works<\/a><a href="#need">What you need<\/a><a href="\/licenses.html">Licences<\/a><\/nav>/);
+  assert.match(html, /<p class="cta"><a class="button" href="#labs">Choose a lab<\/a> <a href="#need">What you need<\/a><\/p>/);
   assert.match(html, /<section class="catalogue" id="labs"/);
-  // The home page's own rules follow the stylesheet.
-  const own = renderHome(labs, ["/style-abc.css"], {}, ".hero{gap:1rem}");
-  assert.match(own, /<link rel="stylesheet" href="\/style-abc.css">\n<style>\.hero\{gap:1rem\}<\/style>\n<\/head>/);
   assert.match(html, /The labs are adapted from <a href="https:\/\/seedsecuritylabs.org\/">SEED Labs<\/a> by Wenliang Du, under CC BY-NC-SA 4.0/);
+});
+
+test("the home page's mark is inline, so it takes the style's colours, and stands beside the heading", async () => {
+  const labs = await loadLabs(LABS_DIR);
+  const logo = readFileSync(join(ROOT, "site", "logo.svg"), "utf8");
+  const html = renderHome(labs, ["/style-abc.css"], { mark: logo });
+  const h1 = /<h1 id="hero-title">(<svg class="mark" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">.*?<\/svg>)<span>SEED Security Labs in your browser<\/span><\/h1>/.exec(html);
+  assert.ok(h1, "the mark, then the heading's words");
+  assert.equal(h1[1], inlineMark(logo));
+  assert.doesNotMatch(h1[1], /<style|#[0-9a-f]{3,6}|\n/i, "no colours of its own");
+  for (const part of ["w", "s", "t", "m"]) assert.match(h1[1], new RegExp(`class="mark-${part}"`));
+  // The page's own rules follow the stylesheet.
+  const own = renderHome(labs, ["/style-abc.css"], { css: ".hero{gap:1rem}" });
+  assert.match(own, /<link rel="stylesheet" href="\/style-abc.css">\n<style>\.hero\{gap:1rem\}<\/style>\n<\/head>/);
+});
+
+test("the home page's sketch is a lab page in that lab's own words, hidden from assistive technology", async () => {
+  const labs = await loadLabs(LABS_DIR);
+  const sketch = labSketch(labs);
+  assert.match(sketch, /^<div class="sketch" aria-hidden="true">/);
+  // Secret-Key Encryption: its first task with a Check is Task 3.
+  assert.match(sketch, /<div class="sketch-steps"><span>Concepts<\/span><span>Environment<\/span><span>1<\/span><span>2<\/span><span class="on">3<\/span><span>4<\/span>/);
+  assert.match(sketch, /<p class="sketch-title">Task 3: Encryption mode: ECB vs\. CBC<\/p><p>Encrypt a picture with ECB and with CBC, and compare what each leaves visible\.<\/p>/);
+  assert.match(sketch, /<div class="sketch-check"><span>Check task 3<\/span><\/div>/);
+  // The terminal's own welcome box, its colours as spans, then the prompt.
+  const term = /<pre class="sketch-term">([\s\S]*)<\/pre>/.exec(sketch)![1]!;
+  const text = term.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  assert.match(text, /^╭─+╮\n│ WebSeed · Secret-Key/);
+  const inside = text.split("\n").filter((r) => r.startsWith("│")).map((r) => r.slice(1, -1).trim()).join(" ").replace(/\s+/g, " ");
+  assert.equal(inside, "WebSeed · Secret-Key Encryption Lab · seed@VM › Your files are in ~/lab: the ciphertext, freq.py, the pictures and words.txt.");
+  assert.match(text, /╰─+╯\n\nseed@VM:~\$ $/);
+  assert.match(term, /<span class="t2 b">WebSeed<\/span>/);
+  assert.match(term, /<span class="t6">~\/lab<\/span>/);
+  assert.doesNotMatch(term, /\x1b/);
+  for (const row of text.split("\n").filter((r) => r.startsWith("│"))) assert.equal([...row].length, 34, row);
 });
 
 test("every page sets its style before it paints, and has the style picker", async () => {

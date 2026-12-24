@@ -37,7 +37,8 @@ test("without JavaScript, every lab page has its instructions and says what the 
 test("the home page links every lab, and every link on the licences page works", async () => {
   const page = await noJs.context.newPage();
   await page.goto(`${server.url}/`);
-  for (const lab of await loadLabs()) assert.equal(await page.locator(`a[href="/labs/${lab.manifest.id}/"]`).count(), 1);
+  // The catalogue links each lab once (the instructors' section links one more time, as an example).
+  for (const lab of await loadLabs()) assert.equal(await page.locator(`.catalogue a[href="/labs/${lab.manifest.id}/"]`).count(), 1, lab.manifest.id);
   await page.goto(`${server.url}/licenses.html`);
   const hrefs = await page.locator("a[href^='/']").evaluateAll((links) => links.map((a) => a.getAttribute("href") ?? ""));
   assert.ok(hrefs.length >= 5);
