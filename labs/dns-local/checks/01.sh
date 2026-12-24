@@ -7,7 +7,7 @@
 # name under example.com that is not in its zone and not in the cache (the real server answers it NXDOMAIN)
 # is asked: an address for it can only come from a forged reply.
 . /opt/seed/lab/lib/dns.sh
-START=$SECONDS # a Check has 30 s: no query starts after 20 s, and none waits past 26 s
+START=$SECONDS # a Check has 45 s: no query starts after 20 s, and none waits past 26 s
 verify_server
 verify_user
 

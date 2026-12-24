@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
-import { SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -21,7 +21,7 @@ const REQUESTS = "/var/log/seed-csrf/requests.log";
 const FILES = ["attacker/addfriend.html", "attacker/editprofile.html", "attacker/index.html", "attacker/testing.html", "elgg.sql"];
 const ALL = ["02", "03", "04"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6); Check 04 has the usual 5 s. */
-const BUDGET_MS: Record<string, number> = { "02": 25_000, "03": 25_000, "04": 5_000 };
+const BUDGET_MS: Record<string, number> = { "02": BUDGET.victimCheckMs, "03": BUDGET.victimCheckMs, "04": BUDGET.checkMs };
 /** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */
 const HONEST = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "elgg-honest.py"));
 /** SQL that names SEED's users by user name: @alice, @samy. */

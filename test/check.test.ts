@@ -40,5 +40,5 @@ test("checkHint caps the hint's bytes", () => {
 });
 
 test("the timeout hint names the limit", () => {
-  assert.equal(TIMEOUT_HINT, "The check did not finish within 30 s.");
+  assert.equal(TIMEOUT_HINT, "The check did not finish within 45 s.");
 });

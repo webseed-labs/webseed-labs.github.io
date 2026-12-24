@@ -28,9 +28,9 @@ START = time.monotonic()
 sys.path.insert(0, "/usr/local/lib/seed")
 from victim import VictimError, _value  # noqa: E402
 
-# A victim Check's whole time (spec 10's 25 s, less a margin for Python's start
-# and the Check's last lines); the page stops a Check at 30 s.
-BUDGET = 24.5
+# A victim Check's whole time (spec 10's 40 s, less a margin for Python's start
+# and the Check's last lines); the page stops a Check at 45 s.
+BUDGET = 39.5
 DEFENDER_ORIGIN = "http://www.cjlab.com"
 ATTACKER_ORIGIN = "http://www.cjlab-attacker.com"
 # The attacker's site, by name and by address.

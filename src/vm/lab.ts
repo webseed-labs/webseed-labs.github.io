@@ -1,6 +1,6 @@
 // Runs a lab package in unkernel under Node as the site runs it in the
 // browser: the bundle mounted read-only at /opt/seed/lab, setup.sh as root at
-// boot, and checks as root with a 30 s limit (spec 4 and 8.5).
+// boot, and checks as root with a 45 s limit (spec 4 and 8.5).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";

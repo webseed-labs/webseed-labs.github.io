@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
-import { SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -20,7 +20,7 @@ const FILES = ["apache_csp.conf", "csp/index.html", "csp/phpindex.php", "csp/scr
 const NAMES = ["www.seed-server.com", "www.example32a.com", "www.example32b.com", "www.example32c.com", "www.example60.com", "www.example70.com"];
 const ALL = ["01", "02", "03", "04", "05", "06", "07"];
 /** The victim Checks' budget (spec 10, Plan 4 decision 6). */
-const VICTIM_MS = 25_000;
+const VICTIM_MS = BUDGET.victimCheckMs;
 // Firefox's Network Settings, "Manual proxy configuration": what the student may set while Firefox runs.
 const PROXY_PREFS = 'user_pref("network.proxy.type", 1);\nuser_pref("network.proxy.http", "10.9.0.1");\nuser_pref("network.proxy.http_port", 5555);\n';
 /** Honest use of Elgg as a browser does it (Elgg's own forms and links, nothing named): see the file. */

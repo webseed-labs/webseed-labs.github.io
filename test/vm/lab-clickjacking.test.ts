@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
-import { SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { startLab, runCheck, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withPatchedVictim, withTabsInFront } from "./victim-front.ts";
@@ -16,8 +16,8 @@ const FRAMING = `${ATTACKER}/webseed-check/frame.html`;
 const FILES = ["attacker/attacker.css", "attacker/attacker.html", "attacker/hacked.html", "defender/defender.css", "defender/index.html"];
 const ALL = ["02", "03", "04", "05"];
 const SITES = "/etc/apache2/sites-available";
-/** Every Check plays a victim in Firefox (25 s, spec 10, Plan 4 decision 6). */
-const BUDGET_MS = 25_000;
+/** Every Check plays a victim in Firefox (spec 10, Plan 4 decision 6). */
+const BUDGET_MS = BUDGET.victimCheckMs;
 const NO_FRAME = `The attacker's page, ${ATTACKER}/, does not show the defender's page (${DEFENDER}/) in a frame.`;
 const STAYED = `A page that frames the defender's page (${FRAMING}, the Check's own, on the attacker's site) kept it in its frame: the defender's page, loaded in the frame, did not take the top window to itself.`;
 const KEEP = "Task 4 asks you to defeat the defender's frame buster of Task 3 from the attacker's page: keep the frame buster in the defender's page.";

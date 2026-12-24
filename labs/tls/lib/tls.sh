@@ -71,7 +71,7 @@ dns_names() {
 # --http0.9: SEED's server.py starts its reply with a blank line.
 fetch() {
 	local rc=0
-	# A Check has 30 s: past 22 s into it, stop trying more names.
+	# A Check has 45 s: past 22 s into it, stop trying more names.
 	if [ "$SECONDS" -gt 22 ]; then
 		BODY="Out of time: is your server busy with another connection?"
 		return 1

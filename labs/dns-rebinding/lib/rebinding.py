@@ -58,8 +58,8 @@ import twophase  # noqa: E402
 import victim  # noqa: E402
 from victim import Tab, Victim, VictimError  # noqa: E402
 
-# A Check's whole time (spec 10's 25 s, less a margin for Python's start); the page stops a Check at 30 s.
-BUDGET = 24.5
+# A Check's whole time (spec 10's 40 s, less a margin for Python's start); the page stops a Check at 45 s.
+BUDGET = 39.5
 # The detached visit's whole time, from its Victim to the end of its cleanup.
 VISIT_S = 60.0
 IOT_LOG = "/var/log/seed/iot-requests.log"

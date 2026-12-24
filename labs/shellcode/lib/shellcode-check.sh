@@ -5,7 +5,7 @@
 # ld --omagic, reads .text with objcopy, and runs the result as seed with
 # stdin from /dev/null and a time limit, so a program that starts a shell
 # cannot hang the Check. Every step has a time bound, so the whole Check stays
-# well inside its 30 s limit.
+# well inside its 45 s limit.
 
 lab=/home/seed/lab
 d=$(mktemp -d /tmp/seed-check.XXXXXX) || exit 1

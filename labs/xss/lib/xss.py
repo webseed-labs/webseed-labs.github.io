@@ -24,9 +24,9 @@ EPOCH = int(time.time())
 sys.path.insert(0, "/usr/local/lib/seed")
 from elgg import login, sql  # noqa: E402,F401  (for the Checks)
 
-# A victim Check's whole time (spec 10's 25 s, less a margin for Python's start
-# and the Check's last lines); the page stops a Check at 30 s.
-BUDGET = 24.5
+# A victim Check's whole time (spec 10's 40 s, less a margin for Python's start
+# and the Check's last lines); the page stops a Check at 45 s.
+BUDGET = 39.5
 SITE = "http://www.seed-server.com"
 HOST = "www.seed-server.com"
 # SEED's accounts: guid, password and display name.

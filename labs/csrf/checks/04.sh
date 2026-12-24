@@ -10,7 +10,7 @@
 # at the end. It takes about 3 s (spec 10's typical Check: 5 s). The limits
 # only stop a page that hangs, so they leave a slow machine room: Elgg's
 # answers must all come within 11 s of the Check's start, and the database's
-# within 12 s, so it ends within 12 s (the page stops a Check at 30 s).
+# within 12 s, so it ends within 12 s (the page stops a Check at 45 s).
 set -uo pipefail
 ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((t / 1000)); }
 end=$(($(ms) + 11000))

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
-import { SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { run, sh } from "../../src/vm/boot.ts";
 import { filesUnder, startLab, runCheck, type CheckResult, type LabVm } from "../../src/vm/lab.ts";
 import { TOUCHED, withTabsInFront } from "./victim-front.ts";
@@ -15,8 +15,8 @@ const ATTACKER = "http://www.attacker32.com";
 const VOLUMES = "/home/seed/lab/volumes";
 const IOT_LOG = "/var/log/seed/iot-requests.log";
 const ZONE = "/srv/attacker-ns/zone_attacker32.com";
-/** Check 03 plays a victim in Firefox (25 s); Check 02 is a curl (5 s). */
-const BUDGET_MS: Record<string, number> = { "02": 5_000, "03": 25_000 };
+/** Check 03 plays a victim in Firefox; Check 02 is a curl. */
+const BUDGET_MS: Record<string, number> = { "02": BUDGET.checkMs, "03": BUDGET.victimCheckMs };
 const VISITING = "The victim is visiting the attacker's page in a hidden tab of your Firefox: leave it alone. Run this Check again in about a minute.";
 const STILL = /^The victim is still visiting the attacker's page \(about \d+ s more\)\. Run this Check again after that\.$/;
 const WATCH_DNS = "In the seed@VM tab, dig www.attacker32.com shows what the local DNS server answers at any moment.";

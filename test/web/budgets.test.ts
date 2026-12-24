@@ -112,7 +112,7 @@ async function visit(chrome: Chrome, base: string, id: string, server: SiteServe
 
 for (const lab of await loadLabs()) {
   const { id, category, vm } = lab.manifest;
-  // A Check that plays a victim in Firefox gets 25 s; every other Check 5 s (as in test/vm/budgets.test.ts).
+  // A Check that plays a victim in Firefox gets BUDGET.victimCheckMs; every other Check BUDGET.checkMs (as in test/vm/budgets.test.ts).
   const checkFile = (task: string) => new TextDecoder().decode(lab.files.find((f) => f.path === `checks/${task}.sh`)?.data);
   const checkBudgetMs = (task: string) => (checkFile(task).includes(VICTIM_CHECK_MARK) ? BUDGET.victimCheckMs : BUDGET.checkMs) * SLACK;
   describe(`browser budgets: ${id}`, { timeout: 900_000 }, () => {

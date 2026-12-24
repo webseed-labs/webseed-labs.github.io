@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { nodeFs, type MountsOption } from "unkernel/node";
-import { SLACK } from "../../src/budgets.ts";
+import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { OUT, ROOT } from "../../src/paths.ts";
 import { loadLab } from "../../src/lab/load.ts";
 import { bootVm, newDataDisk, run, sh, type Vm } from "../../src/vm/boot.ts";
@@ -979,15 +979,15 @@ print(round(time.monotonic() - t0, 1))
     assert.ok(Number(s) < 1 + 0.5 * SLACK, `curl right after the victim's visit took ${s} s`);
   });
 
-  test("the README's victim Check runs, and ends within its 25 s, its session ended, when the site and Firefox hang", { skip: !HAVE_SEED && `no SEED copy at ${SEED}` }, async () => {
+  test("the README's victim Check runs, and ends within its budget, its session ended, when the site and Firefox hang", { skip: !HAVE_SEED && `no SEED copy at ${SEED}` }, async () => {
     await sh(m.vm, "cat >/tmp/readme-check.sh", { input: readmeCheck() });
-    const ok = await run(m.vm, "bash /tmp/readme-check.sh", { timeoutMs: 40_000 });
+    const ok = await run(m.vm, "bash /tmp/readme-check.sh", { timeoutMs: 60_000 });
     console.log(`README victim Check, working site: ${Math.round(ok.ms)} ms`);
     assert.deepEqual([ok.exitCode, ok.stdout, ok.stderr], [1, "Alice visited Samy's profile, but Samy is not her friend.\n", ""]);
     // The worst case: the site never answers the login, and Firefox stops answering
     // while the Check waits for it, so the cleanup uses all its time too.
     await sh(m.vm, "pkill -STOP -x apache2");
-    const running = run(m.vm, "bash /tmp/readme-check.sh", { timeoutMs: 40_000 });
+    const running = run(m.vm, "bash /tmp/readme-check.sh", { timeoutMs: 60_000 });
     let lingering = "";
     try {
       await sleep(8000); // the Check has its tab by now, and waits for the login
@@ -1007,7 +1007,7 @@ print(round(time.monotonic() - t0, 1))
       [1, "The site http://www.seed-server.com/ did not answer in time. Check that it is running, then run the Check again.\n", ""],
     );
     // A victim Check's budget (spec 10), as the budget tests time it: from the host, Python's start included.
-    assert.ok(hung.ms < 25_000 * SLACK, `the Check took ${Math.round(hung.ms)} ms`);
+    assert.ok(hung.ms < BUDGET.victimCheckMs * SLACK, `the Check took ${Math.round(hung.ms)} ms`);
     // Firefox, running again, has ended the session: the next Victim gets one.
     assert.equal(
       await py(m, `

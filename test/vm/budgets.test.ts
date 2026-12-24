@@ -12,7 +12,7 @@ import { runCheck, startLab } from "../../src/vm/lab.ts";
 for (const lab of await loadLabs()) {
   const { id, category, vm, tasks } = lab.manifest;
   const checkFile = (task: string) => new TextDecoder().decode(lab.files.find((f) => f.path === `checks/${task}.sh`)?.data);
-  // A Check that plays a victim in Firefox gets 25 s; every other Check 5 s.
+  // A Check that plays a victim in Firefox gets BUDGET.victimCheckMs; every other Check BUDGET.checkMs.
   const checkBudgetMs = (task: string) => (checkFile(task).includes(VICTIM_CHECK_MARK) ? BUDGET.victimCheckMs : BUDGET.checkMs) * SLACK;
   describe(`budgets: ${id}`, { timeout: 1_200_000 }, () => {
     test("meets spec section 10", async () => {

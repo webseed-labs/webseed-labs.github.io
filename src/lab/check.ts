@@ -2,7 +2,7 @@
 // Shared by the Node runtime (src/vm/lab.ts) and the page (site/client/tasks.ts).
 
 /** A check's run limit. exec()'s own timeout limits only the connection, so callers abort the run with a signal. */
-export const CHECK_TIMEOUT_MS = 30_000;
+export const CHECK_TIMEOUT_MS = 45_000;
 export const HINT_LINES = 20;
 /** The hint is untrusted guest output: at most this many UTF-8 bytes of it reach the page. */
 export const HINT_MAX_BYTES = 4096;

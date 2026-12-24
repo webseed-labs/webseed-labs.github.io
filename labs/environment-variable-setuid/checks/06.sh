@@ -3,7 +3,7 @@
 # the caller's PATH with effective uid 0. The check puts its own "ls" first in
 # PATH, in a directory seed cannot write, and runs each candidate as seed.
 # Every candidate is tried, newest first, each for at most 2 s, until a total of
-# 20 s is used up, so the check stays well inside its 30 s limit.
+# 20 s is used up, so the check stays well inside its 45 s limit.
 set -uo pipefail
 
 lab=/home/seed/lab

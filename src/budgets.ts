@@ -13,7 +13,8 @@ export const BUDGET = {
   promptFirstMs: 15_000,
   checkMs: 5_000,
   /** A Check that plays a victim in Firefox (its checks/NN.sh has VICTIM_CHECK_MARK): Plan 4 R4, decision 6. */
-  victimCheckMs: 25_000,
+  /** 40 s since 2026-12-24 (was 25 s): GitHub's runners, about 1.7 times slower than the M3 Pro, ran XSS's victim Checks at the old limit. */
+  victimCheckMs: 40_000,
   /** A web lab's Firefox, from its start after setup until a Check can use it, on a first start (headless under Node). */
   firefoxFirstMs: 90_000,
   setupMs: { crypto: 5_000, software: 5_000, network: 10_000, web: 60_000 } as Record<Category, number>,
