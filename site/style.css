@@ -1,59 +1,127 @@
-/* WebSeed's one stylesheet (spec 8.2): system fonts, light and dark schemes, WCAG 2.1 AA contrast. */
-:root {
+/* WebSeed's one stylesheet (spec 8.2): WCAG 2.1 AA contrast in every style.
+   A style is a set of tokens on :root (site/client/styles.ts picks one before the page paints). Classic, the
+   default, uses the computer's own fonts and follows its light or dark scheme; the others are fixed palettes
+   whose fonts this site serves (site/fonts) and the browser downloads only once a page uses them, that is,
+   once the style is picked. The picker's swatches take each style's colours from the same rules ([data-for]). */
+@font-face { font-family: "Chakra Petch"; src: url("/fonts/chakra-petch/latin-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Chakra Petch"; src: url("/fonts/chakra-petch/latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("/fonts/cinzel/latin-500-800.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
+@font-face { font-family: "Jost"; src: url("/fonts/jost/latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+
+/* Classic, light: also the page without JavaScript. --t-* are the terminal's colours: in Classic, wterm's own. */
+:root, [data-for="classic"] {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #1b1b1b;
-  --muted: #555555;
-  --line: #d0d0d0;
-  --accent: #0b57d0;
-  --panel: #f4f4f4;
-  --ok: #146c2e;
-  --bad: #a3141e;
-  --note: #fff6d6;
-  --note-fg: #3d3000;
-  --accent-soft: #e8f0fe;
-  --on-accent: #ffffff;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.5;
+  --bg: #ffffff; --fg: #1b1b1b; --muted: #555555; --line: #d0d0d0; --panel: #f4f4f4;
+  --accent: #0b57d0; --accent-soft: #e8f0fe; --on-accent: #ffffff; --accent-2: #1e8e3e;
+  --ok: #146c2e; --bad: #a3141e; --note: #fff6d6; --note-fg: #3d3000;
+  --font-sys: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-body: var(--font-sys); --font-display: var(--font-sys); --font-ui: var(--font-sys);
+  --display-weight: 700; --display-tracking: -0.01em;
+  --radius: 4px; --radius-lg: 8px; --pill: 1rem;
+  --frame: 1px solid var(--line);
+  --t-bg: #1e1e1e; --t-fg: #d4d4d4; --t-cursor: #aeafad;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #121212;
-    --fg: #e8e8e8;
-    --muted: #b0b0b0;
-    --line: #3a3a3a;
-    --accent: #8ab4f8;
-    --panel: #1e1e1e;
-    --ok: #7ee2a0;
-    --bad: #ff9a9a;
-    --note: #3a3000;
-    --note-fg: #ffe9a8;
-    --accent-soft: #1b2a41;
-    --on-accent: #0b1d3a;
+  :root, [data-for="classic"] {
+    --bg: #121212; --fg: #e8e8e8; --muted: #b0b0b0; --line: #3a3a3a; --panel: #1e1e1e;
+    --accent: #8ab4f8; --accent-soft: #1b2a41; --on-accent: #0b1d3a; --accent-2: #81c995;
+    --ok: #7ee2a0; --bad: #ff9a9a; --note: #3a3000; --note-fg: #ffe9a8;
   }
 }
+/* Cyberpunk: a night city's screen. Cyan and magenta on near-black, square cut corners, a faint grid. */
+:root[data-style="cyberpunk"], [data-for="cyberpunk"] {
+  color-scheme: dark;
+  --bg: #0b0a14; --fg: #e6ecff; --muted: #a4a9cc; --line: #33305c; --panel: #15132a;
+  --accent: #00e1f0; --accent-soft: #0a2a33; --on-accent: #05121a; --accent-2: #ff2fd5;
+  --ok: #3cf5a0; --bad: #ff5c9a; --note: #2c0d33; --note-fg: #ffc9f0;
+  --font-body: var(--font-sys); --font-display: "Chakra Petch", var(--font-sys); --font-ui: "Chakra Petch", var(--font-sys);
+  --display-weight: 700; --display-tracking: 0.01em;
+  --radius: 0; --radius-lg: 0; --pill: 0;
+  --frame: 1px solid var(--line);
+  --t-bg: #07060f; --t-fg: #d8e3ff; --t-cursor: #ff2fd5; --t-sel: rgb(0 225 240 / 28%);
+  --t0: #1d1b33; --t1: #ff5c9a; --t2: #3cf5a0; --t3: #f5e663; --t4: #6f9bff; --t5: #ff5ce0; --t6: #00e1f0; --t7: #c8d0f0;
+  --t8: #6c6a94; --t9: #ff8ab8; --t10: #7dffc4; --t11: #fff59a; --t12: #9cb9ff; --t13: #ff8ae9; --t14: #6ff5ff; --t15: #ffffff;
+}
+/* Steampunk: a brass instrument's manual. Copper ink on parchment, engraved capitals, double-ruled frames. */
+:root[data-style="steampunk"], [data-for="steampunk"] {
+  color-scheme: light;
+  --bg: #f1e4c6; --fg: #2a1a0b; --muted: #5c4326; --line: #b48d55; --panel: #e7d3a9;
+  --accent: #8a3a10; --accent-soft: #ead0a0; --on-accent: #fff3d6; --accent-2: #a8762a;
+  --ok: #2f5a1c; --bad: #8e1c12; --note: #f3d68f; --note-fg: #3a2405;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-display: "Cinzel", var(--font-body); --font-ui: "Cinzel", var(--font-body);
+  --display-weight: 700; --display-tracking: 0.02em;
+  --radius: 2px; --radius-lg: 3px; --pill: 1rem;
+  --frame: 3px double var(--line);
+  --t-bg: #1f160c; --t-fg: #f0dcb4; --t-cursor: #e0a84a; --t-sel: rgb(224 168 74 / 30%);
+  --t0: #33261a; --t1: #e0704a; --t2: #a9b766; --t3: #e0a84a; --t4: #8fabc4; --t5: #cf98ae; --t6: #8cbcac; --t7: #e6d2a8;
+  --t8: #85704f; --t9: #f08f6c; --t10: #c4d083; --t11: #f2c46e; --t12: #aec8de; --t13: #e2b2c5; --t14: #aad6c8; --t15: #fff3d6;
+}
+/* Atompunk: the space-age future of 1958. Teal, coral and mustard on cream, round shapes, a geometric sans in Futura's line. */
+:root[data-style="atompunk"], [data-for="atompunk"] {
+  color-scheme: light;
+  --bg: #f5eedd; --fg: #1c1b18; --muted: #524d45; --line: #c9bb98; --panel: #ebe1c7;
+  --accent: #0b6767; --accent-soft: #d3e8e1; --on-accent: #ffffff; --accent-2: #de5530; --accent-3: #e7b13a;
+  --ok: #2b6627; --bad: #a8361a; --note: #fbe1a0; --note-fg: #433000;
+  --font-body: "Jost", var(--font-sys); --font-display: "Jost", var(--font-sys); --font-ui: "Jost", var(--font-sys);
+  --display-weight: 700; --display-tracking: -0.015em;
+  --radius: 0.6rem; --radius-lg: 1.25rem; --pill: 999px;
+  --frame: 1.5px solid var(--line);
+  --t-bg: #102a2a; --t-fg: #e9f1e4; --t-cursor: #f2b134; --t-sel: rgb(242 177 52 / 28%);
+  --t0: #1d3d3c; --t1: #ff8661; --t2: #8fd17d; --t3: #f2c14e; --t4: #7bbfdd; --t5: #e39bcb; --t6: #5fd4c4; --t7: #e3e8da;
+  --t8: #6a8a86; --t9: #ffa385; --t10: #ade59a; --t11: #ffd877; --t12: #9fd2ea; --t13: #f0b6dc; --t14: #8ce8db; --t15: #ffffff;
+}
+/* Paper takes ink: printed, every style is Classic's light palette. */
+@media print {
+  :root[data-style] {
+    color-scheme: light;
+    --bg: #ffffff; --fg: #1b1b1b; --muted: #555555; --line: #d0d0d0; --panel: #f4f4f4;
+    --accent: #0b57d0; --accent-soft: #e8f0fe; --on-accent: #ffffff; --ok: #146c2e; --bad: #a3141e; --note: #fff6d6; --note-fg: #3d3000;
+  }
+}
+
+:root { font-family: var(--font-body); line-height: 1.5; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 a { color: var(--accent); }
-code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
-pre { background: var(--panel); padding: 0.75rem; overflow-x: auto; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+code, pre { font-family: var(--font-mono); font-size: 0.92em; }
+pre { background: var(--panel); padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); }
 blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line); color: var(--muted); }
-button { font: inherit; padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--fg); cursor: pointer; }
+button, .button { font: inherit; font-family: var(--font-ui); padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
-button:focus-visible, a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.home, .prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
-.home :not(pre) > code, .prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
-.lede { font-size: 1.15rem; }
-.labs li { margin: 0.4rem 0; }
+button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
+.prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
 .status, .meta { color: var(--muted); font-size: 0.9em; }
+
+/* The style picker: a button and its menu (a popover, so it needs no code of its own). Without
+   JavaScript the page is Classic and the picker is hidden. */
+:root:not([data-style]) .style-pick { display: none; }
+.style-button { display: inline-flex; align-items: center; gap: 0.45rem; anchor-name: --style; }
+.swatch { display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; border: 1px solid var(--muted); border-radius: 50%; background: linear-gradient(135deg, var(--bg) 0 50%, var(--accent) 50% 75%, var(--accent-2) 75%); }
+.style-menu { position: fixed; inset: 3.25rem 0.75rem auto auto; margin: 0; padding: 0.4rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--bg); color: var(--fg); box-shadow: 0 12px 32px -8px rgb(0 0 0 / 35%); }
+@supports (position-anchor: --style) {
+  .style-menu { position-anchor: --style; inset: anchor(bottom) anchor(right) auto auto; margin-top: 0.4rem; position-try-fallbacks: flip-inline; }
+}
+.style-menu fieldset { display: grid; gap: 0.15rem; margin: 0; padding: 0; border: none; min-width: 11rem; }
+.style-menu legend { padding: 0.3rem 0.6rem 0.4rem; color: var(--muted); font-size: 0.8125rem; }
+.style-menu label { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: var(--radius); font-family: var(--font-ui); cursor: pointer; }
+.style-menu label:hover { background: var(--panel); }
+.style-menu label:has(:checked) { background: var(--accent-soft); font-weight: 600; }
+.style-menu input { margin: 0; accent-color: var(--accent); }
+.style-menu label:has(> input:focus-visible) { outline-offset: -3px; }
+.style-menu input:focus-visible { outline: none; }
+
 /* The lab page's top bar: one row on a wide screen; on a narrower one the state goes under the title;
    on a phone's, the buttons go under the title too, and the logo stands for WebSeed's name. */
 .bar { display: grid; grid-template: "home title state actions" auto / auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.25rem 1rem; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
 .bar h1 { grid-area: title; font-size: 1.1rem; margin: 0; }
-.bar .home { grid-area: home; display: inline-flex; align-items: center; gap: 0.45rem; max-width: none; margin: 0; padding: 0; font-weight: 600; text-decoration: none; }
+.bar .home, .site-bar .home { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--accent); font-family: var(--font-ui); font-weight: 600; text-decoration: none; }
+.bar .home { grid-area: home; }
 .bar .state { grid-area: state; }
 .bar .actions { grid-area: actions; }
-main.home > h1 { display: flex; align-items: center; gap: 1rem; }
 .state { margin: 0; color: var(--muted); }
 .actions { display: flex; gap: 0.5rem; }
 @media (max-width: 64rem) {
@@ -65,7 +133,8 @@ main.home > h1 { display: flex; align-items: center; gap: 1rem; }
   .bar { grid-template: "home title title" auto "state state actions" auto / auto minmax(0, 1fr) auto; gap: 0.4rem 0.75rem; padding: 0.5rem 0.75rem; }
   .bar h1 { align-self: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the tab's title has it whole */
   .bar .state { align-self: center; }
-  .bar .brand { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .bar .brand, .style-button .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .style-button { padding-inline: 0.6rem; }
 }
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }
 .notice { display: flex; align-items: flex-start; gap: 0.75rem; }
@@ -109,8 +178,8 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .tabs > * { flex: none; }
 .tabs button:focus-visible { outline-offset: -3px; } /* inside the row, which clips */
 .tabs .tab { display: inline-flex; }
-.tabs [role="tab"] { border-bottom: none; border-right: none; border-radius: 4px 0 0 0; padding-right: 0.4rem; }
-.tabs .close { border-bottom: none; border-left: none; border-radius: 0 4px 0 0; padding: 0.35rem 0.55rem 0.35rem 0.3rem; color: var(--muted); }
+.tabs [role="tab"] { border-bottom: none; border-right: none; border-radius: var(--radius) 0 0 0; padding-right: 0.4rem; }
+.tabs .close { border-bottom: none; border-left: none; border-radius: 0 var(--radius) 0 0; padding: 0.35rem 0.55rem 0.35rem 0.3rem; color: var(--muted); }
 .tabs .close:hover { color: var(--fg); }
 .tabs [aria-selected="true"], .tabs .tab:has([aria-selected="true"]) .close { background: var(--bg); }
 .tabs [aria-selected="true"] { font-weight: 600; }
@@ -119,8 +188,17 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .pane { position: absolute; inset: 0; padding: 0.25rem; }
 .pane[hidden] { display: block; visibility: hidden; } /* keeps its size, so the terminal does not refit to nothing */
 .tabs .tab[hidden] { display: none; }
-.tabs #tab-browser { border-right: 1px solid var(--line); border-radius: 4px 4px 0 0; padding-right: 0.9rem; } /* no close button */
+.tabs #tab-browser { border-right: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; padding-right: 0.9rem; } /* no close button */
 .pane.browser { padding: 0; }
+/* Beyond Classic, the terminal takes the style's colours; its font stays the same in every style, as wterm measures its cells by it. */
+:root[data-style]:not([data-style="classic"]) .wterm {
+  --term-bg: var(--t-bg); --term-fg: var(--t-fg); --term-cursor: var(--t-cursor); --term-selection-bg: var(--t-sel);
+  --term-color-0: var(--t0); --term-color-1: var(--t1); --term-color-2: var(--t2); --term-color-3: var(--t3);
+  --term-color-4: var(--t4); --term-color-5: var(--t5); --term-color-6: var(--t6); --term-color-7: var(--t7);
+  --term-color-8: var(--t8); --term-color-9: var(--t9); --term-color-10: var(--t10); --term-color-11: var(--t11);
+  --term-color-12: var(--t12); --term-color-13: var(--t13); --term-color-14: var(--t14); --term-color-15: var(--t15);
+  border-radius: var(--radius-lg);
+}
 .wl { position: absolute; inset: 0; overflow: hidden; } /* wland's container: Firefox's window fills it */
 .firefox { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; padding: 1rem; text-align: center; background: var(--bg); }
 .firefox[hidden] { display: none; }
@@ -146,7 +224,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 @media (width < 40rem), (width < 56rem) and (aspect-ratio < 4/3), (height < 34rem) {
   .steps ol { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -0.4rem calc(-1 * var(--pad)); padding: 0.4rem var(--pad); mask-image: linear-gradient(to right, transparent, #000 var(--pad), #000 calc(100% - var(--pad)), transparent); }
 }
-.steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 1rem; color: var(--fg); font-size: 0.875rem; line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
+.steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--fg); font-family: var(--font-ui); font-size: 0.875rem; line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
 /* A task link's name ("Task 1: …", then ", passed") is read, not seen. Its .sr texts stay inline and full size, so
    every screen reader finds them and Chrome joins them with no space; clip-path hides them and the link clips their overflow. */
 .steps a.task { width: 2rem; padding: 0; overflow: hidden; white-space: nowrap; }
@@ -172,8 +250,8 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .step p, .step ul, .step ol, .step table, .step pre { margin: 0 0 1rem; }
 .step li + li { margin-top: 0.3rem; }
 .step .goal { margin: 0 0 1.75rem; font-size: 1.125rem; line-height: 1.5; }
-.step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 6px; font-size: 0.875rem; line-height: 1.5; }
-.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: 4px; background: var(--panel); font-size: 0.875em; overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
+.step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 0.875rem; line-height: 1.5; }
+.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: var(--radius); background: var(--panel); font-size: 0.875em; overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
 .callout :not(pre) > code, details.differs :not(pre) > code, .check :not(pre) > code { background: var(--bg); } /* on a panel, the page colour tints it */
 .step .table { margin: 0 0 1rem; overflow-x: auto; } /* a wide table scrolls in its own box */
 .step table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
@@ -181,13 +259,13 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .step th, .step td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .step th { font-weight: 600; border-bottom-color: var(--muted); }
 
-.callout { margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.callout { margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .callout.questions { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
-.callout .callout-label { margin: 0 0 0.35rem; font-size: 0.875rem; font-weight: 600; }
+.callout .callout-label { margin: 0 0 0.35rem; font-family: var(--font-ui); font-size: 0.875rem; font-weight: 600; }
 .callout.differs .callout-label { color: var(--muted); }
 .callout pre, details.differs pre { background: var(--bg); }
 .callout > :last-child, details.differs > :last-child, .selfcheck .answer > :last-child, .check-note > :last-child { margin-bottom: 0; }
-details.differs { margin: 0 0 1.25rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 8px; }
+details.differs { margin: 0 0 1.25rem; padding: 0 1rem; border: var(--frame); border-radius: var(--radius-lg); }
 details.differs > summary { padding: 0.6rem 0; color: var(--muted); font-size: 0.875rem; cursor: pointer; }
 details.differs[open] { padding-bottom: 0.85rem; }
 
@@ -203,14 +281,15 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .selfcheck[open] .reveal .hide { display: inline; }
 .selfcheck .answer { margin-top: 0.6rem; }
 
-.fig { margin: 1.75rem 0; padding: 1rem 0.75rem; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.fig { margin: 1.75rem 0; padding: 1rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); overflow-x: auto; }
 .fig svg { display: block; width: 100%; min-width: 24rem; height: auto; }
 .fig figcaption { margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
-/* The figure vocabulary (spec 4.6): a figure takes every colour from these classes, so it follows light and dark. */
-.fig text { fill: var(--fg); font: 14px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+/* The figure vocabulary (spec 4.6): a figure takes every colour from these classes, so it follows the style.
+   Its text keeps the system font in every style: the figures are drawn to its widths. */
+.fig text { fill: var(--fg); font: 14px var(--font-sys); }
 .fig .label-muted { fill: var(--muted); }
 .fig .label-strong { font-weight: 600; }
-.fig .mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+.fig .mono { font-family: var(--font-mono); font-size: 13px; }
 .fig .node, .fig .region { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
 .fig .node.attacker { stroke: var(--bad); }
 .fig .node.victim { stroke: var(--accent); }
@@ -222,7 +301,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .fig .head { fill: var(--fg); }
 .fig .head.attack { fill: var(--bad); }
 
-.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .check-note { flex-basis: 100%; color: var(--muted); font-size: 0.9rem; }
 .check button { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
@@ -230,7 +309,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .pager a { display: flex; flex-direction: column; gap: 0.1rem; max-width: 48%; text-decoration: none; }
 .pager .next { margin-left: auto; text-align: right; }
 .pager small { color: var(--muted); font-size: 0.8125rem; }
-.pager span { font-weight: 600; }
+.pager span { font-family: var(--font-ui); font-weight: 600; }
 .pager a:hover span { text-decoration: underline; }
 
 .instructions > .credit { max-width: 68ch; margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
@@ -242,7 +321,8 @@ details.differs[open] { padding-bottom: 0.85rem; }
   body.lab { display: block; height: auto; }
   .split { display: block; }
   .instructions { height: auto; overflow: visible; border-right: none; }
-  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions { display: none; }
+  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick { display: none; }
+  body { background: none; }
 }
 
 .result .passed { color: var(--ok); font-weight: 600; }
@@ -254,13 +334,58 @@ details.differs[open] { padding-bottom: 0.85rem; }
   .step, .instructions > .credit { margin-inline: 1.25rem; }
   .fig { margin-inline: -1.25rem; padding-inline: 0; border-inline: none; border-radius: 0; } /* the column's full width, so a figure fits on a phone without scrolling */
 }
+
+/* The home and licences pages' bar (the home page's own rules are site/front.css). */
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; padding: 0.75rem clamp(1.25rem, 4vw, 3rem); border-bottom: 1px solid var(--line); }
+.site-bar .home { font-size: 1.1rem; }
+.site-bar nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; }
+.site-bar nav a { color: var(--fg); font-family: var(--font-ui); text-decoration: none; text-underline-offset: 0.35em; }
+.site-bar nav a:hover, .site-bar nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+@media (max-width: 40rem) {
+  .site-bar { display: grid; grid-template: "home pick" auto "nav nav" auto / minmax(0, 1fr) auto; }
+  .site-bar .home { grid-area: home; }
+  .site-bar .style-pick { grid-area: pick; }
+  .site-bar nav { grid-area: nav; margin-left: 0; }
+}
+.prose h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem); line-height: 1.1; }
+
+/* Each style's own details, beyond its tokens. */
+/* Cyberpunk: cut corners, a neon edge under each bar, a faint grid behind the pages. */
+:root[data-style="cyberpunk"] {
+  & button:where(:not(.tabs button, .dismiss)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
+  & :focus-visible { outline-color: var(--accent-2); }
+  & button:focus-visible, & .button:focus-visible { outline-offset: -5px; }
+  & .bar, & .site-bar { border-bottom: 1px solid; border-image: linear-gradient(90deg, var(--accent), var(--accent-2)) 1; }
+  & body.front, & body.licences { background-image: linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px); background-size: 2rem 2rem; }
+  & .steps a[aria-current="step"] { box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
+  & .wterm { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 20px 50px -20px color-mix(in srgb, var(--accent-2) 35%, transparent); }
+}
+/* Steampunk: brass buttons, copper headings, double rules, a parchment's darker edges. */
+:root[data-style="steampunk"] {
+  & h1, & h2 { color: var(--accent); }
+  & button:where(:not(.tabs button, .dismiss)), & .button { background: linear-gradient(#f7e6bb, #dcbb7b); border-color: #8a6a32; box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 1px rgb(60 40 10 / 30%); }
+  & .check button { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
+  & .tabs button { font-family: var(--font-body); }
+  & body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(120 80 30 / 16%)); } /* a parchment's darker edges, still as the page scrolls */
+  & .bar, & .site-bar, & .steps { border-bottom: 3px double var(--line); }
+}
+/* Atompunk: pills and rounded panels, a teal rule under each bar. */
+:root[data-style="atompunk"] {
+  & button:where(:not(.tabs button)), & .button { border-radius: 999px; }
+  & .tabs [role="tab"] { border-radius: 0.9rem 0 0 0; }
+  & .tabs .close { border-radius: 0 0.9rem 0 0; }
+  & .tabs #tab-browser { border-radius: 0.9rem 0.9rem 0 0; }
+  & .bar, & .site-bar { border-bottom: 3px solid var(--accent); }
+}
+
 /* A finger needs bigger targets than a mouse (WCAG 2.5.5's 44 px), and a wider grab zone on the divider. */
 @media (pointer: coarse) {
   button { min-height: 2.75rem; }
-  .steps a { min-width: 2.5rem; height: 2.5rem; border-radius: 1.25rem; line-height: calc(2.5rem - 2px); }
+  .steps a { min-width: 2.5rem; height: 2.5rem; line-height: calc(2.5rem - 2px); }
   .steps a.task { width: 2.5rem; }
   .steps a.task > span[aria-hidden] { line-height: 2.5rem; }
   .divider[role]::before { inset: -0.75rem 0; }
+  .style-menu label { min-height: 2.75rem; }
 }
 @media (pointer: coarse) and (min-width: 56rem), (pointer: coarse) and (min-width: 40rem) and (min-aspect-ratio: 4/3) {
   .divider[role]::before { inset: 0 -0.75rem; }

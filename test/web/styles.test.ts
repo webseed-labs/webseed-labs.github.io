@@ -1,0 +1,171 @@
+// The site's styles in Chrome (site/client/styles.ts, style.css): Classic until a student picks
+// another from the picker; the pick holds on every page and in every open tab; a style's fonts
+// download only once it is picked; every style's text meets WCAG AA contrast. On the fixture site;
+// the disk is never fetched. Service workers are blocked, so every font request reaches the page.
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Page } from "playwright-core";
+import { STYLES } from "../../site/client/styles.ts";
+import type { SiteServer } from "../../site/serve.ts";
+import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
+
+let server: SiteServer;
+let chrome: Chrome;
+let noJs: Chrome;
+before(async () => {
+  server = await startServer(FIXTURE_SITE);
+  chrome = await openChrome({ serviceWorkers: "block" });
+  noJs = await openChrome({ javaScriptEnabled: false, serviceWorkers: "block" });
+});
+after(async () => {
+  await chrome?.close();
+  await noJs?.close();
+  await server?.close();
+});
+
+/** A page, with the font files it has asked for. */
+async function open(path: string, browser = chrome): Promise<{ page: Page; fonts: string[] }> {
+  const page = await browser.context.newPage();
+  const fonts: string[] = [];
+  page.on("request", (r) => {
+    const { pathname } = new URL(r.url());
+    if (pathname.startsWith("/fonts/")) fonts.push(pathname);
+  });
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.goto(`${server.url}${path}`);
+  return { page, fonts };
+}
+
+const state = (page: Page) =>
+  page.evaluate(() => ({
+    style: document.documentElement.dataset.style ?? null,
+    checked: (document.querySelector('input[name="style"]:checked') as HTMLInputElement | null)?.value ?? null,
+    stored: localStorage.getItem("webseed:style"),
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+
+async function pick(page: Page, name: string): Promise<void> {
+  await page.click(".style-button");
+  await page.getByRole("radio", { name }).check();
+}
+
+test("a first visit is Classic, and downloads no fonts, even with the picker open", async () => {
+  const { page, fonts } = await open("/");
+  await page.emulateMedia({ colorScheme: "light" });
+  assert.deepEqual(await state(page), { style: "classic", checked: "classic", stored: null, bg: "rgb(255, 255, 255)" });
+  await page.click(".style-button");
+  assert.ok(await page.locator("#style-menu").isVisible());
+  assert.deepEqual(await page.getByRole("radio").evaluateAll((r) => r.map((i) => (i as HTMLInputElement).value)), STYLES.map((s) => s.id));
+  await page.waitForLoadState("networkidle");
+  assert.deepEqual(fonts, []);
+  await page.close();
+});
+
+test("a picked style applies at once, downloads its own fonts, and holds on the lab page and in other tabs", async () => {
+  const { page, fonts } = await open("/");
+  const other = await open("/licenses.html");
+  await pick(page, "Cyberpunk");
+  assert.deepEqual(await state(page), { style: "cyberpunk", checked: "cyberpunk", stored: "cyberpunk", bg: "rgb(11, 10, 20)" });
+  await page.waitForLoadState("networkidle");
+  assert.ok(fonts.length > 0 && fonts.every((f) => f.startsWith("/fonts/chakra-petch/")), fonts.join(" "));
+  // The other tab follows, without a reload.
+  await other.page.waitForFunction(() => document.documentElement.dataset.style === "cyberpunk");
+  assert.equal((await state(other.page)).checked, "cyberpunk");
+  await other.page.close();
+
+  // The lab page paints in it from the start, terminal included.
+  const lab = await open("/labs/guided/");
+  assert.deepEqual(await state(lab.page), { style: "cyberpunk", checked: "cyberpunk", stored: "cyberpunk", bg: "rgb(11, 10, 20)" });
+  const term = () =>
+    lab.page.evaluate(() => {
+      const t = document.createElement("div");
+      t.className = "wterm"; // wterm's own stylesheet gives a terminal its default colours; the style's win
+      document.body.append(t);
+      const s = getComputedStyle(t);
+      const colours = [s.getPropertyValue("--term-bg"), s.getPropertyValue("--term-fg"), s.getPropertyValue("--term-color-6")].map((v) => v.trim());
+      t.remove();
+      return colours;
+    });
+  assert.deepEqual(await term(), ["#07060f", "#d8e3ff", "#00e1f0"]);
+  await pick(lab.page, "Classic");
+  assert.deepEqual(await term(), ["#1e1e1e", "#d4d4d4", "#4ec9b0"]); // wterm's own
+  assert.equal((await state(lab.page)).stored, "classic");
+  await lab.page.close();
+  await page.close();
+});
+
+test("the keyboard opens the menu, moves through the styles and closes it, back on the Style button", async () => {
+  const { page } = await open("/");
+  const where = () =>
+    page.evaluate(() => ({
+      focus: (document.activeElement as HTMLInputElement).value || document.activeElement!.className,
+      open: document.getElementById("style-menu")!.matches(":popover-open"),
+      style: document.documentElement.dataset.style,
+    }));
+  await page.focus(".style-button");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  assert.deepEqual(await where(), { focus: "classic", open: true, style: "classic" });
+  await page.keyboard.press("ArrowDown");
+  assert.deepEqual(await where(), { focus: "cyberpunk", open: true, style: "cyberpunk" });
+  await page.keyboard.press("Escape");
+  assert.deepEqual(await where(), { focus: "style-button", open: false, style: "cyberpunk" });
+  await page.evaluate(() => localStorage.removeItem("webseed:style"));
+  await page.close();
+});
+
+test("a stored style that is not one of the styles is Classic", async () => {
+  const { page } = await open("/");
+  await page.evaluate(() => localStorage.setItem("webseed:style", "vaporwave"));
+  await page.reload();
+  assert.equal((await state(page)).style, "classic");
+  await page.evaluate(() => localStorage.removeItem("webseed:style"));
+  await page.close();
+});
+
+test("without JavaScript the page is Classic and the picker is hidden", async () => {
+  const { page, fonts } = await open("/", noJs);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.style ?? null), null);
+  assert.equal(await page.locator(".style-pick").isVisible(), false);
+  assert.deepEqual(fonts, []);
+  await page.close();
+});
+
+test("every style's text meets WCAG AA contrast (4.5:1) on its page, panel and accent colours", async () => {
+  const { page } = await open("/");
+  const pairs = [
+    ["--fg", "--bg"], ["--muted", "--bg"], ["--accent", "--bg"], ["--ok", "--bg"], ["--bad", "--bg"],
+    ["--fg", "--panel"], ["--muted", "--panel"], ["--accent", "--panel"], ["--ok", "--panel"], ["--bad", "--panel"],
+    ["--note-fg", "--note"], ["--on-accent", "--accent"], ["--fg", "--accent-soft"], ["--accent", "--accent-soft"],
+    ["--t-fg", "--t-bg"],
+  ];
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const { id } of STYLES) {
+      const colours = await page.evaluate(
+        ([id, names]) => {
+          document.documentElement.dataset.style = id;
+          const s = getComputedStyle(document.documentElement);
+          return Object.fromEntries(names.map((n) => [n, s.getPropertyValue(n).trim()]));
+        },
+        [id, [...new Set(pairs.flat())]] as const,
+      );
+      for (const [fg, bg] of pairs) {
+        const ratio = contrast(colours[fg]!, colours[bg]!);
+        assert.ok(ratio >= 4.5, `${id} (${scheme}): ${fg} ${colours[fg]} on ${bg} ${colours[bg]} is ${ratio.toFixed(2)}:1`);
+      }
+    }
+  }
+  await page.close();
+});
+
+/** WCAG 2.1's contrast ratio of two #rrggbb colours. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    assert.match(hex, /^#[0-9a-f]{6}$/i);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}

@@ -9,6 +9,7 @@ import { LABS_DIR, loadLabs } from "../../src/lab/load.ts";
 import { record } from "../../src/measure.ts";
 import { ROOT, diskPath } from "../../src/paths.ts";
 import type { SiteManifest } from "../../site/build.ts";
+import { FONTS } from "../../site/render.ts";
 import { FIXTURE_SITE, SITE } from "./support.ts";
 
 const manifest = (dir: string) => JSON.parse(readFileSync(join(dir, "build.json"), "utf8")) as SiteManifest;
@@ -45,6 +46,28 @@ test("both sites ship the logo and the icon from site/", () => {
     for (const name of ["logo.svg", "favicon.svg"]) {
       assert.deepEqual(readFileSync(join(dir, name)), readFileSync(join(ROOT, "site", name)), `${dir}/${name}`);
     }
+  }
+});
+
+test("the home page alone carries its own rules (site/front.css), minified, after the stylesheet", () => {
+  for (const dir of [SITE, FIXTURE_SITE]) {
+    const m = manifest(dir);
+    const home = readFileSync(join(dir, "index.html"), "utf8");
+    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
+    assert.doesNotMatch(readFileSync(file(dir, m.style), "utf8"), /\.sketch|\.hero|\/\*/);
+    for (const { page } of Object.values(m.labs)) assert.doesNotMatch(readFileSync(file(dir, page), "utf8"), /\.sketch/);
+  }
+});
+
+test("both sites ship every font the stylesheet names, and each font's licence, from site/fonts", () => {
+  for (const dir of [SITE, FIXTURE_SITE]) {
+    const css = readFileSync(file(dir, manifest(dir).style), "utf8");
+    const urls = [...css.matchAll(/url\("?(\/fonts\/[^")]+)"?\)/g)].map((m) => m[1]!);
+    assert.ok(urls.length > 0);
+    for (const url of urls) assert.deepEqual(readFileSync(file(dir, url)), readFileSync(join(ROOT, "site", url)), url);
+    // The licences page links each font's licence; every font folder has one.
+    for (const f of FONTS) assert.match(readFileSync(join(dir, "fonts", f.dir, "OFL.txt"), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/);
+    assert.deepEqual(readdirSync(join(dir, "fonts")).sort(), FONTS.map((f) => f.dir).sort());
   }
 });
 

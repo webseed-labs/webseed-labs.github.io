@@ -14,7 +14,7 @@ The site is served as static files by GitHub Pages from its own GitHub organizat
 - **R2. Nobody installs anything.**
   - Students install nothing: no software, browser extensions or local tools. Inside the guest they never run `apt`, `pip` or `npm`. The guest has no network, and every dependency is already on the disk.
   - Maintainers install nothing either. GitHub Actions builds the disk and deploys the site, and the disk's provisioning and packing run inside unkernel. Changing a lab means editing files in the repo.
-- **R3. Lightweight.** Build no mechanism the labs do not need. That rules out containers, a container runner, a UI framework, a server, web fonts, analytics and machine snapshots. A lab that cannot meet R1 to R4 with plain processes, plus bare network namespaces where it needs separate network stacks, is dropped.
+- **R3. Lightweight.** Build no mechanism the labs do not need. That rules out containers, a container runner, a UI framework, a server, analytics and machine snapshots, and web fonts but for the optional styles' own (section 8.2). A lab that cannot meet R1 to R4 with plain processes, plus bare network namespaces where it needs separate network stacks, is dropped.
 - **R4. Fast.** The page meets the budgets in section 10, measured in CI and on a reference laptop.
 - **R5. Self-contained.** The site requests nothing from any host but its own origin.
 
@@ -35,7 +35,7 @@ The site is served as static files by GitHub Pages from its own GitHub organizat
 | Website | Independent site from its own GitHub organization at `webseed-labs.github.io`, linked from the personal site's Teaching page | Its own origin and identity. It is separate from the personal site's storage and service workers, and its URL does not depend on a personal account. |
 | Assessment | Per-task Check buttons, plus Export of the student's files, shell history and check results | Instant feedback, plus something to attach to a lab report |
 | Student devices | Students' own laptops, 8 GB RAM or more, current Chrome, Edge, Firefox or Safari | Sets the memory budget |
-| Page technology | Static HTML generated at build time, one small TypeScript client bundle, system fonts | R3, R4, and instructions that read without JavaScript |
+| Page technology | Static HTML generated at build time, one small TypeScript client bundle, system fonts (an optional style's fonts come from the site, only once it is picked) | R3, R4, and instructions that read without JavaScript |
 
 ## 3. Constraints
 
@@ -116,8 +116,10 @@ webseed-labs.github.io/
 ├── site/
 │   ├── build.ts              renders the home page, lab pages and licences to static HTML
 │   ├── client/               boot.ts, terminals.ts, tasks.ts, export.ts and their helpers; browser.ts (web labs, Plan 4)
+│   ├── fonts/                the optional styles' fonts (Latin subsets, WOFF2) and their licences
+│   ├── front.css             the home page's own rules, inlined into it alone
 │   ├── sw.js
-│   └── style.css             one small stylesheet, system fonts
+│   └── style.css             one small stylesheet: the styles' tokens, then the pages
 ├── test/
 └── .github/workflows/        ci.yml, deploy.yml
 ```
@@ -381,20 +383,22 @@ These helpers are about 100 lines of shell in total. They do not read Compose fi
 
 ### 8.1 Home page
 
-- What WebSeed is, and that everything runs in the student's browser with nothing installed and nothing sent anywhere.
+- What WebSeed is, and that everything runs in the student's browser with nothing installed and nothing sent anywhere, beside a sketch of a lab page (instructions, a Check, a terminal) drawn in the page's style.
+- How a lab works: Read, Work, Check, Export.
 - Requirements: browser versions (JSPI: Chrome and Edge 137+, Firefox 153+, Safari 27+), an 8 GB laptop for web labs, and roughly how much a lab downloads, with the date measured.
 - The lab catalogue by category, each with its status (`faithful` or `adapted`).
+- That the student's work stays in their browser, and a word for instructors (no image to hand out, no server, no account; Checks are feedback, not proof; no LMS).
 - Credit to SEED (Wenliang Du) and unkernel, with links.
 
 ### 8.2 Lab page layout
 
 - **Left: instructions,** prerendered, as steps: Concepts (in a guided lab: the ideas the lab relies on, a figure, key terms and a self-check), Lab environment (or an unguided lab's Introduction), then each task with its goal. A step bar at the top shows where the student is and each task's last Check result; Back and Next end every step. One step shows at a time, from the URL's hash; without JavaScript every step shows in order. Each task with a check has a Check box: what the Check does, the button, and its last result (passed, or the hint with a time). Details: `2026-12-23-webseed-guided-instructions-design.md`.
 - **Right: workspace.** Terminal tabs from `lab.json`, plus a `+` for another `seed@VM` shell. Web labs add a Browser tab with the guest Firefox's window.
-- **Top bar:** lab title, machine state (downloading, booting, setting up, ready, stopped), Reset lab, Export.
+- **Top bar:** lab title, machine state (downloading, booting, setting up, ready, stopped), Style, Export, Reset lab.
 - **While the machine starts:** until the terminals open, the workspace shows the same state in large text with a progress bar: moving while the page loads and checks the browser, filling as the disk downloads (megabytes so far of the total), moving again while the machine boots, and gone once something has stopped it (the banner says why). The page's HTML says "Loading the page" until its code runs, so a slow first load is not mistaken for a missing feature (found by a user on GitHub Pages: the right pane said the machine needed JavaScript while the code was still downloading).
 - **Without JavaScript or without support:** the left pane is complete, and the right pane says what is needed (without JavaScript, from a `noscript` element; without support, in the banner).
 
-WebSeed has its own small design: one stylesheet, system fonts, light and dark schemes, WCAG 2.1 AA contrast. Its mark, a seed sprouting at the hub of a spider's web (`site/logo.svg`, and `site/favicon.svg` for small sizes; designed in `docs/superpowers/specs/2026-12-23-webseed-logo-design.md`), is every page's icon, leads the lab pages' home link and stands beside the home page's heading.
+WebSeed has its own small design: one stylesheet, WCAG 2.1 AA contrast in every style. Every page has a Style button (the home and licences pages in their top bar, a lab page beside Export) whose menu picks one of four styles for the whole site: Classic (the default: system fonts, light and dark schemes, following the computer), Cyberpunk (dark: cyan and magenta, cut corners, Chakra Petch), Steampunk (parchment and copper, double-ruled frames, Cinzel headings over the computer's book serif) and Atompunk (cream, teal and coral, round shapes, Jost). The menu is a popover of radio buttons, each with a swatch of its style's colours; the choice is kept in `localStorage` (`webseed:style`) and applies at once, in every open tab too, and an inline head script sets it before the page first paints (`site/client/styles.ts`). A style is a set of CSS custom properties on the root element (colours, fonts, radii, frames and the terminal's 16 colours). The terminal's font stays the same in every style, as wterm measures its cells by it, and so does the figures' text, which is drawn to the system font's widths. The fonts are OFL, Latin subsets served from the site (`site/fonts`, 10 to 26 kB a file), and the browser downloads a style's fonts only once a page uses them, that is, once the style is picked: Classic and the swatches download none. Without JavaScript the page is Classic and the Style button is hidden. Printed, every style is Classic's light palette. The build minifies the stylesheet, and the home page's own rules (`site/front.css`) go inline into the home page alone, so the lab pages do not fetch them (section 10's page-code budget). Its mark, a seed sprouting at the hub of a spider's web (`site/logo.svg`, and `site/favicon.svg` for small sizes; designed in `docs/superpowers/specs/2026-12-23-webseed-logo-design.md`), is every page's icon, leads every page's home link and stands above the home page's heading.
 
 ### 8.3 Terminals
 
@@ -520,7 +524,7 @@ How the design meets them:
 - **Prefetch boot reads.** If S1 shows boot reads above budget, `pack.sh` writes unkernel's distro header, so the files read at boot arrive in one streamed request. unkernel's own disks do this.
 - **Cache forever, safely.** Content-hashed names for the disk, SDK and client bundle.
 - **Start nothing by default.** No services run at boot. Each lab starts only its own daemons.
-- **Keep the page small.** No UI framework, no web fonts, one client bundle. Web-only code (the Browser tab and wland) loads only on web lab pages, and no page loads the GL renderer.
+- **Keep the page small.** No UI framework, no web fonts but a picked style's own, one client bundle. Web-only code (the Browser tab and wland) loads only on web lab pages, and no page loads the GL renderer.
 - **Run the kernel off the page's thread.** It runs in a worker with 2 CPUs, so the page stays responsive.
 - **Size memory per lab.** No lab gets more than its budget.
 - **Keep Firefox light.** No guest GL (Plan 4, decision 2): Firefox draws in software into shared memory, as fast as with GL (its first window 17.5 to 19.4 s after setup, against 20.1 to 24.1 s with GL, S3), 70 to 120 MiB lighter in the guest, and the page never fetches unkernel's GL renderer (218 KB gzip). The lab's Firefox profile, `/home/seed/.mozilla/webseed`, is kept on the lab's data disk, so a later start reuses the caches Firefox wrote at its first: in S3, a reload took 16.0 to 17.7 s to the window, and a restart after Firefox had run for about 40 s, 9.0 to 9.9 s. No profile is made at build: the first start already meets its budget (section 5.1). The page starts Firefox once setup has finished, and nothing waits for its window (section 8.4).

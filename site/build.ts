@@ -12,7 +12,7 @@ import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, readd
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { build } from "esbuild";
+import { build, transform } from "esbuild";
 import { makeBundle } from "../src/lab/bundle.ts";
 import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
 import { OUT, ROOT, diskPath } from "../src/paths.ts";
@@ -53,6 +53,12 @@ function sha256File(path: string): Promise<string> {
       .on("end", () => done(h.digest("hex")))
       .on("error", fail);
   });
+}
+
+/** A stylesheet in site/, minified for the browsers WebSeed supports. */
+async function minifyCss(name: string): Promise<string> {
+  const { code } = await transform(readFileSync(join(SITE, name), "utf8"), { loader: "css", minify: true, target: ["chrome137", "edge137", "firefox153", "safari27"] });
+  return code;
 }
 
 /** Writes `data` at `path` under `out`; returns its URL path. */
@@ -203,11 +209,18 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   const wterm = await buildWterm(out);
   const { app, appChunks, browserChunks } = await buildApp(out);
   const { wland, wlandWasm } = copyWland(out);
-  const css = readFileSync(join(SITE, "style.css"));
+  // The stylesheet without its comments and spaces: every page fetches it (spec 10's page-code budget).
+  // The home page's own rules go into the home page alone.
+  const css = await minifyCss("style.css");
+  const frontCss = await minifyCss("front.css");
   const style = emit(out, `style-${hash(css)}.css`, css);
   copy(join(SITE, "sw.js"), out, "sw.js");
   copy(join(SITE, "logo.svg"), out, "logo.svg");
   copy(join(SITE, "favicon.svg"), out, "favicon.svg");
+  // The styles' fonts and their licences (style.css's @font-face rules, the licences page).
+  for (const dir of readdirSync(join(SITE, "fonts"), { withFileTypes: true }).filter((e) => e.isDirectory())) {
+    for (const file of readdirSync(join(SITE, "fonts", dir.name)).filter((f) => /\.(woff2|txt)$/.test(f))) copy(join(SITE, "fonts", dir.name, file), out, `fonts/${dir.name}/${file}`);
+  }
 
   const bundles = new Map<string, string>();
   for (const lab of labs) {
@@ -229,7 +242,7 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm });
     pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets)), bundle };
   }
-  emit(out, "index.html", renderHome(labs, [style], measured()));
+  emit(out, "index.html", renderHome(labs, [style], measured(), frontCss));
   emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }));
 
   const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages };

@@ -6,7 +6,8 @@ import { ROOT } from "../src/paths.ts";
 import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
 import { SPLIT_HEAD } from "../site/client/split.ts";
 import { labMarkdown } from "../site/markdown.ts";
-import { esc, labConfig, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { esc, FONTS, labConfig, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { STYLE_HEAD, STYLES } from "../site/client/styles.ts";
 
 const assets: PageAssets = {
   styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
@@ -206,7 +207,33 @@ test("the home page lists the labs by category with their status and download si
   assert.match(html, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
   assert.match(html, /<a href="\/licenses.html">/);
   assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
-  assert.match(html, /<h1><img class="mark" src="\/logo.svg" alt="" width="96" height="96">WebSeed<\/h1>/);
+  assert.match(html, /<h1 id="hero-title"><img class="mark" src="\/logo.svg" alt="" width="96" height="96"><span>SEED Security Labs in your browser<\/span><\/h1>/);
+  assert.match(html, /<a class="home" href="\/"><img src="\/favicon.svg" alt="" width="28" height="28"><span class="brand">WebSeed<\/span><\/a>/);
+  assert.match(html, /<a class="button" href="#labs">Choose a lab<\/a>/);
+  assert.match(html, /<section class="catalogue" id="labs"/);
+  // The home page's own rules follow the stylesheet.
+  const own = renderHome(labs, ["/style-abc.css"], {}, ".hero{gap:1rem}");
+  assert.match(own, /<link rel="stylesheet" href="\/style-abc.css">\n<style>\.hero\{gap:1rem\}<\/style>\n<\/head>/);
+  assert.match(html, /The labs are adapted from <a href="https:\/\/seedsecuritylabs.org\/">SEED Labs<\/a> by Wenliang Du, under CC BY-NC-SA 4.0/);
+});
+
+test("every page sets its style before it paints, and has the style picker", async () => {
+  const labs = await loadLabs(LABS_DIR);
+  const lab = labs[0]!;
+  const pages = {
+    home: renderHome(labs, ["/style-abc.css"]),
+    lab: renderLabPage(lab, labConfig(lab, urls), assets),
+    licences: renderLicenses(["/style-abc.css"], { sdk: { version: "1", dir: "/s/" }, wterm: { version: "1", dir: "/t/" }, wland: { version: "1", dir: "/w/" } }),
+  };
+  for (const [name, html] of Object.entries(pages)) {
+    const head = html.slice(0, html.indexOf("</head>"));
+    // Before the stylesheet, so the first paint is already in the picked style.
+    assert.ok(head.indexOf(`<script>${STYLE_HEAD}</script>`) > 0, name);
+    assert.ok(head.indexOf(`<script>${STYLE_HEAD}</script>`) < head.indexOf("<link rel=\"stylesheet\""), name);
+    assert.equal(html.match(/popovertarget="style-menu"/g)?.length, 1, name);
+    assert.match(html, /<div class="style-menu" id="style-menu" popover>/, name);
+    for (const s of STYLES) assert.match(html, new RegExp(`<input type="radio" name="style" value="${s.id}"><span class="swatch" data-for="${s.id}" aria-hidden="true"></span>${s.name}</label>`), name);
+  }
 });
 
 test("the licences page links the SDK's, the terminal's and wland's licence files", () => {
@@ -224,4 +251,7 @@ test("the licences page links the SDK's, the terminal's and wland's licence file
   assert.match(html, /<code>wland\.wasm<\/code>[^<]*Mozilla Public License 2\.0/);
   assert.match(html, /JavaScript[^<]*MIT/);
   assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
+  // The styles' fonts, each with its licence, served from the site.
+  for (const f of FONTS) assert.match(html, new RegExp(`<li>${f.name} \\(${f.style}\\): <a href="/fonts/${f.dir}/OFL.txt">OFL.txt</a>.</li>`));
+  assert.match(html, /<a href="\/licenses.html" aria-current="page">Licences<\/a>/);
 });

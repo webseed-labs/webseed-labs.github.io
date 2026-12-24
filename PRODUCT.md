@@ -35,7 +35,7 @@ The whole lab runs inside the student's own browser tab: a Linux machine on [unk
 ## Capabilities and Constraints
 
 - Everything a lab uses runs inside unkernel (arm64 Debian 13). Students and maintainers install nothing. GitHub Actions builds the disk and deploys the site.
-- Lightweight by rule: one stylesheet, system fonts, one small TypeScript client bundle, no UI framework, no web fonts, no analytics, no third-party requests.
+- Lightweight by rule: one stylesheet, system fonts by default, one small TypeScript client bundle, no UI framework, no analytics, no third-party requests. Students can pick a style for the whole site (Classic, Cyberpunk, Steampunk, Atompunk); a style's fonts are served from WebSeed's own site and download only once a student picks it.
 - Performance budgets (spec section 10) are measured in CI and on a reference laptop; new work must stay inside them.
 - Labs are marked `faithful` or `adapted` to SEED. Labs that need x86, a vulnerable kernel, real CPU side channels or an Internet-scale topology are out of scope.
 - Reference solutions live in a private repository. Public pages, hints and tests do not give away exploit steps.
@@ -64,6 +64,6 @@ The whole lab runs inside the student's own browser tab: a Linux machine on [unk
 
 ## Accessibility & Inclusion
 
-- WCAG 2.1 AA contrast, in both light and dark schemes.
+- WCAG 2.1 AA contrast in every style, and in Classic's light and dark schemes.
 - Instructions are complete without JavaScript or without a supported browser. The workspace says what is needed instead of failing silently.
 - Students use their own laptops with varying storage and browser settings (for example, private windows without persistent storage), and the page says what that means for their work.
