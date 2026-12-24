@@ -1,6 +1,7 @@
 # Deploys the site from main:
 # - builds the disk only when its inputs change, as the release disk-<id>;
-# - runs the VM and Chrome tests against the disk;
+# - builds the labs' programs once, into a cache;
+# - runs the VM tests in six parallel shards, and the Chrome tests beside them;
 # - publishes the site to GitHub Pages.
 # Budgets get WEBSEED_BUDGET_SLACK=3, for the shared runners.
 name: Deploy
@@ -86,13 +87,15 @@ jobs:
             --notes "The lab disk, built by run $GITHUB_RUN_ID from $GITHUB_SHA. disk.json gives its sha256."
           gh release edit "disk-$ID" --repo "$GITHUB_REPOSITORY" --draft=false
 
-  site:
+  # The labs' programs, built once into a cache that the test and site jobs restore.
+  labs:
     if: github.ref == 'refs/heads/main'
     needs: disk
     runs-on: ubuntu-24.04
-    # The VM and Chrome tests take about 69 minutes on an M3 Pro (2026-12-23);
-    # runners were about 1.4 times slower for the disk build.
-    timeout-minutes: 240
+    # A new disk builds every lab again.
+    timeout-minutes: 120
+    outputs:
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -107,11 +110,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ID: ${{ needs.disk.outputs.id }}
         run: gh release download "disk-$ID" --repo "$GITHUB_REPOSITORY" --dir out/disk
+      # What prebuiltStamp (src/vm/lab.ts) hashes: the disk, each lab's build.sh, service/ and files/.
+      - id: key
+        run: echo "key=prebuilt-${{ needs.disk.outputs.id }}-${{ hashFiles('labs/*/build.sh', 'labs/*/service/**', 'labs/*/files/**', 'src/vm/lab.ts') }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v6
         with:
           path: out/prebuilt
-          # What prebuiltStamp (src/vm/lab.ts) hashes: the disk, each lab's build.sh, service/ and files/.
-          key: prebuilt-${{ needs.disk.outputs.id }}-${{ hashFiles('labs/*/build.sh', 'labs/*/service/**', 'labs/*/files/**', 'src/vm/lab.ts') }}
+          key: ${{ steps.key.outputs.key }}
           # A change to one lab restores the last cache for the same disk, so
           # build-labs.ts rebuilds only the labs whose stamp changed and the others
           # keep their generated secrets and CAs (Padding Oracle's level-2 secret,
@@ -120,13 +125,84 @@ jobs:
           restore-keys: prebuilt-${{ needs.disk.outputs.id }}-
       - name: Build the lab programs (in the guest)
         run: node scripts/build-labs.ts
-      - name: VM tests
+
+  # The VM tests in shards of about equal time (scripts/vm-shard.ts): about 17
+  # minutes each on a runner, against over two hours for the suite in one job.
+  vm:
+    if: github.ref == 'refs/heads/main'
+    needs: [disk, labs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Download the disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.disk.outputs.id }}
+        run: gh release download "disk-$ID" --repo "$GITHUB_REPOSITORY" --dir out/disk
+      - uses: actions/cache/restore@v6
+        with:
+          path: out/prebuilt
+          key: ${{ needs.labs.outputs.key }}
+          fail-on-cache-miss: true
+      - name: VM tests, shard ${{ matrix.shard }} of ${{ strategy.job-total }}
         env:
           WEBSEED_BUDGET_SLACK: "3"
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
         run: |
           set -o pipefail
           mkdir -p out
-          node --test --test-concurrency=1 --test-reporter=spec test/vm/*.test.ts 2>&1 | tee out/vm-tests.log
+          files=$(node scripts/vm-shard.ts "$SHARDS" "$SHARD")
+          echo "$files"
+          node --test --test-concurrency=1 --test-reporter=spec $files 2>&1 | tee out/vm-tests.log
+      # The failed tests' names and errors as annotations, which anyone can read; the log needs a sign-in.
+      - name: Name the failed tests
+        if: failure()
+        run: node scripts/annotate-failures.ts out/vm-tests.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: measurements-vm-${{ matrix.shard }}
+          path: out/measurements
+          if-no-files-found: ignore
+
+  # The site and the Chrome tests, beside the VM tests.
+  site:
+    if: github.ref == 'refs/heads/main'
+    needs: [disk, labs]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Download the disk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.disk.outputs.id }}
+        run: gh release download "disk-$ID" --repo "$GITHUB_REPOSITORY" --dir out/disk
+      - uses: actions/cache/restore@v6
+        with:
+          path: out/prebuilt
+          key: ${{ needs.labs.outputs.key }}
+          fail-on-cache-miss: true
       - name: Build the sites
         run: node site/build.ts && node site/build.ts --labs test/fixtures/labs --out out/site-fixture
       - name: Chrome tests
@@ -134,15 +210,15 @@ jobs:
           WEBSEED_BUDGET_SLACK: "3"
         run: |
           set -o pipefail
+          mkdir -p out
           node --test --test-concurrency=1 --test-reporter=spec test/web/*.test.ts 2>&1 | tee out/web-tests.log
-      # The failed tests' names and errors as annotations, which anyone can read; the log needs a sign-in.
       - name: Name the failed tests
         if: failure()
-        run: node scripts/annotate-failures.ts out/vm-tests.log out/web-tests.log
+        run: node scripts/annotate-failures.ts out/web-tests.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: measurements
+          name: measurements-site
           path: out/measurements
           if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v5
@@ -151,7 +227,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: site
+    needs: [vm, site]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
