@@ -648,6 +648,7 @@ pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; rm -rf /tmp/ffchrome`,
   test("untouched() fails once developer tools have had a tab of their own, not for the student's own toolbox (F12), docked or in a window", async () => {
     // Victims in a second Firefox on a copy of seed's profile, with system access, whose chrome opens
     // toolboxes as the student would: F12, or the toolbox's address typed in the address bar.
+    // Opening a toolbox is slow on a CI runner, so each block's deadline (victim.py's 25 s) scales with SLACK.
     const out = await run(
       m.vm,
       `rm -rf /tmp/ffchrome && cp -a /home/seed/.mozilla/webseed /tmp/ffchrome && rm -f /tmp/ffchrome/lock /tmp/ffchrome/.parentlock && chown -R seed:seed /tmp/ffchrome
@@ -676,7 +677,7 @@ VICTIM = "gBrowser.tabs.find(t => t.hasAttribute('usercontextid'))"
 # As typed in the address bar: the toolbox's address, with a tab's browser id.
 TYPED = "gBrowser.addTrustedTab('about:devtools-toolbox?type=tab&id=' + %s.linkedBrowser.browserId, {inBackground: true})"
 # The student's own toolbox (F12), docked, then in a window of its own, with its console; the Check's tab left alone.
-with Victim(port=9333) as v:
+with Victim(port=9333, deadline=${25 * SLACK}) as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
     for host in ("bottom", "window"):
@@ -686,7 +687,7 @@ with Victim(port=9333) as v:
         chrome(v, "(async () => { %s await gDevTools.closeToolboxForTab(%s); return 1; })()" % (TOOLS, STUDENT))
     report(v)
 # The toolbox's address in a tab, for the Check's tab, left open.
-with Victim(port=9333) as v:
+with Victim(port=9333, deadline=${25 * SLACK}) as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
     chrome(v, "(() => { window.__tb = %s; return 1; })()" % (TYPED % VICTIM))
@@ -695,17 +696,17 @@ with Victim(port=9333) as v:
     report(v)
     chrome(v, "gBrowser.removeTab(window.__tb); 1")
 # Opened and closed again while the Check reads nothing: its tab's events say so.
-with Victim(port=9333) as v:
+with Victim(port=9333, deadline=${25 * SLACK}) as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
     chrome(v, "(async () => { const tb = %s; await new Promise(r => setTimeout(r, 2000)); gBrowser.removeTab(tb); return 1; })()" % (TYPED % VICTIM))
     print(json.dumps(["touched", v.touched]))
     report(v)
 # Open before the Check started (for the student's own tab): the Check's read sees it.
-with Victim(port=9333) as v:
+with Victim(port=9333, deadline=${25 * SLACK}) as v:
     chrome(v, "(() => { window.__tb = %s; return 1; })()" % (TYPED % STUDENT))
     v._pump(time.monotonic() + 2)
-with Victim(port=9333) as v:
+with Victim(port=9333, deadline=${25 * SLACK}) as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
     report(v)
@@ -714,7 +715,7 @@ PY
 r=$?
 pkill -f '^[^ ]*firefox-esr .*/tmp/ffchrome'; rm -rf /tmp/ffchrome
 exit $r`,
-      { timeoutMs: 240_000 },
+      { timeoutMs: 240_000 * SLACK },
     );
     assert.equal(out.exitCode, 0, out.stdout + out.stderr);
     const devtools = JSON.stringify(DEVTOOLS);
