@@ -1,6 +1,13 @@
 /* The home page's own rules, after site/style.css and in its tokens. The build inlines them into the
    home page alone (site/build.ts), so the lab pages, which need none of them, do not fetch them. */
 .front { --gutter: clamp(1.25rem, 5vw, 3rem); }
+/* Past a phone's width the glass bar stays in reach as the page scrolls; the page blurs and fades beneath it
+   (Apple's scroll edge effect), and a link's target stops clear of it. */
+@media (width > 40rem) {
+  :root { scroll-padding-top: 4.75rem; }
+  .site-bar { position: sticky; top: 0.75rem; z-index: 5; }
+  main.front::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 4; height: 4.5rem; background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), transparent); backdrop-filter: blur(6px); mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; }
+}
 main.front > section, .site-foot { padding: clamp(2.75rem, 7vw, 5rem) max(var(--gutter), (100% - 72rem) / 2); }
 main.front > section + section { border-top: 1px solid var(--line); }
 main.front h2 { margin: 0 0 1.25rem; font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1.15; text-wrap: balance; }
@@ -31,8 +38,8 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 .support[data-ok="false"] { color: var(--bad); }
 
 .sketch { container-type: inline-size; display: grid; grid-template: "steps steps" auto "text term" 1fr "check term" auto / minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 1rem 1.1rem; padding: 1.1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--fg) 45%, transparent); }
-.sketch-steps { grid-area: steps; display: flex; gap: 0.35rem; overflow: hidden; mask-image: linear-gradient(to left, transparent, #000 1.5rem); } /* like the step bar on a phone: the row runs on, and fades */
-.sketch-steps span { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.55rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--muted); font: 600 0.75rem/calc(1.75rem - 2px) var(--font-ui); text-align: center; }
+.sketch-steps { grid-area: steps; display: flex; gap: 0.25rem; overflow: hidden; padding: 0.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.2rem); background: var(--g); box-shadow: var(--g-sh); } /* the glass step bar; on a phone the row runs on past its end */
+.sketch-steps span { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--muted); font: 600 0.75rem/calc(1.75rem - 2px) var(--font-ui); text-align: center; }
 .sketch-steps .on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sketch-text { grid-area: text; padding-top: 0.25rem; }
 .sketch-text p { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
