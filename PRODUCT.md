@@ -15,7 +15,7 @@ web
 
 WebSeed runs SEED Security Labs in the browser, so students can start a lab without installing anything or setting up a machine. Thirty labs across four categories (crypto, software, network, web) are live at `https://webseed-labs.github.io/`.
 
-It is for teaching and practice, not assessment. SEED's labs and their answers are public and well known. A per-task Check gives instant feedback, and Export gives students a copy of their work. Neither is proof of anything.
+It is for teaching and practice, not assessment. SEED's labs and their answers are public and well known. A per-task Check gives instant feedback, and Export gives students a copy of their work. Neither is proof of anything. For self-study, each task can reveal hints and then a full worked answer, in stages, so a stuck student has a way forward without losing the chance to try first (`docs/superpowers/specs/2026-12-25-webseed-hints-and-answers-design.md`).
 
 Success means a student gets from the link to a working lab in about a minute and spends their time on security ideas, not on setup.
 
@@ -38,8 +38,8 @@ The whole lab runs inside the student's own browser tab: a Linux machine on [unk
 - Lightweight by rule: one stylesheet, system fonts by default, one small TypeScript client bundle, no UI framework, no analytics, no third-party requests. Students can pick a style for the whole site (Classic, Cyberpunk, Steampunk, Atompunk); a style's fonts are served from WebSeed's own site and download only once a student picks it.
 - Performance budgets (spec section 10) are measured in CI and on a reference laptop; new work must stay inside them.
 - Labs are marked `faithful` or `adapted` to SEED. Labs that need x86, a vulnerable kernel, real CPU side channels or an Internet-scale topology are out of scope.
-- Reference solutions live in a private repository. Public pages, hints and tests do not give away exploit steps.
-- **Open direction:** better teaching and guidance inside the labs (how instructions, hints and progress help a student learn). The owner wants this after a pass on how the interface looks. Nothing about its form is decided yet.
+- Reference solutions live in a private repository, which stays private. Task text and Checks do not give the exploit away; a lab's hints and answers, where it has them, are public and written for students from those solutions (never copied), revealed only on request and in stages.
+- **Open direction:** better teaching and guidance inside the labs (how instructions, hints and progress help a student learn). Staged hints and answers (the four pilot labs first) are the first step; the rest of the labs follow.
 
 ## Brand Commitments
 

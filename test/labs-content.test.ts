@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isGuided, LABS_DIR, loadLabs } from "../src/lab/load.ts";
+import { type HelpParts, renderHelp } from "../site/help.ts";
+
+/** The labs piloting hints and answers (hints and answers spec, decision 3). */
+const HELP_PILOT = ["secret-key-encryption", "buffer-overflow-arm64", "arp-cache-poisoning", "xss"];
 
 test("every lab in labs/ meets the package contract", async () => {
   const labs = await loadLabs();
@@ -46,6 +50,26 @@ test("every guided lab teaches before its tasks: one figure, key terms and a sel
     }
     for (const f of lab.files.filter((f) => /^tasks\/.*\.md$/.test(f.path))) {
       assert.doesNotMatch(new TextDecoder().decode(f.data), /^#{2,4} Questions\s*$/m, `${id}/${f.path}: report questions go in a > **Questions:** callout`);
+    }
+  }
+});
+
+test("the pilot labs have hints and answers for every task, each answer with steps and an outcome", async () => {
+  const labs = await loadLabs();
+  for (const id of HELP_PILOT) {
+    const lab = labs.find((l) => l.manifest.id === id);
+    assert.ok(lab, `${id} is in labs/`);
+    const help = renderHelp(lab);
+    assert.ok(help, `${id} has help`);
+    assert.deepEqual(Object.keys(help).sort(), lab.manifest.tasks.map((t) => t.id).sort(), `${id}: help for every task`);
+    for (const t of lab.manifest.tasks) {
+      const parts: HelpParts = help[t.id];
+      assert.ok(parts.hints.length >= 1, `${id} task ${t.id}: at least one hint`);
+      // A hint names no command block (it cannot give the answer away); the build already refuses code in a hint.
+      for (const h of parts.hints) assert.doesNotMatch(h, /class="cmd"|class="code"/, `${id} task ${t.id}: a hint holds no code block`);
+      // The answer has steps (a command block, a file, or a numbered list) and tells the student what to look for.
+      assert.match(parts.answer, /class="cmd"|class="code"|<ol/, `${id} task ${t.id}: the answer has steps`);
+      assert.match(parts.answer, /<strong>What you should see:<\/strong>/, `${id} task ${t.id}: the answer says what you should see`);
     }
   }
 });
