@@ -49,12 +49,15 @@ test("both sites ship the logo and the icon from site/", () => {
   }
 });
 
-test("the home page alone carries its own rules (site/front.css), minified, after the stylesheet", () => {
+test("the home and licences pages alone carry their own rules (site/pages.css, site/front.css), minified, after the stylesheet", () => {
   for (const dir of [SITE, FIXTURE_SITE]) {
     const m = manifest(dir);
     const home = readFileSync(join(dir, "index.html"), "utf8");
-    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
-    assert.doesNotMatch(readFileSync(file(dir, m.style), "utf8"), /\.sketch|\.hero|\/\*/);
+    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.site-bar nav\{[^<]*\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
+    const licences = readFileSync(join(dir, "licenses.html"), "utf8");
+    assert.match(licences, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.prose\{[^<]*<\/style>\n<\/head>/);
+    assert.doesNotMatch(licences, /\.sketch\{/);
+    assert.doesNotMatch(readFileSync(file(dir, m.style), "utf8"), /\.sketch|\.hero|\.prose|\.site-bar nav|\/\*/);
     for (const { page } of Object.values(m.labs)) assert.doesNotMatch(readFileSync(file(dir, page), "utf8"), /\.sketch/);
   }
 });

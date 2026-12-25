@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
+import { LATER } from "../../site/client/messages-later.ts";
 import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
 
 let server: SiteServer;
@@ -27,18 +28,30 @@ async function passCheck(page: Page): Promise<void> {
   await waitForText(page, RESULT, /^Passed/);
 }
 
-test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab starts fresh", { timeout: 300_000 }, async () => {
+/** Answers Reset lab's question (site/client/reset-ask.ts), which has the keyboard on Cancel. */
+async function answerReset(page: Page, answer: string): Promise<void> {
+  const ask = page.locator("dialog.ask");
+  await ask.waitFor();
+  assert.equal(await ask.locator("p").textContent(), MSG.reset.ask);
+  await ask.getByRole("button", { name: answer }).click();
+}
+
+test("Reset lab asks first; cancelled, it changes nothing; answered, the lab starts fresh", { timeout: 300_000 }, async () => {
   const page = await chrome.context.newPage();
   await page.goto(`${server.url}/labs/hello/#task-01`);
   await waitForReady(page);
   await passCheck(page);
   assert.equal(await page.locator(MARKED).getAttribute("data-result"), "passed");
 
-  page.once("dialog", (d) => {
-    assert.equal(d.message(), MSG.resetConfirm);
-    void d.dismiss();
-  });
   await page.locator("#reset").click();
+  // The question is in the page, with the keyboard on its safe answer; Escape cancels it.
+  await page.locator("dialog.ask").waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), LATER.reset.cancel);
+  assert.deepEqual(await page.locator("dialog.ask button").allTextContents(), [LATER.reset.exportFirst, LATER.reset.only, LATER.reset.cancel]);
+  await page.keyboard.press("Escape");
+  await page.locator("dialog.ask").waitFor({ state: "detached" });
+  await page.locator("#reset").click();
+  await answerReset(page, LATER.reset.cancel);
   assert.equal(await page.locator("#state").textContent(), MSG.state.ready);
   assert.match((await page.locator(RESULT).textContent()) ?? "", /^Passed/);
   assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:checks")), null);
@@ -54,8 +67,14 @@ test("Reset lab asks first; dismissed, it changes nothing; accepted, the lab sta
   await typeLine(page, 0, "cat ~/lab/answer.txt; echo SURVIVED-$((1+1))");
   await waitForText(page, "#pane-0", /42\s[\s\S]*SURVIVED-2/);
 
-  page.once("dialog", (d) => void d.accept());
-  await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), page.locator("#reset").click()]);
+  // Export, then reset: the archive downloads first, then the lab starts fresh.
+  await page.locator("#reset").click();
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 120_000 }),
+    page.waitForEvent("load", { timeout: 180_000 }),
+    answerReset(page, LATER.reset.exportFirst),
+  ]);
+  assert.match(download.suggestedFilename(), /^webseed-hello-\d{8}-\d{4}\.tar\.gz$/);
   await waitForReady(page);
   assert.equal(await page.locator(MARKED).getAttribute("data-result"), null, "Reset cleared the step bar's mark");
   assert.equal(await page.locator(RESULT).textContent(), "");
@@ -89,8 +108,8 @@ test("a failed setup shows its output and offers Reset lab, which repairs it", {
   await waitForText(page, "#state", new RegExp(`^${MSG.state.setupFailed}$`), 120_000);
   await waitForText(page, "#banner", new RegExp(MSG.setupFailed.slice(0, 30)));
   await waitForText(page, "#pane-0", /\/opt\/seed\/run/);
-  page.once("dialog", (d) => void d.accept());
-  await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), page.locator("#banner button", { hasText: MSG.resetLab }).click()]);
+  await page.locator("#banner button", { hasText: MSG.resetLab }).click();
+  await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), answerReset(page, LATER.reset.only)]);
   await waitForReady(page);
   await page.close();
 });

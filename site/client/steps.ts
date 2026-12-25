@@ -1,11 +1,14 @@
 // The instructions' steps (guided instructions spec 4.3). Without this module every step shows
 // in order. With it, one step shows at a time: the one the URL's hash names (or holds), else the
 // one last shown in this lab, else the first. Steps not shown are hidden="until-found", so
-// find-in-page still searches them and opens the step that holds a match. The step bar marks each
-// task's last Check result.
+// find-in-page still searches them and opens the step that holds a match. The step bar (and the
+// task lists) mark each task's last Check result, or that the student marked it done.
 import { MSG } from "./messages.ts";
 
 export const stepKey = (labId: string) => `webseed:${labId}:step`;
+
+/** A task's mark: its last Check passed or not yet, or the student marked it done (a task without a Check). */
+export type Mark = "passed" | "notyet" | "done";
 
 /** The step to open first: the hash's, else the saved one, else the first. */
 export function initialStep(ids: readonly string[], fromHash: string | null, saved: string | null): string {
@@ -53,6 +56,13 @@ export class Steps {
       this.#name(s.id);
     });
     win.addEventListener("hashchange", () => this.#follow());
+    // The last step's progress list is the Lab environment step's task list, copied (instructions.ts).
+    const progress = doc.querySelector<HTMLElement>(".tasklist[data-progress]");
+    const list = doc.querySelector("#environment-task-list + ol");
+    if (progress && list) {
+      progress.append(list.cloneNode(true));
+      progress.hidden = false;
+    }
     const { step, target } = this.#fromHash();
     let saved: string | null = null;
     try {
@@ -68,13 +78,14 @@ export class Steps {
     else if (step !== null) this.#toTop();
   }
 
-  /** Marks a task's last Check result in the step bar. */
-  mark(taskId: string, passed: boolean): void {
-    const link = this.#doc.querySelector<HTMLElement>(`nav.steps a[data-task="${taskId}"]`);
-    if (!link) return;
-    link.dataset.result = passed ? "passed" : "notyet";
-    const state = link.querySelector("[data-state]");
-    if (state) state.textContent = passed ? MSG.steps.passed : MSG.steps.notYet;
+  /** Marks a task in the step bar and the task lists: its last Check result, marked done, or nothing (null). */
+  mark(taskId: string, result: Mark | null): void {
+    for (const link of this.#doc.querySelectorAll<HTMLElement>(`a[data-task="${taskId}"]`)) {
+      if (result) link.dataset.result = result;
+      else delete link.dataset.result;
+      const state = link.querySelector("[data-state]");
+      if (state) state.textContent = result ? MSG.steps[result] : "";
+    }
   }
 
   /** The step the hash names or holds, and the element it names inside that step (null for the step itself). */

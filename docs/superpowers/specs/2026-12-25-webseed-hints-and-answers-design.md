@@ -69,9 +69,9 @@ It is `hidden` in the HTML and shown by the page's code, so without JavaScript n
 ### 4.3 Behaviour
 
 - **Show a hint** fetches the help (once per page), then shows hint 1 under the button; the button becomes **Show another hint** while hints remain, then **Show the answer**.
-- **Show the answer** first asks in place, not in a dialog: "Tried the hints in the terminal? The answer gives the whole task away." with **Show the answer** (primary) and **Keep trying**, which closes the question. Focus moves to the question, and back to the button on Keep trying.
+- **Show the answer** first asks in place, not in a dialog: "Tried the hints in the terminal? The answer gives the whole task away." with **Keep trying** (primary, first) and **Show the answer**; Keep trying closes the question. Focus moves to the question, and back to the button on Keep trying.
 - Each shown part is a labelled section (`Hint 1`, `Hint 2`, `Answer`); focus moves to the new part's label, which is announced. Parts stay shown; the answer stays at the end.
-- What a student has revealed is kept per lab: `localStorage` `webseed:<lab-id>:help`, `{ "<task id>": <level> }`, where level 1 is hint 1, up to the number of hints, and one more is the answer. On the next visit the task shows the same parts again (fetching the help when any part was shown). Reset lab clears it with the Check results.
+- What a student has revealed is kept per lab: `localStorage` `webseed:<lab-id>:help`, `{ "<task id>": <level> }`, where level 1 is hint 1, up to the number of hints, and one more is the answer. On the next visit the task's help is folded: a line says what was opened ("You opened hint 1.", "You opened the hints and the answer.") with **Show again**, and the help is fetched only when the student unfolds it (the row's `data-hints` gives the number of hints at build time). Once shown, **Hide** folds the parts again, so a student can try the task fresh. Reset lab clears it with the Check results.
 - If the fetch fails, the row says so ("Could not load the hints. Check your connection, then try again.") and the button tries again.
 - Revealing is not recorded anywhere else (not in Export, not in the step bar): WebSeed is for practice, not assessment.
 
@@ -104,7 +104,7 @@ The help code (`site/client/help.ts`) loads with a dynamic import on the first c
 - Unit: the help file rules (headings, order, empty parts, code in hints, file names, duplicates, `firefox` outside web labs, every task or none); the JSON's shape; rendering of file and Firefox blocks.
 - Render: a lab with help has one hidden `div.help` per task, in the right place; a lab without has none, and no `help` in its configuration.
 - Content: every pilot lab has help for every task, and each answer has its Steps and What you should see.
-- Chrome (fixture lab with help): hints open in order; the answer asks first, Keep trying closes it; the revealed parts come back after a reload and go with Reset lab; a failed fetch says so and retries; Paste in terminal from an answer; Save to the lab writes `~/lab/answers/<name>` and nowhere else; Copy for Firefox copies and shows the Browser tab (in the browser fixture lab).
+- Chrome (fixture lab with help): hints open in order; the answer asks first, Keep trying (primary) closes it; Hide and Show again fold and unfold the parts; after a reload they come back folded, with no fetch until Show again, and go with Reset lab; a failed fetch says so and retries; Paste in terminal from an answer; Save to the lab writes `~/lab/answers/<name>` and nowhere else; Copy for Firefox copies and shows the Browser tab (in the browser fixture lab).
 - Budget: the page-code test as today; the help JSON is not page code.
 
 ## 7. Main spec and docs

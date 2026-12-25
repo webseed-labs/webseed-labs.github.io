@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { NOT_READY, TIMEOUT_HINT } from "../src/lab/check.ts";
 import { MSG } from "../site/client/messages.ts";
-import { check, type CheckRunner } from "../site/client/tasks.ts";
+import { check, reflow, type CheckRunner } from "../site/client/tasks.ts";
 
 const runner = (result: { stdout?: string; stderr?: string; exitCode: number | null } | Error): CheckRunner & { calls: unknown[][] } => {
   const calls: unknown[][] = [];
@@ -49,4 +49,10 @@ test("the not-ready hints are victim.py's own, word for word", async () => {
     assert.ok(m, `victim.py defines ${name}`);
     assert.equal(JSON.parse(m[1]!), text, name);
   }
+});
+
+test("a Check's hint reads as prose: wrapped lines join, paragraphs, list lines and indented lines keep their breaks", () => {
+  assert.equal(reflow("Your key does not decrypt\nthe file yet."), "Your key does not decrypt the file yet.");
+  assert.equal(reflow("One.\n\nTwo\nlines."), "One.\n\nTwo lines.");
+  assert.equal(reflow("Try:\n- one\n- two\n  more\n1. first"), "Try:\n- one\n- two\n  more\n1. first");
 });

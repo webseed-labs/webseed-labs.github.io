@@ -98,6 +98,9 @@ export class BrowserPane {
   /** A seed-browser start or restart is running. */
   #starting = false;
   #watch: ReturnType<typeof setTimeout> | null = null;
+  #shownOnce: () => void = () => {};
+  /** Settles when Firefox's first window shows, or its start fails (the pane says so): the top bar then says Ready (boot.ts). */
+  readonly windowShown = new Promise<void>((done) => (this.#shownOnce = done));
 
   private constructor(vm: WorkerKernel, pane: HTMLElement, tab: HTMLElement) {
     this.#vm = vm;
@@ -230,6 +233,7 @@ export class BrowserPane {
     if (list.length > 0 && this.#windows === 0) {
       performance.mark(MARK.firefoxWindow);
       this.#set("window");
+      this.#shownOnce();
     } else if (list.length === 0 && this.#windows > 0) {
       performance.mark(MARK.firefoxGone);
       // Closed by the student, killed, or restarted by a Check (victim.py): the watch tells
@@ -318,6 +322,7 @@ export class BrowserPane {
   }
 
   #failed(reason: string): void {
+    this.#shownOnce();
     this.#state = "closed";
     this.#show(MSG.browser.failed(reason), true);
   }

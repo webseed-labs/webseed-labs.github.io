@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { PageConfig } from "../site/client/config.ts";
 import { exportMeta, exportName, pageFiles, transcriptName } from "../site/client/export-files.ts";
 import { MSG } from "../site/client/messages.ts";
+import { LATER } from "../site/client/messages-later.ts";
 
 const config = { id: "hello", title: "Hello", disk: { url: "/disk/x.erofs", sha256: "ab".repeat(32) }, build: "b1" } as PageConfig;
 
@@ -28,7 +29,7 @@ test("meta.json says what made the archive, and that it is not tamper-proof", ()
     browser: "UA",
     sessionStarted: "2026-12-19T01:00:00.000Z",
     exported: "2026-12-19T02:00:00.000Z",
-    note: MSG.exportNote,
+    note: LATER.exportNote,
   });
 });
 

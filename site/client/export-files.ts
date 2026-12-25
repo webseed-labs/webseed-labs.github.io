@@ -1,7 +1,7 @@
 // What the page adds to an Export archive (spec 8.6), and the archive's name.
 import type { PageFile } from "./archive.ts";
 import type { PageConfig } from "./config.ts";
-import { MSG } from "./messages.ts";
+import { LATER } from "./messages-later.ts";
 import type { StoredResults } from "./results.ts";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -40,7 +40,7 @@ export function exportMeta(o: { config: PageConfig; browser: string; started: Da
     browser: o.browser,
     sessionStarted: o.started.toISOString(),
     exported: o.now.toISOString(),
-    note: MSG.exportNote,
+    note: LATER.exportNote,
   };
 }
 

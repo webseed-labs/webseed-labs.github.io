@@ -8,14 +8,14 @@ web
 
 ## Users
 
-- **Students** in security and software-testing courses, at any institution, doing SEED Security Labs on their own laptops (8 GB RAM or more; Chrome or Edge 137+, Firefox 153+, Safari 27+). They open a lab page, read the instructions beside a Linux machine running in the page, and work through the tasks with terminals and, in web labs, a Firefox window inside the machine.
-- **Instructors** who teach with SEED labs, anywhere. They point students at a lab page instead of handing out a VM image or running servers. WebSeed is a public resource; no one course owns it.
+- **Self-learners**, first: students and anyone else learning security on their own, at their own pace, on their own laptops (8 GB RAM or more; Chrome or Edge 137+, Firefox 153+, Safari 27+). They open a lab page, read the instructions beside a Linux machine running in the page, and work through the tasks with terminals and, in web labs, a Firefox window inside the machine. They judge their own progress: Checks, tasks they mark done, and hints and answers are for them.
+- **Instructors**, second, who use a lab page to demonstrate an attack in a lecture or a demo, instead of a VM image or a server. WebSeed is not a course tool: nothing is assigned, collected or graded through it. It is a public resource; no one course owns it.
 
 ## Product Purpose
 
 WebSeed runs SEED Security Labs in the browser, so students can start a lab without installing anything or setting up a machine. Thirty labs across four categories (crypto, software, network, web) are live at `https://webseed-labs.github.io/`.
 
-It is for teaching and practice, not assessment. SEED's labs and their answers are public and well known. A per-task Check gives instant feedback, and Export gives students a copy of their work. Neither is proof of anything. For self-study, each task can reveal hints and then a full worked answer, in stages, so a stuck student has a way forward without losing the chance to try first (`docs/superpowers/specs/2026-12-25-webseed-hints-and-answers-design.md`).
+It is for self-learning and practice; any assessment is self-assessment. SEED's labs and their answers are public and well known. A per-task Check gives instant feedback, a task without a Check can be marked done, and Export gives students a copy of their work. None of it is proof of anything. For self-study, each task can reveal hints and then a full worked answer, in stages, so a stuck student has a way forward without losing the chance to try first (`docs/superpowers/specs/2026-12-25-webseed-hints-and-answers-design.md`).
 
 Success means a student gets from the link to a working lab in about a minute and spends their time on security ideas, not on setup.
 
@@ -28,7 +28,7 @@ The whole lab runs inside the student's own browser tab: a Linux machine on [unk
 - Lab page: the instructions on the left (complete and readable without JavaScript). The workspace is on the right: terminal tabs, a `+` for another shell, and a Browser tab in web labs. The top bar holds the lab title, the machine state, Reset lab and Export.
 - First visit to a lab downloads roughly 20 to 25 MB (measured per lab in `site/measured.json`). While the machine starts, the workspace shows the state and a progress bar.
 - Each lab keeps its files in the browser's storage (OPFS), separately per lab. Progress survives closing the tab; Reset lab starts fresh.
-- Check runs a script inside the machine and shows passed, or a hint. Results stay in the browser.
+- Check runs a script inside the machine and shows passed, or a hint. A task without a Check has a "Mark task N done" toggle. Results stay in the browser, and the step bar ticks each task that passed or is marked done.
 - Export downloads a `.tar.gz` of the student's lab files, shell history, terminal transcripts and Check results. It is a backup the student keeps and can share, not a submission system.
 - No LMS integration (no LTI, no grade passback).
 

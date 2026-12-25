@@ -7,14 +7,14 @@ const mb = (bytes: number) => Math.max(1, Math.round(bytes / 1e6));
 
 export const MSG = {
   state: {
-    /** In the page's HTML, until its code runs. */
-    loading: "Loading the page",
     checking: "Checking your browser",
     unsupported: "Cannot run here",
     elsewhere: "Open in another tab",
     starting: "Starting the lab machine",
     settingUp: "Setting up the lab",
     ready: "Ready",
+    /** A web lab: the terminals and Checks are ready, and Firefox is on its way (site/client/browser.ts). */
+    firefox: "Ready; Firefox is starting",
     setupFailed: "Setup failed",
     stopped: "Stopped",
     failed: "Could not start",
@@ -37,8 +37,10 @@ export const MSG = {
       : `The lab machine stopped (${reason}). Your files from this visit are not saved, and Restart starts again without them.`,
   bootFailed: (reason: string) => `The lab machine could not start (${reason}). Reload the page to try again.`,
   resetFailed: (reason: string) => `Reset did not finish (${reason}). Reload the page and try again.`,
-  resetConfirm:
-    "Reset this lab? This deletes your files and Check results for this lab and starts a fresh machine. Use Export first if you want to keep a copy.",
+  /** Reset lab's question (site/client/reset-ask.ts; boot.ts asks it with the browser's confirm() if that cannot load). Its answers are messages-later.ts. */
+  reset: {
+    ask: "Reset this lab? This deletes your files, Check results and the help you opened for this lab, and starts a fresh machine.",
+  },
   restart: "Restart",
   reload: "Reload",
   resetLab: "Reset lab",
@@ -68,25 +70,15 @@ export const MSG = {
     /** victim.py's "still starting" can come while Firefox's window shows but Elgg still loads. */
     starting: "Firefox is still starting up inside the lab machine. Give it a minute after its window appears, then run the Check again.",
   },
-  /** The instructions' own words (site/instructions.ts and render.ts build them into the page). */
-  outline: "In this step",
-  goal: "Goal",
-  /** The step bar's label for a task 0, which prepares for the others. */
-  prep: "Prep",
-  taskList: { heading: "The tasks", check: "Check" },
-  finish:
-    "This is the last task. Export saves a copy of your work: your files in ~/lab, your shell history, the terminals' transcripts and your Check results.",
-  /** The skip link to the terminal, and the keys that leave a terminal or Firefox (wterm's, and browser.ts's). */
-  skip: "Go to the terminal",
-  keys: { terminal: "Esc, then Tab: leave the terminal", browser: "Esc, then Tab: leave Firefox" },
-  /** Under the progress bar while the machine starts; `mb` is the lab's measured first download. */
-  bootNote: (mb: number | null) =>
-    `You can read the instructions while the lab machine starts.${mb ? ` The first visit downloads about ${mb} MB; later visits use the browser's cache.` : ""}`,
+  /** The instructions' own words are site/words.ts: the build writes them into the page. */
   /** A command block's buttons (site/client/commands.ts). */
   commands: {
     copy: "Copy",
     copied: "Copied",
     copyFailed: "Could not copy: select the commands instead",
+    /** On the button, for a moment, when the clipboard or the machine refused. */
+    notCopied: "Not copied",
+    notSaved: "Not saved",
     paste: "Paste in terminal",
     pasted: (label: string) => `Pasted into ${label}. Press Enter there to run it.`,
     busy: "Not at a prompt",
@@ -104,22 +96,14 @@ export const MSG = {
     firefoxShort: "Copied: Ctrl+V in Firefox",
     firefoxCopied: "Copied. Paste it in Firefox with Ctrl+V (⌘V on a Mac).",
   },
-  /** Hints and answers (hints and answers spec 4.3): each task's row, and its parts' labels. */
+  /** Hints and answers: the one line the page's own code needs (the rest are messages-later.ts, with help.ts). */
   help: {
-    first: "Stuck? Show a hint",
-    next: "Show another hint",
-    answer: "Show the answer",
-    hint: (n: number) => `Hint ${n}`,
-    answerLabel: "Answer",
-    confirm: "Tried the hints in the terminal? The answer gives the whole task away.",
-    confirmYes: "Show the answer",
-    confirmNo: "Keep trying",
-    loading: "Loading the hints…",
     failed: "Could not load the hints. Check your connection, then try again.",
   },
+
   exported: "Exported",
   /** The step bar's words for a task's Check result, after the task's title (for screen readers). */
-  steps: { passed: ", passed", notYet: ", not passed yet" },
+  steps: { passed: ", passed", notyet: ", not passed yet", done: ", marked done" },
   /** A web lab's Browser tab (spec 8.4): the lab machine's Firefox. */
   browser: {
     tab: "Browser",
@@ -133,11 +117,7 @@ export const MSG = {
     stopped: "The lab machine has stopped, so Firefox has too.",
   },
   exporting: "Exporting…",
-  exportTooLarge: (detail: string) => `Export stopped: ${detail}\nDelete or move files you do not need from ~/lab, then try again.`,
   exportFailed: (reason: string) => `Export failed (${reason}).`,
-  /** meta.json's note (spec 8.6). */
-  exportNote:
-    "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files.",
   /** The status line while the machine boots; `detailed` adds the megabytes so far (the workspace's line, not the live top bar's). */
   progress(p: BootProgress, detailed = true): string {
     if (p.stage === "download") {

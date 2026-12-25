@@ -21,12 +21,8 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 @media (min-width: 60rem) and (max-height: 52rem) { /* a laptop's short screen: the button and the requirements above the fold */
   main.front > .hero { min-height: 0; padding-block: 2.5rem 3rem; }
 }
-.hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1.4rem + 2.4vw, 3.35rem); line-height: 1.04; text-wrap: balance; }
+.hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1rem + 2.6vw, 3.35rem); line-height: 1.04; text-wrap: balance; }
 .mark { flex: none; width: clamp(2.75rem, 1.15em, 4.25rem); height: auto; }
-.mark .mark-w { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
-.mark .mark-s { fill: var(--accent-2); }
-.mark .mark-t { fill: none; stroke: var(--accent-2); stroke-linecap: round; }
-.mark .mark-m { fill: none; stroke: var(--bg); stroke-opacity: 0.5; stroke-linecap: round; }
 .hero .lede { margin: 0 0 2rem; font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); line-height: 1.55; color: var(--muted); }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin: 0; }
 .cta .button { display: inline-block; padding: 0.8rem 1.4rem; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
@@ -38,7 +34,7 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 .support[data-ok="false"] { color: var(--bad); }
 
 .sketch { container-type: inline-size; display: grid; grid-template: "steps steps" auto "text term" 1fr "check term" auto / minmax(0, 0.85fr) minmax(0, 1.15fr); gap: 1rem 1.1rem; padding: 1.1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--bg); box-shadow: 0 30px 60px -30px color-mix(in srgb, var(--fg) 45%, transparent); }
-.sketch-steps { grid-area: steps; display: flex; gap: 0.25rem; overflow: hidden; padding: 0.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.2rem); background: var(--g); box-shadow: var(--g-sh); } /* the glass step bar; on a phone the row runs on past its end */
+.sketch-steps { grid-area: steps; display: flex; flex-wrap: wrap; gap: 0.5rem 0.25rem; height: calc(2.25rem + 2px); overflow: hidden; padding: 0.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.2rem); background: var(--g); box-shadow: var(--g-sh); } /* the glass step bar, one row: a step that does not fit wraps out of sight, whole */
 .sketch-steps span { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--muted); font: 600 0.75rem/calc(1.75rem - 2px) var(--font-ui); text-align: center; }
 .sketch-steps .on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sketch-text { grid-area: text; padding-top: 0.25rem; }
@@ -69,6 +65,7 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 /* The labs: the page's destination, on the panel's colour, the areas in two balanced columns. */
 main.front > .catalogue { background: var(--panel); }
 .catalogue > p { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.1rem; }
+.catalogue > .start { margin-top: -0.75rem; color: var(--fg); font-size: 1rem; }
 .jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 2.5rem; }
 .jump a { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 0.9rem; text-decoration: none; }
 .jump a:hover { border-color: var(--accent); }
@@ -85,6 +82,7 @@ main.front > .catalogue { background: var(--panel); }
 .labs a:focus-visible { outline: none; }
 .labs li:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: -1px; }
 .labs .status { font-size: 0.875rem; white-space: nowrap; }
+.labs .counts { grid-column: 1; color: var(--muted); font-family: var(--font-ui); font-size: 0.8rem; }
 @media (max-width: 40rem) { .labs li { grid-template-columns: minmax(0, 1fr); } } /* the status under the title, every time */
 .absent { max-width: 62ch; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .absent summary { color: var(--accent); font-family: var(--font-ui); font-weight: 600; cursor: pointer; }
@@ -120,6 +118,7 @@ main.front > .catalogue { background: var(--panel); }
   & main.front > section + section, & .site-foot { border-top: 3px double var(--line); }
   & .how dl > div { border-top: 3px double var(--accent-2); }
   & .labs .status, & .hero .lede { font-style: italic; }
+  & .hero .support, & .labs .counts { font-family: var(--font-body); } /* Cinzel's capitals are for headings and buttons */
 }
 /* Atompunk: a mustard sun behind the sketch; the steps' names in teal, coral, green and gold. */
 :root[data-style="atompunk"] {

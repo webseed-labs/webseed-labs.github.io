@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HINT_KEPT, clearResults, loadResults, resultsKey, saveResult } from "../site/client/results.ts";
+import { HINT_KEPT, clearResults, dropResult, loadResults, resultsKey, saveResult } from "../site/client/results.ts";
 
 function memory() {
   const map = new Map<string, string>();
@@ -63,4 +63,16 @@ test("a result keeps what the Check said, cut to HINT_KEPT characters", () => {
   // A hint that is not text is dropped; the result stays.
   s.setItem(resultsKey("y"), '{"01":{"passed":true,"at":"2026-12-19T00:00:00Z","hint":{"html":"<b>"}}}');
   assert.deepEqual(loadResults(s, "y"), { "01": { passed: true, at: "2026-12-19T00:00:00Z" } });
+});
+
+test("a task marked done is kept as passed and marked, and unmarking forgets only it", () => {
+  const store = memory();
+  saveResult(store, "lab", "01", { passed: false, at: "2026-12-25T01:00:00.000Z", hint: "Not yet." });
+  saveResult(store, "lab", "02", { passed: true, at: "2026-12-25T02:00:00.000Z", marked: true });
+  assert.deepEqual(loadResults(store, "lab")["02"], { passed: true, at: "2026-12-25T02:00:00.000Z", marked: true });
+  // A mark on a failed result is not one this page wrote: it is dropped.
+  store.setItem(resultsKey("lab"), JSON.stringify({ ...JSON.parse(store.getItem(resultsKey("lab"))!), "03": { passed: false, at: "2026-12-25T03:00:00.000Z", marked: true } }));
+  assert.deepEqual(loadResults(store, "lab")["03"], { passed: false, at: "2026-12-25T03:00:00.000Z" });
+  dropResult(store, "lab", "02");
+  assert.deepEqual(Object.keys(loadResults(store, "lab")).sort(), ["01", "03"]);
 });

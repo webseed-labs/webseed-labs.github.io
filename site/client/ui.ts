@@ -9,12 +9,9 @@ export interface BannerAction {
 
 export class Ui {
   #doc: Document;
-  #store: Pick<Storage, "getItem" | "setItem"> | null;
 
-  /** `store` keeps the notices a student has dismissed for good (see notice()). */
-  constructor(doc: Document, store: Pick<Storage, "getItem" | "setItem"> | null = null) {
+  constructor(doc: Document) {
     this.#doc = doc;
-    this.#store = store;
   }
 
   #get(id: string): HTMLElement {
@@ -67,16 +64,8 @@ export class Ui {
     banner.hidden = true;
   }
 
-  /**
-   * Adds a notice below the banner. It lasts until the student dismisses it, which a small screen
-   * needs. With a `key`, a dismissal is kept, and the notice does not come back.
-   */
-  notice(text: string, key?: string): void {
-    try {
-      if (key && this.#store?.getItem(key)) return;
-    } catch {
-      // Storage refused: show it.
-    }
+  /** Adds a notice below the banner. It lasts until the student dismisses it, which a small screen needs. */
+  notice(text: string): void {
     const box = this.#doc.createElement("div");
     box.className = "notice";
     const p = this.#doc.createElement("p");
@@ -87,14 +76,7 @@ export class Ui {
     close.className = "dismiss";
     close.setAttribute("aria-label", MSG.dismiss);
     close.textContent = "×";
-    close.addEventListener("click", () => {
-      box.remove();
-      try {
-        if (key) this.#store?.setItem(key, "dismissed");
-      } catch {
-        // Storage refused: it shows again next time.
-      }
-    });
+    close.addEventListener("click", () => box.remove());
     box.append(p, close);
     this.#get("banner").after(box);
   }

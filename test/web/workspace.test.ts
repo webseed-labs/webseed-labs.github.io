@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { Page, Request } from "playwright-core";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
+import { WORDS } from "../../site/words.ts";
 import { SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
 
 let server: SiteServer;
@@ -53,14 +54,26 @@ test("the skip link and Paste in terminal take the student to the terminal, with
   try {
     await waitForText(page, "#pane-0", /seed@VM:~\$ /);
     const inTerminal = () => page.evaluate(() => document.getElementById("pane-0")!.contains(document.activeElement));
+    // The machine's start leaves the keyboard where it was: the top bar says Ready.
+    await waitForReady(page);
+    assert.equal(await page.evaluate(() => document.activeElement === document.body), true, "nothing took the keyboard at boot");
     // The skip link (the page's first stop for Tab, render.test.ts) shows while focused, and leads into the terminal.
-    const skip = page.getByRole("link", { name: MSG.skip });
+    const skip = page.getByRole("link", { name: WORDS.skip });
     await skip.focus();
     assert.ok(await skip.isVisible());
     await page.keyboard.press("Enter");
     assert.ok(await inTerminal(), "focus is in the terminal");
-    // While a terminal has focus, the tab row says how to leave it.
+    // While a terminal has focus, the tab row says how to leave it: Esc, then Tab, reaches the way back to the step.
     assert.ok(await page.locator(".tabs .keys.terminal").isVisible());
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Tab");
+    const back = page.getByRole("link", { name: WORDS.back });
+    assert.equal(await back.evaluate((a) => document.activeElement === a), true, "Esc, Tab: the way back");
+    assert.ok(await back.isVisible());
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement?.matches("section.step:not([hidden]) > h2")), true, "back at the step's heading");
+    await skip.focus();
+    await page.keyboard.press("Enter");
 
     await page.locator('nav.steps a[href="#task-01"]').click();
     const block = page.locator("#task-01 .cmd").filter({ hasText: "./freq.py" });

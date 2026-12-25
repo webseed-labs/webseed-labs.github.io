@@ -35,10 +35,10 @@ hwdst      : MACField                            = ('00:00:00:00:00:00')
 pdst       : IPField                             = ('0.0.0.0')
 ```
 
-In this task, we have three machines, A, B, and M. We use M as the attacker machine. We would like to cause A to add a fake entry to its ARP cache, such that B's IP address is mapped to M's MAC address. We can check a computer's ARP cache using the following command. If you want to look at the ARP cache associated with a specific interface, you can use the `-i` option.
+In this task, we have three machines, A, B, and M. We use M as the attacker machine. We would like to cause A to add a fake entry to its ARP cache, such that B's IP address is mapped to M's MAC address. We can check a computer's ARP cache using the following command (here in the `hosta` tab). If you want to look at the ARP cache associated with a specific interface, you can use the `-i` option.
 
-```
-root@hosta:~# arp -n
+```console
+# arp -n
 Address     HWtype  HWaddress           Flags Mask  Iface
 10.9.0.6    ether   02:42:0a:09:00:06   C           eth0
 ```

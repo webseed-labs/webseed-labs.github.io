@@ -7,6 +7,7 @@ import { ExportTooLarge, buildArchive } from "./archive.ts";
 import type { ExportWiring } from "./export.ts";
 import { exportMeta, exportName, pageFiles } from "./export-files.ts";
 import { MSG } from "./messages.ts";
+import { LATER } from "./messages-later.ts";
 
 /** Builds the archive and offers it; null when it worked, else the banner text to show. */
 export async function exportArchive(w: ExportWiring): Promise<string | null> {
@@ -17,7 +18,7 @@ export async function exportArchive(w: ExportWiring): Promise<string | null> {
     download(document, await buildArchive(w.vm, files, exportScript), exportName(w.config.id, now));
     return null;
   } catch (e) {
-    return e instanceof ExportTooLarge ? MSG.exportTooLarge(e.detail) : MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000));
+    return e instanceof ExportTooLarge ? LATER.exportTooLarge(e.detail) : MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000));
   }
 }
 

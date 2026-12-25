@@ -18,7 +18,7 @@ import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
 import { OUT, ROOT, diskPath } from "../src/paths.ts";
 import { buildPrebuilt, prebuiltFiles } from "../src/vm/lab.ts";
 import { renderHelp } from "./help.ts";
-import { labConfig, renderHome, renderLabPage, renderLicenses, type Download, type PageAssets } from "./render.ts";
+import { labConfig, nextLabs, renderHome, renderLabPage, renderLicenses, type Download, type PageAssets } from "./render.ts";
 
 export interface SiteManifest {
   /** Identifies this build (a hash of every hashed name below). */
@@ -211,9 +211,10 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   const { app, appChunks, browserChunks } = await buildApp(out);
   const { wland, wlandWasm } = copyWland(out);
   // The stylesheet without its comments and spaces: every page fetches it (spec 10's page-code budget).
-  // The home page's own rules go into the home page alone.
+  // The home and licences pages' own rules go into those pages alone (pages.css; the home page's front.css too).
   const css = await minifyCss("style.css");
-  const frontCss = await minifyCss("front.css");
+  const pagesCss = await minifyCss("pages.css");
+  const frontCss = pagesCss + (await minifyCss("front.css"));
   const style = emit(out, `style-${hash(css)}.css`, css);
   copy(join(SITE, "sw.js"), out, "sw.js");
   copy(join(SITE, "logo.svg"), out, "logo.svg");
@@ -246,15 +247,17 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   };
   const pages: SiteManifest["labs"] = {};
   const downloads = measured();
+  const next = nextLabs(labs);
   for (const lab of labs) {
     const id = lab.manifest.id;
     const bundle = bundles.get(id)!;
     const help = helps.get(id);
     const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm, help });
-    pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id])), bundle, ...(help ? { help } : {}) };
+    pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id], next.get(id))), bundle, ...(help ? { help } : {}) };
   }
-  emit(out, "index.html", renderHome(labs, [style], { downloads, css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8") }));
-  emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }));
+  const icon = readFileSync(join(SITE, "favicon.svg"), "utf8");
+  emit(out, "index.html", renderHome(labs, [style], { downloads, css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8"), icon }));
+  emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }, pagesCss, icon));
 
   const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages };
   emit(out, "build.json", `${JSON.stringify(manifest, null, 2)}\n`);

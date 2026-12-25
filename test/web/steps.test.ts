@@ -130,10 +130,57 @@ test("the step bar marks a task's last Check result, for sight and for screen re
   const link = page.locator('nav.steps a[data-task="01"]');
   await page.waitForFunction(() => document.querySelector('nav.steps a[data-task="01"]')?.getAttribute("data-result") === "passed", null, { timeout: 5_000 });
   assert.equal(await link.getAttribute("title"), "Task 1: Find the file");
-  assert.equal(await page.getByRole("link", { name: "Task 1: Find the file, passed" }).count(), 1);
+  assert.equal(await page.getByRole("link", { name: "Task 1: Find the file, passed", exact: true }).count(), 1);
   assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-result"), null);
-  assert.ok(await link.locator(".tick").isVisible(), "a passed task shows the drawn tick");
-  assert.equal(await page.locator('nav.steps a[data-task="02"] .tick').isVisible(), false);
+  // The tick is the stylesheet's, drawn after the link.
+  const after = (sel: string) => page.locator(sel).evaluate((a) => getComputedStyle(a, "::after").maskImage);
+  assert.match(await after('nav.steps a[data-task="01"]'), /^url\("data:image\/svg\+xml/, "a passed task shows the drawn tick");
+  assert.equal(await page.locator('nav.steps a[data-task="02"]').evaluate((a) => getComputedStyle(a, "::after").content), "none");
+  // The last step's progress list marks it too.
+  assert.equal(await page.locator('#finish-progress ~ ol a[data-task="01"]').getAttribute("data-result"), "passed");
+  await page.close();
+});
+
+test("the step bar is one row, and where the column has room the current task shows its name there", async () => {
+  const page = await chrome.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.goto(`${server.url}/labs/guided/#task-01`);
+  const current = page.locator('nav.steps a[aria-current="step"]');
+  await current.waitFor();
+  const rows = () => page.locator("nav.steps li").evaluateAll((lis) => new Set(lis.map((li) => Math.round(li.getBoundingClientRect().top))).size);
+  // The number shows, or the name (the .sr text, unclipped) does.
+  const shows = () => current.evaluate((a) => ({ number: getComputedStyle(a.querySelector("[aria-hidden]")!).display !== "none", name: getComputedStyle(a.querySelector("[aria-hidden] + .sr")!).clipPath === "none" }));
+  assert.equal(await rows(), 1);
+  assert.deepEqual(await shows(), { number: true, name: false }, "a narrow column: the number");
+  await page.setViewportSize({ width: 2200, height: 900 });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('nav.steps a[aria-current="step"] [aria-hidden] + .sr')!).clipPath === "none", null, { timeout: 5_000 });
+  assert.deepEqual(await shows(), { number: false, name: true });
+  assert.equal(await rows(), 1);
+  await page.close();
+});
+
+test("a task without a Check can be marked done, which the step bar ticks and a reload keeps, and unmarked", async () => {
+  const page = await chrome.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.addInitScript(() => { if (!sessionStorage.getItem("test-init")) { sessionStorage.setItem("test-init", "1"); localStorage.clear(); } });
+  await page.goto(`${server.url}/labs/guided/#task-02`);
+  const mark = page.getByRole("button", { name: "Mark task 2 done" });
+  await mark.waitFor();
+  assert.equal(await mark.getAttribute("aria-pressed"), "false");
+  await mark.click();
+  assert.equal(await mark.getAttribute("aria-pressed"), "true");
+  const link = page.locator('nav.steps a[data-task="02"]');
+  assert.equal(await link.getAttribute("data-result"), "done");
+  assert.equal(await page.getByRole("link", { name: "Task 2: Read it, marked done", exact: true }).count(), 1);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('nav.steps a[data-task="02"]')?.getAttribute("data-result") === "done", null, { timeout: 5_000 });
+  assert.equal(await mark.getAttribute("aria-pressed"), "true");
+  await mark.click();
+  assert.equal(await link.getAttribute("data-result"), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem("webseed:guided:checks")), "{}");
+  // A task with a Check has no such button.
+  assert.equal(await page.locator('[data-done="01"]').count(), 0);
   await page.close();
 });
 

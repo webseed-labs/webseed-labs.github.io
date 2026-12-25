@@ -25,18 +25,17 @@ import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui } from "./ui.ts";
+import type { ResetChoice } from "./reset-ask.ts";
 
 type Sdk = typeof import("unkernel/web");
 
-const ui = new Ui(document, pageStore);
+const ui = new Ui(document);
 const config = readConfig(document);
-/** Dismissed once, the notice that the browser may clear the lab's files stays away. */
-const NOT_PERSISTED_KEY = "webseed:notice:not-persisted";
 // One step of the instructions at a time; stored Check results show at once, in their tasks and the step bar, before the machine boots.
 const steps = Steps.start(document, window, config.id, pageStore);
 // The divider between the instructions and the workspace moves at once, before the machine boots.
 const split = Split.start(document, window, pageStore);
-const checks = new Checks(document, config.id, pageStore, (id, passed) => steps?.mark(id, passed));
+const checks = new Checks(document, config.id, pageStore, (id, mark) => steps?.mark(id, mark));
 // Command blocks copy at once; they paste into a terminal once the machine runs.
 const commands = Commands.start(document);
 let creating: Promise<WorkerKernel> | null = null;
@@ -45,10 +44,19 @@ let stopped = false;
 const started = new Date();
 let resetting = false;
 // The skip link: to the terminal shown last, or, while the machine starts, to the workspace.
-document.querySelector("a.skip")?.addEventListener("click", (e) => {
+document.querySelector("a.skip:not(.back)")?.addEventListener("click", (e) => {
   e.preventDefault();
   if (!terms?.focusTerminal()) document.getElementById("panes")?.focus();
 });
+// Its twin after the workspace (Esc, then Tab, from a terminal): back to the heading of the step shown.
+document.querySelector("a.skip.back")?.addEventListener("click", (e) => { // not a step's own Back (.pager a.back)
+  e.preventDefault();
+  document.querySelector<HTMLElement>("section.step:not([hidden]) > h2")?.focus();
+});
+/** Export, once the machine runs (wireExport): Reset lab offers it first. */
+let exportNow: (() => Promise<boolean>) | null = null;
+/** How long a Reset waits after Export, so the browser has the download before the page reloads. */
+const EXPORT_SETTLE_MS = 1_500;
 /** Set by any Reset attempt: from then on this page never carries its boot further. */
 let aborted = false;
 /** How long a Reset waits for a machine still being created. */
@@ -164,11 +172,23 @@ function settled(p: Promise<WorkerKernel> | null, ms: number): Promise<WorkerKer
   });
 }
 
-/** Reset lab (spec 8.7), after a confirmation that suggests exporting first. */
+/** Reset lab (spec 8.7), after a question (reset-ask.ts) that offers Export first. */
 async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
   const { DiskInUseError, resetDataDisk } = sdk;
   if (resetting) return;
-  if (!confirm(MSG.resetConfirm)) return;
+  let choice: ResetChoice;
+  try {
+    choice = await (await import("./reset-ask.ts")).askReset(document, exportNow !== null && !ui.button("export").disabled);
+  } catch {
+    // The dialog's code did not load: the browser's own question instead.
+    choice = confirm(MSG.reset.ask) ? "reset" : null;
+  }
+  if (!choice || resetting) return;
+  if (choice === "export") {
+    if (!(await exportNow?.())) return; // the banner says why; nothing is reset
+    await new Promise((done) => setTimeout(done, EXPORT_SETTLE_MS));
+    if (resetting) return;
+  }
   resetting = true;
   aborted = true;
   const resetButton = ui.button("reset");
@@ -229,7 +249,12 @@ async function main(): Promise<void> {
   const storage = await storagePlan(
     browserStorage(navigator, opfsAvailable, () => dataDiskInfo({ name, backend: "opfs" }).then((i) => i.exists)),
   );
-  for (const n of storage.notices) ui.notice(n, n === MSG.notPersisted ? NOT_PERSISTED_KEY : undefined);
+  // That the browser may clear the files is said while the machine starts, not above the work (a notice).
+  for (const n of storage.notices) {
+    const note = n === MSG.notPersisted ? document.querySelector(".boot-note") : null;
+    if (note) note.textContent += ` ${n}`;
+    else ui.notice(n);
+  }
   const resetButton = ui.button("reset");
   resetButton.disabled = false;
   resetButton.addEventListener("click", () => void reset(sdk, storage.opfs));
@@ -279,7 +304,7 @@ async function main(): Promise<void> {
   addEventListener("pagehide", save);
   const t = new Terminals(document, vm, WTerm, config.termWasm, config.title);
   terms = t;
-  wireExport({
+  exportNow = wireExport({
     ui,
     vm,
     config,
@@ -300,19 +325,22 @@ async function main(): Promise<void> {
   const browser = browserCode ? openBrowser(vm, t, browserCode) : Promise.resolve(null);
   const [, ok] = await Promise.all([opening, setup]);
   if (stopped || aborted) return;
-  // The first terminal takes the keyboard now, unless the student has put it somewhere already.
-  const active = document.activeElement;
-  if (!active || active === document.body) t.focusTerminal();
+  // The keyboard stays where the student is (reading, perhaps with a screen reader): the top bar's
+  // status says Ready, and the skip link or a click goes to the terminal.
   commands.enable({
     paste: (text) => t.paste(text),
     save: (name, text) => saveAnswer(vm, name, text),
     firefox: () => t.selectBrowser(),
   });
   if (ok) {
-    ui.state(MSG.state.ready);
+    ui.state(config.vm.browser ? MSG.state.firefox : MSG.state.ready);
     checks.enable(vm);
-    // Firefox starts now; nothing waits for its window.
-    void browser.then((b) => b?.start({ fresh: true }));
+    // Firefox starts now; nothing waits for its window, but the top bar says Ready only once it shows.
+    void browser.then((b) => {
+      if (!b) return ui.state(MSG.state.ready);
+      void b.windowShown.then(() => !stopped && !aborted && ui.state(MSG.state.ready));
+      void b.start({ fresh: true });
+    });
   } else {
     ui.state(MSG.state.setupFailed, "none");
     ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(sdk, storage.opfs) });

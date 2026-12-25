@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { MSG } from "../../site/client/messages.ts";
+import { LATER } from "../../site/client/messages-later.ts";
 import type { SiteServer } from "../../site/serve.ts";
 import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, type Chrome } from "./support.ts";
 
@@ -55,29 +56,31 @@ test("hints open in order, then the answer asks first, and Keep trying closes th
   await next(page, "01").click();
   await r.locator(".help-part.hint").waitFor();
   // Focus moves to the new part's label.
-  assert.equal(await page.evaluate((text) => document.activeElement?.textContent === text, MSG.help.hint(1)), true);
-  assert.deepEqual(await r.locator(".help-part.hint .help-label").allTextContents(), [MSG.help.hint(1)]);
-  assert.equal(await next(page, "01").textContent(), MSG.help.next);
+  assert.equal(await page.evaluate((text) => document.activeElement?.textContent === text, LATER.help.hint(1)), true);
+  assert.deepEqual(await r.locator(".help-part.hint .help-label").allTextContents(), [LATER.help.hint(1)]);
+  assert.equal(await next(page, "01").textContent(), LATER.help.next);
 
   await next(page, "01").click();
-  assert.deepEqual(await r.locator(".help-part.hint .help-label").allTextContents(), [MSG.help.hint(1), MSG.help.hint(2)]);
-  assert.equal(await next(page, "01").textContent(), MSG.help.answer);
+  assert.deepEqual(await r.locator(".help-part.hint .help-label").allTextContents(), [LATER.help.hint(1), LATER.help.hint(2)]);
+  assert.equal(await next(page, "01").textContent(), LATER.help.answer);
 
-  // The answer asks first, in place of the button, with focus on the question.
+  // The answer asks first, in place of the button, with focus on the question; Keep trying is the main answer.
   await next(page, "01").click();
   assert.equal(await next(page, "01").isHidden(), true);
   const confirm = r.locator(".help-confirm");
   assert.equal(await confirm.locator("p").evaluate((p) => document.activeElement === p), true);
-  await confirm.getByRole("button", { name: MSG.help.confirmNo }).click();
+  assert.deepEqual(await confirm.locator("button").allTextContents(), [LATER.help.confirmNo, LATER.help.confirmYes]);
+  assert.equal(await confirm.locator("button.primary").textContent(), LATER.help.confirmNo);
+  await confirm.getByRole("button", { name: LATER.help.confirmNo }).click();
   assert.equal(await confirm.count(), 0);
   assert.equal(await next(page, "01").isVisible(), true);
   assert.equal(await r.locator(".help-part.answer").count(), 0, "Keep trying did not reveal the answer");
 
   // Show the answer: the answer section, its button gone, and the level stored.
   await next(page, "01").click();
-  await r.locator(".help-confirm").getByRole("button", { name: MSG.help.confirmYes }).click();
+  await r.locator(".help-confirm").getByRole("button", { name: LATER.help.confirmYes }).click();
   await r.locator(".help-part.answer").waitFor();
-  assert.equal(await r.locator(".help-part.answer .help-label").textContent(), MSG.help.answerLabel);
+  assert.equal(await r.locator(".help-part.answer .help-label").textContent(), LATER.help.answerLabel);
   assert.equal(await next(page, "01").isHidden(), true);
   // The answer's command block has Copy and a disabled Paste; its file block a disabled Save.
   const cmd = r.locator(".help-part.answer .cmd");
@@ -85,10 +88,21 @@ test("hints open in order, then the answer asks first, and Keep trying closes th
   assert.equal(await cmd.getByRole("button", { name: MSG.commands.paste }).isDisabled(), true);
   assert.equal(await r.locator(".help-part.answer .code.file").getByRole("button", { name: MSG.commands.save }).isDisabled(), true);
   assert.equal(await levels(page), '{"01":3}');
+
+  // Hide folds it all away, saying what was opened; Show again brings it back, with the keyboard on hint 1.
+  const toggle = r.locator("button.help-toggle");
+  await toggle.click();
+  assert.equal(await r.locator(".help-body").isHidden(), true);
+  assert.equal(await r.locator(".help-before").textContent(), LATER.help.before(3, 2));
+  assert.equal(await toggle.textContent(), LATER.help.show);
+  await toggle.click();
+  assert.equal(await r.locator(".help-part.answer").isVisible(), true);
+  assert.equal(await page.evaluate((text) => document.activeElement?.textContent === text, LATER.help.hint(1)), true);
+  assert.equal(await toggle.textContent(), LATER.help.hide);
   await page.close();
 });
 
-test("nothing loads until a hint is asked, and the revealed parts come back after a reload", async () => {
+test("nothing loads until a hint is asked; after a reload what was opened comes back folded, and Show again fetches it", async () => {
   const seen: string[] = [];
   const page = await chrome.context.newPage();
   await page.route("**/disk/**", (route) => route.abort());
@@ -102,10 +116,17 @@ test("nothing loads until a hint is asked, and the revealed parts come back afte
   await row(page, "02").locator(".help-part.hint").waitFor();
   assert.equal(await levels(page), '{"02":1}');
   await page.reload();
+  seen.length = 0;
   await page.waitForFunction(() => crossOriginIsolated && document.querySelector('.help[data-help="02"]:not([hidden])') !== null, null, { timeout: 30_000 });
-  // Hint 1 of task 02 shows again without a click.
+  // Task 02's row says hint 1 was opened, folded away, and fetches nothing until Show again.
+  await row(page, "02").locator(".help-before").getByText(LATER.help.before(1, 1)).waitFor();
+  assert.equal(await row(page, "02").locator(".help-part").count(), 0);
+  assert.equal(await next(page, "02").isHidden(), true, "the next part waits until the opened ones show");
+  assert.equal(seen.some((p) => /help-.*\.json$/.test(p)), false);
+  await row(page, "02").getByRole("button", { name: LATER.help.show }).click();
   await row(page, "02").locator(".help-part.hint").waitFor();
-  assert.deepEqual(await row(page, "02").locator(".help-label").allTextContents(), [MSG.help.hint(1)]);
+  assert.deepEqual(await row(page, "02").locator(".help-label").allTextContents(), [LATER.help.hint(1)]);
+  assert.equal(await next(page, "02").textContent(), LATER.help.answer);
   assert.equal(await row(page, "01").locator(".help-part").count(), 0);
   await page.close();
 });
@@ -126,6 +147,8 @@ test("a failed fetch says so, and the button tries again", async () => {
 test("an answer's commands paste into the terminal, its file saves under ~/lab/answers, and Reset forgets what was shown", { timeout: 240_000 }, async () => {
   const page = await open("/labs/guided/#task-01", true, { "webseed:guided:help": '{"01":3}' });
   await waitForReady(page);
+  // What a past visit opened comes back folded: Show again shows it.
+  await row(page, "01").getByRole("button", { name: LATER.help.show }).click();
   const answer = row(page, "01").locator(".help-part.answer");
   await answer.waitFor();
 
@@ -145,10 +168,10 @@ test("an answer's commands paste into the terminal, its file saves under ~/lab/a
 
   // Reset lab clears the shown parts with the Check results. Reset reloads the page, so wait for
   // the reloaded document: a visible help row with no parts (the pre-reload page still has three).
-  page.on("dialog", (d) => void d.accept());
   await page.locator("#reset").click();
+  await page.locator("dialog.ask").getByRole("button", { name: LATER.reset.only }).click();
   await page.waitForFunction(
-    () => crossOriginIsolated && document.querySelector('.help[data-help="01"]:not([hidden])') !== null && document.querySelectorAll(".help-part").length === 0,
+    () => crossOriginIsolated && document.querySelector('.help[data-help="01"]:not([hidden])') !== null && document.querySelectorAll(".help-part, .help-before:not(:empty)").length === 0,
     null,
     { timeout: 60_000 },
   );

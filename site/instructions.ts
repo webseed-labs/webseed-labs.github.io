@@ -5,11 +5,14 @@
 //
 // The components (spec 8.2): Concepts opens with an outline of its sections; the lab environment's
 // sections are cards, and a list of the tasks follows them; a task opens with its goal; the last
-// step ends the lab with Export. site/markdown.ts makes the term cards and the command blocks.
+// step ends the lab: the tasks' progress, Export, and the next lab. A task without a Check has a
+// button that marks it done (site/client/tasks.ts). site/markdown.ts makes the term cards and the
+// command blocks.
 import { isGuided, type Lab } from "../src/lab/load.ts";
 import type { Task } from "../src/lab/manifest.ts";
-import { MSG } from "./client/messages.ts";
+import { parseHelp } from "./help.ts";
 import { esc, labMarkdown, type LabMarkdownContext, type Section } from "./markdown.ts";
+import { WORDS } from "./words.ts";
 
 interface Step {
   id: string;
@@ -20,8 +23,6 @@ interface Step {
   task?: Task;
 }
 
-/** The passed mark in the step bar, drawn (the stylesheet colours it and shows it). */
-const TICK = `<svg class="tick" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="8"/><path d="M4.5 8.3l2.3 2.3 4.7-4.9"/></svg>`;
 
 /** A step with this many ### sections or more opens with an outline of them. */
 const OUTLINE_MIN = 3;
@@ -32,7 +33,7 @@ const decode = (data: Uint8Array) => new TextDecoder().decode(data);
 function outline(sections: Section[]): string {
   if (sections.length < OUTLINE_MIN) return "";
   const links = sections.map((s) => `<li><a href="#${esc(s.id)}">${s.html}</a></li>`).join("");
-  return `<nav class="outline" aria-label="${esc(MSG.outline)}"><p>${esc(MSG.outline)}</p><ol>${links}</ol></nav>\n`;
+  return `<nav class="outline" aria-label="${esc(WORDS.outline)}"><p>${esc(WORDS.outline)}</p><ol>${links}</ol></nav>\n`;
 }
 
 /**
@@ -50,20 +51,44 @@ function factCards(html: string, after: string): string {
   return `${lead}<div class="facts">\n${cards}\n</div>\n${after}${differs ? differs[0] : ""}`;
 }
 
-/** The lab's tasks, each a link to its step, with whether it has a Check. */
-function taskList(steps: Step[]): string {
+/**
+ * The lab's tasks, each a link to its step, with whether it has a Check, under a heading. The page's
+ * code marks a task passed or done here as in the step bar (site/client/steps.ts); the stylesheet draws the tick.
+ */
+function taskList(steps: Step[], id: string, heading: string): string {
   const items = steps
     .filter((s) => s.task)
     .map((s) => {
       const t = s.task!;
-      const check = t.check ? `<span class="has-check">${esc(MSG.taskList.check)}</span>` : "";
-      return `<li><a href="#${esc(s.id)}"><span class="num" aria-hidden="true">${esc(s.label)}</span><span class="name">${esc(s.heading)}</span>${check}</a></li>`;
+      const check = t.check ? `<span class="has-check">${esc(WORDS.taskList.check)}</span>` : "";
+      return `<li><a href="#${esc(s.id)}" data-task="${esc(t.id)}"><span class="num" aria-hidden="true">${esc(s.label)}</span><span class="name">${esc(s.heading)}</span>${check}<span class="sr" data-state></span></a></li>`;
     })
     .join("\n");
-  return `<div class="tasklist">\n<h3 id="environment-task-list" tabindex="-1">${esc(MSG.taskList.heading)}</h3>\n<ol>\n${items}\n</ol>\n</div>\n`;
+  return `<div class="tasklist">\n<h3 id="${id}" tabindex="-1">${esc(heading)}</h3>\n<ol>\n${items}\n</ol>\n</div>\n`;
 }
 
-export function renderInstructions(lab: Lab): string {
+/** The lab to suggest after this one, from the home page's catalogue (site/render.ts). */
+export interface NextLab {
+  id: string;
+  title: string;
+}
+
+/**
+ * The last step's end: the tasks' progress, Export (shown by the page's code), and where to go next.
+ * `copied`: the Lab environment step has the task list, which the page's code copies here
+ * (site/client/steps.ts), so the page carries it once; without that code every step shows anyway.
+ */
+function finish(steps: Step[], copied: boolean, next?: NextLab): string {
+  const go = next
+    ? `<p class="next">${esc(WORDS.finish.next)} <a href="/labs/${esc(next.id)}/">${esc(next.title)}</a> · <a href="/#labs">${esc(WORDS.finish.all)}</a></p>\n`
+    : `<p class="next"><a href="/#labs">${esc(WORDS.finish.all)}</a></p>\n`;
+  const progress = copied
+    ? `<div class="tasklist" data-progress hidden>\n<h3 id="finish-progress" tabindex="-1">${esc(WORDS.finish.heading)}</h3>\n</div>\n`
+    : taskList(steps, "finish-progress", WORDS.finish.heading);
+  return `<div class="finish">\n${progress}<div class="keep">\n<p>${esc(WORDS.finish.export)}</p>\n<button type="button" data-export hidden>Export</button>\n</div>\n${go}</div>\n`;
+}
+
+export function renderInstructions(lab: Lab, next?: NextLab): string {
   const m = lab.manifest;
   const guided = isGuided(lab);
   const fileText = (path: string) => {
@@ -98,28 +123,32 @@ export function renderInstructions(lab: Lab): string {
     const id = `task-${t.id}`;
     // In a guided lab a task's own sections are ### or deeper, below the step's h2; other labs keep SEED's ## subtasks.
     const r = labMarkdown(decode(file.data), ctx, { file: `${m.id}/${file.path}`, minHeading: guided ? 3 : 1, check: t.check, step: guided ? id : undefined });
-    const goal = t.goal ? `<div class="goal"><p class="goal-label">${esc(MSG.goal)}</p>\n<p>${esc(t.goal)}</p></div>\n` : "";
+    const goal = t.goal ? `<div class="goal"><p class="goal-label">${esc(WORDS.goal)}</p>\n<p>${esc(t.goal)}</p></div>\n` : "";
+    // A task's end: its Check, or, without one, a button that marks it done (shown by the page's code, which keeps it).
     const check = t.check
       ? `<div class="check" data-check="${esc(t.id)}">\n${r.checkNote ? `<div class="check-note">${r.checkNote}</div>\n` : ""}<button type="button" disabled>Check task ${n}</button>\n<div class="result" aria-live="polite"></div>\n</div>\n`
-      : "";
+      : `<div class="check mark" data-done="${esc(t.id)}" hidden>\n<p class="check-note">${esc(WORDS.mark.note)}</p>\n<button type="button" aria-pressed="false">${esc(WORDS.mark.button(n))}</button>\n</div>\n`;
     // The page's code shows the row and fills it (site/client/help.ts): new parts go above the button.
+    // data-hints lets it say what a past visit opened without fetching the help.
+    const helpFile = hasHelp ? lab.files.find((f) => f.path === `help/${t.id}.md`) : undefined;
+    const hints = helpFile ? parseHelp(decode(helpFile.data), `${m.id}/help/${t.id}.md`).hints.length : 0;
     const help = hasHelp
-      ? `<div class="help" data-help="${esc(t.id)}" hidden><div class="help-body"></div><p class="help-status" role="status"></p><button type="button" class="help-next">${esc(MSG.help.first)}</button></div>\n`
+      ? `<div class="help" data-help="${esc(t.id)}" data-hints="${hints}" hidden><div class="help-body"></div><p class="help-status" role="status"></p><button type="button" class="help-next">${esc(WORDS.helpFirst)}</button></div>\n`
       : "";
     // A task 0 prepares for the others (SEED numbers it so): the step bar says so in words.
-    steps.push({ id, label: n === 0 ? MSG.prep : String(n), heading: `Task ${n}: ${t.title}`, body: goal + r.html + help + check, task: t });
+    steps.push({ id, label: n === 0 ? WORDS.prep : String(n), heading: `Task ${n}: ${t.title}`, body: goal + r.html + help + check, task: t });
   }
-  if (environment !== null) steps[1].body = factCards(environment, taskList(steps));
+  if (environment !== null) steps[1].body = factCards(environment, taskList(steps, "environment-task-list", WORDS.taskList.heading));
   for (const path of ctx.figures.keys()) {
     if (!ctx.used.has(path)) throw new Error(`${m.id}/${path}: no lab Markdown shows this figure`);
   }
-  // The last step ends the lab: what to keep, and the button that keeps it (shown by the page's code).
-  steps[steps.length - 1].body += `<div class="finish">\n<p>${esc(MSG.finish)}</p>\n<button type="button" data-export hidden>Export</button>\n</div>\n`;
+  // The last step ends the lab: how the tasks went, what to keep, and where to go next.
+  steps[steps.length - 1].body += finish(steps, environment !== null, next);
 
   const bar = steps
     .map((s) =>
       s.task
-        ? `<li><a class="task${/^[0-9]+$/.test(s.label) ? "" : " word"}" href="#${esc(s.id)}" data-task="${esc(s.task.id)}" title="${esc(s.heading)}"><span aria-hidden="true">${esc(s.label)}</span><span class="sr">${esc(s.heading)}</span><span class="sr" data-state></span>${TICK}</a></li>`
+        ? `<li><a class="task${/^[0-9]+$/.test(s.label) ? "" : " word"}" href="#${esc(s.id)}" data-task="${esc(s.task.id)}" title="${esc(s.heading)}"><span aria-hidden="true">${esc(s.label)}</span><span class="sr">${esc(s.heading)}</span><span class="sr" data-state></span></a></li>`
         : `<li><a href="#${esc(s.id)}">${esc(s.label)}</a></li>`,
     )
     .join("\n");

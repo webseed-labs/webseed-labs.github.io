@@ -1,0 +1,34 @@
+/* The home and licences pages' own rules, inlined into those two pages (site/build.ts), so the lab
+   pages' stylesheet (style.css, in every lab page's code budget) does not carry them. The home page
+   adds site/front.css. The glass of the site bar is style.css's, with the lab page's bars. */
+/* The mark, in the style's colours: the home page's heading's, and the bar's small one (render.ts inlines them). */
+.mark .mark-w { fill: none; stroke: var(--accent); stroke-linecap: round; stroke-linejoin: round; }
+.mark .mark-s { fill: var(--accent-2); }
+.mark .mark-t { fill: none; stroke: var(--accent-2); stroke-linecap: round; }
+.mark .mark-m { fill: none; stroke: var(--bg); stroke-opacity: 0.5; stroke-linecap: round; }
+.site-bar .mark { width: 1.75rem; height: 1.75rem; }
+/* The bar. */
+.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; margin: 0.75rem max(0.75rem, 50% - 37rem) 0; padding: 0.4rem 0.4rem 0.4rem 1.1rem; }
+.site-bar .home { font-size: 1.1rem; }
+.site-bar nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; }
+.site-bar nav a { color: var(--fg); font-family: var(--font-ui); text-decoration: none; text-underline-offset: 0.35em; }
+.site-bar nav a:hover, .site-bar nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+@media (max-width: 40rem) {
+  .site-bar { display: grid; grid-template: "home pick" auto "nav nav" auto / minmax(0, 1fr) auto; }
+  .site-bar .home { grid-area: home; }
+  .site-bar .style-pick { grid-area: pick; }
+  .site-bar nav { grid-area: nav; gap: 0.25rem 1.25rem; margin-left: 0; }
+  .site-bar nav a[href="/licenses.html"]:not([aria-current]) { display: none; } /* the home page's footer links it: the other three fit on one row */
+}
+.prose h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem); line-height: 1.1; }
+.prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
+.prose p, .prose li { text-wrap: pretty; }
+body.licences .site-foot { max-width: 44rem; margin: 0 auto; padding: 1.25rem 1.25rem 2.5rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+body.licences .site-foot p { margin: 0; }
+.prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
+.status, .meta { color: var(--muted); font-size: 0.9em; }
+
+/* Cyberpunk: a faint grid behind these pages. */
+:root[data-style="cyberpunk"] {
+  & body.front, & body.licences { background-image: linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px); background-size: 2rem 2rem; }
+}

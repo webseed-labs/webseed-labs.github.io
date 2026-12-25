@@ -41,10 +41,14 @@ interface Tab {
   /** term.init(): the terminal is destroyed only after it. */
   ready: Promise<unknown>;
   closed: boolean;
+  /** The last key sent to the shell was a lone Escape, as when the student left with Escape then Tab. */
+  escHeld: boolean;
 }
 
 export class Terminals {
   #doc: Document;
+  /** The tab last selected to take the keyboard: wterm's own focus as it starts is kept only for it. */
+  #focusNext: Tab | null = null;
   #vm: WorkerKernel;
   /** The terminal's class: boot.ts imports it after the page's own code has run. */
   #WTerm: typeof WTerm;
@@ -151,8 +155,16 @@ export class Terminals {
     pane.append(host);
     this.#panesEl.append(pane);
     const term = new this.#WTerm(host, { wasmUrl: this.#wasmUrl, autoResize: true, cursorBlink: true });
-    const ready = term.init();
-    const tab: Tab = { label, host: Boolean(t.host), item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false };
+    const before = this.#doc.activeElement;
+    // wterm focuses its input as it starts: the keyboard goes back where it was, unless this tab was
+    // selected to take it (the + tab).
+    const ready = term.init().then(() => {
+      const now = this.#doc.activeElement;
+      if (this.#focusNext === tab || !(now instanceof HTMLElement) || !host.contains(now)) return;
+      if (before instanceof HTMLElement && before !== this.#doc.body && before.isConnected) before.focus({ preventScroll: true });
+      else now.blur();
+    });
+    const tab: Tab = { label, host: Boolean(t.host), item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false, escHeld: false };
     this.#tabs.push(tab);
     // Show the first tab at once; later tabs open behind the selected one. Neither takes the focus.
     if (this.#browser?.shown) this.selectBrowser();
@@ -186,8 +198,14 @@ export class Terminals {
         return;
       }
       // A write to a session that has ended fails; the tab already says it ended.
-      term.onData = (data) => void pty.write(data).catch(() => {});
-      term.onBinary = (data) => void pty.write(data).catch(() => {});
+      term.onData = (data) => {
+        tab.escHeld = data === "\x1b";
+        void pty.write(data).catch(() => {});
+      };
+      term.onBinary = (data) => {
+        tab.escHeld = false;
+        void pty.write(data).catch(() => {});
+      };
       term.onResize = (c, r) => {
         if (c > 1 && r > 1) pty.resize(c, r);
       };
@@ -245,7 +263,10 @@ export class Terminals {
         b.onShow(false);
       }
     }
-    if (focus) this.#tabs[i]?.term.focus();
+    if (focus) {
+      this.#focusNext = this.#tabs[i] ?? null;
+      this.#tabs[i]?.term.focus();
+    }
   }
 
   /** The terminal to paste into or to focus: the one shown last, else the first still open. */
@@ -278,7 +299,12 @@ export class Terminals {
     // line would run as it arrives, so only a single line goes to whatever is reading the terminal.
     const bracketed = tab.term.bridge?.bracketedPaste() ?? false;
     if (!bracketed && safe.includes("\n")) return { label: tab.label, pasted: false };
-    void tab.pty.write(bracketed ? `\x1b[200~${safe}\x1b[201~` : safe).catch(() => {});
+    // After Escape then Tab (the way out of a terminal) the shell still holds that Escape, as the start
+    // of a Meta key: the paste's own ESC would complete it, and the rest would be typed, its lines run.
+    // Ctrl-G first ends it (readline's Meta-Ctrl-G, abort) and leaves the line as it was.
+    const lead = bracketed && tab.escHeld ? "\x07" : "";
+    tab.escHeld = false;
+    void tab.pty.write(bracketed ? `${lead}\x1b[200~${safe}\x1b[201~` : safe).catch(() => {});
     return { label: tab.label, pasted: true };
   }
 

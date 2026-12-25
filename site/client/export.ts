@@ -24,7 +24,8 @@ export interface ExportWiring {
 /** How long the Export button says it has exported. */
 const DONE_MS = 3_000;
 
-export function wireExport(w: ExportWiring): void {
+/** Wires the Export buttons; returns Export itself, which says whether the archive was offered (Reset lab's "Export, then reset"). */
+export function wireExport(w: ExportWiring): () => Promise<boolean> {
   const button = w.ui.button("export");
   const label = button.textContent ?? "";
   // The last step's Export button (site/instructions.ts) is this one's twin.
@@ -42,7 +43,8 @@ export function wireExport(w: ExportWiring): void {
   button.disabled = false;
   follow();
   let done: ReturnType<typeof setTimeout> | null = null;
-  button.addEventListener("click", async () => {
+  const run = async (): Promise<boolean> => {
+    if (button.disabled) return false;
     if (done !== null) clearTimeout(done);
     button.disabled = true;
     button.textContent = MSG.exporting;
@@ -60,5 +62,8 @@ export function wireExport(w: ExportWiring): void {
     button.textContent = exported ? MSG.exported : label;
     if (exported) done = setTimeout(() => (button.textContent = label), DONE_MS);
     button.disabled = w.gone();
-  });
+    return exported;
+  };
+  button.addEventListener("click", () => void run());
+  return run;
 }

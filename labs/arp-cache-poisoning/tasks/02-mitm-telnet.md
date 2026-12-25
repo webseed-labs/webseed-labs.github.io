@@ -6,18 +6,18 @@ First, Host M conducts an ARP cache poisoning attack on both A and B, such that 
 
 ### Step 2 (Testing)
 
-After the attack is successful, please try to ping each other between Hosts A and B, and report your observation. Please show the packets (SEED uses Wireshark; use `tcpdump` on the `seed@VM` tab) in your report. Before doing this step, please make sure that the IP forwarding on Host M is turned off. You can do that with the following command:
+After the attack is successful, please try to ping each other between Hosts A and B, and report your observation. Please show the packets (SEED uses Wireshark; use `tcpdump` on the `seed@VM` tab) in your report. Before doing this step, please make sure that the IP forwarding on Host M is turned off. You can do that with the following command, in the `hostm` tab:
 
-```
-root@hostm:~# sysctl net.ipv4.ip_forward=0
+```console
+# sysctl net.ipv4.ip_forward=0
 ```
 
 ### Step 3 (Turn on IP forwarding)
 
-Now we turn on the IP forwarding on Host M, so it will forward the packets between A and B. Please run the following command and repeat Step 2. Please describe your observation.
+Now we turn on the IP forwarding on Host M, so it will forward the packets between A and B. Please run the following command in the `hostm` tab and repeat Step 2. Please describe your observation.
 
-```
-root@hostm:~# sysctl net.ipv4.ip_forward=1
+```console
+# sysctl net.ipv4.ip_forward=1
 ```
 
 ### Step 4 (Launch the MITM attack)
@@ -26,10 +26,10 @@ We are ready to make changes to the Telnet data between A and B. Assume that A i
 
 From the previous steps, we are able to redirect the TCP packets to Host M, but instead of forwarding them, we would like to replace them with a spoofed packet. We will write a sniff-and-spoof program to accomplish this goal. In particular, we would like to do the following:
 
-- We first keep the IP forwarding on, so we can successfully create a Telnet connection between A and B. Once the connection is established, we turn off the IP forwarding using the following command. Please type something on A's Telnet window, and report your observation:
+- We first keep the IP forwarding on, so we can successfully create a Telnet connection between A and B. Once the connection is established, we turn off the IP forwarding using the following command, in the `hostm` tab. Please type something on A's Telnet window, and report your observation:
 
-  ```
-  root@hostm:~# sysctl net.ipv4.ip_forward=0
+  ```console
+  # sysctl net.ipv4.ip_forward=0
   ```
 
 - We run our sniff-and-spoof program on Host M, such that for the captured packets sent from A to B, we spoof a packet but with different TCP data. For packets from B to A (Telnet response), we do not make any change, so the spoofed packet is exactly the same as the original one.

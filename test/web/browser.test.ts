@@ -9,6 +9,7 @@ import { BUDGET, SLACK } from "../../src/budgets.ts";
 import { record } from "../../src/measure.ts";
 import { MARK } from "../../site/client/marks.ts";
 import { MSG } from "../../site/client/messages.ts";
+import { LATER } from "../../site/client/messages-later.ts";
 import type { SiteServer } from "../../site/serve.ts";
 import { BROWSER_CODE, FIXTURE_SITE, VIRGL, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
 
@@ -140,7 +141,7 @@ test("an answer's Copy for Firefox copies the payload and shows the Browser tab"
   await r.locator("button.help-next").click(); // Hint 1
   await r.locator(".help-part.hint").waitFor();
   await r.locator("button.help-next").click(); // asks before the answer
-  await r.locator(".help-confirm").getByRole("button", { name: MSG.help.confirmYes }).click();
+  await r.locator(".help-confirm").getByRole("button", { name: LATER.help.confirmYes }).click();
   const block = r.locator(".help-part.answer .code.firefox");
   await block.waitFor();
   await block.getByRole("button", { name: MSG.commands.firefox }).click();

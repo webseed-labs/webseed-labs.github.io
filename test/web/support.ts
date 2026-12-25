@@ -58,5 +58,5 @@ export async function typeLine(page: Page, n: number, line: string): Promise<voi
   await page.keyboard.press("Enter");
 }
 
-/** Waits until setup has finished: the state reads "Ready". */
-export const waitForReady = (page: Page, timeoutMs = 120_000) => waitForText(page, "#state", /^Ready$/, timeoutMs);
+/** Waits until setup has finished: the state reads "Ready" (in a web lab, at first "Ready; Firefox is starting"). */
+export const waitForReady = (page: Page, timeoutMs = 120_000) => waitForText(page, "#state", /^Ready/, timeoutMs);

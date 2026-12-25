@@ -131,7 +131,7 @@ export class Commands {
       this.#say(button, said, MSG.commands.copied);
     } catch {
       this.#select(block);
-      this.#say(button, said, button.dataset.label ?? "", block.classList.contains("cmd") ? MSG.commands.copyFailed : MSG.commands.copyFailedText);
+      this.#say(button, said, MSG.commands.notCopied, block.classList.contains("cmd") ? MSG.commands.copyFailed : MSG.commands.copyFailedText);
     }
   }
 
@@ -148,7 +148,7 @@ export class Commands {
       await this.#actions?.save(name, this.#text(block));
       this.#say(button, said, MSG.commands.savedShort, MSG.commands.saved(name));
     } catch (e) {
-      this.#say(button, said, button.dataset.label ?? "", MSG.commands.saveFailed(e instanceof Error ? e.message : String(e)));
+      this.#say(button, said, MSG.commands.notSaved, MSG.commands.saveFailed(e instanceof Error ? e.message : String(e)));
     }
   }
 
@@ -157,7 +157,7 @@ export class Commands {
       await navigator.clipboard.writeText(this.#text(block));
     } catch {
       this.#select(block);
-      this.#say(button, said, button.dataset.label ?? "", MSG.commands.copyFailedText);
+      this.#say(button, said, MSG.commands.notCopied, MSG.commands.copyFailedText);
       return;
     }
     this.#actions?.firefox();

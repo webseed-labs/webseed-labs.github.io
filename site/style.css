@@ -113,13 +113,10 @@ blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line)
 button, .button { font: inherit; font-family: var(--font-ui); padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
-.button:focus-visible, .check button:focus-visible, .finish button:focus-visible, .help-confirm .yes:focus-visible, .steps a[aria-current="step"]:focus-visible { outline-color: var(--fg); } /* filled with the accent: a ring of it would not show */
-.prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }
-/* The lab page's skip link to the terminal: off screen until it has the keyboard. */
+.button:focus-visible, .check:not(.mark) button:focus-visible, .finish button:focus-visible, .primary:focus-visible, .steps a[aria-current="step"]:focus-visible { outline-color: var(--fg); } /* filled with the accent: a ring of it would not show */
+/* The lab page's skip links, to the terminal and back to the step: off screen until they have the keyboard. */
 .skip { position: absolute; top: 0.5rem; left: 0.75rem; z-index: 10; padding: 0.4rem 0.8rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font-family: var(--font-ui); font-weight: 600; text-decoration: none; translate: 0 -300%; }
 .skip:focus-visible { translate: none; outline-color: var(--fg); }
-.prose :not(pre) > code { overflow-wrap: anywhere; } /* a long path breaks rather than widen a phone's page */
-.status, .meta { color: var(--muted); font-size: 0.9em; }
 
 /* The style picker: a button and its menu (a popover, so it needs no code of its own). Without
    JavaScript the page is Classic and the picker is hidden. */
@@ -177,6 +174,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }
 .notice { display: flex; align-items: flex-start; gap: 0.75rem; }
 .notice p { flex: 1; margin: 0; }
+/* A phone or tablet (render.ts): the lab machine needs a laptop or desktop, as the home page says. */
+.phone { display: none; }
+@media (pointer: coarse) and (width < 56rem) { .phone { display: block; } }
 .notice .dismiss { flex: none; margin: -0.35rem -0.6rem -0.35rem 0; padding: 0.35rem 0.6rem; border: none; background: none; color: inherit; font-size: 1.2rem; line-height: 1; }
 .notice .dismiss:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .term { height: 100%; }
@@ -265,17 +265,13 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .instructions { container: instructions / inline-size; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
-.instructions [id] { scroll-margin-top: 6.5rem; } /* clear of the sticky step bar, even when it wraps onto two lines */
+.instructions [id] { scroll-margin-top: 5rem; } /* clear of the sticky step bar */
 /* The scroll edge: text fades from a little below the glass, and is gone at its top; the fade's own room overlaps
    the step's top padding, and lets a click through to the text beneath it. */
 .steps { position: sticky; top: 0; z-index: 1; margin-bottom: -0.75rem; padding: 0.5rem 0.75rem 1.25rem; background: linear-gradient(var(--bg) 35%, transparent); pointer-events: none; }
-.steps ol { display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0; padding: 0.3rem; list-style: none; pointer-events: auto; }
+/* One row at every width: a long bar scrolls sideways inside its capsule, and site/client/steps.ts keeps the current step in view. */
+.steps ol { display: flex; gap: 0.25rem; margin: 0; padding: 0.3rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; list-style: none; pointer-events: auto; }
 .steps li { position: relative; flex: none; } /* places a task's number and Check mark, outside the link's clip */
-/* Where the instructions get little height (one above the other, or a short screen), the step bar keeps to
-   one row, which scrolls sideways inside its capsule, and site/client/steps.ts keeps the current step in view. */
-@media (width < 40rem), (width < 56rem) and (aspect-ratio < 4/3), (height < 34rem) {
-  .steps ol { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-}
 .steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--fg); font-family: var(--font-ui); font-size: 0.875rem; line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
 /* A task link's name ("Task 1: …", then ", passed") is read, not seen. Its .sr texts stay inline and full size, so
    every screen reader finds them and Chrome joins them with no space; clip-path hides them and the link clips their overflow. */
@@ -283,15 +279,21 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .steps a.task > span[aria-hidden] { position: absolute; inset: 0; line-height: 2rem; }
 .steps a.task.word { width: 3.4rem; } /* "Prep": a task 0 */
 .steps .sr { clip-path: inset(50%); }
+/* Where the column has room for it, the current task says its name: its first .sr text shows in place of the number, cut short if long. */
+@container instructions (width >= 44rem) {
+  .steps a.task[aria-current] { width: auto; max-width: 16rem; padding: 0 0.85rem; text-overflow: ellipsis; }
+  .steps a.task[aria-current] > span[aria-hidden] { display: none; }
+  .steps a.task[aria-current] > [aria-hidden] + .sr { clip-path: none; }
+  .steps a.task[aria-current] > [data-state] { position: absolute; }
+}
 .steps a:hover { background: var(--g-lens); }
 .steps a[aria-current="step"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
-.steps .tick { display: none; position: absolute; top: -0.3rem; right: -0.3rem; width: 0.95rem; height: 0.95rem; }
-.steps .tick circle { fill: var(--ok); }
-.steps .tick path { fill: none; stroke: var(--bg); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.steps a[data-result="passed"] .tick { display: block; }
-.steps a[data-result="notyet"]::after { content: ""; position: absolute; top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); } /* tried, not there yet: not an error */
+/* A task passed or marked done: a tick, drawn once here (a mask, in the style's colour). Tried, not there yet: a grey dot, not an error. */
+:root { --tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0ZM5.2 7.6l1.6 1.6 4-4.2 1.4 1.4-5.4 5.6-3-3Z'/%3E%3C/svg%3E"); }
+.steps a[data-result]::after { content: ""; position: absolute; top: -0.3rem; right: -0.3rem; width: 0.95rem; height: 0.95rem; background: var(--ok); mask: var(--tick) center / contain no-repeat; }
+.steps a[data-result="notyet"]::after { top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); mask: none; }
 
-.step { max-width: 62ch; margin-inline: 1.75rem; padding-top: 1.5rem; }
+.step { max-width: 58ch; margin-inline: 1.75rem; padding-top: 1.5rem; } /* about 75 characters a line */
 .step p, .step li, .step dd, .fig figcaption { text-wrap: pretty; }
 .step h3[tabindex]:focus { outline: none; }
 .step h3[tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
@@ -362,10 +364,15 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .tasklist a:hover { border-color: var(--accent); }
 .tasklist .num { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.35rem; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font: 600 0.875rem/1.75rem var(--font-ui); text-align: center; }
 .tasklist .name { flex: 1; min-width: 0; }
+.tasklist .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tasklist a:is([data-result="passed"], [data-result="done"])::after, .mark [aria-pressed="true"]::before { content: ""; flex: none; width: 1.1rem; height: 1.1rem; background: var(--ok); mask: var(--tick) center / contain no-repeat; }
 .tasklist .has-check { flex: none; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--muted); font-family: var(--font-ui); font-size: 0.75rem; line-height: 1.5rem; }
-/* The lab's end, on its last step: what to keep, and Export. */
-.finish { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); }
-.finish p { flex: 1 1 18rem; margin: 0; }
+/* The lab's end, on its last step: how the tasks went, what to keep and Export, and the next lab. */
+.finish { margin: 2.5rem 0 0; padding-top: 0.25rem; border-top: 1px solid var(--line); }
+.finish .tasklist h3 { margin-top: 1.25rem; }
+.finish .keep { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; margin: 1.5rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
+.finish .keep p { flex: 1 1 18rem; margin: 0; }
+.finish .next { margin: 1.25rem 0 0; font-family: var(--font-ui); }
 /* A shell session (site/markdown.ts): in the terminal's colours, its prompts and notes not selectable,
    with Copy and Paste in terminal (site/client/commands.ts). */
 .cmd { position: relative; margin: 0 0 1rem; border-radius: var(--radius-lg); background: var(--t-bg); color: var(--t-fg); --t-dim: color-mix(in srgb, var(--t-fg) 70%, var(--t-bg)); }
@@ -397,6 +404,10 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .help-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.8rem 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .help-confirm p { flex: 1 1 100%; margin: 0; }
 .help-confirm p:focus { outline: none; }
+.help-before { margin: 0 0 0.6rem; color: var(--muted); }
+.help-before:empty { display: none; }
+.help-next + .help-toggle { margin-left: 0.5rem; }
+.help-part .cmd pre { white-space: pre-wrap; overflow-wrap: anywhere; } /* an answer's long command wraps in the narrow column; Copy and Paste take it whole */
 .code { position: relative; margin: 0 0 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
 .step .code pre { margin: 0; padding: 0.7rem 1rem 0.8rem; border: none; background: none; }
 .code .cmd-bar button { border-color: var(--line); background: transparent; color: var(--fg); }
@@ -436,7 +447,15 @@ details.differs[open] { padding-bottom: 0.85rem; }
 
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .check-note { flex-basis: 100%; color: var(--muted); font-size: 0.9rem; }
-.check button, .finish button, .help-confirm .yes { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.check:not(.mark) button, .finish button, .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+/* Mark done: a toggle, ticked when on. */
+.mark button { display: inline-flex; align-items: center; gap: 0.45rem; }
+.mark button[aria-pressed="true"] { border-color: var(--ok); font-weight: 600; }
+/* Reset lab's question (site/client/reset-ask.ts): on the functional layer's glass, over a dimmed page. */
+.ask { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.25rem); background: var(--g-menu); backdrop-filter: var(--g-fx); box-shadow: var(--g-sh), 0 24px 60px -16px rgb(0 0 0 / 45%); color: var(--fg); }
+.ask::backdrop { background: rgb(0 0 0 / 35%); }
+.ask p { margin: 0 0 1rem; }
+.ask div { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
 .pager { display: flex; gap: 1rem; margin: 2.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
 .pager a { display: flex; flex-direction: column; gap: 0.1rem; max-width: 48%; text-decoration: none; }
@@ -454,7 +473,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
   body.lab { display: block; height: auto; }
   .split { display: block; }
   .instructions { height: auto; overflow: visible; border-right: none; }
-  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick, .skip, .cmd-bar, .finish button, .help { display: none; }
+  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick, .skip, .cmd-bar, .finish button, .help, .mark { display: none; }
   .cmd { border: 1px solid var(--line); background: none; color: inherit; }
   .cmd .p { color: inherit; }
   body { background: none; }
@@ -463,35 +482,20 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .result .passed { color: var(--ok); font-weight: 600; }
 .result .notyet { color: var(--fg); font-weight: 600; } /* a try, not an error: red is for errors */
 .result time { color: var(--muted); margin-left: 0.5rem; font-size: 0.9em; }
-.result .hint { margin: 0.4rem 0 0; white-space: pre-line; }
+.result .hint { margin: 0.4rem 0 0; white-space: pre-line; } /* tasks.ts joins the guest's wrapped lines; paragraphs and lists keep theirs */
 @container instructions (max-width: 32rem) {
   .step, .instructions > .credit { margin-inline: 1.25rem; }
   .fig { margin-inline: -1.25rem; padding-inline: 0; border-inline: none; border-radius: 0; } /* the column's full width */
   .fig svg { min-width: 27rem; } /* its 14 px labels stay above 12 px: a little sideways scroll on a phone instead */
 }
 
-/* The home and licences pages' bar (the home page's own rules are site/front.css). */
-.site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; margin: 0.75rem max(0.75rem, 50% - 37rem) 0; padding: 0.4rem 0.4rem 0.4rem 1.1rem; }
-.site-bar .home { font-size: 1.1rem; }
-.site-bar nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; }
-.site-bar nav a { color: var(--fg); font-family: var(--font-ui); text-decoration: none; text-underline-offset: 0.35em; }
-.site-bar nav a:hover, .site-bar nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
-@media (max-width: 40rem) {
-  .site-bar { display: grid; grid-template: "home pick" auto "nav nav" auto / minmax(0, 1fr) auto; }
-  .site-bar .home { grid-area: home; }
-  .site-bar .style-pick { grid-area: pick; }
-  .site-bar nav { grid-area: nav; gap: 0.25rem 1.25rem; margin-left: 0; }
-  .site-bar nav a[href="/licenses.html"] { display: none; } /* the home page's footer links it: the other three fit on one row */
-}
-.prose h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem); line-height: 1.1; }
 
 /* Each style's own details, beyond its tokens. */
-/* Cyberpunk: cut corners, a faint grid behind the pages. */
+/* Cyberpunk: cut corners (the home and licences pages add a faint grid: site/pages.css). */
 :root[data-style="cyberpunk"] {
   & button:where(:not(.tabs button, .dismiss, .cmd-bar button)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
   & :focus-visible { outline-color: var(--accent-2); }
   & button:focus-visible, & .button:focus-visible { outline-offset: -5px; }
-  & body.front, & body.licences { background-image: linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px); background-size: 2rem 2rem; }
   & .steps a[aria-current="step"] { box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
   & .wterm { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 20px 50px -20px color-mix(in srgb, var(--accent-2) 35%, transparent); }
 }
@@ -499,8 +503,8 @@ details.differs[open] { padding-bottom: 0.85rem; }
 :root[data-style="steampunk"] {
   & h1, & h2 { color: var(--accent); }
   & button:where(:not(.tabs button, .dismiss, .cmd-bar button, .actions button, .site-bar button)), & .button { background: linear-gradient(#f7e6bb, #dcbb7b); border-color: #8a6a32; box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), 0 1px 1px rgb(60 40 10 / 30%); }
-  & .check button, & .finish button, & .help-confirm .yes { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
-  & .steps a.task, & .tasklist .num, & .step > ol > li::before { font-family: var(--font-body); } /* Cinzel's 1 reads as I */
+  & .check:not(.mark) button, & .finish button, & .primary { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
+  & .steps a.task:not(.word), & .tasklist .num, & .step > ol > li::before { font-family: var(--font-body); } /* Cinzel's 1 reads as I; "Prep" keeps Cinzel, as Concepts does */
   & .tabs button { font-family: var(--font-body); }
   & body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgb(120 80 30 / 16%)); } /* a parchment's darker edges, still as the page scrolls */
 }
@@ -530,6 +534,11 @@ details.differs[open] { padding-bottom: 0.85rem; }
   .steps a.task > span[aria-hidden] { line-height: 2.5rem; }
   .divider[role]::before { inset: -0.75rem 0; }
   .style-menu label { min-height: 2.75rem; }
+  .style-button { min-width: 2.75rem; justify-content: center; }
+}
+/* wterm blinks its cursor; with reduced motion it stays still, as the home page's does. */
+@media (prefers-reduced-motion: reduce) {
+  .wterm .term-cursor { animation: none !important; }
 }
 @media (pointer: coarse) and (min-width: 56rem), (pointer: coarse) and (min-width: 40rem) and (min-aspect-ratio: 4/3) {
   .divider[role]::before { inset: 0 -0.75rem; }

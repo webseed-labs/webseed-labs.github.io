@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MSG } from "../site/client/messages.ts";
+import { LATER } from "../site/client/messages-later.ts";
 
 test("the boot progress reads as a status line", () => {
   assert.equal(MSG.progress({ stage: "download", what: "kernel", url: "/sdk/x/unkernel.wasm", loaded: 6_400_000, total: 13_300_000, done: false }), "Downloading the lab machine (6 of 13 MB)");
@@ -22,4 +23,11 @@ test("the stopped message promises saved files only when there is a data disk", 
 
 test("the one-CPU notice does not promise that reloading helps", () => {
   assert.doesNotMatch(MSG.oneCpu, /[Rr]eload/);
+});
+
+test("a help row folded away says what was opened", () => {
+  assert.equal(LATER.help.before(1, 2), "You opened hint 1.");
+  assert.equal(LATER.help.before(2, 2), "You opened hints 1 and 2.");
+  assert.equal(LATER.help.before(3, 2), "You opened the hints and the answer.");
+  assert.equal(LATER.help.before(2, 1), "You opened the hints and the answer.");
 });

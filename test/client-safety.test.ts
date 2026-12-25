@@ -22,9 +22,9 @@ test("only help.ts parses HTML, and only the build's help file (not guest output
   }
 });
 
-test("every client message lives in messages.ts", () => {
+test("every client message lives in messages.ts, or messages-later.ts for code loaded on first use", () => {
   const dir = join(ROOT, "site", "client");
-  for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "messages.ts")) {
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "messages.ts" && f !== "messages-later.ts")) {
     const src = readFileSync(join(dir, f), "utf8");
     // A sentence in a string literal: a capital letter, words, and a full stop or question mark before the quote.
     assert.doesNotMatch(src, /["'`][A-Z][a-z]+ [^"'`\n]{10,}[.?]["'`]/, `${f} has a sentence outside messages.ts`);
