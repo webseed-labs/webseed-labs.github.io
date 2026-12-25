@@ -33,6 +33,27 @@ test("the site has a page and a bundle for every lab", async () => {
   assert.deepEqual(Object.keys(manifest(FIXTURE_SITE).labs).sort(), ["browser", "guided", "hello"]);
 });
 
+test("every lab's film and poster are named by their content beside its bundle, and its page shows them; the fixtures have none", async () => {
+  const m = manifest(SITE);
+  for (const lab of await loadLabs()) {
+    const id = lab.manifest.id;
+    const film = m.labs[id].film;
+    assert.ok(film, `${id} has a film`);
+    const video = readFileSync(file(SITE, film));
+    assert.equal(film, `/labs/${id}/film-${sha(video).slice(0, 12)}.mp4`);
+    assert.ok(video.equals(readFileSync(join(ROOT, "videos", `${id}.mp4`))), `${id}: the film is videos/${id}.mp4`);
+    const html = readFileSync(file(SITE, m.labs[id].page), "utf8");
+    const poster = /<video controls preload="none" playsinline width="1280" height="720" poster="([^"]+)" src="([^"]+)">/.exec(html);
+    assert.ok(poster, `${id}: the page shows the film`);
+    assert.equal(poster[2], film);
+    assert.equal(poster[1], `/labs/${id}/film-${sha(readFileSync(file(SITE, poster[1]))).slice(0, 12)}.webp`);
+  }
+  for (const page of Object.values(manifest(FIXTURE_SITE).labs)) {
+    assert.equal(page.film, undefined);
+    assert.doesNotMatch(readFileSync(file(FIXTURE_SITE, page.page), "utf8"), /<video/);
+  }
+});
+
 test("the disk is named by its sha256 and matches disk.json", () => {
   const m = manifest(SITE);
   const meta = JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8")) as { sha256: string; size: number };

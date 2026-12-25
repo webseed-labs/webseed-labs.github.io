@@ -4,3 +4,7 @@ solutions/
 .DS_Store
 .superpowers/
 .impeccable/
+
+# The lab films' working files (videos/README.md)
+videos/source/build/
+__pycache__/

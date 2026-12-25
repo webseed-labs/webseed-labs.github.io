@@ -1,6 +1,7 @@
 // Builds WebSeed's static site (spec 4 and 8):
 // - the home, lab and licence pages;
 // - each lab's bundle;
+// - each lab's film and its poster, from videos/ (videos/README.md);
 // - the disk, named by its sha256;
 // - the unkernel SDK, the terminal and wland's wasm;
 // - the client, split so that only web labs load the Browser tab's code.
@@ -18,6 +19,8 @@ import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
 import { OUT, ROOT, diskPath } from "../src/paths.ts";
 import { buildPrebuilt, prebuiltFiles } from "../src/vm/lab.ts";
 import { renderHelp } from "./help.ts";
+import { mp4Seconds } from "./film.ts";
+import type { Film } from "./instructions.ts";
 import { labConfig, nextLabs, renderHome, renderLabPage, renderLicenses, type Download, type PageAssets } from "./render.ts";
 
 export interface SiteManifest {
@@ -35,7 +38,7 @@ export interface SiteManifest {
   /** wland's compositor, loaded by the Browser tab. */
   wlandWasm: string;
   style: string;
-  labs: Record<string, { page: string; bundle: string; help?: string }>;
+  labs: Record<string, { page: string; bundle: string; help?: string; film?: string }>;
 }
 
 const SITE = join(ROOT, "site");
@@ -73,6 +76,24 @@ function emit(out: string, path: string, data: string | Uint8Array): string {
 function copy(from: string, out: string, path: string): void {
   mkdirSync(dirname(join(out, path)), { recursive: true });
   copyFileSync(from, join(out, path), constants.COPYFILE_FICLONE);
+}
+
+/**
+ * A lab's film, videos/<id>.mp4 with its poster videos/<id>.webp, under hashed names beside the
+ * lab's bundle; undefined when the lab has none.
+ */
+function copyFilm(videos: string, out: string, id: string): Film | undefined {
+  const mp4 = join(videos, `${id}.mp4`);
+  if (!existsSync(mp4)) return undefined;
+  const webp = join(videos, `${id}.webp`);
+  if (!existsSync(webp)) throw new Error(`videos/${id}.mp4 has no poster: videos/${id}.webp`);
+  const video = readFileSync(mp4);
+  const poster = readFileSync(webp);
+  return {
+    video: emit(out, `labs/${id}/film-${hash(video)}.mp4`, video),
+    poster: emit(out, `labs/${id}/film-${hash(poster)}.webp`, poster),
+    seconds: mp4Seconds(video, `videos/${id}.mp4`),
+  };
 }
 
 /** The disk, checked against disk.json and named by its sha256 (spec 5.3). */
@@ -196,7 +217,8 @@ function checkOut(out: string): void {
   if (!ok) throw new Error(`refusing to replace ${out}: the output must be under ${OUT} or ${tmpdir()}`);
 }
 
-export async function buildSite(o: { labsDir: string; out: string }): Promise<SiteManifest> {
+/** `videos`: the lab films' directory, by default videos/ beside the labs' directory. */
+export async function buildSite(o: { labsDir: string; out: string; videos?: string }): Promise<SiteManifest> {
   const out = resolve(o.out);
   checkOut(out);
   const labs = await loadLabs(o.labsDir);
@@ -246,6 +268,7 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`, ...appChunks],
   };
   const pages: SiteManifest["labs"] = {};
+  const videos = o.videos ?? join(dirname(o.labsDir), "videos");
   const downloads = measured();
   const next = nextLabs(labs);
   for (const lab of labs) {
@@ -253,7 +276,9 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     const bundle = bundles.get(id)!;
     const help = helps.get(id);
     const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm, help });
-    pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id], next.get(id))), bundle, ...(help ? { help } : {}) };
+    const film = copyFilm(videos, out, id);
+    const page = emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id], next.get(id), film));
+    pages[id] = { page, bundle, ...(help ? { help } : {}), ...(film ? { film: film.video } : {}) };
   }
   const icon = readFileSync(join(SITE, "favicon.svg"), "utf8");
   emit(out, "index.html", renderHome(labs, [style], { downloads, css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8"), icon }));

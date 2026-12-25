@@ -21,6 +21,8 @@ export const WORDS = {
     next: "Next in the catalogue:",
     all: "All labs",
   },
+  /** Under the lab's film, at the top of its first step; `length` is like "1 min 34 s". */
+  film: (length: string) => `A ${length} film of this lab's ideas, with sound and captions. Watch it first, then read on.`,
   /** In the page's HTML, until its code runs. */
   loading: "Loading the page",
   /** Shown on a phone or tablet only (style.css): a coarse pointer on a small screen. */

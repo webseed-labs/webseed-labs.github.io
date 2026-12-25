@@ -3,7 +3,8 @@
 // each task), each ending with a pager, then SEED's credit. Without JavaScript every step shows
 // in order; site/client/steps.ts shows one at a time.
 //
-// The components (spec 8.2): Concepts opens with an outline of its sections; the lab environment's
+// The components (spec 8.2): Concepts opens with the lab's film, when it has one, then an outline of
+// its sections (an unguided lab's introduction opens with the film instead); the lab environment's
 // sections are cards, and a list of the tasks follows them; a task opens with its goal; the last
 // step ends the lab: the tasks' progress, Export, and the next lab. A task without a Check has a
 // button that marks it done (site/client/tasks.ts). site/markdown.ts makes the term cards and the
@@ -67,6 +68,27 @@ function taskList(steps: Step[], id: string, heading: string): string {
   return `<div class="tasklist">\n<h3 id="${id}" tabindex="-1">${esc(heading)}</h3>\n<ol>\n${items}\n</ol>\n</div>\n`;
 }
 
+/** A lab's film (videos/README.md): its URLs on the site, and its length. */
+export interface Film {
+  video: string;
+  poster: string;
+  seconds: number;
+}
+
+/** "1 min 34 s" */
+const minutes = (seconds: number) => {
+  const s = Math.round(seconds);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
+};
+
+/**
+ * The film at the top of the first step: its poster until played, nothing fetched before (preload
+ * none). Its captions are in the picture, and the step's text says the same, at more length.
+ */
+function filmFigure(f: Film): string {
+  return `<figure class="fig film"><video controls preload="none" playsinline width="1280" height="720" poster="${esc(f.poster)}" src="${esc(f.video)}"></video><figcaption>${esc(WORDS.film(minutes(f.seconds)))}</figcaption></figure>\n`;
+}
+
 /** The lab to suggest after this one, from the home page's catalogue (site/render.ts). */
 export interface NextLab {
   id: string;
@@ -88,7 +110,7 @@ function finish(steps: Step[], copied: boolean, next?: NextLab): string {
   return `<div class="finish">\n${progress}<div class="keep">\n<p>${esc(WORDS.finish.export)}</p>\n<button type="button" data-export hidden>Export</button>\n</div>\n${go}</div>\n`;
 }
 
-export function renderInstructions(lab: Lab, next?: NextLab): string {
+export function renderInstructions(lab: Lab, next?: NextLab, film?: Film): string {
   const m = lab.manifest;
   const guided = isGuided(lab);
   const fileText = (path: string) => {
@@ -107,12 +129,13 @@ export function renderInstructions(lab: Lab, next?: NextLab): string {
   let environment: string | null = null;
   if (guided) {
     const learn = labMarkdown(fileText("learn.md"), ctx, { file: `${m.id}/learn.md`, minHeading: 3, step: "concepts" });
-    steps.push({ id: "concepts", label: "Concepts", heading: "Concepts", body: outline(learn.sections) + learn.html });
+    steps.push({ id: "concepts", label: "Concepts", heading: "Concepts", body: (film ? filmFigure(film) : "") + outline(learn.sections) + learn.html });
     // The environment's cards need the task list, which needs the tasks: its body is set below.
     environment = labMarkdown(fileText("intro.md"), ctx, { file: `${m.id}/intro.md`, minHeading: 3, step: "environment" }).html;
     steps.push({ id: "environment", label: "Environment", heading: "Lab environment", body: "" });
   } else {
-    steps.push({ id: "introduction", label: "Introduction", heading: "Introduction", body: labMarkdown(fileText("intro.md"), ctx, { file: `${m.id}/intro.md` }).html });
+    const intro = labMarkdown(fileText("intro.md"), ctx, { file: `${m.id}/intro.md` }).html;
+    steps.push({ id: "introduction", label: "Introduction", heading: "Introduction", body: (film ? filmFigure(film) : "") + intro });
   }
   // Hints and answers (hints and answers spec 4.2): every task's row, or none (src/lab/load.ts).
   const hasHelp = lab.files.some((f) => f.path.startsWith("help/"));

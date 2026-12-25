@@ -188,6 +188,21 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.match(article, /<footer class="credit">\n<p>Adapted from SEED Labs' <a href="https:\/\/seedsecuritylabs.org\/Labs_20.04\/Crypto\/Crypto_Encryption\/">Guided \(test fixture\)<\/a>, by Wenliang Du, under CC BY-NC-SA 4.0\.<\/p>\n<\/footer>\n$/);
 });
 
+test("a lab's film opens its first step, before the outline: its poster, nothing fetched until played, and its length", async () => {
+  const film = { video: "/labs/guided/film-0a1b.mp4", poster: "/labs/guided/film-2c3d.webp", seconds: 93.7 };
+  const guided = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  const html = renderLabPage(guided, labConfig(guided, urls), assets, undefined, undefined, film);
+  assert.match(
+    html,
+    /<h2 id="concepts-title" tabindex="-1">Concepts<\/h2>\n<figure class="fig film"><video controls preload="none" playsinline width="1280" height="720" poster="\/labs\/guided\/film-2c3d\.webp" src="\/labs\/guided\/film-0a1b\.mp4"><\/video><figcaption>A 1 min 34 s film of this lab&#39;s ideas, with sound and captions\. Watch it first, then read on\.<\/figcaption><\/figure>\n/,
+  );
+  assert.equal(html.match(/<video /g)?.length, 1);
+  // An unguided lab's introduction opens with it instead; a lab without a film has none.
+  const hello = await loadLab(join(ROOT, "test/fixtures/labs/hello"));
+  assert.match(renderLabPage(hello, labConfig(hello, urls), assets, undefined, undefined, { ...film, seconds: 60 }), /<h2 id="introduction-title" tabindex="-1">Introduction<\/h2>\n<figure class="fig film"><video [^>]+><\/video><figcaption>A 1 min film /);
+  assert.doesNotMatch(renderLabPage(guided, labConfig(guided, urls), assets), /<video/);
+});
+
 test("a lab's configuration names its help file, when it has one", async () => {
   const lab = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
   assert.equal(labConfig(lab, { ...urls, help: "/labs/guided/help-0123456789ab.json" }).help, "/labs/guided/help-0123456789ab.json");
@@ -351,6 +366,10 @@ test("the licences page links the SDK's, the terminal's and wland's licence file
   const files = ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE", "/vendor/wland-0.1.0-261208-e72f4c9/LICENSE"];
   for (const href of files) assert.match(html, new RegExp(`href="${href}"`));
   assert.match(html, /CC BY-NC-SA 4.0/);
+  // The lab films' music needs its credit as its author asks; the sound effects are CC0.
+  assert.match(html, /<h2>Lab films<\/h2>/);
+  assert.match(html, /"Easy Lemon" Kevin MacLeod \(<a href="https:\/\/incompetech\.com\/">incompetech\.com<\/a>\), licensed under Creative Commons: By Attribution 4\.0 License/);
+  assert.match(html, /Kenney's <a href="https:\/\/kenney\.nl\/assets\/interface-sounds">Interface Sounds<\/a>/);
   // wland.wasm is MPL-2.0, so the page says where its source is; wland's JavaScript is MIT.
   assert.match(html, /wland<\/a> 0\.1\.0-261208-e72f4c9/);
   assert.match(html, /href="https:\/\/github\.com\/pithings\/wland"/);

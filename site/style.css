@@ -428,6 +428,10 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .fig { margin: 1.75rem 0; padding: 1rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); overflow-x: auto; }
 .fig svg { display: block; width: 100%; min-width: 24rem; height: auto; }
 .fig figcaption { margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+/* A lab's film (site/instructions.ts): the frame's edge to edge, its caption below. The board is white in every style. */
+.fig.film { margin-top: 0; padding: 0; overflow: hidden; }
+.fig.film video { display: block; width: 100%; height: auto; background: #fefefc; }
+.fig.film figcaption { margin: 0; padding: 0.6rem 0.75rem 0.7rem; border-top: var(--frame); }
 /* The figure vocabulary (spec 4.6): a figure takes every colour from these classes, so it follows the style.
    Its text keeps the system font in every style: the figures are drawn to its widths. */
 .fig text { fill: var(--fg); font: 14px var(--font-sys); }

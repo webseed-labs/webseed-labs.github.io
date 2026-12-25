@@ -11,7 +11,7 @@ import { STYLE_HEAD, STYLES } from "./client/styles.ts";
 import { SUPPORT_CHECK } from "./client/support.ts";
 import { welcomeBanner } from "./client/welcome.ts";
 import { esc } from "./markdown.ts";
-import { renderInstructions, type NextLab } from "./instructions.ts";
+import { renderInstructions, type Film, type NextLab } from "./instructions.ts";
 import { WORDS } from "./words.ts";
 
 export { esc };
@@ -128,9 +128,10 @@ function browserTab(): { label: string; tab: string; pane: string } {
 
 /**
  * A lab's page. `download` is its measured first visit (site/measured.json), which the workspace
- * mentions while the machine starts; `next` is the lab its last step suggests (nextLabs).
+ * mentions while the machine starts; `next` is the lab its last step suggests (nextLabs); `film`
+ * opens its first step.
  */
-export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets, download?: Download, next?: NextLab): string {
+export function renderLabPage(lab: Lab, config: PageConfig, assets: PageAssets, download?: Download, next?: NextLab, film?: Film): string {
   const m = lab.manifest;
   const browser = m.vm.browser ? browserTab() : { label: "Terminals", tab: "", pane: "" };
   const preload = assets.preload.map((href) => `<link rel="modulepreload" href="${esc(href)}">`).join("\n");
@@ -161,7 +162,7 @@ ${stylePicker()}
 <p class="notice phone">${esc(WORDS.phone)}</p>
 <main class="split">
 <article class="instructions" id="instructions" aria-label="Instructions">
-${renderInstructions(lab, next)}
+${renderInstructions(lab, next, film)}
 </article>
 <div class="divider" id="divider"></div>
 <section class="workspace" aria-label="Workspace">
@@ -364,7 +365,7 @@ ${labSketch(labs)}
 <section class="how" id="how" aria-labelledby="how-title">
 <h2 id="how-title">How a lab works</h2>
 <dl>
-<div><dt>Read</dt><dd>The instructions sit beside the machine, one step at a time: the concepts first, then each task.</dd></div>
+<div><dt>Read</dt><dd>The instructions sit beside the machine, one step at a time: a short film and the concepts first, then each task.</dd></div>
 <div><dt>Work</dt><dd>Terminals open on the lab's machines, with the tools and services the tasks use. Web labs add a Firefox window inside the machine.</dd></div>
 <div><dt>Check</dt><dd>Check runs a test inside the machine and says the task passed, or gives a hint. A task without a Check, you mark done yourself. It is feedback for you, not a grade.</dd></div>
 <div><dt>Get unstuck</dt><dd>${withHelp > 0 ? `In ${withHelp === 1 ? "one lab" : `${withHelp} labs`} so far, a stuck task offers hints, then a full worked answer, one at a time. You can hide them again and try the task fresh.` : "Each task links to the part of the concepts it uses."}</dd></div>
@@ -430,6 +431,13 @@ export function renderLicenses(styles: string[], links: LicenseLinks, css = "", 
 <p>WebSeed's own code is under the <a href="${REPO}/blob/main/LICENSE">MIT licence</a>; its source is at <a href="${REPO}">github.com/webseed-labs</a>.</p>
 <h2>Labs</h2>
 <p>The lab instructions and files are adapted from <a href="https://seedsecuritylabs.org/">SEED Labs</a> by Wenliang Du and keep their licence, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Each lab page links to the lab it adapts. This site is non-commercial.</p>
+<h2>Lab films</h2>
+<p>Each lab opens with a short film, drawn and narrated from its instructions and under their licence, CC BY-NC-SA 4.0. The films' source is in the repository's <a href="${REPO}/tree/main/videos">videos directory</a>.</p>
+<ul>
+<li>Music: "Easy Lemon" Kevin MacLeod (<a href="https://incompetech.com/">incompetech.com</a>), licensed under Creative Commons: By Attribution 4.0 License, <a href="https://creativecommons.org/licenses/by/4.0/">creativecommons.org/licenses/by/4.0</a>.</li>
+<li>Sound effects: Kenney's <a href="https://kenney.nl/assets/interface-sounds">Interface Sounds</a> and <a href="https://kenney.nl/assets/rpg-audio">RPG Audio</a>, under <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0 1.0</a>.</li>
+<li>The narration is a synthetic voice, Microsoft's Andrew (Multilingual) neural voice.</li>
+</ul>
 <h2>The lab machine</h2>
 <ul>
 <li>unkernel ${esc(sdk.version)}, under MIT and GPL-2.0: <a href="${esc(sdk.dir)}LICENSE">unkernel's LICENSE</a>, <a href="${esc(sdk.dir)}LICENSE-MIT">unkernel's LICENSE-MIT</a> and <a href="${esc(sdk.dir)}THIRD-PARTY.md">unkernel's third-party notices</a>.</li>
