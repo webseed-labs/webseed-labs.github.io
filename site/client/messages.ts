@@ -92,6 +92,30 @@ export const MSG = {
     busy: "Not at a prompt",
     /** Several lines would each run at once in a program that is not bash at its prompt. */
     notPasted: (label: string) => `Not pasted: ${label} is running a program. Paste once it shows a prompt.`,
+    /** An answer's other code blocks (hints and answers spec 4.4): files, Firefox payloads and plain code. */
+    copyFailedText: "Could not copy: select the text instead",
+    /** Where Save to the lab puts a file: before its name, in the block's bar. */
+    answersDir: "~/lab/answers/",
+    save: "Save to the lab",
+    savedShort: "Saved",
+    saved: (name: string) => `Saved to ~/lab/answers/${name}`,
+    saveFailed: (why: string) => `Could not save: ${why}`,
+    firefox: "Copy for Firefox",
+    firefoxShort: "Copied: Ctrl+V in Firefox",
+    firefoxCopied: "Copied. Paste it in Firefox with Ctrl+V (⌘V on a Mac).",
+  },
+  /** Hints and answers (hints and answers spec 4.3): each task's row, and its parts' labels. */
+  help: {
+    first: "Stuck? Show a hint",
+    next: "Show another hint",
+    answer: "Show the answer",
+    hint: (n: number) => `Hint ${n}`,
+    answerLabel: "Answer",
+    confirm: "Tried the hints in the terminal? The answer gives the whole task away.",
+    confirmYes: "Show the answer",
+    confirmNo: "Keep trying",
+    loading: "Loading the hints…",
+    failed: "Could not load the hints. Check your connection, then try again.",
   },
   exported: "Exported",
   /** The step bar's words for a task's Check result, after the task's title (for screen readers). */

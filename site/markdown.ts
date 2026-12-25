@@ -71,36 +71,80 @@ const COMMAND_NOTE = /\s{2,}(?:\/\/|<-)\s.*$/;
 /** Bash's prompt for the next line of a command (PS2), as in "$ python3 -c '" then "> import sys". */
 const MORE_PROMPT = /^> /;
 
+/** A line of a shell session: a command, with its prompt and any note; a command's next line; or output. */
+type SessionLine =
+  | { kind: "command"; prompt: string; text: string; note: string }
+  | { kind: "more"; prompt: string; text: string }
+  | { kind: "output"; text: string };
+
 /**
- * A shell session as a command block (spec 8.2): each command line keeps its prompt and any note,
- * but neither can be selected, and site/client/commands.ts copies or pastes only the commands.
- * Output lines are dimmed. A command ending in "\" continues on the next line, and so does one
+ * A shell session's lines. A command ending in "\" continues on the next line, and so does one
  * followed by lines after bash's "> " prompt, as a quoted script spread over lines is.
  */
-function session(text: string, prompt: RegExp): string {
+function sessionLines(text: string, prompt: RegExp): SessionLine[] {
   let more = false;
   let command = false;
-  const lines = text.split("\n").map((line) => {
+  return text.split("\n").map((line): SessionLine => {
     if (more) {
       more = line.endsWith("\\");
-      return `<span class="c">${esc(line)}</span>`;
+      return { kind: "more", prompt: "", text: line };
     }
     if (command && MORE_PROMPT.test(line)) {
       const rest = line.slice(2);
       more = rest.endsWith("\\");
-      return `<span class="c"><span class="p" aria-hidden="true">&gt; </span>${esc(rest)}</span>`;
+      return { kind: "more", prompt: "> ", text: rest };
     }
     const p = prompt.exec(line);
     command = p !== null;
-    if (!p) return line ? `<span class="o">${esc(line)}</span>` : "";
+    if (!p) return { kind: "output", text: line };
     const rest = line.slice(p[0].length);
     const note = COMMAND_NOTE.exec(rest);
     const typed = note ? rest.slice(0, note.index) : rest;
     more = typed.endsWith("\\");
-    return `<span class="c"><span class="p" aria-hidden="true">${esc(p[0])}</span>${esc(typed)}${note ? `<span class="n">${esc(note[0])}</span>` : ""}</span>`;
+    return { kind: "command", prompt: p[0], text: typed, note: note ? note[0] : "" };
+  });
+}
+
+/** The prompt that makes a code block a shell session (SESSION_PROMPT), or null. */
+function sessionPrompt(text: string, lang: string): RegExp | null {
+  if (lang === "console") return SESSION_PROMPT.console;
+  if (!lang && SESSION_PROMPT.plain.test(text.trimStart())) return SESSION_PROMPT.plain;
+  return null;
+}
+
+/**
+ * A command block's commands, each with its next lines, as Copy gives them
+ * (site/client/commands.ts); null if the block is not a shell session. The VM tests run an
+ * answer's commands with this (site/help.ts).
+ */
+export function sessionCommands(text: string, lang: string): string[] | null {
+  const prompt = sessionPrompt(text, lang);
+  if (!prompt) return null;
+  const out: string[] = [];
+  for (const l of sessionLines(text, prompt)) {
+    if (l.kind === "command") out.push(l.text);
+    else if (l.kind === "more" && out.length > 0) out[out.length - 1] += `\n${l.text}`;
+  }
+  return out;
+}
+
+/**
+ * A shell session as a command block (spec 8.2): each command line keeps its prompt and any note,
+ * but neither can be selected, and site/client/commands.ts copies or pastes only the commands.
+ * Output lines are dimmed.
+ */
+function session(text: string, prompt: RegExp): string {
+  const lines = sessionLines(text, prompt).map((l) => {
+    if (l.kind === "output") return l.text ? `<span class="o">${esc(l.text)}</span>` : "";
+    const p = l.prompt ? `<span class="p" aria-hidden="true">${esc(l.prompt)}</span>` : "";
+    const note = l.kind === "command" && l.note ? `<span class="n">${esc(l.note)}</span>` : "";
+    return `<span class="c">${p}${esc(l.text)}${note}</span>`;
   });
   return `<div class="cmd"><pre><code>${lines.join("\n")}</code></pre></div>\n`;
 }
+
+/** A file an answer saves to ~/lab/answers/ (hints and answers spec 3.3). */
+export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** A list whose every item defines a term, "**term**: what it means", becomes term cards. */
 const TERM = /^(\*\*[^*\n]+\*\*[^:\n]{0,40}?):\s+(\S[\s\S]*)$/;
@@ -125,16 +169,19 @@ export interface Section {
  * tasks), whose step heading is the h2. `check` is true for the text of a task with a Check, the
  * one place for a Check note, which is returned apart, for the Check box. `step`, the id of the
  * step that shows the file, gives each ### heading an id in it ("concepts-block-ciphers"), and
- * the headings come back as `sections`, for the step's outline.
+ * the headings come back as `sections`, for the step's outline. `help` marks a part of a help file
+ * (hints and answers spec 3): an answer's code blocks get their buttons' wrappers, and the names
+ * of its file blocks come back as `files`.
  */
 export function labMarkdown(
   src: string,
   ctx: LabMarkdownContext,
-  o: { file: string; minHeading?: number; check?: boolean; step?: string },
-): { html: string; checkNote: string | null; sections: Section[] } {
+  o: { file: string; minHeading?: number; check?: boolean; step?: string; help?: { part: "hint" | "answer"; browser: boolean } },
+): { html: string; checkNote: string | null; sections: Section[]; files: string[] } {
   const minHeading = o.minHeading ?? 1;
   let checkNote: string | null = null;
   const sections: Section[] = [];
+  const files: string[] = [];
   const ids = new Set<string>();
   const fail = (what: string): never => {
     throw new Error(what);
@@ -194,10 +241,34 @@ export function labMarkdown(
         return false;
       },
       code(token) {
-        if (token.lang === "question") return question(token.text);
-        if (token.lang === "console") return session(token.text, SESSION_PROMPT.console);
-        if (!token.lang && SESSION_PROMPT.plain.test(token.text.trimStart())) return session(token.text, SESSION_PROMPT.plain);
-        return false;
+        // marked keeps the whole info string: a language, then, in an answer, file=<name> or firefox.
+        const words = (token.lang ?? "").split(/\s+/).filter(Boolean);
+        const file = words.find((w) => w.startsWith("file="));
+        const firefox = words.includes("firefox");
+        const lang = words[0] === file || words[0] === "firefox" ? "" : (words[0] ?? "");
+        if ((file || firefox) && o.help?.part !== "answer") fail(`${file ? "file=" : "firefox"} belongs on a code block in an answer (help/NN.md)`);
+        if (lang === "question") {
+          if (o.help) fail("a help file has no question blocks: its hints and answer are the questions' answers");
+          return question(token.text);
+        }
+        const prompt = sessionPrompt(token.text, lang);
+        if (prompt) {
+          if (file || firefox) fail("a command block is not a file or a payload: give those a block of their own");
+          return session(token.text, prompt);
+        }
+        if (o.help?.part !== "answer") return false;
+        const code = `<pre><code${lang ? ` class="language-${esc(lang)}"` : ""}>${esc(token.text)}\n</code></pre>`;
+        if (file) {
+          const name = file.slice("file=".length);
+          if (!FILE_NAME.test(name)) fail(`${file}: a file's name is letters, digits, dots, hyphens and underscores, up to 64, not starting with a dot`);
+          files.push(name);
+          return `<div class="code file" data-file="${name}">${code}</div>\n`;
+        }
+        if (firefox) {
+          if (!o.help.browser) fail("firefox blocks are for web labs: this lab has no browser");
+          return `<div class="code firefox">${code}</div>\n`;
+        }
+        return `<div class="code">${code}</div>\n`;
       },
       heading(token) {
         if (token.depth !== 3 || !o.step) return false;
@@ -251,7 +322,7 @@ export function labMarkdown(
   });
 
   try {
-    return { html: m.parse(src) as string, checkNote, sections };
+    return { html: m.parse(src) as string, checkNote, sections, files };
   } catch (e) {
     const message = (e instanceof Error ? e.message : String(e)).replace(/\s*Please report this to\b[\s\S]*$/, "");
     throw new Error(`${o.file}: ${message}`);

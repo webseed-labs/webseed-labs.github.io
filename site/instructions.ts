@@ -89,6 +89,8 @@ export function renderInstructions(lab: Lab): string {
   } else {
     steps.push({ id: "introduction", label: "Introduction", heading: "Introduction", body: labMarkdown(fileText("intro.md"), ctx, { file: `${m.id}/intro.md` }).html });
   }
+  // Hints and answers (hints and answers spec 4.2): every task's row, or none (src/lab/load.ts).
+  const hasHelp = lab.files.some((f) => f.path.startsWith("help/"));
   for (const t of m.tasks) {
     const file = lab.files.find((f) => f.path.startsWith(`tasks/${t.id}-`) && f.path.endsWith(".md"));
     if (!file) throw new Error(`${m.id}: no task file for task ${t.id}`);
@@ -100,8 +102,12 @@ export function renderInstructions(lab: Lab): string {
     const check = t.check
       ? `<div class="check" data-check="${esc(t.id)}">\n${r.checkNote ? `<div class="check-note">${r.checkNote}</div>\n` : ""}<button type="button" disabled>Check task ${n}</button>\n<div class="result" aria-live="polite"></div>\n</div>\n`
       : "";
+    // The page's code shows the row and fills it (site/client/help.ts): new parts go above the button.
+    const help = hasHelp
+      ? `<div class="help" data-help="${esc(t.id)}" hidden><div class="help-body"></div><p class="help-status" role="status"></p><button type="button" class="help-next">${esc(MSG.help.first)}</button></div>\n`
+      : "";
     // A task 0 prepares for the others (SEED numbers it so): the step bar says so in words.
-    steps.push({ id, label: n === 0 ? MSG.prep : String(n), heading: `Task ${n}: ${t.title}`, body: goal + r.html + check, task: t });
+    steps.push({ id, label: n === 0 ? MSG.prep : String(n), heading: `Task ${n}: ${t.title}`, body: goal + r.html + help + check, task: t });
   }
   if (environment !== null) steps[1].body = factCards(environment, taskList(steps));
   for (const path of ctx.figures.keys()) {

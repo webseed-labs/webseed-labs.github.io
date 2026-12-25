@@ -22,7 +22,7 @@ export interface Lab {
 export const LABS_DIR = join(ROOT, "labs");
 
 const TOP_FILES = new Set(["lab.json", "intro.md", "learn.md", "setup.sh", "build.sh"]);
-const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks", "figures"]);
+const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks", "figures", "help"]);
 const IGNORED = new Set([".DS_Store"]);
 
 export const byPath = (a: LabFile, b: LabFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -83,6 +83,15 @@ export async function loadLab(dir: string): Promise<Lab> {
   }
   for (const f of files.filter((f) => f.path.startsWith("figures/"))) {
     if (!/^figures\/[a-z0-9-]+\.svg$/.test(f.path)) problems.push(`${f.path}: figures/ holds only <name>.svg files, <name> in lowercase letters, digits and hyphens`);
+  }
+  // Hints and answers (hints and answers spec 3.1): help/NN.md, for every task or for none.
+  const help = files.filter((f) => f.path.startsWith("help/"));
+  for (const f of help) {
+    const m = /^help\/([0-9]{2})\.md$/.exec(f.path);
+    if (!m || !manifest.tasks.some((t) => t.id === m[1])) problems.push(`${f.path}: help/ holds NN.md for the lab's tasks only`);
+  }
+  if (help.length > 0) {
+    for (const t of manifest.tasks) if (!find(`help/${t.id}.md`)) problems.push(`task ${t.id} needs help/${t.id}.md: a lab has help for every task or for none`);
   }
   // A guided lab (guided instructions spec 3): learn.md is its Concepts step, and every task has a goal.
   if (find("learn.md")) {

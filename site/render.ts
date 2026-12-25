@@ -90,10 +90,10 @@ ${stylePicker()}
 /** The page configuration for a lab, given the URLs the build chose. Only a web lab's names wland's wasm. */
 export function labConfig(
   lab: Lab,
-  urls: { bundle: string; disk: { url: string; sha256: string }; termWasm: string; build: string; wlandWasm: string },
+  urls: { bundle: string; disk: { url: string; sha256: string }; termWasm: string; build: string; wlandWasm: string; help?: string },
 ): PageConfig {
   const m = lab.manifest;
-  const { wlandWasm, ...rest } = urls;
+  const { wlandWasm, help, ...rest } = urls;
   return {
     id: m.id,
     title: m.title,
@@ -103,6 +103,7 @@ export function labConfig(
     checks: m.tasks.filter((t) => t.check).map((t) => t.id),
     ...rest,
     ...(m.vm.browser ? { wlandWasm } : {}),
+    ...(help ? { help } : {}),
   };
 }
 

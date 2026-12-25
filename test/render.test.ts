@@ -124,6 +124,9 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.match(html, /Wenliang Du/);
   assert.match(html, new RegExp(`<a href="${lab.manifest.seed.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}">`));
   assert.match(html, /adapted this lab/, "the fixture's status is adapted");
+  // No help files: no help rows, and no help in the configuration.
+  assert.doesNotMatch(html, /class="help"/);
+  assert.equal(config.help, undefined);
   // Not a web lab: no Browser tab, and no wland.
   assert.equal(config.wlandWasm, undefined);
   assert.doesNotMatch(html, /tab-browser|pane-browser|wland/);
@@ -149,6 +152,11 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.match(article, /<details class="differs"><summary>Differs from SEED<\/summary>/);
   assert.match(article, /<div class="callout questions"><p class="callout-label">Questions<\/p>/);
   assert.match(article, /<div class="check" data-check="01">\n<div class="check-note"><p>Check passes when <code>~\/lab\/found<\/code> exists\.<\/p>\n<\/div>\n<button type="button" disabled>Check task 1<\/button>\n<div class="result" aria-live="polite"><\/div>\n<\/div>/);
+  // Hints and answers: a row in each task, after its text and before its Check box (or the last step's finish), hidden until the page's code shows it.
+  const helpRow = (id: string) => `<div class="help" data-help="${id}" hidden><div class="help-body"></div><p class="help-status" role="status"></p><button type="button" class="help-next">Stuck? Show a hint</button></div>\n`;
+  assert.ok(article.includes(`${helpRow("01")}<div class="check" data-check="01">`), "task 1's help row comes before its Check box");
+  assert.ok(article.includes(`${helpRow("02")}<div class="finish">`), "task 2's help row comes before the finish box");
+  assert.equal(article.match(/class="help"/g)?.length, 2);
   // Pagers: no Back on the first step, no Next on the last.
   assert.match(article, /<div class="pager"><a class="next" href="#environment"><small>Next<\/small><span>Lab environment<\/span><\/a><\/div>\n<\/section>/);
   assert.match(article, /<div class="pager"><a class="back" href="#concepts"><small>Back<\/small><span>Concepts<\/span><\/a><a class="next" href="#task-01"><small>Next<\/small><span>Task 1: Find the file<\/span><\/a><\/div>/);
@@ -165,6 +173,12 @@ test("a guided lab's instructions are steps: Concepts, Lab environment, then eac
   assert.equal(article.match(/class="finish"/g)?.length, 1);
   // The credit is outside the steps, so every step shows it.
   assert.match(article, /<footer class="credit">\n<p>Adapted from SEED Labs' <a href="https:\/\/seedsecuritylabs.org\/Labs_20.04\/Crypto\/Crypto_Encryption\/">Guided \(test fixture\)<\/a>, by Wenliang Du, under CC BY-NC-SA 4.0\.<\/p>\n<\/footer>\n$/);
+});
+
+test("a lab's configuration names its help file, when it has one", async () => {
+  const lab = await loadLab(join(ROOT, "test/fixtures/labs/guided"));
+  assert.equal(labConfig(lab, { ...urls, help: "/labs/guided/help-0123456789ab.json" }).help, "/labs/guided/help-0123456789ab.json");
+  assert.equal("help" in labConfig(lab, urls), false);
 });
 
 test("a guided lab's task 0 is Prep in the step bar, in words", async () => {

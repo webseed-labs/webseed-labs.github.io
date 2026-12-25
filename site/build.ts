@@ -17,6 +17,7 @@ import { makeBundle } from "../src/lab/bundle.ts";
 import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
 import { OUT, ROOT, diskPath } from "../src/paths.ts";
 import { buildPrebuilt, prebuiltFiles } from "../src/vm/lab.ts";
+import { renderHelp } from "./help.ts";
 import { labConfig, renderHome, renderLabPage, renderLicenses, type Download, type PageAssets } from "./render.ts";
 
 export interface SiteManifest {
@@ -34,7 +35,7 @@ export interface SiteManifest {
   /** wland's compositor, loaded by the Browser tab. */
   wlandWasm: string;
   style: string;
-  labs: Record<string, { page: string; bundle: string }>;
+  labs: Record<string, { page: string; bundle: string; help?: string }>;
 }
 
 const SITE = join(ROOT, "site");
@@ -227,7 +228,15 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
     const json = JSON.stringify(makeBundle(lab, prebuiltFiles(lab)));
     bundles.set(lab.manifest.id, emit(out, `labs/${lab.manifest.id}/bundle-${hash(json)}.json`, json));
   }
-  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, wlandWasm, style, ...bundles.values()].join("\n"));
+  // Each lab's hints and answers, which its page fetches when a student asks (hints and answers spec 4.1).
+  const helps = new Map<string, string>();
+  for (const lab of labs) {
+    const help = renderHelp(lab);
+    if (!help) continue;
+    const json = JSON.stringify(help);
+    helps.set(lab.manifest.id, emit(out, `labs/${lab.manifest.id}/help-${hash(json)}.json`, json));
+  }
+  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, wlandWasm, style, ...bundles.values(), ...helps.values()].join("\n"));
 
   const assets: PageAssets = {
     styles: [style, `${wterm.dir}wterm.css`],
@@ -240,8 +249,9 @@ export async function buildSite(o: { labsDir: string; out: string }): Promise<Si
   for (const lab of labs) {
     const id = lab.manifest.id;
     const bundle = bundles.get(id)!;
-    const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm });
-    pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id])), bundle };
+    const help = helps.get(id);
+    const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm, help });
+    pages[id] = { page: emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id])), bundle, ...(help ? { help } : {}) };
   }
   emit(out, "index.html", renderHome(labs, [style], { downloads, css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8") }));
   emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }));

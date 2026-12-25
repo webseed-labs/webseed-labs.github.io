@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { labMarkdown, type LabMarkdownContext } from "../site/markdown.ts";
+import { labMarkdown, sessionCommands, type LabMarkdownContext } from "../site/markdown.ts";
 
 const SVG = `<svg viewBox="0 0 10 10"><rect class="node" x="1" y="1" width="8" height="8"/></svg>`;
 const ctx = (guided = true): LabMarkdownContext => ({ labId: "lab", guided, figures: new Map([["figures/box.svg", SVG]]), used: new Set() });
@@ -186,4 +186,34 @@ test("a table sits in a box that scrolls on its own, so a wide one never widens 
   const { html } = render("| a | b |\n|---|---|\n| 1 | 2 |\n");
   assert.match(html, /^<div class="table"><table>\n<thead>[\s\S]*<\/table>\n<\/div>\n$/);
   assert.equal(html.match(/<table>/g)?.length, 1);
+});
+
+test("file= and firefox belong on code blocks in an answer only", () => {
+  assert.throws(() => render("```c file=a.c\nx\n```\n"), /^Error: lab\/x\.md: file= belongs on a code block in an answer/);
+  assert.throws(() => render("```html firefox\nx\n```\n"), /firefox belongs on a code block in an answer/);
+  const hint = (src: string) => labMarkdown(src, ctx(), { file: "lab/help/01.md", minHeading: 4, help: { part: "hint", browser: true } });
+  assert.throws(() => hint("```c file=a.c\nx\n```\n"), /file= belongs on a code block in an answer/);
+  assert.equal(hint("Plain `ls`.\n").html, "<p>Plain <code>ls</code>.</p>\n");
+});
+
+test("in an answer every code block is wrapped for its buttons", () => {
+  const answer = (src: string, browser = false) => labMarkdown(src, ctx(), { file: "lab/help/01.md", minHeading: 4, help: { part: "answer", browser } });
+  assert.equal(answer("```c file=task7.c\nint x;\n```\n").html, '<div class="code file" data-file="task7.c"><pre><code class="language-c">int x;\n</code></pre></div>\n');
+  assert.deepEqual(answer("```c file=task7.c\nint x;\n```\n\n```file=b.txt\nb\n```\n").files, ["task7.c", "b.txt"]);
+  assert.equal(answer("```file=b.txt\n<b>\n```\n").html, '<div class="code file" data-file="b.txt"><pre><code>&lt;b&gt;\n</code></pre></div>\n');
+  assert.equal(answer("```html firefox\n<script>alert('x')</script>\n```\n", true).html, '<div class="code firefox"><pre><code class="language-html">&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;\n</code></pre></div>\n');
+  assert.equal(answer("```\nplain\n```\n").html, '<div class="code"><pre><code>plain\n</code></pre></div>\n');
+  assert.match(answer("```\n$ ls\n```\n").html, /^<div class="cmd">/);
+  assert.deepEqual(answer("```\n$ ls\n```\n").files, []);
+  assert.throws(() => answer("```console file=a.sh\n$ ls\n```\n"), /a command block is not a file or a payload/);
+  assert.throws(() => answer("```html firefox\nx\n```\n"), /firefox blocks are for web labs: this lab has no browser/);
+  assert.throws(() => answer("```question\nQ\n---\nA\n```\n"), /a help file has no question blocks/);
+});
+
+test("sessionCommands gives a command block's commands, continuations joined, as Copy does", () => {
+  assert.deepEqual(sessionCommands("$ cd ~/lab  // go\n$ ls \\\n  -l\nout\n", ""), ["cd ~/lab", "ls \\\n  -l"]);
+  assert.deepEqual(sessionCommands("$ python3 -c '\n> print(1)\n> '\n", ""), ["python3 -c '\nprint(1)\n'"]);
+  assert.deepEqual(sessionCommands("# whoami\nroot\n", "console"), ["whoami"]);
+  assert.equal(sessionCommands("int x;\n", "c"), null);
+  assert.equal(sessionCommands("# a comment\n", ""), null);
 });

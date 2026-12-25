@@ -37,6 +37,8 @@ async function variant(change: (dir: string) => Promise<void>, name = "hello"): 
   return dir;
 }
 
+const HELP = "### Hint 1\nA\n\n### Answer\nB\n";
+
 const broken: Array<[string, (dir: string) => Promise<void>, RegExp, string?]> = [
   ["no setup.sh", (d) => rm(join(d, "setup.sh")), /no setup.sh/],
   ["no intro.md", (d) => rm(join(d, "intro.md")), /no intro.md/],
@@ -51,6 +53,9 @@ const broken: Array<[string, (dir: string) => Promise<void>, RegExp, string?]> =
   ["a stray top-level directory", async (d) => { await mkdir(join(d, "docs")); await writeFile(join(d, "docs", "a.md"), "x\n"); }, /docs\/a.md: not part of a lab package/],
   ["a figure that is not <name>.svg", async (d) => { await mkdir(join(d, "figures")); await writeFile(join(d, "figures", "Big Picture.png"), "x"); }, /figures\/Big Picture.png: figures\/ holds only <name>.svg files/],
   ["a guided lab with a task without a goal", (d) => writeFile(join(d, "learn.md"), "Concepts.\n"), /task 01 needs a goal: a guided lab \(one with learn.md\) has one for every task/],
+  ["help for some tasks only", async (d) => { await mkdir(join(d, "help")); await writeFile(join(d, "help", "01.md"), HELP); }, /task 02 needs help\/02\.md: a lab has help for every task or for none/],
+  ["help for no task", async (d) => { await mkdir(join(d, "help")); for (const id of ["01", "02", "09"]) await writeFile(join(d, "help", `${id}.md`), HELP); }, /help\/09\.md: help\/ holds NN\.md for the lab's tasks only/],
+  ["a help file not named NN.md", async (d) => { await mkdir(join(d, "help")); for (const id of ["01", "02"]) await writeFile(join(d, "help", `${id}.md`), HELP); await writeFile(join(d, "help", "notes.txt"), "x"); }, /help\/notes\.txt: help\/ holds NN\.md for the lab's tasks only/],
   ["an invalid lab.json", (d) => writeFile(join(d, "lab.json"), "{}"), /lab.json:/],
   ["an id that differs from the directory", async () => {}, /id "hello" differs from the directory name/, "other"],
 ];
@@ -61,6 +66,11 @@ for (const [name, change, message, dirName] of broken) {
     await assert.rejects(loadLab(dir), message);
   });
 }
+
+test("a lab may have help for every task", async () => {
+  const lab = await loadLab(join(ROOT, "test", "fixtures", "labs", "guided"));
+  assert.deepEqual(lab.files.filter((f) => f.path.startsWith("help/")).map((f) => f.path), ["help/01.md", "help/02.md"]);
+});
 
 test("loadLabs loads each lab directory, sorted, and ignores files", async () => {
   const root = await mkdtemp(join(tmpdir(), "webseed-labs-"));

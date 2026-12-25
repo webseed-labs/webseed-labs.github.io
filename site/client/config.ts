@@ -20,6 +20,8 @@ export interface PageConfig {
   build: string;
   /** URL of wland's wasm (wland-<hash>.wasm), for labs with vm.browser only. */
   wlandWasm?: string;
+  /** URL of the lab's hints and answers (help-<hash>.json), for labs with help only. */
+  help?: string;
 }
 
 export const CONFIG_ID = "webseed-config";
