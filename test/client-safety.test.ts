@@ -15,6 +15,13 @@ test("the client never writes HTML from strings or evaluates code", () => {
   }
 });
 
+test("only help.ts parses HTML, and only the build's help file (not guest output)", () => {
+  const dir = join(ROOT, "site", "client");
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "help.ts")) {
+    assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /DOMParser|parseFromString|createContextualFragment/, f);
+  }
+});
+
 test("every client message lives in messages.ts", () => {
   const dir = join(ROOT, "site", "client");
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".ts") && f !== "messages.ts")) {

@@ -1,10 +1,10 @@
-// The Export button (spec 8.6): the guest builds the archive, and the page
-// offers it as a download.
-import exportScript from "../guest/export.sh";
+// The Export button (spec 8.6): the guest builds the archive, and the page offers it as a
+// download. The archive code (export-run.ts) and the guest's script load with a dynamic import
+// when the button is first pressed, to keep them out of every lab page's code (hints and answers
+// spec 4.6). This file keeps only the button's wiring.
 import { cleanText } from "../../src/lab/check.ts";
-import { ExportTooLarge, buildArchive, type GuestExec } from "./archive.ts";
+import type { GuestExec } from "./archive.ts";
 import type { PageConfig } from "./config.ts";
-import { exportMeta, exportName, pageFiles } from "./export-files.ts";
 import { MSG } from "./messages.ts";
 import type { StoredResults } from "./results.ts";
 import type { Ui } from "./ui.ts";
@@ -46,33 +46,19 @@ export function wireExport(w: ExportWiring): void {
     if (done !== null) clearTimeout(done);
     button.disabled = true;
     button.textContent = MSG.exporting;
-    let exported = false;
+    let failure: string | null;
     try {
-      const now = new Date();
-      const meta = exportMeta({ config: w.config, browser: navigator.userAgent, started: w.started, now });
-      const files = pageFiles({ transcripts: w.transcripts(), checks: w.results(), meta });
-      download(document, await buildArchive(w.vm, files, exportScript), exportName(w.config.id, now));
-      exported = true;
+      failure = await (await import("./export-run.ts")).exportArchive(w);
     } catch (e) {
-      const text = e instanceof ExportTooLarge ? MSG.exportTooLarge(e.detail) : MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000));
-      // The banner replaces the Stopped one, so it keeps that one's Restart.
-      w.ui.banner(text, ...(w.gone() ? [{ label: MSG.restart, run: () => location.reload() }] : []));
-    } finally {
-      // Said on the button for a moment, as the download itself shows only in the browser's own bar.
-      button.textContent = exported ? MSG.exported : label;
-      if (exported) done = setTimeout(() => (button.textContent = label), DONE_MS);
-      button.disabled = w.gone();
+      // The archive code itself did not load.
+      failure = MSG.exportFailed(cleanText(e instanceof Error ? e.message : String(e), 1000));
     }
+    const exported = failure === null;
+    // The banner replaces the Stopped one, so it keeps that one's Restart.
+    if (failure !== null) w.ui.banner(failure, ...(w.gone() ? [{ label: MSG.restart, run: () => location.reload() }] : []));
+    // Said on the button for a moment, as the download itself shows only in the browser's own bar.
+    button.textContent = exported ? MSG.exported : label;
+    if (exported) done = setTimeout(() => (button.textContent = label), DONE_MS);
+    button.disabled = w.gone();
   });
-}
-
-export function download(doc: Document, bytes: Uint8Array, name: string): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "application/gzip" }));
-  const a = doc.createElement("a");
-  a.href = url;
-  a.download = name;
-  doc.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

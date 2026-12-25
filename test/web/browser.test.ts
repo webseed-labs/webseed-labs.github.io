@@ -131,6 +131,23 @@ test("input: Firefox gets the keys only while the Browser tab is shown", { timeo
   await waitForTitle(/^hello-webseed-again( — |$)/, 15_000);
 });
 
+test("an answer's Copy for Firefox copies the payload and shows the Browser tab", { timeout: 120_000 }, async () => {
+  await chrome.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.url });
+  // Show the task's step (one step at a time without a reload), then reveal its answer.
+  await page.evaluate(() => (location.hash = "#task-01"));
+  const r = page.locator('.help[data-help="01"]');
+  await r.locator("button.help-next").waitFor({ state: "visible" });
+  await r.locator("button.help-next").click(); // Hint 1
+  await r.locator(".help-part.hint").waitFor();
+  await r.locator("button.help-next").click(); // asks before the answer
+  await r.locator(".help-confirm").getByRole("button", { name: MSG.help.confirmYes }).click();
+  const block = r.locator(".help-part.answer .code.firefox");
+  await block.waitFor();
+  await block.getByRole("button", { name: MSG.commands.firefox }).click();
+  await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "hello from the answer", null, { timeout: 10_000 });
+  assert.equal(await page.locator("#tab-browser").getAttribute("aria-selected"), "true", "Copy for Firefox showed the Browser tab");
+});
+
 test("reload: Firefox's window maps within 30 s of setup", { timeout: 300_000 }, async () => {
   await page.reload();
   await waitForReady(page, 180_000);

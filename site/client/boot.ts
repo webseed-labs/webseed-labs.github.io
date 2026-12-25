@@ -17,6 +17,7 @@ import { dataDiskName, kernelOptions } from "./machine.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { resetLab } from "./reset.ts";
+import { clearHelp, loadLevels } from "./help-store.ts";
 import { clearResults, loadResults } from "./results.ts";
 import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
 import { Split } from "./split.ts";
@@ -53,7 +54,41 @@ let aborted = false;
 /** How long a Reset waits for a machine still being created. */
 const CREATE_WAIT_MS = 30_000;
 
+// Hints and answers (hints and answers spec 4): the rows show at once; the help code and the
+// hints load on the first click, or at once when the student revealed a part on a past visit.
+let help: Promise<import("./help.ts").Help> | null = null;
+if (config.help) {
+  const url = config.help;
+  const load = () =>
+    (help ??= import("./help.ts")
+      .then(({ Help }) => Help.start({ doc: document, url, labId: config.id, store: pageStore, commands }))
+      .catch((e: unknown) => {
+        help = null;
+        throw e;
+      }));
+  for (const row of document.querySelectorAll<HTMLElement>(".help[data-help]")) {
+    row.hidden = false;
+    const status = row.querySelector(".help-status");
+    // The first click loads help.ts, which then answers later clicks itself (this guard steps aside once it is loaded).
+    row.querySelector(".help-next")?.addEventListener("click", () => {
+      if (help) return;
+      void load().then(
+        (h) => h.advance(row),
+        () => status && (status.textContent = MSG.help.failed),
+      );
+    });
+  }
+  if (Object.keys(loadLevels(pageStore, config.id)).length > 0) void load().catch(() => {});
+}
+
 const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
+
+/** Save to the lab (hints and answers spec 4.4): the file, as seed, under ~/lab/answers/ only. */
+async function saveAnswer(vm: WorkerKernel, name: string, text: string): Promise<void> {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(name)) throw new Error(`bad file name ${JSON.stringify(name)}`);
+  const r = await vm.exec("bash", ["-c", 'mkdir -p /home/seed/lab/answers && cat > "/home/seed/lab/answers/$1"', "save", name], { user: "seed", input: text });
+  if (r.exitCode !== 0) throw new Error(cleanText(r.stderr || `exit ${r.exitCode}`, 300));
+}
 
 async function fetchBundle(url: string): Promise<Bundle> {
   const r = await fetch(url);
@@ -115,7 +150,7 @@ function enterStopped(): void {
   stopped = true;
   terms?.endAll();
   checks.disable();
-  commands?.disable();
+  commands.disable();
   ui.button("export").disabled = true;
   ui.state(MSG.state.stopped, "none");
 }
@@ -140,7 +175,7 @@ async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
   resetButton.disabled = true;
   ui.button("export").disabled = true;
   checks.disable();
-  commands?.disable();
+  commands.disable();
   ui.state(MSG.state.resetting);
   try {
     // A machine still being created must finish first: its worker holds the disk.
@@ -150,7 +185,10 @@ async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
       vm,
       resetDisk: opfs ? () => resetDataDisk({ name: dataDiskName(config.id), backend: "opfs" }) : async () => {},
       inUse: (e) => e instanceof DiskInUseError,
-      clear: () => clearResults(pageStore, config.id),
+      clear: () => {
+        clearResults(pageStore, config.id);
+        clearHelp(pageStore, config.id);
+      },
     });
     location.reload();
   } catch (e) {
@@ -265,7 +303,11 @@ async function main(): Promise<void> {
   // The first terminal takes the keyboard now, unless the student has put it somewhere already.
   const active = document.activeElement;
   if (!active || active === document.body) t.focusTerminal();
-  commands?.enable((text) => t.paste(text));
+  commands.enable({
+    paste: (text) => t.paste(text),
+    save: (name, text) => saveAnswer(vm, name, text),
+    firefox: () => t.selectBrowser(),
+  });
   if (ok) {
     ui.state(MSG.state.ready);
     checks.enable(vm);
