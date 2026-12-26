@@ -64,7 +64,9 @@ test("notices do not push the workspace below the fold, and can be dismissed", {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${server.url}/labs/hello/`);
     await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
-    // A disk other than last visit's: the page says so in a notice.
+    // A disk other than last visit's: the page says so in a notice. The page notes its disk only once
+    // its storage plan is made; replacing the note before then, the boot would write over ours.
+    await page.waitForFunction((key) => localStorage.getItem(key) !== null, diskKey("hello"));
     await page.evaluate((key) => localStorage.setItem(key, "0".repeat(64)), diskKey("hello"));
     await page.reload();
     await waitForText(page, "body", new RegExp(LATER.boot.diskChanged.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
