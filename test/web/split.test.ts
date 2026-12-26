@@ -119,6 +119,32 @@ test("the divider moves with the keyboard and a drag, stays within bounds, and t
   await page.close();
 });
 
+test("the instructions fill the width the divider gives them", async () => {
+  const page = await open(1600, 900);
+  await forget(page);
+  const fill = () =>
+    page.evaluate(async () => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const w = (sel: string) => document.querySelector(sel)!.getBoundingClientRect().width;
+      // The instructions' width inside any scrollbar and padding; the step and the credit keep only their side margins.
+      const article = document.querySelector<HTMLElement>("article.instructions")!;
+      const cs = getComputedStyle(article);
+      const pane = article.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const m = getComputedStyle(document.querySelector("section.step:not([hidden])")!);
+      return { pane, step: w("section.step:not([hidden])"), credit: w(".instructions > .credit"), margins: parseFloat(m.marginLeft) + parseFloat(m.marginRight) };
+    });
+  const divider = page.getByRole("separator", { name: MSG.split.label });
+  await divider.focus();
+  for (const key of ["End", "Home"]) {
+    await page.keyboard.press(key);
+    const f = await fill();
+    assert.ok(Math.abs(f.pane - f.margins - f.step) <= 1, `${key}: the step fills the pane: ${JSON.stringify(f)}`);
+    assert.ok(Math.abs(f.pane - f.margins - f.credit) <= 1, `${key}: the credit fills the pane: ${JSON.stringify(f)}`);
+  }
+  await forget(page);
+  await page.close();
+});
+
 test("stacked, the divider moves up and down, and its place is kept apart from the side-by-side one", async () => {
   const page = await open(390, 844);
   await forget(page);

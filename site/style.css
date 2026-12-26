@@ -293,7 +293,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .steps a[data-result]::after { content: ""; position: absolute; top: -0.3rem; right: -0.3rem; width: 0.95rem; height: 0.95rem; background: var(--ok); mask: var(--tick) center / contain no-repeat; }
 .steps a[data-result="notyet"]::after { top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); mask: none; }
 
-.step { max-width: 58ch; margin-inline: 1.75rem; padding-top: 1.5rem; } /* about 75 characters a line */
+.step { margin-inline: 1.75rem; padding-top: 1.5rem; } /* as wide as the divider makes the pane: the student picks the line length (the default split keeps it near 75 characters) */
 .step p, .step li, .step dd, .fig figcaption { text-wrap: pretty; }
 .step h3[tabindex]:focus { outline: none; }
 .step h3[tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
@@ -468,7 +468,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .pager span { font-family: var(--font-ui); font-weight: 600; }
 .pager a:hover span { text-decoration: underline; }
 
-.instructions > .credit { max-width: 62ch; margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
+.instructions > .credit { margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
 .credit p { margin: 0 0 0.5rem; }
 
 @media print {
