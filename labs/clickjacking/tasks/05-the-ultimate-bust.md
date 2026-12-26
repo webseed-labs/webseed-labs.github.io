@@ -1,26 +1,25 @@
-As we saw in the previous Task, front-end defenses such as frame busting can be directly circumvented by other front-end settings on the attacker's webpage and are therefore not sufficient to prevent clickjacking. To prevent clickjacking attacks more comprehensively, we need to set up back-end (i.e. server-side) defenses. Modern websites can cooperate with common browsers to provide such defenses.
+Task 4 showed that settings on the attacker's page can get around front-end defenses such as frame busting, so these are not enough to prevent clickjacking. Back-end (server-side) defenses, which modern websites and common browsers provide together, do more.
 
-The front-end attacks presented in previous Tasks all rely on the ability of an attacker's webpage code (running in a victim user's browser) to fetch a benign website's content before the benign webpage code has a chance to execute any front-end defenses.
+The attacks of the earlier tasks all rely on one ability: the attacker's page, running in the victim's browser, fetches the benign site's content before the benign page's code can run any front-end defense. Special HTTP response headers take that away. With its response, a site tells the browser when its content may be shown, by rules that exclude clickjacking. These headers are not part of the official HTTP specification, but many common browsers process them ([Defences](#concepts-defences)):
 
-To block this capability, special HTTP headers have been created that specify to browsers the circumstances under which a website's content should or should not be loaded. By providing one of these HTTP headers with its response to a request for content, the website can instruct browsers to only display the content according to specific matching rules designed to exclude clickjacking attack scenarios. These headers are not part of the official HTTP specification, but are processed by many common browsers.
+- "X-Frame-Options" (XFO), the older one.
+- "Content-Security-Policy" (CSP), the newer and more popular one. Its key-value directives make up a site's Content Security Policy, which aims to stop many common attacks while keeping the content sharing the site wants. Its directive against clickjacking is "frame-ancestors", which lists the valid parents that may embed the page in a frame.
 
-One such header is called "X-Frame-Options", and a newer, more popular one is called "Content-Security-Policy". This header can include a diverse set of key-value directives to implement a site's Content Security Policy (CSP) with the intention of stopping many common attacks while preserving the desired content-sharing behavior of the site. The CSP header directive relevant for preventing clickjacking is "frame-ancestors", which specifies the valid parents that may embed a page in a frame.
+MDN has more on [the XFO header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options) and on [CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP).
 
-You can read more about the XFO attribute [here](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/X-Frame-Options), and more about CSPs [here](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP).
+1. Open the defender's Apache configuration file, `/etc/apache2/sites-available/apache_defender.conf`.
+2. Uncomment the lines for the HTTP response headers served with the page, and fill them in to prevent the attack. Set the X-Frame-Options header to the value `"DENY"`, and the Content-Security-Policy header to contain the directive `"frame-ancestors 'none' "`. Add them one at a time, to see what each one does.
+3. After each change, restart Apache so that it takes effect: `sudo apache2ctl graceful`. Then open the attacker's site, and click its button.
 
-**Modify the defender's response headers.** Open the Apache configuration file for the defender's website (`/etc/apache2/sites-available/apache_defender.conf`). Uncomment the lines that specify the HTTP response headers served with the page, and substitute appropriate text in order to prevent the clickjacking attack. Specifically, set the X-Frame-Options (XFO) header to the value `"DENY"` and the Content-Security-Policy (CSP) header to contain the directive `"frame-ancestors 'none' "`.
-
-**Hint.** Because you are making a change to the server's configuration, you will need to restart Apache for the change to take effect: `sudo apache2ctl graceful`.
-
-> **Note:** Edit the file with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_defender.conf`. If Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file. Firefox's Network panel (Developer Tools) shows the headers a page came with, and so does `curl -I http://www.cjlab.com/` in the `seed@VM` tab. Export saves `~/lab`, not this file: copy it there if you hand it in. If Apache cannot read your edited file when the lab starts, the lab keeps it as `apache_defender.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 5 say so.
+> **Note:** Edit the file with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_defender.conf`. If Apache does not take your change, `sudo apache2ctl configtest` says what is wrong with the file. Firefox's Network panel (Developer Tools) shows the headers a page came with, and so does `curl -I http://www.cjlab.com/` in the `seed@VM` tab. Export saves `~/lab`, not this file: copy it there to export it too. If Apache cannot read your edited file when the lab starts, the lab keeps it as `apache_defender.conf.broken`, next to it, and puts SEED's file back, so that the sites still run; a note at the top of the file and Check 5 say so.
 
 > **Questions:**
 >
-> 10. What is the X-Frame-Options HTTP header attribute, and why is it set to "DENY" to prevent the attack?
-> 11. What is the Content-Security-Policy header attribute, and why is it set to "frame-ancestors 'none'" to prevent the attack?
-> 12. What happens when you navigate to the attacker's site after modifying each response header (one at a time)? What do you see when you click the button?
+> 10. What is the X-Frame-Options HTTP header, and why does setting it to "DENY" prevent the attack?
+> 11. What is the Content-Security-Policy header, and why does setting it to "frame-ancestors 'none'" prevent the attack?
+> 12. What happens when you navigate to the attacker's site after adding each response header (one at a time)? What do you see when you click the button?
 
-**Learn more.** There are other ways to perform clickjacking besides the one explored in this lab, and many possible malicious consequences beyond the ones suggested here. To learn more about clickjacking, visit the Open Web Application Security Project (OWASP) page on Clickjacking [here](https://owasp.org/www-community/attacks/Clickjacking).
+**Learn more.** Clickjacking can be done in other ways than this lab's, with many other harmful consequences. The Open Web Application Security Project (OWASP) has a page on [Clickjacking](https://owasp.org/www-community/attacks/Clickjacking).
 
 > **Differs from SEED:** SEED edits the file in the defender's image folder and rebuilds and restarts the containers. Here you edit the one in `/etc/apache2/sites-available` and run `sudo apache2ctl graceful`.
 

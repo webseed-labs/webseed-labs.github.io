@@ -1,37 +1,32 @@
-In this and the next task, we will perform an attack similar to what Samy did to MySpace in 2005 (that is, the Samy Worm). We will write an XSS worm that adds Samy as a friend to any other user that visits Samy's page. This worm does not self-propagate; in Task 6, we will make it self-propagating.
+Tasks 4 to 6 rebuild the Samy worm, which spread across MySpace in 2005. Here, the script in Samy's profile forges an HTTP request from the viewer's own browser, with no help from the attacker ([What an injected script can do](#concepts-what-an-injected-script-can-do)). The request adds Samy, user name `samy`, as the viewer's friend. This script does not spread itself; Task 6 makes it self-propagating.
 
-In this task, we need to write a malicious JavaScript program that forges HTTP requests directly from the victim's browser, without the intervention of the attacker. The objective of the attack is to add Samy as a friend to the victim. We have already created a user called Samy on the Elgg server (the user name is `samy`).
+1. Find out what Elgg receives when a user adds a friend. Open the Network tool of Firefox's Developer Tools (see the Preparation task), add a friend, and read the request: its URL and all its parameters.
+2. Write a script that sends the same request from the viewer's browser. This skeleton gets you started:
 
-To add a friend for the victim, we should first find out how a legitimate user adds a friend in Elgg. More specifically, we need to figure out what is sent to the server when a user adds a friend. Firefox's HTTP inspection tool can help us get the information. It can display the contents of any HTTP request message sent from the browser. From the contents, we can identify all the parameters in the request. The guidelines in the Preparation task explain how to use the tool.
+   ```html
+   <script type="text/javascript">
+   window.onload = function () {
+     var Ajax=null;
 
-> **Note:** Firefox's HTTP inspection tool is the Network tool of its Developer Tools.
+     var ts="&__elgg_ts="+elgg.security.token.__elgg_ts;          // ①
+     var token="&__elgg_token="+elgg.security.token.__elgg_token; // ②
 
-Once we understand what the add-friend HTTP request looks like, we can write a JavaScript program to send out the same HTTP request. We provide a skeleton JavaScript code that aids in completing the task.
+     //Construct the HTTP request to add Samy as a friend.
+     var sendurl=...;  //FILL IN
 
-```html
-<script type="text/javascript">
-window.onload = function () {
-  var Ajax=null;
+     //Create and send Ajax request to add friend
+     Ajax=new XMLHttpRequest();
+     Ajax.open("GET", sendurl, true);
+     Ajax.send();
+   }
+   </script>
+   ```
 
-  var ts="&__elgg_ts="+elgg.security.token.__elgg_ts;          // ①
-  var token="&__elgg_token="+elgg.security.token.__elgg_token; // ②
+3. Put your script in the "About Me" field of Samy's profile. The field has two editing modes: Editor mode, the default, adds HTML code to what you type, and Text mode does not. So switch to Text mode first: click "Edit HTML", at the top right of the field.
 
-  //Construct the HTTP request to add Samy as a friend.
-  var sendurl=...;  //FILL IN
-
-  //Create and send Ajax request to add friend
-  Ajax=new XMLHttpRequest();
-  Ajax.open("GET", sendurl, true);
-  Ajax.send();
-}
-</script>
-```
-
-The above code should be placed in the "About Me" field of Samy's profile page. This field provides two editing modes: Editor mode (default) and Text mode. The Editor mode adds extra HTML code to the text typed into the field, while the Text mode does not. Since we do not want any extra code added to our attacking code, the Text mode should be enabled before entering the above JavaScript code. This can be done by clicking on "Edit HTML", which can be found at the top right of the "About Me" text field.
-
-> **Questions:** Please answer the following questions:
+> **Questions:**
 >
-> - **Question 1:** Explain the purpose of Lines ① and ②, why are they needed?
-> - **Question 2:** If the Elgg application only provides the Editor mode for the "About Me" field, that is, you cannot switch to the Text mode, can you still launch a successful attack?
+> - **Question 1:** What are Lines ① and ② for, and why are they needed?
+> - **Question 2:** If Elgg offered only Editor mode for the "About Me" field, with no Text mode, could you still launch a successful attack?
 
 > **Check:** the Check removes Samy from Alice's friends, then logs in as Alice in a hidden tab of your Firefox and opens Samy's profile. It passes when Samy is Alice's friend afterwards, added from that visit. Do not use Elgg while it runs: if anyone else uses it meanwhile, the Check cannot tell what its visit did, and fails.

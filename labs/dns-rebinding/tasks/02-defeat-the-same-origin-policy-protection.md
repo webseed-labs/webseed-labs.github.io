@@ -1,18 +1,22 @@
-From the previous task, it seems impossible to set the thermostat's temperature from the attacker's page, due to the browser's same-origin policy protection. The objective of this task is to defeat such a protection, so we can set the temperature from this page.
+Task 1 makes it look impossible to set the thermostat's temperature from the attacker's page: the browser's same-origin policy protection stops it. In this task you defeat that protection.
 
-The main idea for defeating the same origin protection comes from the fact that the policy enforcement is based on the host name, not on the IP address, so as long as we use `www.attacker32.com` in the URL, we are complying with the SOP policy, but that does not mean we are restricted to communicate with the `www.attacker32.com` web server.
+The idea: the policy goes by host name, not by IP address. As long as the page's requests use `www.attacker32.com` in the URL, they comply with the policy, but they need not reach the `www.attacker32.com` web server.
 
-Before the user's browser sends out requests to `www.attacker32.com`, it first needs to know the IP address of `www.attacker32.com`. A DNS request will be sent out from the user's machine. If the IP address is not cached at the local DNS server, a DNS request will eventually be sent to `attacker32.com`'s nameserver, which is controlled by the attacker. Therefore, the attacker can decide what to put in the response.
+Before the user's browser sends a request to `www.attacker32.com`, it needs the name's IP address, so the user's machine sends a DNS request. If the local DNS server has not cached the address, the request ends up at `attacker32.com`'s nameserver, which the attacker controls. So the attacker decides the answer.
 
 ### Step 1: Modify the JavaScript code
 
-On the attacker's web server, the JavaScript code running inside the `www.attacker32.com/change` page is stored in the following file: `~/lab/volumes/rebind_server/templates/js/change.js`. Since this page comes from the `www.attacker32.com` server, according to the same-origin policy, it can only interact with the same server. Therefore, we need to change the first line of the code from `http://www.seediot32.com` to the following (`nano` is installed):
+The page `www.attacker32.com/change` comes from the `www.attacker32.com` server, so by the same-origin policy it can only interact with that server. On the attacker's web server, its JavaScript code is in `~/lab/volumes/rebind_server/templates/js/change.js`.
 
-```
-let url_prefix = 'http://www.attacker32.com'
-```
+1. Change the first line of the code from `http://www.seediot32.com` to this one (`nano` is installed):
 
-After making the change, reload the page in Firefox, and click the button again. Do you still see the error message in the web console? Please explain your observation.
+   ```
+   let url_prefix = 'http://www.attacker32.com'
+   ```
+
+2. Reload the page in Firefox, and click the button again.
+
+> **Questions:** Do you still see the error message in the Web Console? Why?
 
 > **Note:** The attacker's web server sends the file as it is on the disk at each request, so there is nothing to restart. Reload the page without Firefox's cache (Ctrl+Shift+R) to be sure Firefox asks for it again.
 
@@ -20,9 +24,9 @@ After making the change, reload the page in Firefox, and click the button again.
 
 ### Step 2: Conduct the DNS rebinding
 
-Our JavaScript code sends requests to `www.attacker32.com`, i.e., the requests will come back to the Attacker's web server. That is not what we want; we want the requests to go to the IoT server. This can be achieved using the DNS rebinding technique. We first map `www.attacker32.com` to the IP address of the attacker's web server, so the user can get the actual page from `http://www.attacker32.com/change`. Before we click on the button on the page, we remap the `www.attacker32.com` hostname to the IP address of the IoT server, so the request triggered by the button will go to the IoT server. That is exactly what we want.
+The code now sends its requests to `www.attacker32.com`, so they come back to the attacker's web server. You want them to go to the IoT server, and DNS rebinding does that ([DNS rebinding](#concepts-dns-rebinding)). First, `www.attacker32.com` maps to the IP address of the attacker's web server, so the user gets the real page from `http://www.attacker32.com/change`. Then, before the button is clicked, you remap the name to the IP address of the IoT server, so the button's request goes there.
 
-To change the DNS mapping, students can modify the `zone_attacker32.com` file inside attacker's nameserver container. The zone file can be found in the `/etc/bind` folder. The following shows the content of the zone file. The first entry is the default Time-To-Live (`TTL`) value (seconds) for the response, specifying how long the response can stay in the DNS cache. This value may need to be modified. The following is the content of the zone file:
+The mapping is in the zone file `zone_attacker32.com`, in the `/etc/bind` folder of the attacker's nameserver. Its first entry is the default time to live (`TTL`) of the answers, in seconds: how long an answer can stay in a DNS cache. You may need to change it. The zone file holds:
 
 ```
 $TTL 3D
@@ -41,21 +45,24 @@ ns      IN      A     10.9.0.153
 *       IN      A     10.9.0.100
 ```
 
-After making the changes to the zone file, run the following command to ask the nameserver to reload the revised zone data.
+1. Edit the zone file in the `attacker-ns` tab (`nano /etc/bind/zone_attacker32.com`).
+2. Ask the nameserver to reload the zone data:
 
-```
-root@attacker-ns:~# rndc reload attacker32.com
-```
+   ```
+   root@attacker-ns:~# rndc reload attacker32.com
+   ```
 
-Because of the tasks conducted previously, the DNS mapping for the `www.attacker32.com` has already been cached by the local DNS server, it will not expire until the TTL has passed. To shorten the waiting, students are allowed to clean out the cache using the following command (on the local DNS server). However, this can only be conducted before the attack starts. Once the attack starts, students are not allowed to touch the local DNS server.
+3. The local DNS server has already cached the address of `www.attacker32.com` from the earlier tasks, and keeps it until its TTL has passed. To skip the wait, you may empty its cache, in the `local-dns` tab, but only before the attack starts. Once the attack starts, do not touch the local DNS server.
 
-```
-root@local-dns:~# rndc flush
-```
+   ```
+   root@local-dns:~# rndc flush
+   ```
 
-> **Note:** Edit the zone file in the `attacker-ns` tab (`nano /etc/bind/zone_attacker32.com`), and run `rndc flush` in the `local-dns` tab. Your edits stay when the lab restarts.
+> **Note:** Your edits stay when the lab restarts.
 
-If both steps in this task are done correctly, clicking the button on the `change` page from `www.attacker32.com` should be able to change the thermostat's temperature successfully. Please provide evidence in your report to demonstrate your success.
+With both steps done, the button on the `change` page from `www.attacker32.com` sets the thermostat's temperature.
+
+> **Questions:** What TTL did you give the answers, and why does it matter? Where does the button's request go now, and why does the browser allow it?
 
 > **Differs from SEED:** The handout's own copy of the zone file has another TTL (`1000`) and other addresses (`10.9.0.22` and `10.9.0.21`), from an older setup; the one above is the file the attacker's nameserver has here, as in SEED's container.
 

@@ -1,6 +1,6 @@
 ### The sites
 
-In this lab, we will use two websites. The first is the vulnerable homepage of the fictional business "Alice's Cupcakes", accessible at `http://www.cjlab.com`. The second is the attacker's malicious web site that is used for hijacking clicks intended for the Alice's Cupcakes page, accessible at `http://www.cjlab-attacker.com`. Both already run on this machine, at the addresses of SEED's two containers:
+The lab uses two websites. One is the vulnerable homepage of the fictional business "Alice's Cupcakes", at `http://www.cjlab.com`. The other is the attacker's malicious site, `http://www.cjlab-attacker.com`, which hijacks clicks meant for Alice's Cupcakes. Both already run on this machine, at the addresses of SEED's two containers:
 
 | Site | Address | What it serves |
 |---|---|---|
@@ -16,7 +16,7 @@ In this lab, we will use two websites. The first is the vulnerable homepage of t
 
 ### The defender's site
 
-The website for Alice's Cupcakes is hosted on an Apache web server. The website setup is in `/etc/apache2/sites-available/apache_defender.conf`. The configuration specifies the URL for the website and the folder where the web application code is stored. The configuration also contains placeholders for HTTP response headers returned by the server (commented out), which will be filled in during the course of the lab as a defense countermeasure.
+Apache serves the website for Alice's Cupcakes. Its setup is in `/etc/apache2/sites-available/apache_defender.conf`, which gives the site's URL and the folder that holds its code. It also has placeholders, commented out, for HTTP response headers, which you fill in later as a defense countermeasure.
 
 ```
 <VirtualHost *:80>
@@ -33,11 +33,11 @@ The website for Alice's Cupcakes is hosted on an Apache web server. The website 
 </VirtualHost>
 ```
 
-The site serves the folder `~/lab/defender` (that is, `/home/seed/lab/defender`), so any file you modify in that folder is seen as modified by the defender's web server at once.
+The site serves the folder `~/lab/defender` (that is, `/home/seed/lab/defender`), so the defender's web server sees a change to a file there at once.
 
 ### The attacker's site
 
-The attacker's website is also hosted on Apache. Its setup is in `/etc/apache2/sites-available/apache_attacker.conf`, which is SEED's with two additions: it also answers at `http://10.9.0.105/` (`ServerAlias`), and it serves the Checks' own page, below (`Alias`):
+Apache serves the attacker's website too. Its setup is in `/etc/apache2/sites-available/apache_attacker.conf`, which is SEED's with two additions: it also answers at `http://10.9.0.105/` (`ServerAlias`), and it serves the Checks' own page, below (`Alias`):
 
 ```
 <VirtualHost *:80>
@@ -54,21 +54,21 @@ The attacker's website is also hosted on Apache. Its setup is in `/etc/apache2/s
 </VirtualHost>
 ```
 
-The site serves the folder `~/lab/attacker`, so any file you modify in that folder is seen as modified by the attacker's web server at once.
+The site serves the folder `~/lab/attacker`, so the attacker's web server sees a change to a file there at once.
 
 ### Making changes
 
-**Important note.** Any time you make updates to the websites, you may need to clear the browser's cache (Ctrl+Shift+R reloads a page without it) for the change to be visible. A change to Apache's configuration needs `sudo apache2ctl graceful`.
+**Important note.** After you change a website, you may need to clear the browser's cache to see the change (Ctrl+Shift+R reloads a page without it). A change to Apache's configuration needs `sudo apache2ctl graceful`.
 
 Edit the defender's Apache configuration with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_defender.conf` (`nano` and `vi` are installed). Your edits stay when you stop the lab.
 
 ### Testing the sites
 
-**Test: defender.** Navigate to the page `http://www.cjlab.com` in Firefox (the Browser tab opens it). You should see a page for Alice's Cupcakes, a fictional local bakery. If the whole site does not fit in your window, use Ctrl + (minus key) and Ctrl + (plus key) to zoom out and in respectively until the site fits. Note that the header and footer buttons on the site are just placeholders and do not contain live links.
+**Test: defender.** Open `http://www.cjlab.com` in Firefox (the Browser tab opens it). It shows a page for Alice's Cupcakes, a fictional local bakery. If the whole site does not fit in your window, zoom out with Ctrl and - (and in with Ctrl and +) until it fits. The header and footer buttons on the site are only placeholders, with no live links.
 
-**Test: attacker.** Next, navigate to the page `http://www.cjlab-attacker.com`. You should see a single button which, when clicked, takes you to a page that tells you you've been hacked. In a real attack, this button could perform a variety of malicious actions.
+**Test: attacker.** Next, open `http://www.cjlab-attacker.com`. It shows a single button, which takes you to a page that tells you you've been hacked. In a real attack, this button could perform many kinds of malicious action.
 
-The goal of the attacker is to overlay this button onto a view of the defender's webpage displayed on the attacker's site, so that a victim user will inadvertently click the malicious button when they think they are clicking a button on the defender's webpage.
+The attacker's goal is to lay this button over a view of the defender's webpage, shown on the attacker's site. A victim then clicks the malicious button while thinking they are clicking a button on the defender's webpage.
 
 ### Firefox
 
@@ -78,7 +78,7 @@ The machine has no Internet, so the pages' links to Bootstrap and Google Fonts f
 
 ### The Checks
 
-Tasks 2 to 5 have a Check button. Checks 2 to 5 play the victim in hidden tabs of your Firefox, each with its own cookies and cache, 1280 by 720 pixels at 100% zoom: your own tabs are left alone, and a zoom you set in yours does not matter. Check 2 opens your attacker's page and clicks the Explore Menu button that the victim sees there. Checks 3 to 5 test the defender's countermeasures with the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a plain frame and nothing else (only root can change it). Check 4 does both. Check 2 takes 7 to 13 seconds, Check 3 3 to 9 seconds and Check 4 10 to 18 seconds; Check 5 takes 4 to 6 seconds, and less than one while the headers are missing.
+Tasks 2 to 5 have a Check button. Checks 2 to 5 play the victim in hidden tabs of your Firefox, each with its own cookies and cache, 1280 by 720 pixels at 100% zoom. Your own tabs are left alone, and a zoom you set in yours does not matter. Check 2 opens your attacker's page and clicks the Explore Menu button that the victim sees there. Checks 3 to 5 test the defender's countermeasures with the Checks' own page, `http://www.cjlab-attacker.com/webseed-check/frame.html`, which shows `http://www.cjlab.com/` in a plain frame and nothing else (only root can change it). Check 4 does both. Check 2 takes 7 to 13 seconds, Check 3 3 to 9 seconds and Check 4 10 to 18 seconds; Check 5 takes 4 to 6 seconds, and less than one while the headers are missing.
 
 The Check box at the end of each task says what its Check looks for.
 

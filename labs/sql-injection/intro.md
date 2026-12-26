@@ -26,7 +26,7 @@ $ mysql -u root -pdees sqllab_users < ~/lab/sqllab_users.sql
 
 ### About the web application
 
-The web application is a simple employee management application. Employees can view and update their personal information in the database through this web application. There are mainly two roles in this web application: `Administrator` is a privileged role and can manage each individual employee's profile information; `Employee` is a normal role and can view or update their own profile information. The employees are:
+The web application is a simple employee management application. Employees can view and update their personal information in the database through this web application. It has two main roles. `Administrator` is a privileged role, which can manage every employee's profile information. `Employee` is a normal role, which can view or update its own profile information. The employees are:
 
 | Name | Employee ID | Password | Salary | Birthday | SSN |
 |---|---|---|---|---|---|

@@ -1,4 +1,4 @@
-The objective of this task is to embed a JavaScript program in your Elgg profile, such that when another user views your profile, the user's cookies will be displayed in the alert window. This can be done by adding some additional code to the JavaScript program in the previous task.
+Your script runs in the viewer's page, so it can read the viewer's cookies for Elgg. Add to your script from Task 1 so that the alert window shows them.
 
 > **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out.
 

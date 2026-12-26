@@ -31,7 +31,7 @@ Firefox is in the Browser tab, and its home page is Elgg. To inspect HTTP reques
 
 ### MySQL database
 
-The database keeps its data when you stop the lab and come back to it. Run `mysql` in the `seed@VM` tab. If you want to start again from a clean database, load SEED's database again (this logs everyone out):
+The database keeps its data when you stop the lab and come back to it. Run `mysql` in the `seed@VM` tab. To start again from a clean database, load SEED's database again (this logs everyone out):
 
 ```
 $ mysql -u root -pdees elgg_seed < ~/lab/elgg.sql
@@ -39,7 +39,7 @@ $ mysql -u root -pdees elgg_seed < ~/lab/elgg.sql
 
 ### User accounts
 
-We have created several user accounts on the Elgg server; the user names and passwords are:
+Elgg has these user accounts:
 
 | User name | Password |
 |---|---|
@@ -55,8 +55,8 @@ You are the attacker, Samy: put your code in Samy's profile. The Checks play the
 
 Tasks 1 to 7 have a Check button. Each Check of Tasks 1 to 6 logs a victim in and opens a profile in a hidden tab of your Firefox, with its own cookies: your own tabs and logins are left alone. It takes 10 to 20 seconds; Check 6, whose two visits take longer, takes two runs about a minute apart (the first one says so). Check 7 opens the CSP sites in a hidden tab, without logging in.
 
-Checks 4 to 6 first undo the change they look for (a friendship; a profile, which they empty), so an earlier attack does not count, and only a change made from the Check's own visit does. While one of them runs (or Check 6's visits), do not use Elgg: if anyone else uses it meanwhile (for example, saves a profile), the Check cannot tell what its visit did, and fails. To tell, the lab logs every request to its sites, with the cookies it came with, as soon as it arrives, in logs only root can read.
+Checks 4 to 6 first undo the change they look for (a friendship; a profile, which they empty). So an earlier attack does not count: only a change made from the Check's own visit does. While one of them runs (or Check 6's visits), do not use Elgg: if anyone else uses it meanwhile (for example, saves a profile), the Check cannot tell what its visit did, and fails. To tell, the lab logs every request to its sites, with the cookies it came with, as soon as it arrives, in logs only root can read.
 
 The Check box at the end of each task says what its Check looks for.
 
-> **Differs from SEED:** SEED runs Elgg and the database in two Docker containers. Here they run on this machine, with the containers' addresses: there is nothing to build or start, and no container to get a shell on. The database is MariaDB 11.8, not MySQL 8.0. Elgg is SEED's Elgg 3.3.3 with SEED's changes, but it runs on PHP 8.4, not 7.4, with three small fixes to Elgg's and its database library's code that PHP 8.4 needs; you see the same site. SEED's VM has the "HTTP Header Live" add-on; here the machine has no Internet, so no add-on can be installed. SEED does not log the requests; WebSeed does, for the Checks. The Check buttons are an extra: SEED has none.
+> **Differs from SEED:** SEED runs Elgg and the database in two Docker containers. Here they run on this machine, with the containers' addresses: there is nothing to build or start, and no container to get a shell on. The database is MariaDB 11.8, not MySQL 8.0. Elgg is SEED's Elgg 3.3.3 with SEED's changes. It runs on PHP 8.4, not 7.4, with three small fixes to Elgg's and its database library's code that PHP 8.4 needs; you see the same site. SEED's VM has the "HTTP Header Live" add-on; here the machine has no Internet, so no add-on can be installed. SEED does not log the requests; WebSeed does, for the Checks. The Check buttons are an extra: SEED has none.

@@ -1,16 +1,20 @@
-In the previous task, the malicious JavaScript code written by the attacker can print out the user's cookies, but only the user can see the cookies, not the attacker. In this task, the attacker wants the JavaScript code to send the cookies to himself/herself. To achieve this, the malicious JavaScript code needs to send an HTTP request to the attacker, with the cookies appended to the request.
+In Task 2 only the victim sees their cookies. Now your script sends them to the attacker, in an HTTP request to the attacker's machine, `10.9.0.1`.
 
-We can do this by having the malicious JavaScript insert an `<img>` tag with its `src` attribute set to the attacker's machine. When the JavaScript inserts the `img` tag, the browser tries to load the image from the URL in the `src` field; this results in an HTTP GET request sent to the attacker's machine. Your JavaScript should send the cookies to port 5555 of the attacker's machine (with IP address `10.9.0.1`), where the attacker has a TCP server listening to the same port.
+One way: have the script insert an `<img>` tag whose `src` attribute points to the attacker's machine. The browser tries to load the image from that URL, and so sends an HTTP GET request there. Send the cookies to port 5555.
 
-A commonly used program by attackers is `netcat` (or `nc`), which, if running with the `-l` option, becomes a TCP server that listens for a connection on the specified port. This server program basically prints out whatever is sent by the client and sends to the client whatever is typed by the user running the server. Type the command below to listen on port 5555:
+1. In the `seed@VM` tab, start a TCP server on port 5555 with `netcat` (`nc`). It prints whatever a client sends it:
 
-```
-$ nc -lknv 5555
-```
+   ```
+   $ nc -lknv 5555
+   ```
 
-The `-l` option is used to specify that `nc` should listen for an incoming connection rather than initiate a connection to a remote host. The `-nv` option is used to have `nc` give more verbose output. The `-k` option means when a connection is completed, listen for another one.
+   `-l` makes `nc` listen for an incoming connection instead of opening one to a remote host. `-k` makes it listen for another when a connection ends. `-nv` makes its output more verbose.
 
-> **Note:** The attacker's machine, `10.9.0.1`, is this machine: run `nc` in the `seed@VM` tab, and open another terminal with **+** for other commands. `nc` never answers the browser, so a page that loads an image from it keeps loading until you stop `nc` (Ctrl+C); until then, that page's `onload` handlers do not run.
+2. Change your script so that it sends the viewer's cookies to your server, and save it in Samy's profile.
+
+> **Note:** The attacker's machine, `10.9.0.1`, is this machine: open another terminal with **+** for other commands while `nc` runs. `nc` never answers the browser, so a page that loads an image from it keeps loading until you stop `nc` (Ctrl+C); until then, that page's `onload` handlers do not run.
+
+> **Questions:** What could the attacker do with the cookie `nc` prints? See [Cookies and sessions](#concepts-cookies-and-sessions).
 
 > **Differs from SEED:** SEED's handout shows the JavaScript program for this task; WebSeed leaves the code out.
 

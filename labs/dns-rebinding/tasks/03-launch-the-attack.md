@@ -1,10 +1,12 @@
-In the previous task, the user has to click the button to set the temperature to the dangerously high value. Obviously, it is unlikely that users will do that. In this task, we need to do that automatically. We have already created a web page for that purpose. It can be accessed using the following URL:
+In Task 2 the user has to click the button to set the dangerously high temperature, and users are unlikely to do that. Here the attack does it by itself, from a page SEED has made for this:
 
 ```
 http://www.attacker32.com
 ```
 
-Once you have loaded this page into the user VM, you should be able to see a page with a timer, which goes down from 10 to 0. Once it reaches 0, the JavaScript code on this page will send the set-temperature request to `http://www.attacker32.com`, and then reset the timer value to 10. Students need to use the DNS rebinding technique, so once the timer reaches 0, the thermostat's temperature is set to 88 Celsius.
+Load the page in Firefox: it shows a timer that counts down from 10 to 0. When the timer reaches 0, the page's JavaScript code sends the set-temperature request to `http://www.attacker32.com`, and sets the timer back to 10. Use DNS rebinding so that, once the timer reaches 0, the thermostat's temperature is set to 88 Celsius.
+
+> **Questions:** Which of the [Defences](#concepts-defences) would stop this attack on the thermostat, and why?
 
 > **Check:** the Check plays the user, in two runs, because the attack takes longer than one run of a Check may.
 >

@@ -1,8 +1,10 @@
-To become a real worm, the malicious JavaScript program should be able to propagate itself. Namely, whenever some people view an infected profile, not only will their profiles be modified, the worm will also be propagated to their profiles, further affecting others who view these newly infected profiles. This way, the more people view the infected profiles, the faster the worm can propagate. This is exactly the same mechanism used by the Samy Worm: within just 20 hours of its October 4, 2005 release, over one million users were affected, making Samy one of the fastest spreading viruses of all time. The JavaScript code that can achieve this is called a *self-propagating cross-site scripting worm*. In this task, you need to implement such a worm, which not only modifies the victim's profile and adds the user "Samy" as a friend, but also adds a copy of the worm itself to the victim's profile, so the victim is turned into an attacker.
+A real worm spreads itself. When someone views an infected profile, the worm changes their profile and also copies itself into it, so whoever views that profile is infected in turn. The more people view infected profiles, the faster it spreads. The Samy worm did this. Released on October 4, 2005, it reached over one million users within 20 hours, which made it one of the fastest spreading viruses of all time.
 
-To achieve self-propagation, when the malicious JavaScript modifies the victim's profile, it should copy itself to the victim's profile. There are several approaches to achieve this, and we will discuss two common approaches.
+Write such a *self-propagating cross-site scripting worm*. It adds Samy as the viewer's friend, changes the viewer's profile, and puts a copy of itself there, so the victim becomes an attacker.
 
-**Link Approach:** If the worm is included using the `src` attribute in the `<script>` tag, writing self-propagating worms is much easier. We have discussed the `src` attribute in Task 1, and an example is given below. The worm can simply copy the following `<script>` tag to the victim's profile, essentially infecting the profile with the same worm.
+To copy itself into the victim's profile, the worm needs its own code. There are two common approaches.
+
+**Link Approach:** If the profile loads the worm with the `src` attribute of the `<script>` tag (Task 1), the worm is much easier to write. It just copies the tag into the victim's profile, which then loads the same worm:
 
 ```html
 <script type="text/javascript" src="http://www.example.com/xss_worm.js">
@@ -11,7 +13,7 @@ To achieve self-propagation, when the malicious JavaScript modifies the victim's
 
 > **Note:** There is no `www.example.com`: for a file of your own, use `/var/www/csp`, as in Task 1.
 
-**DOM Approach:** If the entire JavaScript program (that is, the worm) is embedded in the infected profile, to propagate the worm to another profile, the worm code can use DOM APIs to retrieve a copy of itself from the web page. An example of using DOM APIs is given below. This code gets a copy of itself, and displays it in an alert window:
+**DOM Approach:** If the whole worm is in the profile itself, it can get a copy of itself from the page with DOM APIs. This code gets a copy of itself and shows it in an alert window:
 
 ```html
 <script id="worm">
@@ -25,15 +27,19 @@ To achieve self-propagation, when the malicious JavaScript modifies the victim's
 </script>
 ```
 
-It should be noted that `innerHTML` (line ②) only gives us the inside part of the code, not including the surrounding `script` tags. We just need to add the beginning tag `<script id="worm">` (line ①) and the ending tag `</script>` (line ③) to form an identical copy of the malicious code.
+`innerHTML` (line ②) gives only the code inside the element, without the `script` tags around it. Adding the opening tag `<script id="worm">` (line ①) and the closing tag `</script>` (line ③) makes an identical copy.
 
-When data are sent in HTTP POST requests with the `Content-Type` set to `application/x-www-form-urlencoded`, which is the type used in our code, the data should also be encoded. The encoding scheme is called *URL encoding*, which replaces non-alphanumeric characters in the data with `%HH`, a percentage sign and two hexadecimal digits representing the ASCII code of the character. The `encodeURIComponent()` function in line ④ is used to URL-encode a string.
+Data sent in an HTTP POST request whose `Content-Type` is `application/x-www-form-urlencoded`, as in Task 5's code, must be URL-encoded. URL encoding replaces each non-alphanumeric character with `%HH`: a percent sign and two hexadecimal digits giving its ASCII code. `encodeURIComponent()`, in line ④, URL-encodes a string.
 
-**Note:** In this lab, you can try both Link and DOM approaches, but the DOM approach is required, because it is more challenging and it does not rely on external JavaScript code.
+You can try both approaches, but the task requires the DOM approach: it is more challenging, and it does not rely on external JavaScript code.
+
+> **Questions:** Why does line ③ build the closing tag from two strings? What would go wrong if it held `</script>` as one string?
 
 ### Elgg's Countermeasures
 
-This subsection is only for information, and there is no specific task to do. It shows how Elgg defends against the XSS attack. Elgg does have built-in countermeasures, and we have disabled them to make the attack work. Actually, Elgg uses two countermeasures. One is a custom built security plugin, HTMLawed, which validates the user input and removes the tags from the input. We have commented out the invocation of the plugin inside the `filter_tags()` function in `input.php`, which is located inside `vendor/elgg/elgg/engine/lib/`. See the following:
+This part is for information only: there is nothing to do. Elgg has two built-in countermeasures against XSS, which SEED has turned off so that the attacks work.
+
+The first is HTMLawed, a custom-built security plugin that validates user input and removes the tags from it. SEED commented out the call to it inside the `filter_tags()` function in `input.php`, in `vendor/elgg/elgg/engine/lib/`:
 
 ```php
 function filter_tags($var) {
@@ -42,7 +48,7 @@ function filter_tags($var) {
 }
 ```
 
-In addition to HTMLawed, Elgg also uses PHP's built-in method `htmlspecialchars()` to encode the special characters in user input, such as encoding `<` to `&lt;`, `>` to `&gt;`, etc. This method is invoked in `dropdown.php`, `text.php`, and `url.php` inside the `vendor/elgg/elgg/views/default/output/` folder. We have commented them out to turn off the countermeasure.
+The second is PHP's built-in method `htmlspecialchars()`, which encodes the special characters in user input, such as `<` to `&lt;` and `>` to `&gt;`. Elgg calls it in `dropdown.php`, `text.php` and `url.php`, in the `vendor/elgg/elgg/views/default/output/` folder; SEED commented those calls out.
 
 > **Note:** Elgg is in `/var/www/elgg`, so these files are in `/var/www/elgg/vendor/elgg/elgg/`; edit them with `sudo` if you want to try the countermeasures.
 

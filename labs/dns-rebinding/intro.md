@@ -1,12 +1,12 @@
 ### Background: IoT
 
-Our attack target is an IoT device behind the firewall. We cannot directly access this IoT device from outside. Our goal is to get an inside user to run our JavaScript code, so we can use the DNS rebinding attack to interact with the IoT device.
+The target is an IoT device behind a firewall, which cannot be reached directly from outside. The goal is to get an inside user to run your JavaScript code, so that a DNS rebinding attack can interact with the device.
 
-Many IoT devices have a simple built-in web server, so users can interact with these devices via web APIs. Typically, these IoT devices are protected by a firewall, they cannot be accessed directly from outside. Due to this type of protection, many IoT devices do not implement a strong authentication mechanism. If attackers can find ways to interact with them, they can easily compromise its security.
+Many IoT devices have a simple built-in web server, so users can interact with them through web APIs. A firewall typically keeps them from being reached directly from outside, so many do not implement strong authentication. If attackers find a way to interact with them, they can easily compromise their security.
 
-We emulate such a vulnerable IoT device using a simple web server, which serves two APIs: `password` and `temperature`. The IoT device can set the room temperature. To do that, we need to send out an HTTP request to the server's `temperature` API; the request should include two pieces of data: the target temperature value and a password. The password is a secret that changes periodically, but it can be fetched using the `password` API. Therefore, to successfully set the temperature, users needs to first get the password, and then attach the password in the `temperature` API.
+A simple web server emulates such a vulnerable IoT device, which sets the room temperature. It serves two APIs: `password` and `temperature`. To set the temperature, send an HTTP request to the `temperature` API with two pieces of data: the target temperature value and a password. The password is a secret that changes periodically, but the `password` API gives it out. So to set the temperature, first get the password, then attach it to the `temperature` request.
 
-The password is not meant for the authentication purpose; it is used to defeat the Cross-Site Request Forgery (CSRF) attack. Without this protection, a simple CSRF attack is sufficient; there is no need to use the more sophisticated DNS rebinding attack. For the sake of simplicity, we hardcoded the password; in real systems, the password will be re-generated periodically.
+The password is not for authentication: it defeats Cross-Site Request Forgery (CSRF) attacks. Without it, a simple CSRF attack would do, with no need for the more sophisticated DNS rebinding attack. For simplicity, SEED hardcoded the password; in real systems, it would be regenerated periodically.
 
 ### The networks and machines
 
@@ -53,14 +53,14 @@ Firefox's settings say "Your browser is being managed by your organization": tha
 
 ### Testing the lab setup
 
-Use the `dig` command to get the IP address of `www.attacker32.com` and `ns.attacker32.com`. You should get `10.9.0.180` and `10.9.0.153`, respectively.
+Use the `dig` command to get the IP addresses of `www.attacker32.com` and `ns.attacker32.com`. They should be `10.9.0.180` and `10.9.0.153`.
 
 ```
 $ dig www.attacker32.com
 $ dig ns.attacker32.com
 ```
 
-Point the browser to the following URLs, and you should see the thermostat and the attacker's website. We can also change the temperature setting by dragging the sliding bar. Please provide screenshots in your lab report.
+Open these URLs in Firefox: they show the thermostat and the attacker's website. On the thermostat, you can change the temperature setting by dragging the sliding bar.
 
 ```
 http://www.seedIoT32.com

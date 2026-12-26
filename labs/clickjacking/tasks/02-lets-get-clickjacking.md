@@ -1,10 +1,15 @@
-**Basic clickjacking attack.** Add code to the CSS specification of a "button" object given in `attacker.css` to make the malicious button in `attacker.html` invisible. Position the button so that it covers the "Explore Menu" button within the iframe added in the previous Task. There are a variety of ways to accomplish this Task; we recommend using the CSS attributes `margin-left`, `margin-top`, `color`, and `background-color`. When this Task is complete, you will have a functioning clickjacking attack.
+Now finish the attack: the victim sees the Explore Menu button of Alice's Cupcakes, but clicks the attacker's button ([Layers and clicks](#concepts-layers-and-clicks)).
+
+1. In `attacker.css`, add to the CSS of the "button" object so that the malicious button in `attacker.html` is invisible.
+2. Position the button so that it covers the "Explore Menu" button in the iframe from Task 1.
+
+There are several ways to do both. SEED recommends the CSS properties `margin-left`, `margin-top`, `color` and `background-color`.
 
 > **Questions:**
 >
-> 2. How does the appearance of the attacker's site compare to that of the defender's site?
-> 3. What happens when you click on the "Explore Menu" button on the attacker's site?
-> 4. Describe an attack scenario in which the style of clickjacking implemented for this Task leads to undesirable consequences for a victim user.
+> 2. How does the attacker's site look, compared with the defender's?
+> 3. What happens when you click the "Explore Menu" button on the attacker's site?
+> 4. In what attack scenario could this kind of clickjacking harm a victim user?
 
 > **Check:** the Check opens `http://www.cjlab-attacker.com/` in a hidden tab of your Firefox (1280 by 720 pixels, at 100% zoom, with its own cookies and cache) and, once the page has loaded, clicks the middle of the Explore Menu button where the victim sees it: where the defender's page, in a frame of your page, shows it.
 >

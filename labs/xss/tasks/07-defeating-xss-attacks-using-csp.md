@@ -1,14 +1,14 @@
-The fundamental problem of the XSS vulnerability is that HTML allows JavaScript code to be mixed with data. Therefore, to fix this fundamental problem, we need to separate code from data. There are two ways to include JavaScript code inside an HTML page, one is the inline approach, and the other is the link approach. The inline approach directly places code inside the page, while the link approach puts the code in an external file, and then links to it from inside the page.
+XSS works because HTML lets JavaScript code mix with data. The fix is to separate code from data. A page can include JavaScript in two ways: inline, with the code in the page itself, or by link, with the code in an external file.
 
-The inline approach is the culprit of the XSS vulnerability, because browsers do not know where the code originally comes from: is it from the trusted web server or from untrusted users? Without such knowledge, browsers do not know which code is safe to execute, and which one is dangerous. The link approach provides a very important piece of information to browsers, that is, where the code comes from. Websites can then tell browsers which sources are trustworthy, so browsers know which piece of code is safe to execute. Although attackers can also use the link approach to include code in their input, they cannot place their code in those trustworthy places.
+Inline code is the culprit. The browser cannot tell whether it came from the trusted web server or from an untrusted user, so it cannot tell safe code from dangerous code. A link tells the browser where the code comes from, and the site can then tell the browser which sources it trusts. Attackers can link to code too, but they cannot put their code in those trusted places.
 
-How websites tell browsers which code source is trustworthy is achieved using a security mechanism called Content Security Policy (CSP). This mechanism is specifically designed to defeat XSS and ClickJacking attacks. It has become a standard, which is supported by most browsers nowadays. CSP not only restricts JavaScript code, it also restricts other page contents, such as limiting where pictures, audio, and video can come from, as well as restricting whether a page can be put inside an iframe or not (used for defeating ClickJacking attacks). Here, we will only focus on how to use CSP to defeat XSS attacks.
+Content Security Policy (CSP) is how a site tells the browser which sources it trusts. It is designed to defeat XSS and clickjacking, and most browsers now support the standard. Besides scripts, it can limit where pictures, audio and video come from, and whether a page can be put inside an iframe (which defeats clickjacking). This task uses CSP only against XSS.
 
 ### Experiment website setup
 
-To conduct experiments on CSP, we will set up several websites. There is a file called `apache_csp.conf` in `/etc/apache2/sites-available`. It defines five websites, which share the same folder, `/var/www/csp`, but they will use different files in this folder. The `example60` and `example70` sites are used for hosting JavaScript code. The `example32a`, `example32b`, and `example32c` are the three websites that have different CSP configurations. Details of the configuration will be explained later.
+`apache_csp.conf`, in `/etc/apache2/sites-available`, defines five websites. They share the folder `/var/www/csp`, but use different files in it. The `example60` and `example70` sites host JavaScript code. `example32a`, `example32b` and `example32c` are three sites with different CSP configurations, explained below.
 
-**Changing the configuration file.** In the experiment, you need to modify this Apache configuration file (`apache_csp.conf`). Edit it with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_csp.conf`. After making changes, you need to restart the Apache server for the changes to take effect:
+**Changing the configuration file.** You will change `apache_csp.conf`. Edit it with `sudo`, for example `sudo nano /etc/apache2/sites-available/apache_csp.conf`. Then restart Apache, so that your changes take effect:
 
 ```
 $ sudo apache2ctl graceful
@@ -20,7 +20,7 @@ $ sudo apache2ctl graceful
 
 ### The web page for the experiment
 
-The `example32(a|b|c)` servers host the same web page `index.html`, which is used to demonstrate how the CSP policies work. In this page, there are six areas, `area1` to `area6`. Initially, each area displays "Failed". The page also includes six pieces of JavaScript code, each trying to write "OK" to its corresponding area. If we can see OK in an area, that means the JavaScript code corresponding to that area has been executed successfully; otherwise, we would see Failed. There is also a button on this page. If it is clicked, a message will pop up, if the underlying JavaScript code gets triggered.
+The `example32(a|b|c)` servers host the same page, `index.html`, which shows how CSP policies work. It has six areas, `area1` to `area6`, each showing "Failed" at first, and six pieces of JavaScript code, each of which writes "OK" in its area. So an area that shows OK means its code ran. The page also has a button, which pops up a message if its JavaScript code runs.
 
 ```html
 <html>
@@ -54,9 +54,9 @@ document.getElementById('area3').innerHTML = "OK";
 
 ### Setting CSP policies
 
-CSP is set by the web server as an HTTP header. There are two typical ways to set the header, by the web server (such as Apache) or by the web application. In this experiment, we will conduct experiments using both approaches.
+CSP is an HTTP header that the server sends. Either the web server (such as Apache) or the web application can set it, and this experiment uses both.
 
-**CSP configuration by Apache.** Apache can set HTTP headers for all the responses, so we can use Apache to set CSP policies. In our configuration, we set up three websites, but only the second one sets CSP policies (the lines marked by ■). With this setup, when we visit `example32b`, Apache will add the specified CSP header to all the responses from this site.
+**CSP configuration by Apache.** Apache can set HTTP headers for all responses, so it can set CSP policies. Of the three sites below, only the second sets a policy (the lines marked ■): Apache adds that CSP header to every response from `example32b`.
 
 ```
 # Purpose: Do not set CSP policies
@@ -85,7 +85,7 @@ CSP is set by the web server as an HTTP header. There are two typical ways to se
 </VirtualHost>
 ```
 
-**CSP configuration by web applications.** For the third `VirtualHost` entry in our configuration file (marked by ●), we did not set up any CSP policy. However, instead of accessing `index.html`, the entry point of this site is `phpindex.php`, which is a PHP program. This program, listed below, adds a CSP header to the response generated from the program.
+**CSP configuration by web applications.** The third `VirtualHost` entry (marked ●) sets no policy. But this site's entry point is not `index.html`: it is `phpindex.php`, a PHP program. The program, below, adds a CSP header to the response it generates.
 
 ```php
 <?php
@@ -103,19 +103,20 @@ CSP is set by the web server as an HTTP header. There are two typical ways to se
 
 ### Lab tasks
 
-Please visit the following URLs in Firefox:
+1. Visit the three sites in Firefox:
 
-```
-http://www.example32a.com
-http://www.example32b.com
-http://www.example32c.com
-```
+   ```
+   http://www.example32a.com
+   http://www.example32b.com
+   http://www.example32c.com
+   ```
 
-1. Describe and explain your observations when you visit these websites.
-2. Click the button in the web pages from all the three websites, describe and explain your observations.
-3. Change the server configuration on `example32b` (modify the Apache configuration), so Areas 5 and 6 display OK. Please include your modified configuration in the lab report.
-4. Change the server configuration on `example32c` (modify the PHP code), so Areas 1, 2, 4, 5, and 6 all display OK. Please include your modified configuration in the lab report.
-5. Please explain why CSP can help prevent Cross-Site Scripting attacks.
+   What do you see on each site, and why?
+
+2. Click the button on each of the three sites. What happens, and why?
+3. Change the server configuration of `example32b` (its Apache configuration) so that Areas 5 and 6 display OK.
+4. Change the server configuration of `example32c` (its PHP code) so that Areas 1, 2, 4, 5 and 6 all display OK.
+5. Why can CSP help prevent cross-site scripting attacks? See [Defences](#concepts-defences).
 
 > **Differs from SEED:** SEED builds the sites into its web server's container image. Here they already run, with SEED's `apache_csp.conf` in `/etc/apache2/sites-available` and SEED's `csp` folder as `/var/www/csp`: there is no image to rebuild and no container to copy files into.
 

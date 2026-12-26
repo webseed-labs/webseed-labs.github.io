@@ -1,26 +1,24 @@
-The objective of this task is to get familiar with SQL commands by playing with the provided database. The data used by our web application is stored in a MySQL database at `10.9.0.6`. We have created a database called `sqllab_users`, which contains a table called `credential`. The table stores the personal information (for example eid, password, salary and ssn) of every employee. In this task, you need to play with the database to get familiar with SQL queries.
+Before you attack the web application, get to know its data with a few SQL queries. It keeps its data in the MySQL database at `10.9.0.6`, in a database called `sqllab_users`. Its table `credential` holds the personal information of every employee, such as eid, password, salary and ssn. If SQL is new to you, read [SQL basics](#concepts-sql-basics) first.
 
-Use the `mysql` client program in the `seed@VM` tab to interact with the database. The user name is `root` and the password is `dees`.
+1. In the `seed@VM` tab, log in to the database with the `mysql` client, as user `root` with password `dees`:
 
-```
-$ mysql -u root -pdees
-```
+   ```
+   $ mysql -u root -pdees
+   ```
 
-After login, you can create a new database or load an existing one. As we have already created the `sqllab_users` database for you, you just need to load this existing database using the `use` command. To show what tables are there in the `sqllab_users` database, you can use the `show tables` command to print out all the tables of the selected database.
+2. Select the `sqllab_users` database, which SEED has already made, with the `use` command. Then list its tables with `show tables`:
 
-```
-mysql> use sqllab_users;
-Database changed
-mysql> show tables;
-+------------------------+
-| Tables_in_sqllab_users |
-+------------------------+
-| credential             |
-+------------------------+
-```
+   ```
+   mysql> use sqllab_users;
+   Database changed
+   mysql> show tables;
+   +------------------------+
+   | Tables_in_sqllab_users |
+   +------------------------+
+   | credential             |
+   +------------------------+
+   ```
 
-After running the commands above, you need to use a SQL command to print all the profile information of the employee Alice. Please provide the screenshot of your results.
-
-> **Note:** For your report, a screenshot of the terminal works, and Export also saves the terminal's text.
+3. With one SQL command, print all the profile information of the employee Alice.
 
 > **Differs from SEED:** SEED gets a shell on the MySQL container; here there is no container, and you run `mysql` on this machine. MariaDB's prompt is `MariaDB [(none)]>`, and `MariaDB [sqllab_users]>` after `use`, where SEED shows `mysql>`.
