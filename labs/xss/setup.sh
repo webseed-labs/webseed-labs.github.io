@@ -42,7 +42,7 @@ if [ ! -e /var/www/csp ]; then
 	mv "$tmp" /var/www/csp
 fi
 [ -e /etc/apache2/sites-available/apache_csp.conf ] || install -m 0644 "$L/apache_csp.conf" /etc/apache2/sites-available/apache_csp.conf
-a2ensite -q apache_csp >/dev/null
+seed_a2en site apache_csp
 install -d -m 0700 /var/log/seed-xss
 # The Checks' logs hold the victims' session cookies: root's only, so made
 # before Apache opens them, and emptied when they grow large (no Check runs
@@ -52,16 +52,16 @@ for f in /var/log/seed-xss/requests.log /var/log/seed-xss/actions.log; do
 	chmod 600 "$f"
 	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
 done
-a2enmod -q log_forensic status >/dev/null
+seed_a2en mod log_forensic status
 install -m 0644 "$L/webseed-xss.conf" /etc/apache2/conf-available/webseed-xss.conf
-a2enconf -q webseed-xss >/dev/null
+seed_a2en conf webseed-xss
 # A Task 7 edit of apache_csp.conf that Apache cannot read would keep Apache
 # from starting, and the lab with it: then the student's file is kept as
 # apache_csp.conf.broken, SEED's goes back with a note at its top, and setup
 # says so (Check 07 too). SEED's Header lines need mod_headers, and Apache's
 # checks need its run directories (seed_apache_php makes both too).
 site=/etc/apache2/sites-available/apache_csp.conf
-a2enmod -q headers >/dev/null
+seed_a2en mod headers
 install -d -o www-data -g www-data /run/apache2 /run/apache2/socks /run/lock/apache2
 if ! err=$(apache2ctl configtest 2>&1) && [[ $err == *apache_csp.conf* ]] && ! cmp -s "$L/apache_csp.conf" "$site"; then
 	# Two lines of it, on one line, without control characters or backslashes

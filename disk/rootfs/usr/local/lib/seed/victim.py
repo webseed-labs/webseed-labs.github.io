@@ -979,7 +979,11 @@ def wait_ready(limit: float, port: int = PORT) -> int:
             return 1
         if result == "not firefox":
             return 1
-        time.sleep(0.25)
+        # Firefox opens its BiDi port late in its start, and a session only once the
+        # start is over: until the port opens, a look a second instead of four
+        # costs no readiness, and leaves Firefox the CPU it starts with (each look
+        # took about 50 ms of CPU; measured 2026-12-27).
+        time.sleep(0.25 if _listening(port) else 1.0)
 
 
 if __name__ == "__main__":

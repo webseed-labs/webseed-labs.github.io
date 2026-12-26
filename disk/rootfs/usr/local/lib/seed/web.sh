@@ -2,8 +2,8 @@
 # setup.sh. Starts what SEED's web containers run: MariaDB as SEED's MySQL
 # image sets it up, Apache with PHP, and SEED's Elgg site. Every function is
 # idempotent, like lab.sh's: setup.sh runs at every boot, and may run twice.
-# Firefox is not started here: the page starts it (seed-browser) once setup
-# has finished.
+# Firefox is not started here: the page starts it (seed-browser) once the
+# machine is up, while setup runs.
 
 # seed_mariadb ADDR: MariaDB listening on ADDR:3306 (ADDR must exist, from
 # seed_addr). On the first start, the accounts of SEED's MySQL image: root and
@@ -99,8 +99,8 @@ seed_mariadb_db() {
 # changed a site).
 seed_apache_php() {
 	local pid
-	a2dismod -q mpm_event >/dev/null 2>&1 || true
-	a2enmod -q mpm_prefork php8.4 rewrite headers >/dev/null
+	seed_a2dismod mpm_event 2>/dev/null || true
+	seed_a2en mod mpm_prefork php8.4 rewrite headers
 	cat >/etc/apache2/conf-available/webseed-small.conf <<'CONF'
 # WebSeed: a small Apache, to fit the memory budget.
 <IfModule mpm_prefork_module>
@@ -117,7 +117,7 @@ seed_apache_php() {
 KeepAliveTimeout 1
 ServerName localhost
 CONF
-	a2enconf -q webseed-small >/dev/null
+	seed_a2en conf webseed-small
 	# PHP's errors go to Apache's error log, not to the page. SEED's code was
 	# written for PHP 7, where mysqli reported errors instead of throwing.
 	cat >/etc/php/8.4/apache2/conf.d/99-webseed.ini <<'INI'
@@ -151,7 +151,7 @@ seed_elgg_site() {
 	local lib=$1 tmp
 	install -m 0644 "$lib/settings.php" /var/www/elgg/elgg-config/settings.php
 	install -m 0644 "$lib/apache_elgg.conf" /etc/apache2/sites-available/apache_elgg.conf
-	a2ensite -q apache_elgg >/dev/null
+	seed_a2en site apache_elgg
 	[ ! -e /var/elgg-data ] || return 0
 	tmp=$(mktemp -d /var/elgg-data.XXXXXX) || return 1
 	if ! python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$lib/elgg_data.zip" "$tmp" ||

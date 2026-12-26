@@ -151,9 +151,13 @@ describe("web.sh, seed-browser and the victim library", { timeout: 900_000 * SLA
       },
     });
     if (!FROM_DISK) {
+      // The helpers of disk/rootfs, with the Firefox profile that the disk's build made (disk/pack.sh).
       await sh(m.vm, [
+        "rm -rf /usr/local/lib/seed.new",
+        "cp -R /opt/rootfs/usr/local/lib/seed /usr/local/lib/seed.new",
+        "{ ! test -d /usr/local/lib/seed/firefox/profile || mv /usr/local/lib/seed/firefox/profile /usr/local/lib/seed.new/firefox/; }",
         "rm -rf /usr/local/lib/seed",
-        "ln -s /opt/rootfs/usr/local/lib/seed /usr/local/lib/seed",
+        "mv /usr/local/lib/seed.new /usr/local/lib/seed",
         "ln -sf /opt/rootfs/usr/local/bin/seed-browser /usr/local/bin/seed-browser",
         // (The disk has /etc/firefox, which ln would put the link in.)
         "rm -rf /etc/firefox",
@@ -310,6 +314,19 @@ attempt(lambda: sql("select nonsense from nowhere", db="t"))
     const started = await firefoxPid(m);
     // The wait that start left gives up (killed here, as if it had timed out on a slow machine).
     await sh(m.vm, `for i in $(seq 20); do pkill -f ${WAITER}; sleep 0.1; done; ! pgrep -f ${WAITER}`);
+    // The lab's first start copied the profile made at build (disk.test.ts), start caches and all, which
+    // Firefox writes only once it is ready, as seed's alone, and left no copy behind. (A running Firefox
+    // renames its scriptCache*.bin to *-current.bin, so the check looks at its startupCache.8.little.)
+    assert.equal(
+      await sh(m.vm, [
+        "cd /home/seed/.mozilla/webseed",
+        "test -s startupCache/startupCache.8.little && test -s extensions.json",
+        "grep -c extensions.lastAppBuildId prefs.js",
+        "stat -c '%U %a' . startupCache startupCache/startupCache.8.little",
+        "ls -d ../webseed.?????? 2>/dev/null | wc -l",
+      ].join(" && ")),
+      "1\nseed 700\nseed 700\nseed 600\n0\n",
+    );
     // Until a wait has opened a session, a Check says Firefox is starting, at once, opens none, and starts a wait.
     const [hint, took] = (
       await py(m, `

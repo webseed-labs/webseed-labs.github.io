@@ -9,6 +9,9 @@
 #   seed-browser wait [SECONDS]       exit 0 once Checks can use it (default 120)
 #   seed-browser status               print running or stopped
 #
+# A lab's first start makes its profile a copy of the one the disk build ran
+# Firefox in (/usr/local/lib/seed/firefox/profile, disk/pack.sh), whose start
+# caches halve that start; a copy that fails leaves Firefox to make a new one.
 # Each start writes the profile's user.js: WebSeed's preferences
 # (/usr/local/lib/seed/firefox/user.js), then the lab's lib/firefox.js; and
 # its chrome/userChrome.css, which hides a Check's victim tabs. A start that
@@ -28,6 +31,7 @@ set -uo pipefail
 
 LIB=/usr/local/lib/seed
 PROFILE=/home/seed/.mozilla/webseed
+MADE=$LIB/firefox/profile
 LOG=/home/seed/.mozilla/webseed.log
 ROOT_LOG=/var/log/seed/seed-browser.log
 LAB_PREFS=/opt/seed/lab/lib/firefox.js
@@ -98,8 +102,11 @@ start() {
 	# while Firefox ran keeps its locks: Firefox no longer runs, so remove them.
 	# The log is seed's too, so root only ever appends to it.
 	as_seed bash -c 'set -e
-		p=$1 css=$2 log=$3
-		shift 3
+		p=$1 css=$2 log=$3 made=$4
+		shift 4
+		if [ ! -e "$p" ] && [ ! -L "$p" ] && [ -d "$made" ] && mkdir -p "${p%/*}" && n=$(mktemp -d "$p.XXXXXX"); then
+			cp -R "$made/." "$n/" && chmod -R go-rwx "$n" && mv -T "$n" "$p" || rm -rf "$n"
+		fi
 		t=
 		trap '\''[ -z "$t" ] || rm -f "$t"'\'' EXIT
 		mkdir -p "$p/chrome"
@@ -114,7 +121,7 @@ start() {
 		t=
 		rm -f "$p/lock" "$p/.parentlock"
 		: >"$log"' \
-		seed-browser "$PROFILE" "$LIB/firefox/userChrome.css" "$LOG" "${prefs[@]}" || die "cannot write the profile $PROFILE"
+		seed-browser "$PROFILE" "$LIB/firefox/userChrome.css" "$LOG" "$MADE" "${prefs[@]}" || die "cannot write the profile $PROFILE"
 	cmd=(firefox-esr --no-remote --profile "$PROFILE" --remote-debugging-port "$PORT")
 	if [ "$mode" = headless ]; then
 		cmd=(firefox-esr --headless "${cmd[@]:1}")

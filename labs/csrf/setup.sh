@@ -45,7 +45,7 @@ install -m 0644 "$L/apache_defense.conf" /etc/apache2/sites-available/apache_def
 install -m 0644 "$L/apache_attacker.conf" /etc/apache2/sites-available/apache_attacker.conf
 chmod o+x /home/seed "$SEED_HOME"
 [ ! -d "$SEED_HOME/attacker" ] || chmod o+rx "$SEED_HOME/attacker"
-a2ensite -q apache_defense apache_attacker >/dev/null
+seed_a2en site apache_defense apache_attacker
 install -d -m 0700 /var/log/seed-csrf
 # The Checks' logs hold the victims' session cookies: root's only, so made
 # before Apache opens them, and emptied when they grow large (no Check runs
@@ -55,9 +55,9 @@ for f in /var/log/seed-csrf/requests.log /var/log/seed-csrf/actions.log; do
 	chmod 600 "$f"
 	[ "$(stat -c %s "$f")" -lt $((64 << 20)) ] || : >"$f"
 done
-a2enmod -q log_forensic status >/dev/null
+seed_a2en mod log_forensic status
 install -m 0644 "$L/webseed-csrf.conf" /etc/apache2/conf-available/webseed-csrf.conf
-a2enconf -q webseed-csrf >/dev/null
+seed_a2en conf webseed-csrf
 seed_apache_php
 # Elgg builds each of its files the first time it is asked for: lib/warm.sh
 # asks for the ones the Checks need, in the background, so that Firefox and

@@ -45,6 +45,48 @@ rm -rf "$helpers"
 	esac
 	install -D -o root -g root -m "$mode" "/opt/build/rootfs/$f" "$helpers/${f#./}"
 done
+
+# 3b. What no lab uses leaves the image, as whiteouts in the helpers' layer
+#     (a character device 0/0 hides the file below it; nothing below changes),
+#     about 70 of 445 MB: apt's package lists (the guest has no network to
+#     install from); GCC's link-time optimiser and its dump tool (-flto); the
+#     sanitizers' libraries (-fsanitize); the static OpenSSL and systemd
+#     libraries (the labs link OpenSSL dynamically; -static needs only libc and
+#     libgcc, which stay); and MariaDB's maintenance tools, with their mysql*
+#     names. gcc's linker plugin (liblto_plugin.so) and lto-wrapper stay: gcc
+#     uses them for every link.
+drops=(
+	'var/lib/apt/lists/*_*'
+	usr/libexec/gcc/aarch64-linux-gnu/14/lto1
+	usr/bin/aarch64-linux-gnu-lto-dump-14 usr/bin/lto-dump-14 usr/bin/lto-dump
+	'usr/lib/aarch64-linux-gnu/lib'{asan,hwasan,lsan,tsan,ubsan}'.so*'
+	'usr/lib/gcc/aarch64-linux-gnu/14/lib'{asan,hwasan,lsan,tsan,ubsan}'*'
+	usr/lib/gcc/aarch64-linux-gnu/14/libsanitizer.spec
+	usr/lib/aarch64-linux-gnu/{libcrypto,libssl,libsystemd}.a
+	usr/bin/{aria_chk,aria_dump_log,aria_ftdump,aria_pack,aria_read_log}
+	usr/bin/{myisamchk,myisam_ftdump,myisamlog,myisampack}
+	usr/bin/{mariadb-binlog,mariadb-slap,mariadb-plugin,innochecksum}
+	usr/bin/{mysqlbinlog,mysqlslap,mysql_plugin}
+)
+dropped=0
+shopt -s nullglob
+for layer in "$upper" "$distro"; do
+	for pattern in "${drops[@]}"; do
+		# shellcheck disable=SC2086 # the pattern is globbed in the layer
+		for p in "$layer"/$pattern; do
+			[ -e "$p" ] || [ -L "$p" ] || continue
+			f=${p#"$layer"/}
+			[ ! -e "$helpers/$f" ] || continue
+			mkdir -p "$helpers/$(dirname "$f")"
+			mknod "$helpers/$f" c 0 0
+			dropped=$((dropped + 1))
+		done
+	done
+done
+shopt -u nullglob
+[ "$dropped" -gt 0 ] || { echo "pack: nothing to drop: are the paths in step 3b right?" >&2; exit 1; }
+echo "pack: dropped $dropped files"
+
 (cd "$helpers" && find . -mindepth 1 -type d) | while IFS= read -r d; do
 	if [ -e "$upper/$d" ] || [ -L "$upper/$d" ]; then
 		below=$upper/$d
@@ -60,6 +102,53 @@ done
 		chmod 0755 "$helpers/$d"
 	fi
 done
+
+# 3c. A Firefox profile that Firefox has run in for a minute, which
+#     seed-browser copies to a lab's new profile: its start caches (written
+#     about 30 s into a run) take Firefox's first start in a lab from 27.8 to
+#     13.6 s (measured 2026-12-27). Made in a writable view of the image as it
+#     will be (chroot), by seed-browser itself, headless, with WebSeed's
+#     preferences; kept without its locks, its open databases' journals (which
+#     a clean stop leaves empty) and what one run leaves (session, crashes),
+#     owned by root as the other helpers are.
+bake=/run/seed-bake
+made=$helpers/usr/local/lib/seed/firefox/profile
+rm -rf /data/bake-upper /data/bake-work
+mkdir -p /data/bake-upper /data/bake-work "$bake"
+mount -t overlay overlay -o "lowerdir=$helpers:$upper:$distro,upperdir=/data/bake-upper,workdir=/data/bake-work,redirect_dir=off,metacopy=off,xino=off" "$bake"
+unbake() {
+	local m
+	for m in run tmp dev/shm dev/pts dev sys proc; do
+		! mountpoint -q "$bake/$m" || umount "$bake/$m"
+	done
+	! mountpoint -q "$bake" || umount "$bake"
+}
+trap unbake EXIT
+for m in proc sys dev dev/pts; do mount --bind "/$m" "$bake/$m"; done
+for m in dev/shm tmp run; do mount -t tmpfs tmpfs "$bake/$m"; done
+ip link set lo up 2>/dev/null || true
+chroot "$bake" /bin/bash -euc '
+	seed-browser start --headless
+	seed-browser wait 300
+	sleep 60
+	seed-browser stop
+'
+unbake
+trap - EXIT
+p=/data/bake-upper/home/seed/.mozilla/webseed
+if [ ! -s "$p/startupCache/scriptCache.bin" ] || ! grep -F extensions.lastAppBuildId "$p/prefs.js" >/dev/null; then
+	echo "pack: Firefox's run left no start caches in its profile" >&2
+	exit 1
+fi
+rm -rf "$made"
+cp -R "$p" "$made"
+rm -rf "${made:?}"/{lock,.parentlock,WebDriverBiDiServer.json,user.js,chrome,sessionstore-backups,sessionstore.jsonlz4,crashes,minidumps}
+find "$made" \( -name '*-wal' -o -name '*-shm' -o -name '*-journal' \) -delete
+chown -R root:root "$made"
+find "$made" -type d -exec chmod 0755 {} +
+find "$made" -type f -exec chmod 0644 {} +
+rm -rf /data/bake-upper /data/bake-work
+echo "pack: Firefox's profile: $(du -sh "$made" | cut -f1)"
 
 # 4. A read-only view of Debian plus the changes plus the helpers, without
 #    unkernel's layer.

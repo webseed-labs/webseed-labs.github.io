@@ -52,8 +52,28 @@ describe("the WebSeed disk", { timeout: 900_000 }, () => {
   test("is within the size estimate", () => {
     const mb = statSync(diskPath()).size / 1e6;
     console.log(`seed.erofs: ${mb.toFixed(1)} MB`);
-    // 445 MB with the web labs' Firefox, PHP, MariaDB and Elgg (2026-12-21); the Pages artifact must stay under 1 GB (spec 5.3).
+    // 445 MB with the web labs' Firefox, PHP, MariaDB and Elgg (2026-12-21), 383 MB without what no lab uses and with a
+    // Firefox profile made at build (2026-12-27); the Pages artifact must stay under 1 GB (spec 5.3).
     assert.ok(mb <= 500, `${mb} MB`);
+  });
+
+  test("leaves out what no lab uses, and gcc still compiles, links statically and with OpenSSL", async () => {
+    // Hidden by whiteouts at pack (spec 5.2): no lab installs packages, optimises at link time, uses a
+    // sanitizer, links OpenSSL or systemd statically, or maintains MariaDB's tables offline.
+    assert.equal(
+      await sh(m.vm, [
+        "ls /var/lib/apt/lists | grep -c _ || true",
+        "ls -d /usr/libexec/gcc/aarch64-linux-gnu/14/lto1 /usr/bin/lto-dump-14 /usr/lib/aarch64-linux-gnu/libasan.so* /usr/lib/aarch64-linux-gnu/libcrypto.a /usr/bin/aria_chk /usr/bin/myisamchk /usr/bin/mariadb-binlog 2>/dev/null | wc -l",
+      ].join("; ")),
+      "0\n0\n",
+    );
+    await sh(m.vm, [
+      "cd /tmp",
+      `printf '#include <stdio.h>\\n#include <openssl/evp.h>\\nint main(void) { printf("%%d\\\\n", EVP_MD_get_size(EVP_sha256())); return 0; }\\n' >t.c`,
+      "gcc -O2 -o t t.c -lcrypto && ./t | grep -x 32",
+      `printf 'int main(void) { return 7; }\\n' >s.c && gcc -static -fno-stack-protector -z execstack -o s s.c && { ./s; test $? = 7; }`,
+    ].join(" && "));
+    assert.match(await sh(m.vm, "mariadb --version; mariadb-dump --version"), /^mariadb .*\nmariadb-dump /);
   });
 
   test("has the seed account, password dees, with sudo", async () => {
@@ -230,6 +250,22 @@ describe("web labs", { timeout: 900_000 }, () => {
     // Firefox's policy (no add-on, locked preferences) is root's: seed can neither change it nor put another in its place.
     assert.equal(await sh(m.vm, "stat -c '%a %U:%G' /etc/firefox /etc/firefox/policies /etc/firefox/policies/policies.json"), "755 root:root\n".repeat(2) + "644 root:root\n");
     await sh(m.vm, `python3 -c 'import sys; sys.path.insert(0, "/usr/local/lib/seed"); import victim, elgg; victim._load()'`, { timeoutMs: 120_000 }); // _load: websockets, imported by the first Victim
+  });
+
+  test("has a Firefox profile made at build, with its start caches and without what its run left", async () => {
+    const made = "/usr/local/lib/seed/firefox/profile";
+    assert.equal(await sh(m.vm, `stat -c '%a %U:%G' ${made}`), "755 root:root\n");
+    await sh(m.vm, `test -s ${made}/startupCache/scriptCache.bin && grep -q extensions.lastAppBuildId ${made}/prefs.js && test -s ${made}/extensions.json`);
+    // One owner and two modes, and none of a run's locks, session, crashes or open journals, nor what seed-browser writes at each start.
+    assert.equal(
+      await sh(m.vm, [
+        `cd ${made}`,
+        "find . \\( -type d ! -perm 0755 \\) -o \\( -type f ! -perm 0644 \\) -o ! -user root -o ! -group root -o ! \\( -type d -o -type f \\) | wc -l",
+        "ls -d lock .parentlock WebDriverBiDiServer.json user.js chrome sessionstore.jsonlz4 sessionstore-backups crashes minidumps 2>/dev/null | wc -l",
+        "find . -name '*-wal' -o -name '*-shm' -o -name '*-journal' | wc -l",
+      ].join(" && ")),
+      "0\n0\n0\n",
+    );
   });
 
   test("has unkernel's Wayland launcher and relay", async () => {

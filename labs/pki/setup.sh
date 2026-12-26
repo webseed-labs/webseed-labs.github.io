@@ -25,8 +25,8 @@ cat >/etc/apache2/conf-available/webseed-small.conf <<'CONF'
 	ServerLimit 2
 </IfModule>
 CONF
-a2enmod -q ssl >/dev/null
-a2enconf -q webseed-small >/dev/null
-a2ensite -q bank32_apache_ssl >/dev/null
+seed_a2en mod ssl
+seed_a2en conf webseed-small
+seed_a2en site bank32_apache_ssl
 seed_addr 10.9.0.80/24
 grep -qF 'www.bank32.com' /etc/hosts || echo '10.9.0.80 www.bank32.com' >>/etc/hosts

@@ -27,8 +27,8 @@ install -m 0644 "$L/check/frame.html" /var/www/clickjacking-check/frame.html
 [ -e /etc/apache2/sites-available/apache_defender.conf ] || install -m 0644 "$L/apache_defender.conf" /etc/apache2/sites-available/apache_defender.conf
 install -m 0644 "$L/apache_attacker.conf" /etc/apache2/sites-available/apache_attacker.conf
 install -m 0644 "$L/webseed-clickjacking.conf" /etc/apache2/conf-available/webseed-clickjacking.conf
-a2ensite -q apache_defender apache_attacker >/dev/null
-a2enconf -q webseed-clickjacking >/dev/null
+seed_a2en site apache_defender apache_attacker
+seed_a2en conf webseed-clickjacking
 # A Task 5 edit that Apache cannot read (SEED's own placeholder line is one)
 # would keep Apache from starting, and the lab with it: then the student's
 # file is kept as apache_defender.conf.broken, SEED's goes back with a note at
@@ -36,7 +36,7 @@ a2enconf -q webseed-clickjacking >/dev/null
 # mod_headers, and Apache's checks need its run directories (seed_apache_php
 # makes both too).
 site=/etc/apache2/sites-available/apache_defender.conf
-a2enmod -q headers >/dev/null
+seed_a2en mod headers
 install -d -o www-data -g www-data /run/apache2 /run/apache2/socks /run/lock/apache2
 if ! err=$(apache2ctl configtest 2>&1) && [[ $err == *apache_defender.conf* ]] && ! cmp -s "$L/apache_defender.conf" "$site"; then
 	# Two lines of it, on one line, without control characters or backslashes
