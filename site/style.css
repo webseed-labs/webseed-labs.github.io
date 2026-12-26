@@ -128,7 +128,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 :root:not([data-style]) .style-pick { display: none; }
 .style-button { display: inline-flex; align-items: center; gap: 0.45rem; anchor-name: --style; }
 .lang-pick .style-button { anchor-name: --lang; }
-.lang-mark { font-size: 0.8125rem; font-weight: 700; line-height: 1; }
+/* As tall as the swatch, whatever font draws 文, so the two buttons match. */
+.lang-mark { display: grid; place-items: center; height: 1.05rem; font-size: 0.8125rem; font-weight: 700; line-height: 1; }
 .swatch { display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; border: 1px solid var(--muted); border-radius: 50%; background: linear-gradient(135deg, var(--bg) 0 50%, var(--accent) 50% 75%, var(--accent-2) 75%); }
 .style-menu { position: fixed; inset: 3.25rem 0.75rem auto auto; margin: 0; padding: 0.4rem; color: var(--fg); }
 @supports (position-anchor: --style) {
