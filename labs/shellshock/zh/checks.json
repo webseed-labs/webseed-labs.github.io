@@ -1,0 +1,9 @@
+[
+  ["There is no file in /tmp owned by www-data yet. Task 3.C asks the server to create one.", "/tmp 中还没有属于 www-data 的文件。任务 3.C 要你让服务器创建一个。"],
+  ["Check looks before Task 3.D deletes it.", "在任务 3.D 删掉它之前运行检查。"],
+  ["No process of the web server (www-data) is connected to 10.9.0.1, port 9090.", "Web 服务器（www-data）没有任何进程连接到 10.9.0.1 的 9090 端口。"],
+  ["Keep the reverse shell open while you press Check.", "运行检查时，让反向 shell 保持打开。"],
+  ["The first line of /usr/lib/cgi-bin/vul.cgi is not #!/bin/bash.", "/usr/lib/cgi-bin/vul.cgi 的第一行不是 #!/bin/bash。"],
+  ["vul.cgi does not answer with Hello World. Check that it still runs.", "vul.cgi 没有返回 Hello World。确认它还能运行。"],
+  ["A Shellshock request still made a file in /tmp through vul.cgi.", "一个 Shellshock 请求仍然通过 vul.cgi 在 /tmp 中创建了文件。"]
+]

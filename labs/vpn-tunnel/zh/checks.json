@@ -1,0 +1,18 @@
+[
+  ["host1 received client's ping through the tunnel.", "host1 经隧道收到了 client 的 ping。"],
+  ["host1 never received client's ping. Is the tunnel running at both ends, and does client send packets for 192.168.60.0/24 into it?", "host1 没有收到 client 的 ping。隧道两端都在运行吗？client 会把发往 192.168.60.0/24 的数据包送进隧道吗？"],
+  ["client got the telnet login prompt from 192.168.60.5 through the tunnel.", "client 经隧道收到了 192.168.60.5 的 telnet 登录提示。"],
+  ["client got a login prompt, but host1 has no matching connection, so the connection did not travel through a tunnel to host1.", "client 收到了登录提示，但 host1 上没有对应的连接，所以这个连接不是经隧道到达 host1 的。"],
+  ["client could not get host1's telnet login prompt (port 23). Does a ping work first?", "client 没能收到 host1 的 telnet 登录提示（端口 23）。先看看 ping 能不能通。"],
+  ["host1 still has a default route.", "host1 还有默认路由。"],
+  ["host1 has no default route and still answers client's ping through the tunnel.", "host1 没有默认路由，仍经隧道应答了 client 的 ping。"],
+  ["client's ping to 192.168.60.5 got no reply. host1 has no default route: can its replies find their way back?", "client 对 192.168.60.5 的 ping 没有收到应答。host1 没有默认路由：它的应答能找到回去的路吗？"],
+  ["client got a reply, but host1 never received the request, so the packets did not travel through a tunnel to host1.", "client 收到了应答，但 host1 没有收到请求，所以数据包不是经隧道到达 host1 的。"],
+  ["hosta pinged 192.168.60.5 through the tunnel between crouter and router.", "hosta 经 crouter 和 router 之间的隧道 ping 通了 192.168.60.5。"],
+  ["hosta's ping to 192.168.60.5 got no reply. Is the tunnel between crouter and router running, and can the reply find its way back?", "hosta 对 192.168.60.5 的 ping 没有收到应答。crouter 和 router 之间的隧道在运行吗？应答能找到回去的路吗？"],
+  ["hosta got a reply, but host1 never received the request, so the packets did not travel through a tunnel to host1.", "hosta 收到了应答，但 host1 没有收到请求，所以数据包不是经隧道到达 host1 的。"],
+  ["$what has no route to $dest.", "$what 没有去往 $dest 的路由。"],
+  ["$what does not send packets for $dest into a TUN interface, so they cannot go through a tunnel.", "$what 没有把发往 $dest 的数据包送进 TUN 接口，所以它们无法经过隧道。"],
+  ["no connection: %s", "无法连接：%s"],
+  ["no login prompt", "没有登录提示"]
+]

@@ -3,7 +3,9 @@
 // file, which the lab page fetches when a student first asks for a hint (spec 4.1).
 import { Marked, type Token, type Tokens } from "marked";
 import { isGuided, type Lab } from "../src/lab/load.ts";
+import type { Lang } from "../src/lab/locale.ts";
 import { labMarkdown, sessionCommands, type LabMarkdownContext } from "./markdown.ts";
+import { wordsFor } from "./words.ts";
 
 /** A task's help: its hints, then its answer (Markdown from parseHelp, HTML from renderHelp). */
 export interface HelpParts {
@@ -49,12 +51,15 @@ export function parseHelp(src: string, file: string): HelpParts {
   return { hints: parts.slice(0, -1).map(text), answer: text(parts[parts.length - 1]) };
 }
 
-/** Each task's help as HTML, by task id; null for a lab without help (src/lab/load.ts: every task or none). */
-export function renderHelp(lab: Lab): Record<string, HelpParts> | null {
+/**
+ * Each task's help as HTML, by task id; null for a lab without help (src/lab/load.ts: every task or none).
+ * In a language other than English, `lab` is the lab in it (src/lab/locale.ts localize).
+ */
+export function renderHelp(lab: Lab, lang: Lang = "en"): Record<string, HelpParts> | null {
   const m = lab.manifest;
   if (!lab.files.some((f) => f.path.startsWith("help/"))) return null;
   // Help has no figures: each is shown once, in the instructions.
-  const ctx: LabMarkdownContext = { labId: m.id, guided: isGuided(lab), figures: new Map(), used: new Set() };
+  const ctx: LabMarkdownContext = { labId: m.id, guided: isGuided(lab), figures: new Map(), used: new Set(), words: wordsFor(lang) };
   const names = new Set<string>();
   const out: Record<string, HelpParts> = {};
   for (const t of m.tasks) {

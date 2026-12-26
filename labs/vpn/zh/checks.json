@@ -1,0 +1,21 @@
+[
+  ["client pinged 192.168.60.5 through the tunnel.", "client 经过隧道 ping 通了 192.168.60.5。"],
+  ["client's ping to 192.168.60.5 got no reply. Is the tunnel running at both ends, and can the reply find its way back?", "client 对 192.168.60.5 的 ping 没有收到应答。隧道两端都在运行吗？应答能找到回来的路吗？"],
+  ["client got a reply, but host-v never received the request, so the packets did not travel through a tunnel to host-v.", "client 收到了应答，但 host-v 从没收到请求，所以数据包不是经过隧道到达 host-v 的。"],
+  ["client pinged 192.168.60.5, and the tunnel's traffic on seednet is TLS.", "client ping 通了 192.168.60.5，而且隧道在 seednet 上的流量是 TLS。"],
+  ["$what has no route to $dest.", "$what 没有去往 $dest 的路由。"],
+  ["$what does not send packets for $dest into a TUN interface, so they cannot go through a tunnel.", "$what 没有把发往 $dest 的数据包送进 TUN 接口，所以它们无法经过隧道。"],
+  ["An ICMP echo packet crossed seednet (from %s to %s) while client pinged 192.168.60.5; the ping must travel inside the tunnel.", "client ping 192.168.60.5 时，有一个 ICMP 回显数据包经过了 seednet（从 %s 到 %s）；ping 必须在隧道里传送。"],
+  ["Between 10.9.0.5 and 10.9.0.11 on seednet there is %s traffic, not only a TLS connection over TCP.", "seednet 上 10.9.0.5 和 10.9.0.11 之间有 %s 流量，而不只有一个基于 TCP 的 TLS 连接。"],
+  ["The data the ping carried is visible in a packet on seednet (from %s to %s), so the traffic is not encrypted.", "ping 携带的数据出现在 seednet 上的一个数据包里（从 %s 到 %s），所以流量没有加密。"],
+  ["The address 192.168.60.5 is visible in a packet on seednet (from %s to %s), so the traffic is not encrypted.", "地址 192.168.60.5 出现在 seednet 上的一个数据包里（从 %s 到 %s），所以流量没有加密。"],
+  ["No packets between 10.9.0.5 and 10.9.0.11 appeared on seednet while client pinged 192.168.60.5.", "client ping 192.168.60.5 时，seednet 上没有出现 10.9.0.5 和 10.9.0.11 之间的数据包。"],
+  ["The tunnel's TCP connection carried no data while client pinged 192.168.60.5.", "client ping 192.168.60.5 时，隧道的 TCP 连接没有传送任何数据。"],
+  ["The data the ping carried is visible in the packets between 10.9.0.5 and 10.9.0.11, so the tunnel's traffic is not encrypted.", "ping 携带的数据出现在 10.9.0.5 和 10.9.0.11 之间的数据包里，所以隧道的流量没有加密。"],
+  ["The address 192.168.60.5 is visible in the packets between 10.9.0.5 and 10.9.0.11, so the tunnel's traffic is not encrypted.", "地址 192.168.60.5 出现在 10.9.0.5 和 10.9.0.11 之间的数据包里，所以隧道的流量没有加密。"],
+  ["The data of the tunnel's TCP connection does not parse as TLS records (type, version 3.x, length).", "隧道 TCP 连接中的数据不能解析为 TLS 记录（类型、版本 3.x、长度）。"],
+  ["TLS application data crossed seednet in only one direction while client pinged 192.168.60.5; the request and the reply both need to.", "client ping 192.168.60.5 时，TLS 应用数据只在一个方向上经过了 seednet；请求和应答都要经过它。"],
+  ["The tunnel carried only %d bytes of TLS application data while client pinged; expected at least %d.", "client ping 时，隧道只传送了 %d 字节的 TLS 应用数据；至少应有 %d 字节。"],
+  ["The TLS application data looks neither random nor encrypted: only %d of 256 byte values occur in %d bytes.", "TLS 应用数据看起来既不随机，也不像加密过：256 种字节值中只有 %d 种出现在这 %d 字节里。"],
+  ["TLS: %d bytes of application data in %d TCP streams", "TLS：%d 字节应用数据，分布在 %d 个 TCP 流中"]
+]

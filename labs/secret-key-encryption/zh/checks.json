@@ -1,0 +1,10 @@
+[
+  ["Found a picture with ECB's repeated blocks and one without.", "找到了一张带有 ECB 重复分组的图片，也找到了一张没有的。"],
+  ["Found no encrypted picture yet. Encrypt pic_original.bmp with ECB and with CBC,", "还没有找到加密过的图片。分别用 ECB 和 CBC 加密 pic_original.bmp，"],
+  ["then put the original 54-byte header in front of each result.", "再在每个结果前面加上原来 54 字节的头部。"],
+  ["No picture with ECB's repeated blocks.", "没有一张图片带有 ECB 的重复分组。"],
+  ["No picture from a chaining mode such as CBC.", "没有一张图片来自 CBC 这类链接模式。"],
+  ["Write the key you find into ~/lab/task7-key.txt (the word, with or without its # padding).", "把你找到的密钥写进 ~/lab/task7-key.txt（写那个单词即可，带不带 # 填充都行）。"],
+  ["That is the key.", "这就是密钥。"],
+  ["\\\"$key\\\" is not the key. Check that your program pads each word with # to 16 bytes.", "“$key”不是密钥。确认你的程序把每个单词都用 # 填充到了 16 字节。"]
+]

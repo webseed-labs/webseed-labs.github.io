@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 260">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- Three hosts; time runs down each host's line -->
+  <rect class="node attacker" x="12" y="8" width="96" height="44" rx="6"/>
+  <text class="label-strong" x="60" y="35" text-anchor="middle">攻击者</text>
+  <rect class="node victim" x="192" y="8" width="96" height="44" rx="6"/>
+  <text class="label-strong" x="240" y="35" text-anchor="middle">目标</text>
+  <rect class="node server" x="366" y="8" width="108" height="44" rx="6"/>
+  <text class="label-strong" x="420" y="27" text-anchor="middle">受信任的主机</text>
+  <text class="label-muted" x="420" y="44" text-anchor="middle">已静默</text>
+
+  <line class="node" x1="60" y1="52" x2="60" y2="252"/>
+  <line class="node" x1="240" y1="52" x2="240" y2="252"/>
+  <line class="node" x1="420" y1="52" x2="420" y2="252"/>
+
+  <!-- 1: a SYN with the trusted host's address as its source -->
+  <text x="150" y="88" text-anchor="middle">SYN, seq x</text>
+  <line class="flow attack" x1="60" y1="96" x2="238" y2="96" marker-end="url(#arrow-attack)"/>
+  <text class="label-muted" x="150" y="114" text-anchor="middle">源：受信任的主机</text>
+
+  <!-- 2: the target's SYN+ACK goes to the trusted host, not to the attacker -->
+  <text x="330" y="148" text-anchor="middle">SYN+ACK, seq y</text>
+  <line class="flow" x1="240" y1="156" x2="418" y2="156" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="330" y="174" text-anchor="middle">ack x+1</text>
+  <text class="label-strong" x="70" y="161">看不到 y</text>
+
+  <!-- 3: the ACK must acknowledge y+1 all the same -->
+  <text x="150" y="208" text-anchor="middle">ACK, ack y+1</text>
+  <line class="flow attack" x1="60" y1="216" x2="238" y2="216" marker-end="url(#arrow-attack)"/>
+  <text class="label-muted" x="150" y="234" text-anchor="middle">预测出 y</text>
+  <text class="label-muted" x="250" y="221">连接打开</text>
+</svg>

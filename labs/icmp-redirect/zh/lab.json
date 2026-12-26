@@ -1,0 +1,35 @@
+{
+  "title": "ICMP 重定向攻击实验",
+  "tasks": [
+    { "id": "01", "title": "发起 ICMP 重定向攻击", "goal": "伪造一条 ICMP 重定向，让受害者把发往 192.168.60.5 的数据包交给 mal-router，再弄清攻击在哪些情况下依然有效。" },
+    { "id": "02", "title": "发起中间人攻击", "goal": "在受害者的数据包经过 mal-router 时，把它的 netcat 消息里你的名字（不带姓）换成一串同样长度的 A。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这里是攻击者 `10.9.0.1`。在这里用 `sudo python3` 发送伪造的重定向。",
+        "受害者在 `victim` 标签页里。用 `sudo tcpdump -i seednet -n icmp` 观察局域网。",
+        "实验说明在这个终端旁边。“检查”测试一个任务，“导出”保存一份你的工作副本。"
+      ]
+    },
+    {
+      "label": "victim",
+      "welcome": [
+        "`victim`（`10.9.0.5`）上的 root shell。它到 `192.168.60.0/24` 的路由经过 `10.9.0.11`。",
+        "用 `ip route` 和 `ip route show cache` 查看它的路由；用 `mtr -n 192.168.60.5` 跟踪路径。"
+      ]
+    },
+    {
+      "label": "mal-router",
+      "welcome": [
+        "`mal-router`（`10.9.0.111`）上的 root shell：恶意路由器。它会转发数据包。",
+        "你的文件在 `/home/seed/lab` 里。任务 2 的程序在这里运行。"
+      ]
+    },
+    {
+      "label": "host-b1",
+      "welcome": ["`host-b1`（`192.168.60.5`）上的 root shell：目的主机。", "任务 2：在这里用 `nc -lp 9090` 启动 netcat 服务器。"]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+[
+  ["The victim has $n half-open telnet connections, which meets what the task asks for.", "受害者上有 $n 个半开的 telnet 连接，达到了任务的要求。"],
+  ["The victim has $n half-open telnet connections ($need needed). Run Check while your SYN flood is running.", "受害者上有 $n 个半开的 telnet 连接（需要 $need 个）。在 SYN 洪泛进行时运行检查。"],
+  ["A shell on the victim is connected to your port 9090.", "受害者上有一个 shell 连到了你的 9090 端口。"],
+  ["No shell on the victim is connected to port 9090 on 10.9.0.1.", "受害者上没有 shell 连到 10.9.0.1 的 9090 端口。"],
+  ["Start nc -lnv 9090 first, then hijack the session.", "先启动 nc -lnv 9090，再劫持会话。"]
+]

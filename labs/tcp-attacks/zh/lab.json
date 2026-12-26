@@ -1,0 +1,35 @@
+{
+  "title": "TCP/IP 攻击实验",
+  "tasks": [
+    { "id": "01", "title": "SYN 洪泛攻击", "goal": "用伪造的 SYN 填满受害者的半开连接队列，先用 Python，再用 C，让 user1 无法 telnet 到它。" },
+    { "id": "02", "title": "针对 telnet 连接的 TCP RST 攻击", "goal": "用 Scapy 伪造一个 TCP RST 数据包，断开 user1 与受害者之间的 telnet 会话。" },
+    { "id": "03", "title": "TCP 会话劫持", "goal": "把你自己的一条命令注入 user1 与受害者之间的 telnet 会话，让 telnet 服务器执行它。" },
+    { "id": "04", "title": "用 TCP 会话劫持建立反向 shell", "goal": "劫持 user1 与受害者之间的 telnet 会话，运行一条反向 shell 命令，在受害者上得到一个连回你这里的 shell。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是攻击者 `10.9.0.1`，它能看到局域网上的全部流量。",
+        "查看 telnet 流量：`sudo tcpdump -i seednet -n tcp port 23`",
+        "其他标签页是各台主机上的 root shell；`seedhosts` 会列出这些主机。",
+        "实验说明就在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作。"
+      ]
+    },
+    {
+      "label": "victim",
+      "welcome": [
+        "受害者 `10.9.0.5` 上的 root shell。它运行着 telnet 服务器。",
+        "任务 1 从这里开始：`sysctl net.ipv4.tcp_max_syn_backlog`"
+      ]
+    },
+    {
+      "label": "user1",
+      "welcome": ["`user1`（`10.9.0.6`）上的 root shell。", "以 `seed` 身份 telnet 到受害者，密码是 `dees`：`telnet 10.9.0.5`"]
+    },
+    {
+      "label": "user2",
+      "welcome": ["`user2`（`10.9.0.7`）上的 root shell。", "以 `seed` 身份 telnet 到受害者，密码是 `dees`：`telnet 10.9.0.5`"]
+    }
+  ]
+}

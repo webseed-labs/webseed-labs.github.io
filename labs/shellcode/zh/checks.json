@@ -1,0 +1,19 @@
+[
+  ["~/lab/hello does not exist yet. Assemble hello.s with as and link it with ld.", "~/lab/hello 还不存在。用 as 汇编 hello.s，再用 ld 链接。"],
+  ["~/lab/hello is not an ELF executable. Build it with as and ld.", "~/lab/hello 不是 ELF 可执行文件。用 as 和 ld 构建它。"],
+  ["~/lab/hello prints the greeting.", "~/lab/hello 打印出了问候语。"],
+  ["~/lab/hello runs, but it does not print the greeting of hello.s.", "~/lab/hello 能运行，但没有打印出 hello.s 的问候语。"],
+  ["myenv64.s has nothing in its .text section.", "myenv64.s 的 .text 节里什么也没有。"],
+  ["myenv64.s still has $z zero byte(s) in .text. Check the machine code with objdump -d.", "myenv64.s 的 .text 里还有 $z 个零字节。用 objdump -d 查看机器码。"],
+  ["myenv64.s has no zero byte, but when it runs it does not print exactly the three variables of Task 2.d.", "myenv64.s 没有零字节，但运行时打印的内容和任务 2.d 的三个变量不完全一致。"],
+  ["mysh64.s and myenv64.s have no zero byte and do what Task 2 asks.", "mysh64.s 和 myenv64.s 都没有零字节，也完成了任务 2 的要求。"],
+  ["another_sh64.s has no zero byte and runs the command.", "another_sh64.s 没有零字节，也运行了那条命令。"],
+  ["~/lab/$n.s is missing.", "~/lab/$n.s 不存在。"],
+  ["Check could not read ~/lab/$n.s.", "检查无法读取 ~/lab/$n.s。"],
+  ["as cannot assemble $n.s:", "as 无法汇编 $n.s："],
+  ["ld cannot link $n.o:", "ld 无法链接 $n.o："],
+  ["$n.s puts something in a section other than .text (${other% }). Put all of your code and data in .text: shellcode is one block of bytes.", "$n.s 在 .text 以外的节里放了内容（${other% }）。把所有代码和数据都放进 .text：shellcode 是一整块字节。"],
+  ["$n.s has nothing in its .text section.", "$n.s 的 .text 节里什么也没有。"],
+  ["$n.s still has $z zero byte(s) in .text. Check the machine code with objdump -d.", "$n.s 的 .text 里还有 $z 个零字节。用 objdump -d 查看机器码。"],
+  ["$n.s has no zero byte, but when it runs it does not print hello followed by a directory listing (ls -la).", "$n.s 没有零字节，但运行时没有打印出 hello 和随后的目录列表（ls -la）。"]
+]

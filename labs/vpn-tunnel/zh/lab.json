@@ -1,0 +1,61 @@
+{
+  "title": "VPN 隧道实验",
+  "tasks": [
+    { "id": "01", "title": "网络设置", "goal": "确认主机 U 能访问 VPN 服务器，服务器能访问主机 V，主机 U 访问不到主机 V，你也能抓到数据包。" },
+    { "id": "02", "title": "创建并配置 TUN 接口", "goal": "创建一个以你的姓命名的 TUN 接口并配置它，然后从中读取数据包，再向它写入数据包。" },
+    { "id": "03", "title": "通过隧道把 IP 数据包发给 VPN 服务器", "goal": "把 TUN 接口中的数据包装进 UDP 发给 VPN 服务器，并把发往私有网络的 ping 路由进隧道。" },
+    { "id": "04", "title": "搭建 VPN 服务器", "goal": "让 VPN 服务器把隧道送来的数据包写进它自己的 TUN 接口，使主机 U 的 ping 能到达主机 V。" },
+    { "id": "05", "title": "处理双向流量", "goal": "让你的客户端和服务器双向传送数据包，使主机 U 能通过隧道 ping 主机 V，并 telnet 到主机 V。" },
+    { "id": "06", "title": "隧道中断实验", "goal": "在 telnet 会话中断开隧道，再重建它，看看连接会怎样。" },
+    { "id": "07", "title": "主机 V 上的路由实验", "goal": "把主机 V 的默认路由换成一条更具体的路由，让它的应答仍能回到 VPN 服务器。" },
+    { "id": "08", "title": "私有网络之间的 VPN", "goal": "在两个私有网络的网关之间建一条隧道，把两个网络连起来，并证明它们的数据包经过这条隧道。" },
+    { "id": "09", "title": "TAP 接口实验", "goal": "创建一个 TAP 接口，读取从中出来的以太网帧，再把伪造的 ARP 应答写回去。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是虚拟机 `10.9.0.1`：“互联网”`10.9.0.0/24` 的网关。在这里编辑你的文件，位置是 `~/lab/volumes`。",
+        "其他标签页是各台机器上的 root shell。在那些机器上，同一个文件夹是 `/home/seed/lab/volumes`。",
+        "`seedhosts` 列出各台机器，`seedsh crouter` 打开其中一台的 shell。实验说明在这个终端旁边。"
+      ]
+    },
+    {
+      "label": "client",
+      "welcome": [
+        "`client`（主机 U）上的 root shell，地址 `10.9.0.5`：VPN 客户端。任务 2 到 9 在这里运行你的客户端程序。",
+        "你的文件在 `/home/seed/lab/volumes`。在那里以 root 身份运行 `./tun.py`。",
+        "任务 1：`client` 应该能访问 `router`（`10.9.0.11`），但访问不到 `192.168.60.5`。"
+      ]
+    },
+    {
+      "label": "router",
+      "welcome": [
+        "`router` 上的 root shell，地址 `10.9.0.11` 和 `192.168.60.11`：VPN 服务器，也是私有网络的网关。",
+        "你的服务器程序在这里运行。你的文件在 `/home/seed/lab/volumes`。",
+        "用 `tcpdump -i eth0 -n`（外部）或 `tcpdump -i eth1 -n`（私有网络）嗅探。"
+      ]
+    },
+    {
+      "label": "host1",
+      "welcome": [
+        "`host1`（主机 V）上的 root shell，地址 `192.168.60.5`，在私有网络 `192.168.60.0/24` 内。它运行着一个 telnet 服务器。",
+        "它的默认路由指向 `router`。用 `tcpdump -i eth0 -n` 观察到达的数据包。"
+      ]
+    },
+    {
+      "label": "crouter",
+      "welcome": [
+        "`crouter` 上的 root shell，地址 `10.9.0.12` 和 `192.168.50.12`：任务 8 的 VPN 客户端，也是 `192.168.50.0/24` 的网关。",
+        "你的文件在 `/home/seed/lab/volumes`。它后面的机器是 `hosta`（`192.168.50.5`）和 `hostb`。"
+      ]
+    },
+    {
+      "label": "hosta",
+      "welcome": [
+        "`hosta` 上的 root shell，地址 `192.168.50.5`：第二个私有网络中的一台机器，用于任务 8。",
+        "它的默认路由指向 `crouter`。它运行着一个 telnet 服务器。"
+      ]
+    }
+  ]
+}

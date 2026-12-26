@@ -1,0 +1,12 @@
+[
+  ["There is no file /tmp/xyz on X-Terminal.", "X-Terminal 上没有文件 /tmp/xyz。"],
+  ["/tmp/xyz exists, but seed does not own it. The command should run as seed on X-Terminal.", "/tmp/xyz 存在，但它的属主不是 seed。这条命令应该在 X-Terminal 上以 seed 身份运行。"],
+  ["/tmp/xyz is older than this lab session. Make it again with a fresh attack.", "/tmp/xyz 比这次实验会话还旧。用一次新的攻击重新创建它。"],
+  ["X-Terminal's rsh server has no record of making /tmp/xyz for a spoofed connection from the trusted server (10.9.0.6). The file has to come from the attack.", "X-Terminal 的 rsh 服务器没有记录表明，它为一条来自受信任服务器（10.9.0.6）的伪造连接创建了 /tmp/xyz。这个文件必须来自攻击。"],
+  ["/tmp/xyz was created on X-Terminal, by a command in an rsh session spoofed from the trusted server.", "/tmp/xyz 已在 X-Terminal 上创建，创建它的命令来自一个冒充受信任服务器的 rsh 会话。"],
+  ["There is no /home/seed/.rhosts on X-Terminal.", "X-Terminal 上没有 /home/seed/.rhosts。"],
+  ["/home/seed/.rhosts on X-Terminal does not have a line with \\\"+ +\\\".", "X-Terminal 上的 /home/seed/.rhosts 里没有写着“+ +”的一行。"],
+  ["X-Terminal's rsh server has no record of writing /home/seed/.rhosts for a spoofed connection from the trusted server (10.9.0.6). The line has to come from the attack.", "X-Terminal 的 rsh 服务器没有记录表明，它为一条来自受信任服务器（10.9.0.6）的伪造连接写入了 /home/seed/.rhosts。这一行必须来自攻击。"],
+  ["rsh 10.9.0.5 date as seed from the attacker's machine does not work yet (exit status $rc): ${out:0:200}", "在攻击者的机器上以 seed 身份运行 rsh 10.9.0.5 date 还不成功（退出状态 $rc）：${out:0:200}"],
+  ["rsh from the attacker's machine to X-Terminal works without a password, through the backdoor.", "通过后门，从攻击者的机器到 X-Terminal 的 rsh 不用密码就能工作。"]
+]

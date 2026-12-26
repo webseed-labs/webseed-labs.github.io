@@ -3,6 +3,7 @@
 // files add self-check questions, labelled callouts, Check notes and inline figures.
 import { Marked, Renderer, type Token, type Tokens } from "marked";
 import { inlineFigure } from "./figure.ts";
+import { WORDS, type Words } from "./words.ts";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -45,6 +46,8 @@ export interface LabMarkdownContext {
   figures: ReadonlyMap<string, string>;
   /** The figures rendered so far: the caller checks that every figure is shown. */
   used: Set<string>;
+  /** The page's words for callouts and self-check questions: English unless given. */
+  words?: Pick<Words, "callouts" | "showAnswer" | "hideAnswer">;
 }
 
 /** A figure's name, like a lab's id, never holds "_", so "<lab>_<name>_" prefixes cannot collide (spec 3.4). */
@@ -56,10 +59,8 @@ const CALLOUTS: Record<string, "questions" | "note" | "check" | "differs"> = {
   "Check:": "check",
   "Differs from SEED:": "differs",
 };
-const CALLOUT_NAMES = { questions: "Questions", note: "Note", differs: "Differs from SEED" };
-
-const callout = (kind: "questions" | "note" | "differs", body: string) =>
-  `<div class="callout ${kind}"><p class="callout-label">${CALLOUT_NAMES[kind]}</p>\n${body}</div>\n`;
+const callout = (kind: "questions" | "note" | "differs", body: string, words: Pick<Words, "callouts">) =>
+  `<div class="callout ${kind}"><p class="callout-label">${esc(words.callouts[kind])}</p>\n${body}</div>\n`;
 
 /**
  * A shell session's prompt: a code block with no language whose first line starts with "$ ", or a
@@ -146,8 +147,8 @@ function session(text: string, prompt: RegExp): string {
 /** A file an answer saves to ~/lab/answers/ (hints and answers spec 3.3). */
 export const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
-/** A list whose every item defines a term, "**term**: what it means", becomes term cards. */
-const TERM = /^(\*\*[^*\n]+\*\*[^:\n]{0,40}?):\s+(\S[\s\S]*)$/;
+/** A list whose every item defines a term, "**term**: what it means" (in Chinese "**术语**：释义"), becomes term cards. */
+const TERM = /^(\*\*[^*\n]+\*\*[^:：\n]{0,40}?)(?::\s+|：\s*)(\S[\s\S]*)$/;
 
 /** A heading's id within its step: "concepts-block-ciphers". */
 const slug = (text: string) =>
@@ -171,14 +172,16 @@ export interface Section {
  * step that shows the file, gives each ### heading an id in it ("concepts-block-ciphers"), and
  * the headings come back as `sections`, for the step's outline. `help` marks a part of a help file
  * (hints and answers spec 3): an answer's code blocks get their buttons' wrappers, and the names
- * of its file blocks come back as `files`.
+ * of its file blocks come back as `files`. `ids`, for a translation (src/lab/locale.ts), are its
+ * English file's ### ids, which its headings take in order, so links into the page work in both.
  */
 export function labMarkdown(
   src: string,
   ctx: LabMarkdownContext,
-  o: { file: string; minHeading?: number; check?: boolean; step?: string; help?: { part: "hint" | "answer"; browser: boolean } },
+  o: { file: string; minHeading?: number; check?: boolean; step?: string; help?: { part: "hint" | "answer"; browser: boolean }; ids?: string[] },
 ): { html: string; checkNote: string | null; sections: Section[]; files: string[] } {
   const minHeading = o.minHeading ?? 1;
+  const words = ctx.words ?? WORDS;
   let checkNote: string | null = null;
   const sections: Section[] = [];
   const files: string[] = [];
@@ -213,7 +216,7 @@ export function labMarkdown(
     if (!q || !a) fail("a question block needs both a question and an answer");
     return (
       `<details class="selfcheck"><summary><span class="q">${m.parseInline(q) as string}</span> ` +
-      `<span class="reveal"><span class="show">Show answer</span><span class="hide">Hide answer</span></span></summary>\n` +
+      `<span class="reveal"><span class="show">${esc(words.showAnswer)}</span><span class="hide">${esc(words.hideAnswer)}</span></span></summary>\n` +
       `<div class="answer">\n${m.parse(a) as string}</div></details>\n`
     );
   };
@@ -273,7 +276,7 @@ export function labMarkdown(
       heading(token) {
         if (token.depth !== 3 || !o.step) return false;
         const html = this.parser.parseInline(token.tokens) as string;
-        let id = `${o.step}-${slug(html)}`;
+        let id = o.ids ? (o.ids[sections.length] ?? fail(`more ### headings than the English file has`)) : `${o.step}-${slug(html)}`;
         // "-title" is the step heading's own id (site/instructions.ts).
         for (let n = 2; ids.has(id) || id === `${o.step}-title`; n++) id = `${o.step}-${slug(html)}-${n}`;
         ids.add(id);
@@ -315,8 +318,8 @@ export function labMarkdown(
           checkNote = body;
           return "";
         }
-        if (kind === "differs" && ctx.guided) return `<details class="differs"><summary>Differs from SEED</summary>\n${body}</details>\n`;
-        return callout(kind, body);
+        if (kind === "differs" && ctx.guided) return `<details class="differs"><summary>${esc(words.callouts.differs)}</summary>\n${body}</details>\n`;
+        return callout(kind, body, words);
       },
     },
   });

@@ -1,0 +1,14 @@
+[
+  ["There is no folder $dir yet.", "还没有文件夹 $dir。"],
+  ["$name does not verify with the certificates in client-certs.", "用 client-certs 里的证书无法验证 $name。"],
+  ["There is no CA certificate of your own under ~/lab yet. Make one (a self-signed certificate that says CA:TRUE).", "~/lab 下还没有你自己的 CA 证书。制作一张（标明 CA:TRUE 的自签名证书）。"],
+  ["Nothing listens on 10.9.0.43:443. Is your server running on the server host?", "10.9.0.43:443 上没有程序在监听。你的服务器在 server 主机上运行了吗？"],
+  ["10.9.0.43:443 does not give a certificate for $name that verifies against $ca.", "10.9.0.43:443 给出的 $name 的证书，无法用 $ca 验证。"],
+  ["No certificate under ~/lab that your CA signed has a DNS name in its subject alternative name.", "~/lab 下由你的 CA 签发的证书，主题备用名称里都没有 DNS 名字。"],
+  ["There is no CA certificate of your own under ~/lab yet (Task 2).", "~/lab 下还没有你自己的 CA 证书（任务 2）。"],
+  ["Nothing listens on 10.9.0.143:443. Is your proxy running on the proxy host?", "10.9.0.143:443 上没有程序在监听。你的代理在 proxy 主机上运行了吗？"],
+  ["The proxy answers for $name, but the page is not the site's.", "代理对 $name 做出了响应，但页面不是该网站的。"],
+  ["The proxy answers for $name, but the real site never saw a request from the proxy.", "代理对 $name 做出了响应，但真实网站从没收到来自代理的请求。"],
+  ["The proxy at 10.9.0.143:443 does not give a page for $name that verifies against $ca.", "10.9.0.143:443 上的代理给出的 $name 页面，无法用 $ca 验证。"],
+  ["Out of time: is your server busy with another connection?", "时间到了：你的服务器是不是正忙于另一个连接？"]
+]

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The three parties: the trusted site, the victim's browser, the attacker's site -->
+  <rect class="node server" x="5" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="65" y="27" text-anchor="middle">可信</text>
+  <text class="label-muted" x="65" y="44" text-anchor="middle">网站</text>
+  <rect class="node victim" x="180" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="240" y="27" text-anchor="middle">受害者的</text>
+  <text class="label-muted" x="240" y="44" text-anchor="middle">浏览器</text>
+  <rect class="node attacker" x="355" y="8" width="120" height="44" rx="6"/>
+  <text class="label-strong" x="415" y="27" text-anchor="middle">攻击者的</text>
+  <text class="label-muted" x="415" y="44" text-anchor="middle">网站</text>
+
+  <!-- Each party's line, top to bottom in time -->
+  <line class="node" x1="65" y1="52" x2="65" y2="294"/>
+  <line class="node" x1="240" y1="52" x2="240" y2="294"/>
+  <line class="node" x1="415" y1="52" x2="415" y2="294"/>
+
+  <!-- 1: the victim logs in, and the site gives the browser a session cookie -->
+  <text x="152" y="76" text-anchor="middle"><tspan class="label-strong">1</tspan> 登录</text>
+  <line class="flow" x1="240" y1="84" x2="67" y2="84" marker-end="url(#arrow)"/>
+  <text x="152" y="112" text-anchor="middle">会话 Cookie</text>
+  <line class="flow" x1="65" y1="120" x2="238" y2="120" marker-end="url(#arrow)"/>
+
+  <!-- 2 and 3: the victim opens the attacker's page, which comes with a request for the trusted site -->
+  <text x="327" y="148" text-anchor="middle"><tspan class="label-strong">2</tspan> 打开网页</text>
+  <line class="flow" x1="240" y1="156" x2="413" y2="156" marker-end="url(#arrow)"/>
+  <text x="327" y="184" text-anchor="middle"><tspan class="label-strong">3</tspan> 带请求的网页</text>
+  <line class="flow" x1="415" y1="192" x2="242" y2="192" marker-end="url(#arrow)"/>
+
+  <!-- 4: the browser sends that request to the trusted site, with the victim's cookie, and the site acts on it -->
+  <text x="152" y="220" text-anchor="middle"><tspan class="label-strong">4</tspan> 带 Cookie 的请求</text>
+  <line class="flow attack" x1="240" y1="228" x2="67" y2="228" marker-end="url(#arrow-attack)"/>
+  <rect class="region highlight" x="5" y="240" width="120" height="44" rx="4"/>
+  <text x="65" y="258" text-anchor="middle">以受害者</text>
+  <text x="65" y="275" text-anchor="middle">身份执行</text>
+</svg>

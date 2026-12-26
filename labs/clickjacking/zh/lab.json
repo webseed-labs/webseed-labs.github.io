@@ -1,0 +1,23 @@
+{
+  "title": "点击劫持攻击实验",
+  "tasks": [
+    { "id": "01", "title": "复制那个网站", "goal": "用一个覆盖整个页面的 iframe，把 Alice's Cupcakes 嵌进攻击者的页面，放在攻击者的按钮下面。" },
+    { "id": "02", "title": "开始点击劫持", "goal": "让攻击者的按钮隐形，并把它放在 Explore Menu 按钮上，让本想点 Alice 网站的点击落到攻击者那里。" },
+    { "id": "03", "title": "破坏框架", "goal": "为 Alice 的主页写一个框架破坏脚本，每当别的页面用框架嵌入它，就把顶层窗口转到这个页面。" },
+    { "id": "04", "title": "攻击者的对策（破解框架破坏）", "goal": "在攻击者的页面上用 iframe 的 sandbox 属性绕过防御者的框架破坏脚本，并解释它为什么有效。" },
+    { "id": "05", "title": "终极防御", "goal": "在防御者的网站上设置 X-Frame-Options 和 Content-Security-Policy 头部，看看每个头部怎样阻止攻击。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是实验机器。Alice's Cupcakes（`www.cjlab.com`）在 `10.9.0.5`，提供 `~/lab/defender` 里的文件。",
+        "攻击者的网站 `www.cjlab-attacker.com` 在 `10.9.0.105`，提供 `~/lab/attacker` 里的文件。在那里编辑页面。",
+        "防御者的 Apache 配置是 `/etc/apache2/sites-available/apache_defender.conf`：用 sudo 编辑它，然后运行 `sudo apache2ctl graceful`。",
+        "Firefox 在“浏览器”标签页里，会打开 Alice's Cupcakes。",
+        "从任务 1 开始。",
+        "实验说明就在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作。"
+      ]
+    }
+  ]
+}

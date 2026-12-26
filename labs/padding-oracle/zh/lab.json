@@ -1,0 +1,19 @@
+{
+  "title": "Padding Oracle 攻击实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "第 1 级 oracle 是 `nc 10.9.0.80 5000`，第 2 级 oracle 是 `nc 10.9.0.80 6000`。",
+        "`~/lab/manual_attack.py` 是任务 2 的起点。用 `cd ~/lab && python3 manual_attack.py` 运行它。",
+        "任务 3 要求你把明文写进 `~/lab/level2.txt`，好让检查测试它。",
+        "实验说明在这个终端旁边。“检查”测试一个任务，“导出”保存一份你的工作副本。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "熟悉填充", "goal": "看 AES-CBC 给 5、10 和 16 字节的文件加了什么填充，并解释 16 字节文件的结果。" },
+    { "id": "02", "title": "Padding Oracle 攻击（第 1 级）", "goal": "根据第 1 级 oracle 的回答，手动逐个求出 D2 的至少六个字节，再由它们得出块 P2 的末尾。" },
+    { "id": "03", "title": "Padding Oracle 攻击（第 2 级）", "goal": "把攻击自动化，只凭第 2 级 oracle 的回答，恢复它的秘密消息的每一块。" }
+  ]
+}

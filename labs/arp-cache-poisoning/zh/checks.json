@@ -1,0 +1,10 @@
+[
+  ["Poison hosta's cache from hostm, then Check while the entry is still there.", "在 hostm 上给 hosta 的缓存投毒，然后趁条目还在，运行检查。"],
+  ["Both caches have to be poisoned at once. Send the packets again every 5 seconds, and Check.", "两个缓存必须同时中毒。每 5 秒重发一次数据包，然后运行检查。"],
+  ["hostm's MAC is not its own. Leave the hosts' MAC addresses as they are.", "hostm 的 MAC 不是它自己的。不要改动各台主机的 MAC 地址。"],
+  ["$victim has no entry for $ip.", "$victim 没有 $ip 的条目。"],
+  ["$victim's entry for $ip is not hostm's MAC: $line", "$victim 中 $ip 的条目不是 hostm 的 MAC：$line"],
+  ["$victim's entry for $ip was set by hand ($line). It has to come from ARP packets.", "$victim 中 $ip 的条目是手动设置的（$line）。它必须来自 ARP 数据包。"],
+  ["$victim's entry for $ip is not usable yet: $line", "$victim 中 $ip 的条目还不可用：$line"],
+  ["$victim maps $ip to hostm's MAC.", "$victim 把 $ip 映射到 hostm 的 MAC。"]
+]

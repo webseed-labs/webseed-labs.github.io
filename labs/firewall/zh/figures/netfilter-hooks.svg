@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 250">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- A packet comes in at the top left and goes out at the top right -->
+  <text class="label-muted" x="58" y="16" text-anchor="middle">数据包进入</text>
+  <line class="flow" x1="58" y1="23" x2="58" y2="57" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="413" y="16" text-anchor="middle">数据包离开</text>
+  <line class="flow" x1="413" y1="58" x2="413" y2="24" marker-end="url(#arrow)"/>
+
+  <!-- Row 1: PREROUTING, the routing decision, FORWARD, POSTROUTING -->
+  <rect class="region highlight" x="8" y="58" width="100" height="36" rx="4"/>
+  <text x="58" y="81" text-anchor="middle">PREROUTING</text>
+  <line class="flow" x1="108" y1="76" x2="138" y2="76" marker-end="url(#arrow)"/>
+  <rect class="node" x="139" y="58" width="72" height="36" rx="18"/>
+  <text class="label-strong" x="175" y="81" text-anchor="middle">路由决策</text>
+  <line class="flow" x1="211" y1="76" x2="241" y2="76" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="242" y="58" width="84" height="36" rx="4"/>
+  <text x="284" y="81" text-anchor="middle">FORWARD</text>
+  <line class="flow" x1="326" y1="76" x2="357" y2="76" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="358" y="58" width="110" height="36" rx="4"/>
+  <text x="413" y="81" text-anchor="middle">POSTROUTING</text>
+
+  <!-- What the routing decision chooses between -->
+  <text class="label-muted" x="167" y="118" text-anchor="end">发给本机</text>
+  <text class="label-muted" x="284" y="114" text-anchor="middle">发给其他机器</text>
+
+  <!-- Row 2: INPUT under the routing decision, OUTPUT under POSTROUTING -->
+  <line class="flow" x1="175" y1="94" x2="175" y2="133" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="139" y="134" width="72" height="36" rx="4"/>
+  <text x="175" y="157" text-anchor="middle">INPUT</text>
+  <rect class="region highlight" x="371" y="134" width="84" height="36" rx="4"/>
+  <text x="413" y="157" text-anchor="middle">OUTPUT</text>
+  <line class="flow" x1="413" y1="134" x2="413" y2="95" marker-end="url(#arrow)"/>
+
+  <!-- Row 3: the machine's own programs -->
+  <line class="flow" x1="175" y1="170" x2="175" y2="209" marker-end="url(#arrow)"/>
+  <rect class="node" x="139" y="210" width="329" height="36" rx="6"/>
+  <text class="label-strong" x="303" y="233" text-anchor="middle">本地进程</text>
+  <line class="flow" x1="413" y1="210" x2="413" y2="171" marker-end="url(#arrow)"/>
+</svg>

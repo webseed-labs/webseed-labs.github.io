@@ -1,0 +1,26 @@
+除了拦截数据包，防火墙还可以用 `iptables` 的 `limit` 模块限制通过它的数据包数量。这里你要用它限制从 `10.9.0.5` 进入内部网络的数据包数量。`iptables -m limit -h` 会显示这个模块的手册：
+
+```
+$ iptables -m limit -h
+limit match options:
+--limit avg             max average match rate: default 3/hour
+                        [Packets per second unless followed by
+                        /sec /minute /hour /day postfixes]
+--limit-burst number    number to match in a burst, default 5
+```
+
+1. 在 `router` 标签页里运行下面的命令：
+
+   ```
+   iptables -A FORWARD -s 10.9.0.5 -m limit \
+            --limit 10/minute --limit-burst 5 -j ACCEPT
+
+   iptables -A FORWARD -s 10.9.0.5 -j DROP
+   ```
+
+2. 在 `hosta` 标签页里，从 `10.9.0.5` ping `192.168.60.5`，观察哪些 ping 得到了应答。
+3. 去掉第二条规则，再做一次实验。在 `router` 标签页里运行 `iptables -D FORWARD 2`，就能删除它。
+
+> **Questions:** 有第二条规则和没有第二条规则时，各有哪些 ping 得到了应答？第二条规则是否必要？为什么？
+
+> **Check:** 检查从 `hosta` 向 `192.168.60.5` 发送 20 个 ping，间隔 0.2 秒；如果你的规则限制了得到应答的 ping 的数量，检查就通过。点检查按钮时，保留你的规则。规则只能设在 `router` 上：其他机器上不能有防火墙规则。

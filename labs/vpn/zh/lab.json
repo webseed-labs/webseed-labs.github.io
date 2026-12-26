@@ -1,0 +1,51 @@
+{
+  "title": "虚拟专用网络（VPN）实验",
+  "tasks": [
+    { "id": "01", "title": "虚拟机设置", "goal": "认识 VPN 客户端、VPN 服务器和主机 V，确认客户端能连到服务器，但连不到私有网络。" },
+    { "id": "02", "title": "用 TUN/TAP 创建 VPN 隧道", "goal": "用 TUN 接口在 client 和 server 之间建立隧道，让私有网络的流量走这条隧道，再用 ping 和 telnet 访问主机 V。" },
+    { "id": "03", "title": "加密隧道", "goal": "让隧道改走 TCP 上的 TLS 会话，并用 tcpdump 证明它的流量是加密的。" },
+    { "id": "04", "title": "认证 VPN 服务器", "goal": "让客户端验证服务器的证书（由你自己的 CA 签发）和名字，并演示它会拒绝非预期的服务器。" },
+    { "id": "05", "title": "认证 VPN 客户端", "goal": "让服务器索要用户名和密码，用它的 shadow 文件核对，不匹配就拒绝建立隧道。" },
+    { "id": "06", "title": "支持多个客户端", "goal": "让一台 VPN 服务器同时与 client 和 client2 保持隧道，每条隧道有自己的 TLS 会话。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是虚拟机 `10.9.0.1`，“互联网”`10.9.0.0/24` 的网关。在这里的 `~/lab/volumes` 中写代码。",
+        "其他标签页是各台机器上的 root shell。在那些机器上，同一个文件夹是 `/home/seed/lab/volumes`。",
+        "`seedhosts` 列出所有机器，`seedsh server` 进入其中一台。实验说明在这个终端旁边。"
+      ]
+    },
+    {
+      "label": "client",
+      "welcome": [
+        "`client`（主机 U，`10.9.0.5`）上的 root shell：VPN 客户端。你的 `vpnclient` 在这里运行。",
+        "你的文件在 `/home/seed/lab/volumes` 中。",
+        "任务 1：`client` 应该能连到 `server`（`10.9.0.11`），但连不到 `192.168.60.5`。"
+      ]
+    },
+    {
+      "label": "client2",
+      "welcome": [
+        "`client2`（`10.9.0.6`）上的 root shell：第二个 VPN 客户端，用于任务 6。",
+        "你的文件在 `/home/seed/lab/volumes` 中。"
+      ]
+    },
+    {
+      "label": "server",
+      "welcome": [
+        "`server`（`10.9.0.11` 和 `192.168.60.11`）上的 root shell：VPN 服务器，也是私有网络的网关。",
+        "你的 `vpnserver` 在这里运行。你的文件在 `/home/seed/lab/volumes` 中。",
+        "用 `tcpdump -i eth0 -n`（外部）或 `tcpdump -i eth1 -n`（私有网络）嗅探。"
+      ]
+    },
+    {
+      "label": "host-v",
+      "welcome": [
+        "`host-v`（主机 V，`192.168.60.5`）上的 root shell，位于私有网络 `192.168.60.0/24` 内。它运行着一个 telnet 服务器。",
+        "它的默认路由指向 `server`。用 `tcpdump -i eth0 -n` 观察到达的流量。"
+      ]
+    }
+  ]
+}

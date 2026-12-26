@@ -1,0 +1,22 @@
+{
+  "title": "跨站请求伪造（CSRF）攻击实验",
+  "tasks": [
+    { "id": "01", "title": "观察 HTTP 请求", "goal": "用 Firefox 的网络工具捕获 Elgg 里的一个 GET 请求和一个 POST 请求，找出每个请求带的参数。" },
+    { "id": "02", "title": "用 GET 请求发起 CSRF 攻击", "goal": "在攻击者网站上做一个网页，Alice 一打开，它就用 GET 请求把 Samy 加为她的好友。" },
+    { "id": "03", "title": "用 POST 请求发起 CSRF 攻击", "goal": "在攻击者网站上做一个网页，从 Alice 的浏览器伪造 POST 请求，让她的资料写上“Samy is my Hero”。" },
+    { "id": "04", "title": "启用 Elgg 的防御措施", "goal": "重新打开 Elgg 的秘密令牌防御措施，重做你的攻击，并解释攻击者为什么发不出秘密令牌。" },
+    { "id": "05", "title": "试验 SameSite Cookie 方法", "goal": "看浏览器在同站请求和跨站请求中各发送三个 Cookie 里的哪几个，并解释 SameSite Cookie 怎样帮助防御 CSRF。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是实验机器。Elgg（`www.seed-server.com`）和防御网站（`www.example32.com`）在 `10.9.0.5`，Elgg 的 MySQL 数据库在 `10.9.0.6`。",
+        "攻击者网站 `www.attacker32.com` 在 `10.9.0.105`，提供 `~/lab/attacker` 里的文件：就在那里编辑它们。",
+        "Firefox 在“浏览器”标签页里，打开的是 Elgg。账户和密码见实验说明。",
+        "从任务 1 开始。",
+        "实验说明就在这个终端旁边。“检查”测试一个任务，“导出”把你的工作另存一份。"
+      ]
+    }
+  ]
+}

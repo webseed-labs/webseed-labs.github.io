@@ -1,0 +1,28 @@
+{
+  "title": "Shellshock 攻击实验",
+  "tasks": [
+    { "id": "01", "title": "试验 bash 函数", "goal": "设计一个实验，判断某个 bash 是否有 Shellshock 漏洞，并在有漏洞的和打过补丁的 bash 上分别运行它。" },
+    { "id": "02", "title": "通过环境变量向 bash 传递数据", "goal": "用 getenv.cgi 和 curl 找出 HTTP 请求中的哪些数据能进入 CGI 程序的环境变量。" },
+    { "id": "03", "title": "发起 Shellshock 攻击", "goal": "通过三个不同的 HTTP 头部字段对 vul.cgi 发起 Shellshock 攻击，让服务器运行你选的命令。" },
+    { "id": "04", "title": "通过 Shellshock 攻击获取反向 shell", "goal": "用 Shellshock 攻击从 Web 服务器拿到一个反向 shell，由攻击者机器 9090 端口上的 nc 监听。" },
+    { "id": "05", "title": "使用打过补丁的 bash", "goal": "让 CGI 程序改用打过补丁的 /bin/bash，重做任务 3，并描述你观察到的现象。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是攻击者 `10.9.0.1`。Web 服务器 `www.seed-server.com` 的地址是 `10.9.0.5`。",
+        "你的文件在 `~/lab` 中。服务器运行的 CGI 程序在 `/usr/lib/cgi-bin` 中。",
+        "有漏洞的 bash 是 `/bin/bash_shellshock`。从任务 1 开始。",
+        "实验说明在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作副本。"
+      ]
+    },
+    {
+      "label": "seed@VM (2)",
+      "welcome": [
+        "攻击者 `10.9.0.1` 上的第二个终端，用于任务 4 的监听程序。",
+        "在这里监听反向 shell：`nc -nv -l 9090`"
+      ]
+    }
+  ]
+}

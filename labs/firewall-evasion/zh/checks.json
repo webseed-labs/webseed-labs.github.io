@@ -1,0 +1,22 @@
+[
+  ["No ssh process on hosta is listening for connections from other machines. Set up the forwarding tunnel first.", "hosta 上没有 ssh 进程在监听来自其他机器的连接。先建立转发隧道。"],
+  ["hosta1 got no telnet login prompt from hosta's forwarded port.", "hosta1 没有从 hosta 的转发端口得到 telnet 登录提示。"],
+  ["hosta1 got no telnet login prompt from 10.8.0.99, port $port.", "hosta1 没有从 10.8.0.99 的端口 $port 得到 telnet 登录提示。"],
+  ["hosta1 reached hostb1's telnet server through hosta's port $port and a tunnel from hostb.", "hosta1 经 hosta 的端口 $port 和一条来自 hostb 的隧道，连上了 hostb1 的 telnet 服务器。"],
+  ["hosta1 got a telnet login prompt from hosta's port $port, but hostb1 did not see a new connection from hostb (192.168.20.99) that belongs to an sshd process, so the connection did not travel through an ssh tunnel to hostb.", "hosta1 从 hosta 的端口 $port 得到了 telnet 登录提示，但 hostb1 没有看到来自 hostb（192.168.20.99）、属于 sshd 进程的新连接。所以这个连接没有经过通往 hostb 的 ssh 隧道。"],
+  ["No ssh process on hostb is listening for connections from other machines. Set up the dynamic forwarding tunnel first.", "hostb 上没有 ssh 进程在监听来自其他机器的连接。先建立动态转发隧道。"],
+  ["hostb1 got no page from www.example.com through hostb's proxy port.", "hostb1 没有经 hostb 的代理端口得到 www.example.com 的页面。"],
+  ["hostb1 got no page from www.example.com through the proxy at 192.168.20.99, port $port.", "hostb1 没有经 192.168.20.99 端口 $port 上的代理得到 www.example.com 的页面。"],
+  ["hostb1 got a reply through the proxy at port $port, but not www.example.com's page.", "hostb1 经端口 $port 上的代理得到了响应，但不是 www.example.com 的页面。"],
+  ["hostb1 got www.example.com's page through hostb's proxy port $port, and the request left from hosta.", "hostb1 经 hostb 的代理端口 $port 得到了 www.example.com 的页面，请求是从 hosta 发出的。"],
+  ["hostb1 got www.example.com's page, but the web site did not see the request come from hosta (10.8.0.99), so it did not travel through a tunnel from hostb to hosta.", "hostb1 得到了 www.example.com 的页面，但网站没有看到请求来自 hosta（10.8.0.99）。所以请求没有经过从 hostb 到 hosta 的隧道。"],
+  ["hosta has no route to 192.168.20.5.", "hosta 没有到 192.168.20.5 的路由。"],
+  ["hosta does not send packets for 192.168.20.5 into a TUN interface, so they cannot go through a VPN tunnel.", "hosta 没有把发往 192.168.20.5 的数据包送进 TUN 接口，所以它们不可能经过 VPN 隧道。"],
+  ["hosta got no telnet login prompt from 192.168.20.5, port 23. Does a ping through the tunnel work first?", "hosta 没有从 192.168.20.5 的端口 23 得到 telnet 登录提示。先确认：经隧道 ping 得通吗？"],
+  ["hosta got a login prompt, but hostb1 did not see this connection (same source port) arrive from inside the tunnel, so the connection did not travel through a VPN tunnel.", "hosta 得到了登录提示，但 hostb1 没有看到这个连接（同一个源端口）从隧道里过来。所以这个连接没有经过 VPN 隧道。"],
+  ["hosta got the telnet login prompt from 192.168.20.5 through a VPN tunnel.", "hosta 经 VPN 隧道从 192.168.20.5 得到了 telnet 登录提示。"],
+  ["hosta1 can reach hostb1's telnet server (192.168.20.5, port 23) directly. Either the router's ingress firewall has been weakened (put its rules back), or another route, such as a VPN from an earlier task that is still running, carries this traffic (take it down while this Check runs). The tunnel you are testing must be what gets through.", "hosta1 能直接访问 hostb1 的 telnet 服务器（192.168.20.5，端口 23）。要么路由器的入站防火墙被削弱了（把它的规则改回去），要么有另一条路由承载了这些流量，比如前一个任务中仍在运行的 VPN（检查运行期间把它撤掉）。能通过的必须是你正在测试的隧道。"],
+  ["hostb1 can reach www.example.com directly. Either the router's egress firewall has been weakened (put its rules back), or another route, such as a VPN from an earlier task that is still running, carries this traffic (take it down while this Check runs). The tunnel you are testing must be what gets through.", "hostb1 能直接访问 www.example.com。要么路由器的出站防火墙被削弱了（把它的规则改回去），要么有另一条路由承载了这些流量，比如前一个任务中仍在运行的 VPN（检查运行期间把它撤掉）。能通过的必须是你正在测试的隧道。"],
+  ["no connection: %s", "没有连接：%s"],
+  ["no prompt", "没有登录提示"]
+]

@@ -1,0 +1,8 @@
+[
+  ["Found two different files with the same MD5 hash.", "找到了两个 MD5 哈希值相同的不同文件。"],
+  ["No two different files in ~/lab have the same MD5 hash yet.", "~/lab 里还没有两个 MD5 哈希值相同的不同文件。"],
+  ["No two different executables (ELF files) in ~/lab have the same MD5 hash yet.", "~/lab 里还没有两个 MD5 哈希值相同的不同可执行文件（ELF 文件）。"],
+  ["Found two executables with the same MD5 hash that print different output.", "找到了两个 MD5 哈希值相同、打印的输出不同的可执行文件。"],
+  ["Found executables with the same MD5 hash, but running them (as seed, 5 seconds each, no input)", "找到了 MD5 哈希值相同的可执行文件，但运行它们（以 seed 身份，每个 5 秒，不给输入）"],
+  ["does not print different output.", "并没有打印出不同的输出。"]
+]

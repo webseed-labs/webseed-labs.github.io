@@ -1,0 +1,25 @@
+{
+  "title": "环境变量与 Set-UID 程序实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "你的文件在 `~/lab` 里：SEED 的 `myprintenv.c`（任务 2）、`myenv.c`（任务 3）、`catall.c`（任务 8）和 `cap_leak.c`（任务 9）。",
+        "在 `~/lab` 里构建程序并把它们设为 Set-UID：这里的 `/tmp` 中 Set-UID 不起作用。",
+        "任务 7 需要第二个账户：`su user1`（密码 `dees`）。",
+        "说明就在这个终端旁边。“检查”测试任务 6；“导出”保存一份你的工作副本。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "操作环境变量", "goal": "用 printenv 和 env 打印环境，用 export 和 unset 设置和删除环境变量。" },
+    { "id": "02", "title": "环境变量从父进程传给子进程", "goal": "弄清 fork() 创建的子进程会不会得到父进程的环境变量。" },
+    { "id": "03", "title": "环境变量与 execve()", "goal": "弄清 execve() 运行的新程序怎样得到它的环境变量。" },
+    { "id": "04", "title": "环境变量与 system()", "goal": "运行一个调用 system() 的程序，验证它启动的 shell 会得到这个程序的环境变量。" },
+    { "id": "05", "title": "环境变量与 Set-UID 程序", "goal": "设置 PATH、LD_LIBRARY_PATH 和一个你自己的变量，看看它们是否都能到达你运行的 Set-UID root 程序。" },
+    { "id": "06", "title": "PATH 环境变量与 Set-UID 程序", "goal": "有一个 Set-UID root 程序用 system() 运行 ls：让它改为运行你自己的代码，并弄清你的代码是否以 root 身份运行。" },
+    { "id": "07", "title": "LD_PRELOAD 环境变量与 Set-UID 程序", "goal": "设置 LD_PRELOAD，以不同用户的身份，把同一个程序分别作为普通程序和 Set-UID 程序运行，并解释它的行为为什么会变。" },
+    { "id": "08", "title": "用 system() 与 execve() 调用外部程序", "goal": "以 Bob 的身份，用 catall（一个本来只用来显示文件的 Set-UID root 程序）删除一个你不能写的文件，再看看 execve() 能不能阻止你。" },
+    { "id": "09", "title": "能力泄露", "goal": "利用 cap_leak.c 中的能力泄露，以普通用户的身份写入属于 root 的文件 /etc/zzz。" }
+  ]
+}

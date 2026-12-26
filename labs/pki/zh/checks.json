@@ -1,0 +1,18 @@
+[
+  ["There is no ca.crt under ~/lab yet. Make your CA's certificate and keep it there.", "~/lab 下还没有 ca.crt。生成你的 CA 的证书，并把它放在那里。"],
+  ["There is no server.csr under ~/lab yet.", "~/lab 下还没有 server.csr。"],
+  ["$f is not a valid certificate signing request.", "$f 不是有效的证书签名请求。"],
+  ["$f has $n DNS name(s) in its subject alternative name. It needs at least three.", "$f 的主体备用名称中有 $n 个 DNS 名称。至少需要三个。"],
+  ["There is no ca.crt of your own under ~/lab yet (Task 1).", "~/lab 下还没有你自己的 ca.crt（任务 1）。"],
+  ["There is no server.crt under ~/lab yet.", "~/lab 下还没有 server.crt。"],
+  ["$f is not a certificate.", "$f 不是证书。"],
+  ["$f does not verify against your ca.crt.", "$f 不能用你的 ca.crt 验证通过。"],
+  ["There is no server.crt under ~/lab yet (Task 3).", "~/lab 下还没有 server.crt（任务 3）。"],
+  ["Nothing answers on 10.9.0.80:443. Is Apache running?", "10.9.0.80:443 上没有任何响应。Apache 在运行吗？"],
+  ["The certificate that 10.9.0.80:443 gives for $name does not verify against your ca.crt for that name.", "10.9.0.80:443 为 $name 给出的证书，不能针对这个名称用你的 ca.crt 验证通过。"],
+  ["No server.crt under ~/lab has a DNS name.", "~/lab 下没有哪个 server.crt 带有 DNS 名称。"],
+  ["The certificate that 10.9.0.80:443 gives for www.example.com does not verify against your ca.crt for that name.", "10.9.0.80:443 为 www.example.com 给出的证书，不能针对这个名称用你的 ca.crt 验证通过。"],
+  ["$f is ModelCA's certificate. Make your own CA.", "$f 是 ModelCA 的证书。建立你自己的 CA。"],
+  ["$f is not a self-signed certificate.", "$f 不是自签名证书。"],
+  ["$f does not say that it belongs to a CA.", "$f 没有声明它属于 CA。"]
+]

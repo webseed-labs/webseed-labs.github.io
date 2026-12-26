@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 272">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The two networks -->
+  <text class="label-muted" x="164" y="16" text-anchor="middle">互联网</text>
+  <text class="label-muted" x="420" y="16" text-anchor="middle">私有网络</text>
+
+  <!-- The machines: the VPN client outside, the VPN server at the edge, a host inside -->
+  <rect class="node" x="8" y="26" width="104" height="36" rx="6"/>
+  <text class="label-strong" x="60" y="49" text-anchor="middle">VPN 客户端</text>
+  <rect class="node server" x="216" y="26" width="104" height="36" rx="6"/>
+  <text class="label-strong" x="268" y="49" text-anchor="middle">VPN 服务器</text>
+  <rect class="node" x="380" y="26" width="80" height="36" rx="6"/>
+  <text class="label-strong" x="420" y="49" text-anchor="middle">主机</text>
+
+  <!-- The TLS tunnel between client and server, after the handshake -->
+  <rect class="region highlight" x="60" y="130" width="208" height="126"/>
+  <text class="label-strong" x="164" y="150" text-anchor="middle">TLS 隧道</text>
+
+  <!-- Each machine's line, top to bottom in time -->
+  <line class="node" x1="60" y1="62" x2="60" y2="264"/>
+  <line class="node" x1="268" y1="62" x2="268" y2="264"/>
+  <line class="node" x1="420" y1="62" x2="420" y2="264"/>
+
+  <!-- The server proves who it is -->
+  <text x="164" y="88" text-anchor="middle">服务器证书</text>
+  <line class="flow" x1="268" y1="96" x2="62" y2="96" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="164" y="116" text-anchor="middle">客户端检查证书</text>
+
+  <!-- The client proves who the user is, inside TLS -->
+  <text x="164" y="176" text-anchor="middle">用户名和密码</text>
+  <line class="flow" x1="60" y1="184" x2="266" y2="184" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="164" y="204" text-anchor="middle">服务器检查它们</text>
+
+  <!-- Then the tunnel carries IP packets, and the server passes them on inside -->
+  <text x="164" y="238" text-anchor="middle">IP 数据包</text>
+  <line class="flow" x1="62" y1="246" x2="266" y2="246" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="344" y="238" text-anchor="middle">IP 数据包</text>
+  <line class="flow" x1="270" y1="246" x2="418" y2="246" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+</svg>

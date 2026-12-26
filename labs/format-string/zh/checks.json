@@ -1,0 +1,14 @@
+[
+  ["A format program on server $n crashed (see /var/log/seed/fmt-server-$n.log).", "服务器 $n 上有一个 format 程序崩溃了（见 /var/log/seed/fmt-server-$n.log）。"],
+  ["No format program has crashed yet. The server's log says how each one ended; the end of server 1's log:", "还没有 format 程序崩溃。服务器的日志说明了每个程序是怎样结束的；下面是服务器 1 日志的末尾："],
+  ["Server $n printed its secret message (see $log).", "服务器 $n 打印出了它的秘密消息（见 $log）。"],
+  ["No server has printed its secret message yet. The end of server 1's log:", "还没有服务器打印出它的秘密消息。服务器 1 日志的末尾："],
+  ["A format program on a server had the value Task 3.C asks for in its target variable after printf().", "某台服务器上有一个 format 程序在 printf() 之后，target 变量里是任务 3.C 要求的值。"],
+  ["No server's target variable has had Task 3.C's value after printf() yet. The last values after printf() in the logs:", "还没有哪台服务器的 target 变量在 printf() 之后变成任务 3.C 要求的值。日志中 printf() 之后的最后几个值："],
+  ["Server $n does not print a %x in its input as it is. What its log gained when this check sent it \\\"$token\\\":", "服务器 $n 没有把输入中的 %x 原样打印出来。这个检查发给它“$token”时，它的日志新增了这些内容："],
+  ["Both servers print a %x in their input as it is.", "两台服务器都把输入中的 %x 原样打印出来了。"],
+  ["Server $n ran a program from your payload (see $log).", "服务器 $n 运行了你载荷里的一个程序（见 $log）。"],
+  ["A program your payload started is running on server $n (a reverse shell?).", "你的载荷启动的一个程序正在服务器 $n 上运行（是反向 shell 吗？）。"],
+  ["Server $n has not run a program from your payload yet. The end of its log:", "服务器 $n 还没有运行过你载荷里的程序。它的日志末尾："],
+  ["Look for the output of your shellcode's command. If you used a reverse shell, keep it open while you press Check.", "找一找你的 shellcode 命令的输出。如果你用的是反向 shell，运行检查时让它一直开着。"]
+]

@@ -1,0 +1,34 @@
+{
+  "title": "Mitnick 攻击实验",
+  "tasks": [
+    { "id": "00", "title": "配置", "goal": "在 X-Terminal 上设置 .rhosts 文件，让受信任服务器上的 seed 账户不用密码就能在那里运行 rsh 命令。" },
+    { "id": "01", "title": "模拟 SYN 洪泛", "goal": "在 X-Terminal 的 ARP 缓存里为受信任的服务器加一个永久条目，再让受信任的服务器静默，以此代替对它的 SYN 洪泛。" },
+    { "id": "02", "title": "伪造 TCP 连接和 rsh 会话", "goal": "在伪造的 rsh 会话里冒充受信任的服务器，让 X-Terminal 替你运行一条 touch 命令。" },
+    { "id": "03", "title": "设置后门", "goal": "再做一次这个攻击，在 X-Terminal 的 .rhosts 文件里植入后门，让攻击者不用密码就能在那里运行 rsh 命令。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是攻击者，`10.9.0.1`，它能看到局域网上的全部流量。在 `~/lab` 里写你的程序。",
+        "观察局域网：`sudo tcpdump -i seednet -n tcp`。嗅探用的 Scapy 程序要设置 `iface=\"seednet\"`。",
+        "其他标签页是 X-Terminal 和受信任的服务器上的 root shell；`seedhosts` 列出它们。",
+        "实验说明就在这个终端旁边。“检查”测试一个任务，“导出”把你的工作另存一份。"
+      ]
+    },
+    {
+      "label": "x-terminal",
+      "welcome": [
+        "X-Terminal（`10.9.0.5`）上的 root shell：它是目标，运行着一个 rsh 服务器。",
+        "用 `su seed` 切换到 seed 账户。你的文件在 `/home/seed/lab`。"
+      ]
+    },
+    {
+      "label": "trusted",
+      "welcome": [
+        "受信任的服务器（`10.9.0.6`）上的 root shell。它也运行着一个 rsh 服务器。",
+        "用 `su seed` 切换到 seed 账户。做任务 1 时，用 `ip link set eth0 down` 让这台机器停下来。"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "title": "防火墙绕过实验",
+  "terminals": [
+    {
+      "label": "router",
+      "welcome": [
+        "`router` 上的 root shell，它就是防火墙：`10.8.0.11`（`eth0`，外部）和 `192.168.20.11`（`eth1`，内部）。",
+        "它的 NAT 和防火墙规则已经设置好了（任务 0）。用 `iptables -L -n -v` 和 `iptables -t nat -L -n -v` 列出这些规则。",
+        "实验说明在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作副本。"
+      ]
+    },
+    {
+      "label": "hosta",
+      "welcome": [
+        "`hosta`（主机 A，`10.8.0.99`）上的 root shell，位于防火墙外部。它运行着 `sshd`：试试 `ssh root@192.168.20.99`（密码 `dees`）。",
+        "`hosta1` 是 `10.8.0.5`，`hosta2` 是 `10.8.0.6`。SEED 的 `socks_client.py` 在 `/home/seed/lab` 里。"
+      ]
+    },
+    {
+      "label": "hostb",
+      "welcome": [
+        "`hostb`（主机 B，`192.168.20.99`）上的 root shell，位于防火墙内部。它运行着 `sshd`：试试 `ssh root@10.8.0.99`（密码 `dees`）。",
+        "它经由 `router` 出去。被屏蔽的网站是 `www.example.com`，以及你在任务 0 中屏蔽的两个网站（见 `/etc/hosts`）。"
+      ]
+    },
+    {
+      "label": "hostb1",
+      "welcome": [
+        "`hostb1`（主机 B1，`192.168.20.5`）上的 root shell，位于防火墙内部。它运行着一个 telnet 服务器（登录名 `seed`，密码 `dees`）。",
+        "`hostb2` 是 `192.168.20.6`。在建立任何隧道之前，先在这里试试 `curl www.example.com`。"
+      ]
+    },
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是虚拟机 `10.8.0.1`：通往互联网的网关。被屏蔽的网站是从这里提供的替身网站。",
+        "其他标签页是各台机器上的 root shell。`seedhosts` 会列出这些机器，`seedsh hosta1` 会打开其中一台的 shell（`hosta2`、`hostb2` 等其他机器也一样）。",
+        "SEED 的实验文件在这里的 `~/lab` 里，在各台机器上是 `/home/seed/lab`。实验说明在这个终端旁边。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "00", "title": "熟悉实验环境", "goal": "在路由器上再屏蔽两个网站，并检查它的所有入站和出站规则都按预期工作。" },
+    { "id": "01", "title": "静态端口转发", "goal": "用 SSH 静态端口转发，穿过只放行 SSH 的防火墙，从 A、A1 和 A2 telnet 登录 B1。" },
+    { "id": "02", "title": "动态端口转发", "goal": "通过一条 SSH 动态端口转发隧道，从 B、B1 和 B2 访问所有被屏蔽的网站，并用 Python 编写一个 SOCKS 客户端。" },
+    { "id": "03", "title": "虚拟专用网络（VPN）", "goal": "基于 SSH 搭建 VPN：一个用来从外部 telnet 登录 B、B1 和 B2，另一个用来从内部访问被屏蔽的网站。" },
+    { "id": "04", "title": "比较 SOCKS5 代理和 VPN", "goal": "根据你在本实验中看到的，比较 SOCKS5 代理和 VPN：它们有什么不同，各有什么优缺点。" }
+  ]
+}

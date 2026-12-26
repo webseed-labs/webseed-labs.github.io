@@ -1,0 +1,25 @@
+{
+  "title": "跨站脚本（XSS）攻击实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是实验机器，也是攻击者 `10.9.0.1`。Elgg（`www.seed-server.com`）在 `10.9.0.5`，它的 MySQL 数据库在 `10.9.0.6`。",
+        "CSP 网站 `www.example32a.com`、`www.example32b.com`、`www.example32c.com`、`www.example60.com` 和 `www.example70.com` 也在 `10.9.0.5`。",
+        "Firefox 在“浏览器”标签页里，打开的是 Elgg。以 `samy` 登录，密码 `seedsamy`；其他账户见说明。",
+        "从准备任务开始。",
+        "实验说明在这个终端旁边。“检查”测试一个任务，“导出”保存一份你的工作副本。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "00", "title": "准备：熟悉“HTTP Header Live”工具", "goal": "用 Firefox 的 Network 工具查看 Elgg 网页发出的 HTTP 请求，用它的控制台找出你的 JavaScript 里的错误。" },
+    { "id": "01", "title": "发布恶意消息，弹出警告窗口", "goal": "把 JavaScript 放进 Samy 的个人资料，让别的用户查看时弹出警告窗口。" },
+    { "id": "02", "title": "发布恶意消息，显示 Cookie", "goal": "修改你的脚本，让警告窗口显示查看 Samy 个人资料的用户的 Cookie。" },
+    { "id": "03", "title": "从受害者的机器上窃取 Cookie", "goal": "让你的脚本把查看者的 Cookie 发到攻击者的机器上，那里的 nc 在端口 5555 监听。" },
+    { "id": "04", "title": "成为受害者的好友", "goal": "为 Samy 的个人资料写一个脚本，从每个查看者的浏览器伪造请求，把 Samy 加为他们的好友。" },
+    { "id": "05", "title": "修改受害者的个人资料", "goal": "为 Samy 的个人资料写一个脚本，修改每个查看者的 About Me 字段。" },
+    { "id": "06", "title": "编写自我传播的 XSS 蠕虫", "goal": "编写一个蠕虫：把 Samy 加为好友，修改每个查看者的个人资料并把自己复制进去，于是谁再查看那份资料，它就传给谁。" },
+    { "id": "07", "title": "用 CSP 防御 XSS 攻击", "goal": "看三个网站的内容安全策略怎样对待同一网页的脚本，修改其中两个策略，并解释 CSP 怎样帮助防御 XSS。" }
+  ]
+}

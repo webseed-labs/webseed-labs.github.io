@@ -1,0 +1,10 @@
+[
+  ["The server has not received any request yet. Send your forged request to www.seedlab-hashlen.com.", "服务器还没有收到任何请求。把你伪造的请求发到 www.seedlab-hashlen.com。"],
+  ["The server has seen a request with padding and download=secret.txt, but it did not send secret.txt back. Is the MAC right?", "服务器收到过带填充和 download=secret.txt 的请求，但没有发回 secret.txt。MAC 对吗？"],
+  ["The server has sent you secret.txt, but not for a request with padding (%80) in front of the download command.", "服务器给你发过 secret.txt，但对应的请求在 download 命令前没有填充（%80）。"],
+  ["The server has not yet seen a request with padding (%80) and download=secret.txt in its query. Send the forged request.", "服务器还没有收到查询里带填充（%80）和 download=secret.txt 的请求。发送你伪造的请求。"],
+  ["LabHome/key.txt has no 'uid:key' line, so Check cannot test the server.", "LabHome/key.txt 里没有 'uid:key' 行，所以检查无法测试服务器。"],
+  ["The server is not answering. Run 'sudo restart-server'. If it still fails, read the error it prints.", "服务器没有响应。运行 'sudo restart-server'。如果还是不行，读一读它打印的错误。"],
+  ["The running server still accepts a MAC made by hashing key:message. Change verify_mac() in www/lab.py, then run 'sudo restart-server'.", "运行中的服务器仍接受对 key:message 做哈希得到的 MAC。修改 www/lab.py 里的 verify_mac()，再运行 'sudo restart-server'。"],
+  ["The server refuses a correct HMAC-SHA256 MAC. Check verify_mac() in www/lab.py, then run 'sudo restart-server'.", "服务器拒绝了正确的 HMAC-SHA256 MAC。看看 www/lab.py 里的 verify_mac()，再运行 'sudo restart-server'。"]
+]

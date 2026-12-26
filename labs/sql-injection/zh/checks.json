@@ -1,0 +1,20 @@
+[
+  ["The login page has logged in as Admin, but with Admin's own password.", "登录页面已经以 Admin 身份登录，但用的是 Admin 自己的密码。"],
+  ["Task 2 asks you to log in as Admin without knowing the password.", "任务 2 要求你在不知道密码的情况下以 Admin 身份登录。"],
+  ["The login page has not logged anyone in as Admin yet.", "登录页面还没有让任何人以 Admin 身份登录。"],
+  ["Task $2: done.", "任务 $2：已完成。"],
+  ["Task $2: not yet. $3", "任务 $2：尚未完成。$3"],
+  ["No employee's edit has changed their own salary.", "还没有哪个员工的编辑改过自己的工资。"],
+  ["No other employee's edit has set Boby's salary to 1.", "还没有别的员工的编辑把 Boby 的工资改成 1。"],
+  ["Task 3.3: not yet. Boby's password has changed, but nobody has logged in as Boby with the new one.", "任务 3.3：尚未完成。Boby 的密码已经改了，但还没有人用新密码以 Boby 的身份登录。"],
+  ["No other employee's edit has changed Boby's password.", "还没有别的员工的编辑改过 Boby 的密码。"],
+  ["Only changes made by the Edit Profile page, for an employee who has logged in, count.", "只有 Edit Profile 页面为已登录员工所做的修改才算数。"],
+  ["The Check could not add its test employee to the database (mysql -u root -pdees).", "检查没能把测试员工加进数据库（mysql -u root -pdees）。"],
+  ["$URL did not answer in time.", "$URL 没有及时响应。"],
+  ["If you changed unsafe.php, look for a query or a loop that does not end.", "如果你改过 unsafe.php，找一找有没有不会结束的查询或循环。"],
+  ["$URL answered with HTTP status ${code:-none}, not 200.", "$URL 返回的 HTTP 状态是 ${code:-none}，不是 200。"],
+  ["If you changed unsafe.php, look for PHP errors: sudo tail /var/log/apache2/error.log", "如果你改过 unsafe.php，看看有没有 PHP 错误：sudo tail /var/log/apache2/error.log"],
+  ["With the right password, the page finds Alice, but not an employee whose name has a quote in it (such as O'Neil).", "密码正确时，页面能找到 Alice，却找不到名字里带引号的员工（比如 O'Neil）。"],
+  ["With the right password, the page finds no employee, not even Alice (password seedalice).", "密码正确时，页面一个员工也找不到，连 Alice（密码 seedalice）也找不到。"],
+  ["The page shows an employee's information for a wrong password too.", "密码错误时，页面也显示了员工的信息。"]
+]

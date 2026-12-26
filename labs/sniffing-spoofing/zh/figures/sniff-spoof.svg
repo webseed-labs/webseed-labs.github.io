@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 304">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The program: its sniffer passes what it sees to its spoofer -->
+  <rect class="node attacker" x="24" y="8" width="432" height="48" rx="6"/>
+  <text class="label-muted" x="36" y="37">你的程序</text>
+  <text class="label-strong" x="200" y="37" text-anchor="middle">嗅探器</text>
+  <line class="flow" x1="234" y1="32" x2="304" y2="32" marker-end="url(#arrow)"/>
+  <text class="label-strong" x="340" y="37" text-anchor="middle">伪造器</text>
+
+  <!-- The kernel: a filter on the way in, a raw socket on the way out -->
+  <rect class="region" x="24" y="92" width="432" height="64" rx="6"/>
+  <text class="label-muted" x="36" y="129">内核</text>
+  <rect class="node" x="144" y="104" width="112" height="40" rx="4"/>
+  <text x="200" y="129" text-anchor="middle">BPF 过滤器</text>
+  <rect class="node" x="284" y="104" width="112" height="40" rx="4"/>
+  <text x="340" y="129" text-anchor="middle">原始套接字</text>
+
+  <!-- The network card and the LAN -->
+  <rect class="node" x="24" y="192" width="432" height="40" rx="6"/>
+  <text x="240" y="217" text-anchor="middle">网卡，混杂模式</text>
+  <rect class="node" x="24" y="268" width="432" height="28" rx="6"/>
+  <text class="label-muted" x="240" y="287" text-anchor="middle">局域网</text>
+
+  <!-- In, on the left: every frame, a copy of each, only the matches -->
+  <line class="flow" x1="200" y1="268" x2="200" y2="234" marker-end="url(#arrow)"/>
+  <text x="190" y="255" text-anchor="end">每一帧</text>
+  <line class="flow" x1="200" y1="192" x2="200" y2="146" marker-end="url(#arrow)"/>
+  <text x="190" y="178" text-anchor="end">一份副本</text>
+  <line class="flow" x1="200" y1="104" x2="200" y2="58" marker-end="url(#arrow)"/>
+  <text x="190" y="84" text-anchor="end">只有匹配的</text>
+
+  <!-- Out, on the right: a packet whose headers the program wrote -->
+  <line class="flow attack" x1="340" y1="56" x2="340" y2="102" marker-end="url(#arrow-attack)"/>
+  <text x="350" y="84">自己写的头部</text>
+  <line class="flow attack" x1="340" y1="144" x2="340" y2="190" marker-end="url(#arrow-attack)"/>
+  <line class="flow attack" x1="340" y1="232" x2="340" y2="266" marker-end="url(#arrow-attack)"/>
+  <text x="350" y="255">伪造的数据包</text>
+</svg>

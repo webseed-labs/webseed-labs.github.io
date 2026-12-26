@@ -1,0 +1,19 @@
+{
+  "title": "Shellcode 开发实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "你的文件在 `~/lab` 里：SEED 的 arm64 文件 `hello.s`、`mysh64.s`、`another_sh64.s`，还有 `Makefile` 和 `convert.py`。",
+        "从任务 1 开始：先 `cd ~/lab`，再 `as -o hello.o hello.s`。",
+        "`ld --omagic` 会打印一条关于 RWX 段的警告。这是正常的。",
+        "实验说明在这个终端旁边。检查会测试任务 1 到 3；导出会保存一份你的工作副本。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "编写汇编代码", "goal": "汇编并链接 SEED 的 arm64 程序 hello.s，运行它，再用 objdump 和 xxd 找出它的机器码。" },
+    { "id": "02", "title": "编写 shellcode（方法 1）", "goal": "看懂 mysh64.s 怎样找到自己的数据，去掉其中所有的零字节，让它运行一条 bash 命令，再写一段传递环境变量的 shellcode。" },
+    { "id": "03", "title": "编写 shellcode（方法 2）", "goal": "在栈上构造字符串和参数数组，用不含零字节的代码运行一条 bash 命令，再比较两种方法。" }
+  ]
+}

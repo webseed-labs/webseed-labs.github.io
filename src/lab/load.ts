@@ -22,7 +22,8 @@ export interface Lab {
 export const LABS_DIR = join(ROOT, "labs");
 
 const TOP_FILES = new Set(["lab.json", "intro.md", "learn.md", "setup.sh", "build.sh"]);
-const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks", "figures", "help"]);
+// zh/ is the lab's Chinese text (src/lab/locale.ts): the build holds it to the English files.
+const TOP_DIRS = new Set(["checks", "lib", "files", "service", "tasks", "figures", "help", "zh"]);
 const IGNORED = new Set([".DS_Store"]);
 
 export const byPath = (a: LabFile, b: LabFile) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);

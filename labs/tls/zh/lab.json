@@ -1,0 +1,37 @@
+{
+  "title": "传输层安全（TLS）实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是 SEED 的虚拟机 `10.9.0.1`，也是任务 3 中的受害者。网站有 `www.example.com`、`.org` 和 `.net`。",
+        "你的文件在 `~/lab/volumes` 里。用 `getent hosts www.example.com` 查看这些网站的名字。",
+        "其他标签页是 `client`、`server` 和 `proxy` 上的 root shell；`seedhosts` 会列出它们。",
+        "实验说明在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作副本。"
+      ]
+    },
+    {
+      "label": "client",
+      "welcome": [
+        "`client`（`10.9.0.5`）上的 root shell。任务 1 从这里开始。",
+        "先用 `cd /home/seed/lab/volumes` 进入共享文件夹，再运行 `./handshake.py www.example.com`。"
+      ]
+    },
+    {
+      "label": "server",
+      "welcome": ["`server`（`10.9.0.43`）上的 root shell。任务 2 的 TLS 服务器在这里运行。", "共享文件夹是 `/home/seed/lab/volumes`。"]
+    },
+    {
+      "label": "proxy",
+      "welcome": [
+        "`proxy`（`10.9.0.143`）上的 root shell。任务 3 的代理在这里运行。",
+        "它有自己的名称表：`cat /etc/hosts`。共享文件夹是 `/home/seed/lab/volumes`。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "TLS 客户端", "goal": "用 Python 编写一个 TLS 客户端：观察它的握手，用你自己的 CA 文件夹验证服务器，测试主机名检查，再获取一个网页。" },
+    { "id": "02", "title": "TLS 服务器", "goal": "运行一个 TLS 服务器，它的证书来自你自己的 CA。用你的客户端和 curl 测试它，再给它一张包含多个名字的证书。" },
+    { "id": "03", "title": "一个简单的 HTTPS 代理", "goal": "编写一个简单的 HTTPS 代理，再借助被攻破的 CA 的密钥，把它当作中间人，读取发往网站的密码。" }
+  ]
+}

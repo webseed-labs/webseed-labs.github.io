@@ -1,0 +1,5 @@
+[
+  ["The copy of the original /etc/passwd is missing, so Check cannot compare. Restart the lab.", "原始 /etc/passwd 的副本不见了，检查无法比较。重启实验。"],
+  ["/etc/passwd has a new account with user id 0.", "/etc/passwd 中有一个用户 ID 为 0 的新账户。"],
+  ["/etc/passwd has no new line with user id 0 yet. Task 2 asks you to add one, as a normal user, through the Set-UID program.", "/etc/passwd 中还没有用户 ID 为 0 的新行。任务 2 要你以普通用户的身份，通过 Set-UID 程序添加一行。"]
+]

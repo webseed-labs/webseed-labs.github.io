@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 216">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- Keys: p and q give n (public) and, with e, d (secret). Shaded boxes are secret. -->
+  <text class="label-strong" x="8" y="27">密钥</text>
+  <rect class="region highlight" x="84" y="8" width="72" height="28" rx="4"/>
+  <text x="120" y="27" text-anchor="middle">p 和 q</text>
+  <line class="flow" x1="156" y1="22" x2="191" y2="22" marker-end="url(#arrow)"/>
+  <rect class="region" x="192" y="8" width="116" height="28" rx="4"/>
+  <text x="250" y="27" text-anchor="middle">n = p × q</text>
+  <line class="flow" x1="308" y1="22" x2="343" y2="22" marker-end="url(#arrow)"/>
+  <rect class="region" x="344" y="8" width="128" height="28" rx="4"/>
+  <text x="408" y="27" text-anchor="middle">公钥（e, n）</text>
+
+  <path class="flow" d="M120 36V74H191" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="192" y="60" width="116" height="28" rx="4"/>
+  <text x="250" y="79" text-anchor="middle">由 p、q、e 求 d</text>
+  <line class="flow" x1="308" y1="74" x2="343" y2="74" marker-end="url(#arrow)"/>
+  <rect class="region highlight" x="344" y="60" width="128" height="28" rx="4"/>
+  <text x="408" y="79" text-anchor="middle">私钥 d</text>
+
+  <!-- Encrypt: m to c with the public key, back to m with the private key -->
+  <text class="label-strong" x="8" y="139">加密</text>
+  <rect class="region" x="102" y="120" width="36" height="28" rx="4"/>
+  <text x="120" y="139" text-anchor="middle">m</text>
+  <text class="label-muted" x="185" y="126" text-anchor="middle">公钥</text>
+  <line class="flow" x1="138" y1="134" x2="231" y2="134" marker-end="url(#arrow)"/>
+  <rect class="region" x="232" y="120" width="36" height="28" rx="4"/>
+  <text x="250" y="139" text-anchor="middle">c</text>
+  <text class="label-muted" x="329" y="126" text-anchor="middle">私钥</text>
+  <line class="flow" x1="268" y1="134" x2="389" y2="134" marker-end="url(#arrow)"/>
+  <rect class="region" x="390" y="120" width="36" height="28" rx="4"/>
+  <text x="408" y="139" text-anchor="middle">m</text>
+
+  <!-- Sign: m to s with the private key, back to m with the public key -->
+  <text class="label-strong" x="8" y="199">签名</text>
+  <rect class="region" x="102" y="180" width="36" height="28" rx="4"/>
+  <text x="120" y="199" text-anchor="middle">m</text>
+  <text class="label-muted" x="185" y="186" text-anchor="middle">私钥</text>
+  <line class="flow" x1="138" y1="194" x2="231" y2="194" marker-end="url(#arrow)"/>
+  <rect class="region" x="232" y="180" width="36" height="28" rx="4"/>
+  <text x="250" y="199" text-anchor="middle">s</text>
+  <text class="label-muted" x="329" y="186" text-anchor="middle">公钥</text>
+  <line class="flow" x1="268" y1="194" x2="389" y2="194" marker-end="url(#arrow)"/>
+  <rect class="region" x="390" y="180" width="36" height="28" rx="4"/>
+  <text x="408" y="199" text-anchor="middle">m</text>
+</svg>

@@ -1,0 +1,34 @@
+{
+  "title": "ARP 缓存投毒攻击实验",
+  "tasks": [
+    { "id": "01", "title": "ARP 缓存投毒", "goal": "在 M 上伪造 ARP 请求、应答和免费 ARP 消息，找出哪些能让 A 把 B 的 IP 地址映射到 M 的 MAC 地址。" },
+    { "id": "02", "title": "利用 ARP 缓存投毒对 Telnet 发动中间人攻击", "goal": "给 A 和 B 的缓存投毒，让 M 插到它们之间，再把 A 在 Telnet 里输入的每个字符在发往 B 的途中换成 Z。" },
+    { "id": "03", "title": "利用 ARP 缓存投毒对 Netcat 发动中间人攻击", "goal": "再次让 M 插到 A 和 B 之间，把 A 的 netcat 消息里你的名字换成同样长度的一串 A。" }
+  ],
+  "terminals": [
+    {
+      "label": "hostm",
+      "welcome": [
+        "`hostm`（`10.9.0.105`）上的 root shell：这是攻击者 M。",
+        "查看它的 MAC 地址：`ip link show eth0`。你的文件在 `/home/seed/lab` 里；Scapy 启动大约要 5 秒。",
+        "实验说明就在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作。"
+      ]
+    },
+    {
+      "label": "hosta",
+      "welcome": ["`hosta`（`10.9.0.5`）上的 root shell：这是受害者之一 A。它运行着 telnet 服务器。", "用 `arp -n` 查看它的 ARP 缓存。"]
+    },
+    {
+      "label": "hostb",
+      "welcome": ["`hostb`（`10.9.0.6`）上的 root shell：这是受害者之一 B。它运行着 telnet 服务器。", "用 `arp -n` 查看它的 ARP 缓存。"]
+    },
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是连接各台主机的交换机。它在局域网上没有地址。",
+        "用 `sudo tcpdump -i seednet -n` 观察局域网上的帧。",
+        "`seedhosts` 列出所有主机，`seedsh HOST` 在其中一台上打开 shell。"
+      ]
+    }
+  ]
+}

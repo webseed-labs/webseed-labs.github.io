@@ -1,0 +1,33 @@
+{
+  "title": "动手搭建 DNS",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": ["这是你的虚拟机 `10.9.0.1`，在局域网上。按讲义的说明，在这里运行 `dig`。", "每台域名服务器都有自己的标签页。从任务 1 开始，在 `example-edu` 标签页里做。"]
+    },
+    {
+      "label": "example-edu",
+      "welcome": ["`example-edu`（`10.9.0.65`）上的 root shell：`example.edu` 的域名服务器（任务 1）。", "它的配置在 `/etc/bind` 里。用 `rndc reconfig` 或 `rndc reload` 重新加载。"]
+    },
+    {
+      "label": "edu-server",
+      "welcome": ["`edu-server`（`10.9.0.60`）上的 root shell：`edu` 区域的域名服务器（任务 2）。", "它的配置在 `/etc/bind` 里。用 `rndc reconfig` 或 `rndc reload` 重新加载。"]
+    },
+    {
+      "label": "root-server",
+      "welcome": ["`root-server`（`10.9.0.30`）上的 root shell：根域名服务器（任务 4）。", "它的配置在 `/etc/bind` 里。用 `rndc reconfig` 或 `rndc reload` 重新加载。"]
+    },
+    {
+      "label": "local-dns",
+      "welcome": ["`local-dns`（`10.9.0.53`）上的 root shell：本地 DNS 服务器（任务 5）。", "它的配置，包括 `root.hints`，在 `/etc/bind` 里。用 `rndc reload` 重新加载。"]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "搭建 example.edu 的域名服务器", "goal": "让 example.edu 的域名服务器回答它区域里的名字，并在虚拟机上用 dig 直接查询它。" },
+    { "id": "02", "title": "搭建 edu 顶级域服务器", "goal": "在 edu 顶级域服务器上登记 example.edu 和三个真实域名，并看到它对查询给出转介，而不是直接回答。" },
+    { "id": "04", "title": "搭建根服务器", "goal": "在根服务器上登记你的 edu 服务器和两个真实的顶级域（其中一个是国家代码顶级域），并用 dig 测试它的转介。" },
+    { "id": "05", "title": "搭建本地 DNS 服务器", "goal": "让本地 DNS 服务器的根提示指向你的根服务器，使它从根开始，沿着转介一路往下解析名字。" },
+    { "id": "06", "title": "让虚拟机使用这台本地 DNS 服务器", "goal": "让虚拟机使用本地 DNS 服务器，使不带 @ 的普通 dig 查询由它来回答。" },
+    { "id": "07", "title": "让它更接近真实", "goal": "再添加两台根服务器，并在你的两个顶级域下各建一个以你命名的二级域名，都放在同一台域名服务器上。" }
+  ]
+}

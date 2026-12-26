@@ -1,0 +1,20 @@
+{
+  "title": "哈希长度扩展攻击实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "Web 服务器是 `www.seedlab-hashlen.com`（10.9.0.80）。用 `curl` 向它发请求。",
+        "服务器的文件在 `~/lab/image_flask/app`：密钥列表是 `LabHome/key.txt`，代码是 `www/lab.py`。",
+        "编辑 `www/lab.py` 后，运行 `sudo restart-server`，让服务器用上你的改动。",
+        "实验说明在这个终端旁边。“检查”测试一个任务，“导出”保存一份你的工作副本。"
+      ]
+    }
+  ],
+  "tasks": [
+    { "id": "01", "title": "发送列出文件的请求", "goal": "用密钥列表里的一个密钥计算 MAC，向服务器发送有效的请求，列出它的文件并下载其中一个。" },
+    { "id": "02", "title": "构造填充", "goal": "为密钥和请求组成的消息构造 SHA-256 填充，并对它做 URL 编码。" },
+    { "id": "03", "title": "长度扩展攻击", "goal": "不用密钥，为追加了 download 命令的请求伪造有效的 MAC，让服务器把 secret.txt 发给你。" },
+    { "id": "04", "title": "用 HMAC 缓解攻击", "goal": "修改服务器，让它用 HMAC 检查 MAC，向它发送带 HMAC 的请求，并解释长度扩展为什么因此失败。" }
+  ]
+}

@@ -1,0 +1,10 @@
+[
+  ["$file is a symbolic link. Replace it with a regular file that holds $what.", "$file 是一个符号链接。把它换成一个装有 $what 的普通文件。"],
+  ["$file does not exist yet. Put $what in it.", "$file 还不存在。把 $what 写进去。"],
+  ["$file is too long. It should hold only $what.", "$file 太长了。它应该只包含 $what。"],
+  ["$file is empty. Put $what in it.", "$file 是空的。把 $what 写进去。"],
+  ["$file should hold $what as a hexadecimal number, and nothing else.", "$file 应该只包含写成十六进制数的 $what，不要有别的内容。"],
+  ["$file holds a number. Put $what in it as text.", "$file 里是一个数。把 $what 以文本形式写进去。"],
+  ["$file holds the right answer.", "$file 里是正确答案。"],
+  ["$file does not hold the right answer. Check the numbers you started from.", "$file 里不是正确答案。核对一下你一开始用的那些数。"]
+]

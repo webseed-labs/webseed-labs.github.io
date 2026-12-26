@@ -1,0 +1,22 @@
+{
+  "title": "本地 DNS 攻击实验",
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": ["这是攻击者 `10.9.0.1`。在这里用 `sudo python3` 运行你的 Scapy 程序。", "你的文件在 `~/lab/volumes` 里。局域网对应的接口是 `seednet`。"]
+    },
+    { "label": "user", "welcome": ["`user`（`10.9.0.5`）上的 root shell。它的 DNS 服务器是 `10.9.0.53`。", "试试 `dig www.example.com`。"] },
+    {
+      "label": "local-server",
+      "welcome": ["`local-server`（`10.9.0.53`）上的 root shell：本地 DNS 服务器（BIND）。", "先运行 `rndc dumpdb -cache`，再运行 `cat /var/cache/bind/dump.db`，查看它的缓存。"]
+    },
+    { "label": "attacker-ns", "welcome": ["`attacker-ns`（`10.9.0.153`）上的 root shell：攻击者的域名服务器。", "它的配置在 `/etc/bind` 里。"] }
+  ],
+  "tasks": [
+    { "id": "01", "title": "直接向用户发送伪造的应答", "goal": "编写一个 Scapy 程序：嗅探用户对 www.example.com 的 DNS 查询，并发回一个伪造的应答，让它比真实应答先到。" },
+    { "id": "02", "title": "DNS 缓存投毒攻击：伪造回答", "goal": "给本地 DNS 服务器的缓存投毒，让它在记录过期之前，把你伪造的 www.example.com 地址交给每个来查询的用户。" },
+    { "id": "03", "title": "伪造 NS 记录", "goal": "在你的应答中加入一条伪造的 NS 记录，让本地 DNS 服务器向 ns.attacker32.com 查询 example.com 下的每个名字。" },
+    { "id": "04", "title": "为另一个域名伪造 NS 记录", "goal": "在同一个伪造的应答中再加一条 google.com 的 NS 记录，看看本地 DNS 服务器缓存了两条 NS 记录中的哪一条。" },
+    { "id": "05", "title": "伪造附加部分中的记录", "goal": "在伪造应答的附加部分加入几条记录，看看本地 DNS 服务器缓存了其中哪些，并弄清原因。" }
+  ]
+}

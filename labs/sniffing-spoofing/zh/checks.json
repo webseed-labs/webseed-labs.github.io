@@ -1,0 +1,11 @@
+[
+  ["$TARGET is an address of one of the machines. It must not exist: the reply has to be forged.", "$TARGET 是其中一台机器的地址。这个地址必须不存在：应答必须是伪造的。"],
+  ["The attacker's IP forwarding is on. Turn it off: the reply has to be forged.", "攻击者的 IP 转发是打开的。把它关掉：应答必须是伪造的。"],
+  ["The attacker has firewall or NAT rules. Remove them: the reply has to be forged.", "攻击者有防火墙或 NAT 规则。删掉它们：应答必须是伪造的。"],
+  ["$ns has firewall or NAT rules. Remove them: the reply has to be forged.", "$ns 有防火墙或 NAT 规则。删掉它们：应答必须是伪造的。"],
+  ["hosta has fixed neighbour entries. Remove them: the reply has to be forged.", "hosta 有固定的邻居条目。删掉它们：应答必须是伪造的。"],
+  ["hosta must reach $TARGET through the attacker (10.9.0.1). Remove any other route or rule for it.", "hosta 必须经过攻击者（10.9.0.1）到达 $TARGET。删掉去往它的其他路由或规则。"],
+  ["hosta's pings of $TARGET were answered.", "hosta 对 $TARGET 的 ping 收到了应答。"],
+  ["hosta's ping of $TARGET got no reply.", "hosta 对 $TARGET 的 ping 没有收到应答。"],
+  ["Run your sniff-and-spoof program on the attacker first, then Check.", "先在攻击者上运行你的先嗅探后伪造程序，再运行检查。"]
+]

@@ -1,0 +1,19 @@
+{
+  "title": "竞态条件漏洞实验",
+  "tasks": [
+    { "id": "01", "title": "选择目标", "goal": "手动向密码文件添加一个用户 ID 为 0 的账户，再测试能否不输入密码就登录这个账户。" },
+    { "id": "02", "title": "发起竞态条件攻击", "goal": "赢得 Set-UID 程序在检查和使用 /tmp/XYZ 之间的竞态，以普通用户的身份向密码文件添加一个 root 账户。" },
+    { "id": "03", "title": "防御措施", "goal": "用最小权限原则修复程序，再重新打开内核的符号链接保护，分别用你的攻击测试这两种防御。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "你的文件在 `~/lab`：SEED 的 `vulp.c` 和 `target_process.sh`。",
+        "在 `~/lab` 中编译 `vulp` 并把它设为 Set-UID：在这里，`/tmp` 会忽略 Set-UID 位。",
+        "原始 `/etc/passwd` 的副本在 `/var/lib/seed/passwd.orig`。",
+        "实验说明在这个终端旁边。“检查”测试任务 2，“导出”保存一份你的工作。"
+      ]
+    }
+  ]
+}

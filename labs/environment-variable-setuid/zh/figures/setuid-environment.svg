@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- Where the new process's parts come from: the user's shell, and the program file -->
+  <rect class="node" x="20" y="8" width="200" height="58" rx="6"/>
+  <text class="label-strong" x="120" y="32" text-anchor="middle">你的 shell</text>
+  <text class="label-muted" x="120" y="54" text-anchor="middle">以 seed 身份运行</text>
+
+  <rect class="node server" x="260" y="8" width="200" height="58" rx="6"/>
+  <text class="label-strong" x="360" y="32" text-anchor="middle">程序文件</text>
+  <text class="label-muted" x="360" y="54" text-anchor="middle">属主 root，Set-UID</text>
+
+  <!-- The new process, drawn before the arrows so that they end on top of it -->
+  <rect class="node victim" x="12" y="126" width="456" height="106" rx="6"/>
+  <text class="label-strong" x="240" y="150" text-anchor="middle">新进程</text>
+
+  <line class="flow" x1="120" y1="66" x2="120" y2="165" marker-end="url(#arrow)"/>
+  <text x="130" y="104">你运行它</text>
+  <line class="flow" x1="360" y1="66" x2="360" y2="165" marker-end="url(#arrow)"/>
+  <text x="350" y="104" text-anchor="end">来自它的属主</text>
+
+  <!-- Inside it: the user's real UID and environment, the owner's effective UID -->
+  <rect class="region" x="28" y="166" width="184" height="52" rx="4"/>
+  <text x="120" y="187" text-anchor="middle">真实 UID：seed</text>
+  <text x="120" y="208" text-anchor="middle">由你启动</text>
+  <rect class="region highlight" x="268" y="166" width="184" height="52" rx="4"/>
+  <text x="360" y="187" text-anchor="middle">有效 UID：root</text>
+  <text x="360" y="208" text-anchor="middle">root 的权限</text>
+</svg>

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 248">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+    <marker id="arrow-attack" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head attack" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <!-- The attacker sends SYNs with forged source addresses -->
+  <rect class="node attacker" x="8" y="40" width="76" height="60" rx="6"/>
+  <text class="label-strong" x="46" y="75" text-anchor="middle">攻击者</text>
+  <text x="128" y="30" text-anchor="middle">伪造的 SYN</text>
+  <line class="flow attack" x1="84" y1="52" x2="192" y2="71" marker-end="url(#arrow-attack)"/>
+  <line class="flow attack" x1="84" y1="61" x2="192" y2="99" marker-end="url(#arrow-attack)"/>
+  <line class="flow attack" x1="84" y1="70" x2="192" y2="127" marker-end="url(#arrow-attack)"/>
+  <line class="flow attack" x1="84" y1="79" x2="192" y2="155" marker-end="url(#arrow-attack)"/>
+  <line class="flow attack" x1="84" y1="88" x2="192" y2="183" marker-end="url(#arrow-attack)"/>
+
+  <!-- The server's queue of half-open connections, every slot taken -->
+  <rect class="node server" x="182" y="8" width="124" height="232" rx="8"/>
+  <text class="label-strong" x="244" y="28" text-anchor="middle">服务器</text>
+  <text class="label-muted" x="244" y="48" text-anchor="middle">半开队列</text>
+  <rect class="region highlight" x="194" y="60" width="100" height="22" rx="4"/>
+  <text x="244" y="76" text-anchor="middle">尚无 ACK</text>
+  <rect class="region highlight" x="194" y="88" width="100" height="22" rx="4"/>
+  <text x="244" y="104" text-anchor="middle">尚无 ACK</text>
+  <rect class="region highlight" x="194" y="116" width="100" height="22" rx="4"/>
+  <text x="244" y="132" text-anchor="middle">尚无 ACK</text>
+  <rect class="region highlight" x="194" y="144" width="100" height="22" rx="4"/>
+  <text x="244" y="160" text-anchor="middle">尚无 ACK</text>
+  <rect class="region highlight" x="194" y="172" width="100" height="22" rx="4"/>
+  <text x="244" y="188" text-anchor="middle">尚无 ACK</text>
+  <text class="label-strong" x="244" y="222" text-anchor="middle">队列已满</text>
+
+  <!-- Each SYN-ACK goes to a forged source, which never answers -->
+  <text x="346" y="30" text-anchor="middle">SYN-ACK</text>
+  <line class="flow dashed" x1="294" y1="71" x2="384" y2="46" marker-end="url(#arrow)"/>
+  <line class="flow dashed" x1="294" y1="99" x2="384" y2="58" marker-end="url(#arrow)"/>
+  <line class="flow dashed" x1="294" y1="127" x2="384" y2="70" marker-end="url(#arrow)"/>
+  <line class="flow dashed" x1="294" y1="155" x2="384" y2="82" marker-end="url(#arrow)"/>
+  <line class="flow dashed" x1="294" y1="183" x2="384" y2="94" marker-end="url(#arrow)"/>
+  <rect class="node" x="386" y="40" width="86" height="60" rx="6"/>
+  <text x="429" y="66" text-anchor="middle">伪造的</text>
+  <text x="429" y="84" text-anchor="middle">源地址</text>
+  <text class="label-muted" x="429" y="120" text-anchor="middle">不回复</text>
+
+  <!-- A real client's SYN finds no free slot -->
+  <rect class="node victim" x="8" y="190" width="76" height="44" rx="6"/>
+  <text class="label-strong" x="46" y="217" text-anchor="middle">客户端</text>
+  <text x="132" y="204" text-anchor="middle">SYN</text>
+  <line class="flow" x1="84" y1="212" x2="180" y2="212" marker-end="url(#arrow)"/>
+  <text class="label-muted" x="132" y="232" text-anchor="middle">已丢弃</text>
+</svg>

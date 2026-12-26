@@ -1,0 +1,34 @@
+{
+  "title": "DNS 重绑定攻击实验",
+  "tasks": [
+    { "id": "01", "title": "理解同源策略保护", "goal": "看看两个相同的网页中哪一个能设置恒温器的温度，并用 Web 控制台解释另一个为什么不能。" },
+    { "id": "02", "title": "攻破同源策略保护", "goal": "让攻击者的网页把请求发往它自己的主机名，再把这个名字重新绑定到 IoT 设备，让网页上的按钮能设置恒温器。" },
+    { "id": "03", "title": "发起攻击", "goal": "用 DNS 重绑定，让攻击者的计时器网页自动把恒温器设为 88 摄氏度，而用户只是开着这个网页。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是用户虚拟机，在外部网络上是 `10.9.0.1`，在家庭网络上是 `192.168.60.1`。它的 DNS 服务器是 `local-dns`，地址 `10.9.0.53`。",
+        "IoT 设备 `www.seedIoT32.com` 的地址是 `192.168.60.80`。攻击者的 Web 服务器 `www.attacker32.com` 的地址是 `10.9.0.180`，它提供你在 `~/lab/volumes/rebind_server` 中的文件。",
+        "Firefox 在“浏览器”标签页中，会打开恒温器。它的 DNS 缓存时间已经是 10 秒。",
+        "先测试实验环境：`dig www.attacker32.com` 和 `dig ns.attacker32.com`。然后做任务 1。",
+        "实验说明在这个终端旁边。“检查”测试一个任务，“导出”保存一份你的工作。"
+      ]
+    },
+    {
+      "label": "attacker-ns",
+      "welcome": [
+        "`attacker-ns` 上的 root shell，地址 `10.9.0.153`：攻击者的域名服务器（BIND），负责区域 `attacker32.com`。",
+        "它的区域文件是 `/etc/bind/zone_attacker32.com`。修改后，运行 `rndc reload attacker32.com`。"
+      ]
+    },
+    {
+      "label": "local-dns",
+      "welcome": [
+        "`local-dns` 上的 root shell，地址 `10.9.0.53`：本地 DNS 服务器（BIND）。它把 `attacker32.com` 转发给 `10.9.0.153`。",
+        "它的配置在 `/etc/bind`。`rndc flush` 清空它的缓存（只能在攻击开始之前用）。"
+      ]
+    }
+  ]
+}

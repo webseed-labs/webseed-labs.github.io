@@ -1,0 +1,6 @@
+[
+  ["Server $n ran your shellcode's command (see $log).", "服务器 $n 运行了你 shellcode 里的命令（见 $log）。"],
+  ["A program your payload started is running on server $n (a reverse shell?).", "你的载荷启动的一个程序正在服务器 $n 上运行（是反向 shell 吗？）。"],
+  ["Server $n has not run a command from your payload yet. The end of its log:", "服务器 $n 还没有运行你载荷里的命令。它的日志末尾："],
+  ["If you used a reverse shell, keep it open while you press Check.", "如果你用了反向 shell，点检查按钮时不要关掉它。"]
+]

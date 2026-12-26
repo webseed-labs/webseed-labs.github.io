@@ -1,0 +1,26 @@
+{
+  "title": "数据包嗅探与伪造实验",
+  "tasks": [
+    { "id": "01", "title": "用 Scapy 嗅探和伪造数据包", "goal": "用 Scapy 按过滤器嗅探、伪造 ICMP 数据包、追踪路由，再给嗅探到的每个回显请求回一个伪造的应答。" },
+    { "id": "02", "title": "编写嗅探和伪造数据包的程序", "goal": "写 C 程序：用 libpcap 嗅探，用原始套接字伪造，截获一个 telnet 密码，再给嗅探到的回显请求回伪造的应答。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是攻击者，`10.9.0.1`，它在局域网上。",
+        "嗅探用 `sudo python3 sniffer.py` 或 `sudo tcpdump -i seednet`。编译 C 程序要加 `-lpcap`。",
+        "其他标签页是各台主机上的 root shell；`seedhosts` 列出它们。",
+        "实验说明就在这个终端旁边。“检查”测试一个任务，“导出”把你的工作另存一份。"
+      ]
+    },
+    {
+      "label": "hosta",
+      "welcome": ["`hosta`（`10.9.0.5`）上的 root shell。它运行着一个 telnet 服务器。", "在这里 ping：`ping 10.9.0.6`"]
+    },
+    {
+      "label": "hostb",
+      "welcome": ["`hostb`（`10.9.0.6`）上的 root shell。它运行着一个 telnet 服务器。", "从 `hosta` 以 `seed` 身份 telnet 到这里，密码 `dees`。"]
+    }
+  ]
+}

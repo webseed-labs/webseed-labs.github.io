@@ -1,0 +1,21 @@
+{
+  "title": "SQL 注入攻击实验",
+  "tasks": [
+    { "id": "01", "title": "熟悉 SQL 语句", "goal": "用 mysql 客户端查看 sqllab_users 数据库，并用一条 SQL 语句打印出 Alice 的全部个人信息。" },
+    { "id": "02", "title": "对 SELECT 语句的 SQL 注入攻击", "goal": "不用密码，分别从登录页面和用 curl 以管理员身份登录，再弄清是什么挡住了附加的第二条 SQL 语句。" },
+    { "id": "03", "title": "对 UPDATE 语句的 SQL 注入攻击", "goal": "以 Alice 的身份通过 Edit Profile 页面给自己涨工资，把 Boby 的工资降到 1 美元并修改他的密码，然后以 Boby 的身份登录。" },
+    { "id": "04", "title": "防御措施：预处理语句", "goal": "把 unsafe.php 中的查询改写成预处理语句，让防御页面把用户输入的任何内容都当作数据。" }
+  ],
+  "terminals": [
+    {
+      "label": "seed@VM",
+      "welcome": [
+        "这是实验机器。Web 应用 `www.seed-server.com` 在 `10.9.0.5`，它的 MySQL 数据库在 `10.9.0.6`。",
+        "Firefox 在“浏览器”标签页里，会打开登录页面。这里也可以用 `curl`。",
+        "用 `mysql -u root -pdees` 打开数据库。网站的代码在 `/var/www/SQL_Injection`，`~/lab/Code` 里有一份副本。",
+        "从任务 1 开始。",
+        "实验说明就在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作。"
+      ]
+    }
+  ]
+}

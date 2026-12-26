@@ -1,0 +1,10 @@
+[
+  ["Check cannot find the expected answer. Tell your tutor.", "检查找不到预期的答案。告诉你的老师。"],
+  ["$file is a symbolic link. Replace it with a regular file that holds the plaintext.", "$file 是符号链接。把它换成存有明文的普通文件。"],
+  ["$file does not exist yet. Put Level 2's plaintext in it.", "$file 还不存在。把第 2 级的明文放进去。"],
+  ["$file is too long. It should hold only the plaintext.", "$file 太长了。它应该只含明文。"],
+  ["$file is empty. Put Level 2's plaintext in it.", "$file 是空的。把第 2 级的明文放进去。"],
+  ["$file holds hexadecimal digits. Put the plaintext in it as text.", "$file 里是十六进制数字。把明文以文本形式放进去。"],
+  ["$file holds Level 2's plaintext.", "$file 里是第 2 级的明文。"],
+  ["$file does not hold Level 2's plaintext. Look for padding bytes, and for blocks you have not decrypted.", "$file 里不是第 2 级的明文。看看有没有填充字节，以及还没解密的块。"]
+]
