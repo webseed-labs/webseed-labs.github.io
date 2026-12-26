@@ -1,6 +1,6 @@
-In this task, we study how a child process gets its environment variables from its parent. In Unix, `fork()` creates a new process by duplicating the calling process. The new process, referred to as the child, is an exact duplicate of the calling process, referred to as the parent; however, several things are not inherited by the child (please see the manual of `fork()` by typing the following command: `man fork`). In this task, we would like to know whether the parent's environment variables are inherited by the child process or not.
+In Unix, `fork()` makes a new process by duplicating the calling process. The new process, the child, is an exact copy of the calling process, its parent, but several things are not inherited (the manual lists them: run `man fork`). In this task you find out whether the child inherits the parent's environment variables.
 
-**Step 1.** Please compile and run the following program, and describe your observation. The program is in `~/lab/myprintenv.c`; it can be compiled using `gcc myprintenv.c`, which will generate a binary called `a.out`. Let's run it and save the output into a file using `a.out > file`.
+The program is in `~/lab/myprintenv.c`:
 
 ```c
 #include <unistd.h>
@@ -31,10 +31,12 @@ void main()
 }
 ```
 
-**Step 2.** Now comment out the `printenv()` statement in the child process case (line (1)), and uncomment the `printenv()` statement in the parent process case (line (2)). Compile and run the code again, and describe your observation. Save the output in another file.
-
 > **Note:** the comments `// (1)` and `// (2)` are not in `~/lab/myprintenv.c`: find the two lines by their `printenv();` calls. GCC 14 only warns about `void main()`: the program still builds.
 
-**Step 3.** Compare the difference of these two files using the `diff` command. Please draw your conclusion.
+1. In `~/lab`, compile the program with `gcc myprintenv.c`, which makes a binary called `a.out`. Run it and save its output in a file: `./a.out > file1`.
+2. Comment out the `printenv()` call in the child's case (line (1)), and uncomment the one in the parent's case (line (2)). Compile and run the program again, and save its output in another file, `file2`.
+3. Compare the two files with `diff file1 file2`.
+
+> **Questions:** What does each version print? What does `diff` show, and what do you conclude about the environment a child process gets?
 
 > **Differs from SEED:** SEED marks the two lines with the circled numbers 1 and 2. Here they are the comments `// (1)` and `// (2)`.

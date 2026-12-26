@@ -1,6 +1,6 @@
-To have direct control over which instructions go into a shellcode, the best way to write one is in assembly language. In this task, we use a sample program to get familiar with the development environment.
+You write shellcode in assembly language, so that you choose every instruction that goes into it. This task walks through the tools on a sample program: from assembly code to a running program, and from the program to its machine code. You use the same steps for every program in this lab.
 
-Assembly languages are different for different computer architectures. This machine is arm64, so the sample code, `hello.s`, is the arm64 version. It is in `~/lab`.
+Each architecture has its own assembly language. This machine is arm64, so the sample program, `hello.s` in `~/lab`, is arm64 code:
 
 ```
 .section .text
@@ -20,67 +20,59 @@ _start:
         msg: .ascii "Hello, World!\n"
 ```
 
-On arm64, a system call's arguments go in `x0`, `x1`, `x2`, and so on, and its number goes in `x8`. The `svc` instruction invokes it. The code above calls `write(1, msg, 14)`, then `exit`.
+On arm64, a system call's number goes in `x8` and its arguments in `x0`, `x1`, `x2`, and so on. The `svc` instruction makes the call. This program calls `write(1, msg, 14)`, then `exit`.
 
 > **Differs from SEED:** SEED's printed listing is the amd64 one (`nasm` syntax, `rdi`, `rsi`, `rdx`, `rax`, `syscall`). The listing above is `~/lab/hello.s`, SEED's arm64 file, with the same job: it prints a greeting and exits.
 
-### Compiling to object code
+In `~/lab`:
 
-We compile the assembly code using `as`, the assembler for the arm64 architecture. (SEED's amd64 text uses `nasm -f elf64`.) The result is an object file in the Executable and Linkable Format (ELF), a common file format for executables, object code and shared libraries.
+1. Assemble the program with `as`, the assembler for arm64. (SEED's amd64 text uses `nasm -f elf64`.) The result, `hello.o`, is an object file in ELF, the Executable and Linkable Format: a common file format for executables, object code and shared libraries.
 
-```
-$ as -o hello.o hello.s
-```
+   ```
+   $ as -o hello.o hello.s
+   ```
 
-### Linking to generate the final binary
+2. Link `hello.o` with `ld`, the last step of a build, to get the executable `hello`. Run it, and it prints `Hello, World!`. It ends with a status other than 0, because `exit` uses whatever is left in `x0`; that does not matter.
 
-Once we have the object code `hello.o`, we run the linker `ld`, the last step in compilation, to get the executable `hello`. If we run it, it prints out `Hello, World!`.
+   ```
+   $ ld hello.o -o hello
+   $ ./hello
+   Hello, World!
+   ```
 
-```
-$ ld hello.o -o hello
-$ ./hello
-Hello, World!
-```
+3. Get the machine code. An attack needs only the machine code, not a whole executable file, which holds other data too. Strictly, only the machine code is called shellcode. One way to get it is to disassemble the file with `objdump`. Arm64 has only one assembly syntax, so `objdump -d` takes no syntax option. The numbers after the colons are the machine code.
 
-> **Note:** `~/lab/Makefile` is SEED's. `make hello` runs these two commands, and `make` builds all three sample programs.
+   ```
+   $ objdump -d hello.o
+   hello.o:     file format elf64-littleaarch64
 
-### Getting the machine code
+   Disassembly of section .text:
 
-In most attacks, we only need the machine code of the shellcode, not a standalone executable file, which contains data other than the actual machine code. Technically, only the machine code is called shellcode. Therefore, we need to extract the machine code from the executable file or the object file. There are various ways to do that. One way is to use the `objdump` command to disassemble the executable or object file. On arm64 there is only one assembly syntax, so we use `objdump -d` with no syntax option.
+   0000000000000000 <_start>:
+      0:	d2800020 	mov	x0, #0x1                   	// #1
+      4:	10000001 	adr	x1, 0 <_start>
+      8:	d28001c2 	mov	x2, #0xe                   	// #14
+      c:	d2800808 	mov	x8, #0x40                  	// #64
+     10:	d4000001 	svc	#0x0
+     14:	d2800ba8 	mov	x8, #0x5d                  	// #93
+     18:	d4000001 	svc	#0x0
+   ```
 
-```
-$ objdump -d hello.o
-hello.o:     file format elf64-littleaarch64
+4. Print the bytes of the file with `xxd`, and find the same machine code in them. Each arm64 instruction is 4 bytes long. `objdump` prints a whole instruction as one number, most significant byte first, while the file stores the least significant byte first.
 
-Disassembly of section .text:
+   ```
+   $ xxd -p -c 20 hello.o
+   7f454c460201010000000000000000000100b700
+   ...
+   08000700200080d201000010c20180d2080880d2
+   010000d4a80b80d2010000d448656c6c6f2c2057
+   ...
+   ```
 
-0000000000000000 <_start>:
-   0:	d2800020 	mov	x0, #0x1                   	// #1
-   4:	10000001 	adr	x1, 0 <_start>
-   8:	d28001c2 	mov	x2, #0xe                   	// #14
-   c:	d2800808 	mov	x8, #0x40                  	// #64
-  10:	d4000001 	svc	#0x0
-  14:	d2800ba8 	mov	x8, #0x5d                  	// #93
-  18:	d4000001 	svc	#0x0
-```
+> **Note:** `~/lab/Makefile` is SEED's. `make hello` runs the commands of steps 1 and 2, and `make` builds all three sample programs.
 
-In the above printout, the numbers after the colons are machine code. You can also use the `xxd` command to print out the content of the binary file, and you should be able to find the shellcode's machine code in the printout.
-
-```
-$ xxd -p -c 20 hello.o
-7f454c460201010000000000000000000100b700
-...
-08000700200080d201000010c20180d2080880d2
-010000d4a80b80d2010000d448656c6c6f2c2057
-...
-```
-
-> **Note:** The machine code is the run of bytes that starts at `200080d2`, the first instruction word, as it is stored in the file. The text of the message follows it, because `msg` is in the `.data` section. Each arm64 instruction is 4 bytes long. `objdump` prints a whole instruction as one number, most significant byte first, while the file stores the least significant byte first. `./hello` ends with a status other than 0, because `exit` uses whatever is left in `x0`; that does not matter.
+> **Note:** The machine code is the run of bytes that starts at `200080d2`, the first instruction word, as it is stored in the file. The text of the message follows it, because `msg` is in the `.data` section.
 
 > **Differs from SEED:** SEED's printout is for amd64. This one is `hello.o` assembled on this machine, shortened with `...`.
-
-### Task
-
-Your task is to go through the entire process: compiling and running the sample code, and then getting the machine code from the binary.
 
 > **Check:** the Check passes when `~/lab/hello` is an ELF file that prints `Hello, World!` when it runs, as `seed`, with no input, within 5 seconds. SEED's source is given, so the Check only tells you that the build worked. Getting the machine code, the other half of the task, is not checked.

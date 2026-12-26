@@ -1,29 +1,43 @@
-The objective of this task is to get the server to print out some data from its memory (we continue to use `10.9.0.5`). The data is printed on the server side, so the attacker cannot see it, except in the log. Therefore, this is not a meaningful attack, but the technique used in this task is essential for the subsequent tasks.
+Here you make the server print data from its memory, on `10.9.0.5` again. The server prints it to its log, which an attacker could not see, so this is not a meaningful attack by itself. But every later task builds on the technique.
 
 ### Task 2.A: Stack data
 
-The goal is to print out data on the stack. How many `%x` format specifiers do you need so you can get the server program to print out the first four bytes of your input? You can put some unique numbers (4 bytes) there, so when they are printed out, you can immediately tell. This number will be essential for most of the subsequent tasks, so make sure you get it right.
+Print data from the stack, and find out how many `%x` format specifiers it takes for the server to print the first four bytes of your input.
+
+1. Start your input with some unique numbers (4 bytes), so that you can tell them at once when they are printed.
+2. Follow them with `%x` specifiers, and send the input to the server.
+3. Find your numbers in the log, and count the `%x` specifiers it took to reach them.
+
+Most of the later tasks need this number, so make sure you get it right.
+
+> **Questions:** Where do the first values that `%x` prints come from, before it reaches your input? Compare your answer with [Where printf finds its arguments on arm64](#concepts-where-printf-finds-its-arguments-on-arm64).
 
 ### Task 2.B: Heap data
 
-There is a secret message (a string) stored in the heap area, and you can find the address of this string from the server's log. Your job is to print out this secret message. To achieve this goal, you need to place the address (in binary form) of the secret message in the format string.
+The server keeps a secret message, a string, in its memory, and its log shows the address of the string. Print the secret message. To do that, put the address of the secret message, in binary form, in your format string.
 
 > **Note:** the secret message is `A secret message ` followed by a random word of eight hexadecimal digits (`0` to `9` and `a` to `f`), which differs in each lab.
 
-Most computers are little-endian machines, so to store an address `0x0000AABBCCDDEEFF` (eight bytes on a 64-bit machine) in memory, the least significant byte `0xFF` is stored at the lowest address, and the most significant byte `0x00` at the highest. Therefore, when we store the address in a buffer, we need to save it in this order: `0xFF`, `0xEE`, `0xDD`, `0xCC`, `0xBB`, `0xAA`, `0x00`, `0x00`. In Python, you can do the following:
+#### Putting an address in your input
+
+Most computers are little-endian. They store an address such as `0x0000AABBCCDDEEFF` (eight bytes on a 64-bit machine) with its least significant byte, `0xFF`, at the lowest address. The most significant byte, `0x00`, goes at the highest. So store the address in your buffer in this order: `0xFF`, `0xEE`, `0xDD`, `0xCC`, `0xBB`, `0xAA`, `0x00`, `0x00`. In Python:
 
 ```python
 number  = 0x0000AABBCCDDEEFF
 content[0:8]  =  (number).to_bytes(8,byteorder='little')
 ```
 
-**Challenges caused by 64-bit addresses.** A challenge caused by the 64-bit architecture is the zeros in the address. Although the architecture supports a 64-bit address space, only the addresses from `0x00` through `0x00007FFFFFFFFFFF` are allowed. That means for every address (8 bytes), the highest two bytes are always zeros. This causes a problem.
+#### Challenges caused by 64-bit addresses
 
-In the attack, we need to place addresses inside the format string. For 32-bit programs, we can put the addresses anywhere, because there are no zeros inside the address. We can no longer do this for 64-bit programs. If you put an address in the middle of your format string, when `printf()` parses the format string, it will stop the parsing when it sees a zero. Basically, anything after the first zero in a format string will not be considered as part of the format string.
+The 64-bit architecture brings a challenge: zeros in the address. It supports a 64-bit address space, but only the addresses from `0x00` through `0x0000FFFFFFFFFFFF` are allowed. So the highest two bytes of every 8-byte address are zero.
 
-The problem caused by zeros is different from that in the buffer overflow attack, in which zeros terminate the memory copy if `strcpy()` is used. Here, we do not have a memory copy in the program, so we can have zeros in our input, but where to put them is critical. There are many ways to solve this problem, and we leave this to you. In the lab report, explain how you solved this problem.
+The attack puts addresses inside the format string. In a 32-bit program an address can go anywhere, because it has no zero in it. In a 64-bit program it cannot. When `printf()` parses the format string, it stops at the first zero: anything after it is not part of the format string.
 
-**A useful technique: moving the argument pointer freely.** In a format string, we can use `%x` to move the argument pointer `va_list` to the next optional argument. We can also directly move the pointer to the `k`-th optional argument. This is done using the format string's parameter field (in the form of `k$`). The following code example uses `"%3$.20x"` to print out the value of the 3rd optional argument (number 3), and then uses `"%6$n"` to write a value to the 6th optional argument (the variable `var`, its value will become `20`). Finally, using `%2$.10x`, it moves the pointer back to the 2nd optional argument (number 2), and prints it out. You can see that, using this method, we can move the pointer freely back and forth. This technique can be quite useful to simplify the construction of the format string.
+This is not the problem of zeros in a buffer-overflow attack, where a zero ends a memory copy by `strcpy()`. This program does no memory copy, so your input can hold zeros, but where you put them is critical. There are many ways to solve this problem; finding one is up to you.
+
+#### A useful technique: moving the argument pointer freely
+
+Each `%x` in a format string moves the argument pointer, `va_list`, to the next optional argument. The format string's parameter field, in the form `k$`, moves the pointer straight to the `k`-th optional argument instead. The example below uses `"%3$.20x"` to print the 3rd optional argument (the number 3). Then it uses `"%6$n"` to write a value to the 6th optional argument (the variable `var`, whose value becomes `20`). Last, `%2$.10x` moves the pointer back to the 2nd optional argument (the number 2), and prints it. So the pointer can move freely back and forth, which can make a format string much simpler to build.
 
 ```c
 #include <stdio.h>
@@ -39,6 +53,8 @@ seed@ubuntu:$ a.out
 000000000000000000030000000002
 The value in var: 20
 ```
+
+> **Questions:** How did you solve the problem of the zeros in the address, and why does your way work?
 
 > **Differs from SEED:** SEED says only addresses up to `0x00007FFFFFFFFFFF` are allowed, which is the x86-64 limit. On arm64 Linux the limit here is `0x0000FFFFFFFFFFFF`, and this server's stack addresses start with `0000ffff`. The top two bytes are still zero, so the problem with zeros is the same. SEED also says the secret message is in the heap; here it is in the program's static data. The server's log shows its address.
 

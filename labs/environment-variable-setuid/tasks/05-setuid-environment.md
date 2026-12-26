@@ -1,36 +1,38 @@
-Set-UID is an important security mechanism in Unix operating systems. When a Set-UID program runs, it assumes the owner's privileges. For example, if the program's owner is root, when anyone runs this program, the program gains the root's privileges during its execution. Set-UID allows us to do many interesting things, but since it escalates the user's privilege, it is quite risky. Although the behaviors of Set-UID programs are decided by their program logic, not by users, users can indeed affect the behaviors via environment variables. To understand how Set-UID programs are affected, let us first figure out whether environment variables are inherited by the Set-UID program's process from the user's process.
+A Set-UID program runs with its owner's privileges: if root owns it, it runs with root's privileges, whoever runs it ([Set-UID programs](#concepts-set-uid-programs)). That makes it useful, and risky. Its program logic decides what it does, not its users, but users can still affect it through environment variables. So first find out whether a Set-UID program's process inherits the environment variables of the user's process.
 
-> **Note:** do Steps 1 and 2 in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine.
+> **Note:** do steps 1 and 2 in `~/lab`. `/tmp` does not honour the Set-UID bit on this machine.
 
-**Step 1.** Write the following program that can print out all the environment variables in the current process.
+1. Write this program, which prints all the environment variables of the current process:
 
-```c
-#include <stdio.h>
-#include <stdlib.h>
+   ```c
+   #include <stdio.h>
+   #include <stdlib.h>
 
-extern char **environ;
-int main()
-{
-  int i = 0;
-  while (environ[i] != NULL) {
-    printf("%s\n", environ[i]);
-    i++;
-  }
-}
-```
+   extern char **environ;
+   int main()
+   {
+     int i = 0;
+     while (environ[i] != NULL) {
+       printf("%s\n", environ[i]);
+       i++;
+     }
+   }
+   ```
 
-**Step 2.** Compile the above program, change its ownership to root, and make it a Set-UID program.
+2. Compile it, change its owner to root, and make it a Set-UID program:
 
-```
-// Assume the program's name is foo
-$ sudo chown root foo
-$ sudo chmod 4755 foo
-```
+   ```
+   // Assume the program's name is foo
+   $ sudo chown root foo
+   $ sudo chmod 4755 foo
+   ```
 
-**Step 3.** In your shell (you need to be in a normal user account, not the root account), use the `export` command to set the following environment variables (they may have already exist):
+3. In your shell, as a normal user, not root, use `export` to set these environment variables (some may exist already):
 
-- `PATH`
-- `LD_LIBRARY_PATH`
-- `ANY_NAME` (this is an environment variable defined by you, so pick whatever name you want).
+   - `PATH`
+   - `LD_LIBRARY_PATH`
+   - `ANY_NAME` (a variable of your own: pick any name you like)
 
-These environment variables are set in the user's shell process. Now, run the Set-UID program from Step 2 in your shell. After you type the name of the program in your shell, the shell forks a child process, and uses the child process to run the program. Please check whether all the environment variables you set in the shell process (parent) get into the Set-UID child process. Describe your observation. If there are surprises to you, describe them.
+4. Run the Set-UID program from step 2 in the same shell. When you type the program's name, the shell forks a child process and runs the program in it.
+
+> **Questions:** Which of the variables you set in the shell, the parent, reach the Set-UID child process? Does anything surprise you?

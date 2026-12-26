@@ -32,7 +32,13 @@ Address-space layout randomisation (ASLR) is off when the lab starts, as the lab
 
 ### The Checks
 
-Every task has a Check button. The Checks read the servers' logs, the programs running under each server, and files that only root can read: the server's record of how each `format` process ended and which program it was running, `format`'s record of the value of `target` after `printf()`, and the random word that ends the secret message (Task 2). Text you send to a server cannot fake these files. Task 6's Check sends each server a harmless input; the others change nothing. The Check box at the end of each task says what its Check looks for.
+Every task has a Check button. The Checks read the servers' logs, the programs running under each server, and files that only root can read:
+
+- the server's record of how each `format` process ended and which program it was running
+- `format`'s record of the value of `target` after `printf()`
+- the random word that ends the secret message (Task 2)
+
+Text you send to a server cannot fake these files. Task 6's Check sends each server a harmless input; the others change nothing. The Check box at the end of each task says what its Check looks for.
 
 > **Differs from SEED:** this lab has only the 64-bit server. SEED's arm64 handout says the same: Apple Silicon machines have no 32-bit programs, so every task uses the 64-bit server, and Task 5 is the same as Task 4. The 32-bit narrative, the 4-byte examples and the stack-layout questions are rewritten for arm64, and the notes on 64-bit addresses are in Task 2.
 >

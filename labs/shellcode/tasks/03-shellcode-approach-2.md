@@ -1,6 +1,4 @@
-Another approach to get the shell string and the `argv[]` array is to dynamically construct them on the stack, and then use the stack pointer register to get their addresses. A sample shellcode using this approach is listed below. It is `~/lab/another_sh64.s`.
-
-A brief explanation of the code is given in the comments, but if you want a full explanation, you can find a much more detailed one in the SEED book.
+The second approach builds the shell string and the `argv[]` array on the stack while the code runs, and gets their addresses from the stack pointer. SEED's sample shellcode for it is `~/lab/another_sh64.s`. Its comments explain it briefly; the SEED book explains it in much more detail.
 
 ```
 .section .text
@@ -33,7 +31,7 @@ _start:
 
 > **Differs from SEED:** SEED's printed listing is the amd64 one. This is SEED's arm64 file, `~/lab/another_sh64.s`, with the same job: it starts `/bin/sh`.
 
-We can use the following commands to compile the assembly code into 64-bit binary code:
+Build it into a 64-bit program with these commands:
 
 ```
 // For arm64
@@ -47,21 +45,23 @@ $ ld another_sh64.o -o another_sh64
 
 ### Task 3.a
 
-The code example shows how to execute `"/bin/sh"`. In this task, we need to revise the shellcode, so it can execute a more complicated shell command, listed in the following. Please write your code to achieve this. You need to show that there is no zero in your code.
+The sample runs `"/bin/sh"`. Change it to run this more complicated shell command, building its strings and its `argv[]` array on the stack:
 
 ```
 /bin/bash -c "echo hello; ls -la"
 ```
 
+Then look at its machine code with `objdump -d`, and make sure that there is no zero in it.
+
 > **Note:** Write your answer in `~/lab/another_sh64.s`, as you did for `mysh64.s`; keep a copy of the original if you want it.
 
 ### Task 3.b
 
-> **Questions:** Please compare the two approaches in this lab. Which one do you like better, and why?
+> **Questions:** Compare the two approaches of this lab. How does each one find the addresses of its data, and what does it take to keep zeros out of each? Which one do you like better, and why?
 
 ### Appendix: Using the shellcode in attacking code
 
-In actual attacks, we need to include the shellcode in our attacking code, such as a Python or C program. We usually store the machine code in an array, but converting the machine code printed above to the array assignment in Python and C programs is quite tedious if done manually, especially if we need to perform this process many times in the lab. SEED wrote the following Python code to help with this process. Just copy whatever you get from the `xxd` command (only the shellcode part) and paste it into the following code, between the lines marked by `"""`. It is `~/lab/convert.py`.
+A real attack carries the shellcode in its attack code, such as a Python or C program, usually in an array. Turning the machine code into an array by hand is tedious, especially if you do it many times. SEED's `~/lab/convert.py` does it for you. Copy the shellcode part of the `xxd` output, and paste it into the program between the lines marked `"""`:
 
 ```python
 #!/usr/bin/env python3
@@ -85,7 +85,7 @@ s += '"\n' + ").encode('latin-1')"
 print(s)
 ```
 
-The `convert.py` program will print out the following kind of Python code, which you can include in your attack code. It stores the shellcode in a Python array.
+`convert.py` then prints Python code like this, which you can put in your attack code. It stores the shellcode in a Python array.
 
 ```
 $ ./convert.py

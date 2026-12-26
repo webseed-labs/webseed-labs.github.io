@@ -1,8 +1,8 @@
-To follow the Principle of Least Privilege, Set-UID programs often permanently relinquish their root privileges if such privileges are not needed anymore. Moreover, sometimes, the program needs to hand over its control to the user; in this case, root privileges must be revoked. The `setuid()` system call can be used to revoke the privileges. According to the manual, "`setuid()` sets the effective user ID of the calling process. If the effective UID of the caller is root, the real UID and saved set-user-ID are also set". Therefore, if a Set-UID program with effective UID 0 calls `setuid(n)`, the process will become a normal process, with all its UIDs being set to `n`.
+To follow the Principle of Least Privilege, a Set-UID program often gives up its root privileges for good once it no longer needs them. And when a program hands control over to the user, it must give them up. The `setuid()` system call does this. According to the manual, "`setuid()` sets the effective user ID of the calling process. If the effective UID of the caller is root, the real UID and saved set-user-ID are also set". So if a Set-UID program with effective UID 0 calls `setuid(n)`, the process becomes a normal process, with all its UIDs set to `n`.
 
-When revoking the privilege, one of the common mistakes is capability leaking. The process may have gained some privileged capabilities when it was still privileged; when the privilege is downgraded, if the program does not clean up those capabilities, they may still be accessible by the non-privileged process. In other words, although the effective user ID of the process becomes non-privileged, the process is still privileged because it possesses privileged capabilities.
+A common mistake in giving up privileges is capability leaking. While it was privileged, the process may have gained privileged capabilities. If the program does not clean them up when it downgrades, the non-privileged process may still use them. Its effective user ID is no longer privileged, but the process still is, because it holds privileged capabilities.
 
-Compile the following program (`~/lab/cap_leak.c`), change its owner to root, and make it a Set-UID program. Run the program as a normal user. Can you exploit the capability leaking vulnerability in this program? The goal is to write to the `/etc/zzz` file as a normal user.
+This program is `~/lab/cap_leak.c`. Your goal is to write to the file `/etc/zzz` as a normal user, by exploiting its capability leaking vulnerability.
 
 ```c
 void main()
@@ -34,3 +34,7 @@ void main()
 ```
 
 > **Note:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/cap_leak.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
+
+1. Create the file `/etc/zzz`, owned by root with permission 0644, as the program's comment says.
+2. Compile the program, change its owner to root, and make it a Set-UID program.
+3. Run the program as a normal user, and use the capability it leaks to write to `/etc/zzz`.

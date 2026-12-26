@@ -1,24 +1,24 @@
-This task has two parts, Task 3.A and Task 3.B.
+In this task you try two countermeasures against your attack: a fix in the program (Task 3.A), and a protection in the kernel (Task 3.B).
 
 ### Task 3.A: Applying the Principle of Least Privilege
 
-The fundamental problem of the vulnerable program in this lab is the violation of the *Principle of Least Privilege*. The programmer does understand that the user who runs the program might be too powerful, so he/she introduced `access()` to limit the user's power. However, this is not the proper approach. A better approach is to apply the *Principle of Least Privilege*; namely, if users do not need certain privilege, the privilege needs to be disabled.
+The fundamental problem of the vulnerable program in this lab is that it violates the *Principle of Least Privilege*. Its programmer knew that the user who runs the program might be too powerful, and added `access()` to limit the user's power. That is not the proper approach. The better one is to apply the *Principle of Least Privilege*: if users do not need a privilege, disable it ([Countermeasures](#concepts-countermeasures)).
 
-We can use the `seteuid` system call to temporarily disable the root privilege, and later enable it if necessary. Please use this approach to fix the vulnerability in the program, and then repeat your attack.
+The `seteuid` system call can disable the root privilege for a while, and enable it again later if it is needed. Use it to fix the vulnerability in the program, then repeat your attack.
 
-> **Questions:** Will you be able to succeed? Please report your observations and provide an explanation.
+> **Questions:** Does your attack succeed now? Explain what you see.
 
 ### Task 3.B: Using Ubuntu's Built-in Scheme
 
-Ubuntu 10.10 and later come with a built-in protection scheme against race condition attacks. In this task, you need to turn the protection back on using the following command:
+Ubuntu 10.10 and later have a built-in protection scheme against race condition attacks. Turn the protection back on with this command:
 
 ```
 $ sudo sysctl -w fs.protected_symlinks=1
 ```
 
-Conduct your attack after the protection is turned on.
+Then run your attack again.
 
-> **Questions:** Please describe your observations. Please also explain the following: (1) How does this protection scheme work? (2) What are the limitations of this scheme?
+> **Questions:** What happens to your attack? How does this protection scheme work? What are its limitations?
 
 > **Note:** restarting the lab turns the protection off again.
 

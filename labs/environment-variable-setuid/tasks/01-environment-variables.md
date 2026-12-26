@@ -1,4 +1,4 @@
-In this task, we study the commands that can be used to set and unset environment variables. We are using Bash in the `seed` account. The default shell that a user uses is set in the `/etc/passwd` file (the last field of each entry). You can change this to another shell program using the command `chsh` (please do not do it for this lab). Please do the following tasks:
+Start with the commands that set and unset environment variables ([Environment variables](#concepts-environment-variables)). You use Bash, in the `seed` account. A user's default shell is set in `/etc/passwd`, in the last field of each entry, and `chsh` changes it; do not change it for this lab.
 
-- Use `printenv` or `env` command to print out the environment variables. If you are interested in some particular environment variables, such as `PWD`, you can use `printenv PWD` or `env | grep PWD`.
-- Use `export` and `unset` to set or unset environment variables. It should be noted that these two commands are not separate programs; they are two of the Bash's internal commands (you will not be able to find them outside of Bash).
+1. Print the environment variables with the `printenv` or `env` command. To see one variable, such as `PWD`, run `printenv PWD` or `env | grep PWD`.
+2. Set and unset environment variables with `export` and `unset`. These two are not separate programs: they are Bash's internal commands, and you will not find them outside Bash.

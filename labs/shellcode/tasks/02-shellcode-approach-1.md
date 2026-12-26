@@ -1,10 +1,10 @@
-The main purpose of shellcode is actually quite simple: to run a shell program such as `/bin/sh`. In Linux, this can be achieved by invoking the `execve()` system call.
+Shellcode's usual job is simple: to start a shell program such as `/bin/sh`. On Linux it does that with the `execve()` system call:
 
 ```
 execve("/bin/sh", argv[], 0)
 ```
 
-We need to pass three arguments to this system call. In the arm64 architecture, they are passed through the `x0`, `x1` and `x2` registers. The pseudo-code is listed below:
+On arm64 the call's three arguments go in the `x0`, `x1` and `x2` registers. In pseudo-code:
 
 ```
 // For the arm64 architecture
@@ -20,14 +20,14 @@ We need to pass three arguments to this system call. In the arm64 architecture, 
 
 > **Differs from SEED:** SEED's handout shows the amd64 pseudo-code (`rdi`, `rsi`, `rdx`, `rax`, 59, `syscall`) first and the arm64 pseudo-code second. Only the arm64 one is shown here.
 
-The main challenge of writing shellcode is how to get the address of the `"/bin/sh"` string and the address of the `argv[]` array. There are two typical approaches:
+The hard part is finding the address of the `"/bin/sh"` string and the address of the `argv[]` array ([Finding your own data at run time](#concepts-finding-your-own-data-at-run-time)). There are two usual approaches:
 
-- Approach 1: Store the string and the array in the code segment, and then get their addresses using the PC register, which points to the code segment. We focus on this approach in this task.
-- Approach 2: Dynamically construct the string and the array on the stack, and then use the stack pointer register to get their addresses. We focus on this approach in the next task.
+- Approach 1: store the string and the array in the code segment, and get their addresses from the PC register, which points into the code segment. This task uses it.
+- Approach 2: build the string and the array on the stack while the code runs, and get their addresses from the stack pointer register. Task 3 uses it.
 
 ### Task 2.a. Understand the code
 
-We provide a sample shellcode below. This code is for the arm64 architecture. It is `~/lab/mysh64.s`.
+This is SEED's sample shellcode for arm64, `~/lab/mysh64.s`:
 
 ```
 .section .text
@@ -64,35 +64,13 @@ two:
 
 > **Differs from SEED:** SEED's printed listing is the amd64 one, with the lines marked (1), (2) and (3). The listing above is SEED's arm64 version (`~/lab/mysh64.s`), with the marks added on the lines that match SEED's, in the same order.
 
-The code above first jumps to the instruction at location `two`, which does another jump (to location `one`), but this time it uses the `bl` instruction. This instruction is for function calls, i.e., before it jumps to the target location, it saves the address of the next instruction (i.e., the return address) in the link register `x30`, so when the function returns, it can return to the instruction right after the `bl` instruction. (On amd64, `call` pushes the return address onto the stack. On arm64 it goes into a register.)
+The code first branches to `two`, where `bl one` branches again, to `one`. `bl` is the instruction for function calls. Before it branches, it saves the address of the next instruction, the return address, in the link register `x30`, so that the function can return to the instruction right after the `bl`. (On amd64, `call` pushes the return address onto the stack. On arm64 it goes into a register.)
 
-In this example, the "instruction" right after the `bl` instruction is not actually an instruction; it stores a string. However, this does not matter: the `bl` instruction will save its address (i.e., the string's address) in `x30`. When we get into the function, i.e., after jumping to location `one`, `x30` holds the return address. Therefore, the `mov x19, x30` instruction actually gets the address of the string on Line (3), and saves it to the `x19` register. That is how the address of the string is obtained.
-
-#### Tasks
-
-Please do the following tasks:
-
-1. Compile and run the code, and see whether you can get a shell. The `-g` option enables the debugging information, as we will debug the code.
-
-   ```
-   // For arm64
-   $ as  -g -o mysh64.o mysh64.s
-   $ ld --omagic -o mysh64 mysh64.o
-   ```
-
-   **Note.** We need to use the `--omagic` option when running the linker program `ld`. By default, the code segment is not writable. When this program runs, it needs to modify the data stored in the code region; if the code segment is not writable, the program will crash. This is not a problem for actual attacks, because in attacks, the code is typically injected into a writable data segment (e.g. stack or heap). Usually we do not run shellcode as a standalone program.
-
-2. Use `gdb` to debug the program, and show how the program gets the address of the shell string `/bin/sh`.
-
-3. Explain how the program constructs the `argv[]` array, and show which lines set the values for `argv[0]` and `argv[1]`, respectively.
-
-4. Explain the real meaning of Lines (1) and (2).
-
-> **Note:** `ld` prints `warning: mysh64 has a LOAD segment with RWX permissions`. That is the writable and executable code segment that `--omagic` asks for. It is expected, not an error. The shell you get from `./mysh64` is `/bin/sh` (dash); type `exit` to leave it. `gdb` prints two warnings about hardware breakpoints and watchpoints when it starts. They are harmless; `gdb` works as normal. In this machine, `gdb` with a breakpoint, `run` and a few `stepi` commands takes about a second.
+Here, what follows the `bl` instruction is not an instruction but a string. That does not matter: `bl` still saves its address, the string's address, in `x30`. At `one`, `x30` holds that return address, so `mov x19, x30` saves the address of the string on Line (3) in `x19`. That is how the code gets the string's address.
 
 #### Common `gdb` commands
 
-Here are some `gdb` commands that may be useful to this lab. To know how to use other `gdb` commands, inside `gdb`, you can type `help` to get a list of command class names. Type `help` followed by a class name, and you can get a list of commands in that class.
+In step 2 below you debug the program with `gdb`. These commands are useful in this lab. For the others, type `help` inside `gdb` to list the classes of commands, and `help` followed by a class name to list the commands in it.
 
 ```
 $ gdb mysh64
@@ -110,27 +88,48 @@ quit          -- Exit from gdb
 
 > **Differs from SEED:** SEED's list names `$rbx` and `$rsp`. On arm64 the registers are `$x19` and `$sp`.
 
+#### Tasks
+
+> **Note:** `ld` prints `warning: mysh64 has a LOAD segment with RWX permissions`. That is the writable and executable code segment that `--omagic` asks for. It is expected, not an error. The shell you get from `./mysh64` is `/bin/sh` (dash); type `exit` to leave it. `gdb` prints two warnings about hardware breakpoints and watchpoints when it starts. They are harmless; `gdb` works as normal. In this machine, `gdb` with a breakpoint, `run` and a few `stepi` commands takes about a second.
+
+1. Build the code, run `./mysh64`, and see whether you get a shell. The `-g` option adds debugging information, for `gdb` in the next step.
+
+   ```
+   // For arm64
+   $ as  -g -o mysh64.o mysh64.s
+   $ ld --omagic -o mysh64 mysh64.o
+   ```
+
+   `ld` needs the `--omagic` option. By default the code segment is not writable, and this program changes the data stored in its code region, so it would crash. That is no problem in a real attack, where the code is usually injected into a writable data segment, such as the stack or the heap. Shellcode does not usually run as a program of its own.
+
+2. Debug the program with `gdb`, and watch how it gets the address of the string `/bin/sh`.
+
+> **Questions:** How does the program build the `argv[]` array, and which lines set `argv[0]` and `argv[1]`? What do Lines (1) and (2) really mean: what is at the addresses they put in `x0` and `x1`?
+
 ### Task 2.b. Eliminate zeros from the code
 
-Shellcode is widely used in buffer-overflow attacks. In many cases, the vulnerabilities are caused by string copy, such as the `strcpy()` function. For these string copy functions, zero is considered the end of the string. Therefore, if we have a zero in the middle of a shellcode, string copy will not be able to copy anything after the zero, so the attack will not be able to succeed. Although not all vulnerabilities have issues with zeros, it becomes a requirement for shellcode not to have any zero in the machine code; otherwise, the application of a shellcode will be limited.
+Shellcode is widely used in buffer-overflow attacks, and in many of them the vulnerability is in a string copy, such as `strcpy()`. A string copy takes a zero as the end of the string. It copies nothing after a zero in the middle of shellcode, so the attack fails. Not every vulnerability has this problem, but shellcode that has a zero is of limited use, so shellcode must have no zero in its machine code. ([Code with no zero bytes](#concepts-code-with-no-zero-bytes))
 
-The sample code provided in the previous section is not true shellcode, because it contains several zeros. Please use the `objdump` command to get the machine code of the shellcode and mark all the instructions that have zeros in the machine code.
+`mysh64.s` is not true shellcode yet, because its machine code has several zeros.
 
-To eliminate these zeros, you need to rewrite the shellcode `mysh64.s`, replacing the problematic instructions with an alternative. The section "Guidelines: Getting Rid of Zeros", below, provides some approaches that you can use to get rid of zeros. Please show the revised `mysh64.s` and explain how you get rid of each single zero from the code.
+1. Get the machine code of `mysh64.o` with `objdump -d`, and mark every instruction that has a zero in its machine code.
+2. Rewrite `mysh64.s`: replace each of those instructions with another that does the same job with no zero. [Guidelines: Getting Rid of Zeros](#task-02-guidelines-getting-rid-of-zeros), at the end of this task, shows some ways.
 
-> **Note:** Task 2.c changes `mysh64.s` again, and Check 02 tests the version you finish with there, so keep a copy of your Task 2.b version for your report (for example `cp mysh64.s mysh64-b.s`). Shellcode is one block of bytes: put all of your code and data in the `.text` section.
+> **Note:** Task 2.c changes `mysh64.s` again, and Check 02 tests the version you finish with there. To keep your Task 2.b version, copy it (for example `cp mysh64.s mysh64-b.s`). Shellcode is one block of bytes: put all of your code and data in the `.text` section.
+
+> **Questions:** Where did each zero in the machine code come from, and how did you get rid of it?
 
 ### Task 2.c. Run a more complicated command
 
-Inside `mysh64.s`, we construct the `argv[]` array for the `execve()` system call. Since our command is `/bin/sh`, without any command-line arguments, our `argv` array only contains two elements: the first one is a pointer to the command string, and the second one is zero.
+`mysh64.s` builds the `argv[]` array for the `execve()` system call. Its command, `/bin/sh`, has no command-line arguments, so the array has only two elements: a pointer to the command string, and zero.
 
-In this task, we need to run the following command, i.e., we want to use `execve` to execute the following command, which uses `/bin/bash` to execute the `"echo hello; ls -la"` command.
+Change `mysh64.s` so that `execve` runs this command, which uses `/bin/bash` to run the `"echo hello; ls -la"` command:
 
 ```
 /bin/bash -c "echo hello; ls -la"
 ```
 
-In this new command, the `argv` array should have the following four elements, all of which need to be constructed inside the shellcode. Please modify `mysh64.s` and demonstrate your execution result. As usual, you cannot have any zero in your shellcode.
+Its `argv` array has four elements, and the shellcode must build all of them itself:
 
 ```
 argv[0] = address of the "/bin/bash" string
@@ -139,13 +138,13 @@ argv[2] = address of the command string "echo hello; ls -la"
 argv[3] = 0
 ```
 
+Build and run it, and see that the command runs. As before, your shellcode must have no zero in it.
+
 ### Task 2.d. Pass environment variables
 
-The third parameter for the `execve()` system call is a pointer to the environment variable array, and it allows us to pass environment variables to the program. In our sample program, we pass a null pointer to `execve()`, so no environment variable is passed to the program.
+`execve()`'s third argument is a pointer to the environment variable array: through it, a program is given its environment variables. The sample passes a null pointer, so the program it runs gets none. If you change the command in `mysh64.s` from `"/bin/sh"` to `"/usr/bin/env"`, which prints the environment variables, the shellcode prints nothing, because its process has no environment variable.
 
-If we change the command `"/bin/sh"` in our shellcode `mysh64.s` to `"/usr/bin/env"`, which is a command to print out the environment variables, you can find out that when we run our shellcode, there will be no output, because our process does not have any environment variable.
-
-In this task, we will write a shellcode called `myenv64.s`. When this program is executed, it executes the `"/usr/bin/env"` command, which can print out the following environment variables:
+Write shellcode, `~/lab/myenv64.s`, that runs the `"/usr/bin/env"` command and prints these environment variables:
 
 ```
 $ ./myenv64
@@ -154,7 +153,7 @@ bbb=world
 ccc=hello world
 ```
 
-To write such a shellcode, we need to construct an environment variable array and store the address of this array in the `x2` register before invoking `execve()`. The way to construct this array is exactly the same as the way we construct the `argv[]` array. See the following:
+Build an environment variable array, and put its address in the `x2` register before you invoke `execve()`. You build this array exactly as you build the `argv[]` array:
 
 ```
 env[0] = address to the "aaa=hello"  string
@@ -163,21 +162,21 @@ env[2] = address to the "ccc=hello world"  string
 env[3] = 0   // 0 marks the end of the array
 ```
 
-Put your program in `~/lab/myenv64.s`.
+Like `mysh64.s`, it must have no zero in its machine code.
 
 > **Differs from SEED:** SEED's text names the `rdx` register. On arm64 the third argument is `x2`.
 
 ### Guidelines: Getting Rid of Zeros
 
-There are many techniques that can get rid of zeros from the shellcode. In this section, we discuss some of the common techniques that you may find useful for this lab. SEED also provides a guideline for arm64: [Writing ARM64 shellcode (in Ubuntu)](https://github.com/seed-labs/seed-labs/blob/master/category-software/Shellcode/arm/shellcode_arm64.md).
+There are many ways to get rid of zeros in shellcode. Here are some common ones that you may find useful in this lab. SEED also has a guideline for arm64: [Writing ARM64 shellcode (in Ubuntu)](https://github.com/seed-labs/seed-labs/blob/master/category-software/Shellcode/arm/shellcode_arm64.md).
 
 > **Note:** Run `objdump -d` on your object file after each change, and look at every instruction word.
 
 > **Differs from SEED:** SEED's section uses amd64 instructions as its examples, and sends Apple silicon students to the online document above. These bullets are SEED's, translated to arm64 instructions, and the ideas are the same. The third bullet is WebSeed's addition: arm64 has more instructions that put zeros in the machine code than SEED's amd64 list covers.
 
-- If we want to assign zero to `x9`, we can use `mov x9, 0`, but doing so, we get zeros in the machine code. A typical way to solve this problem is to use the zero register `xzr`, which always reads as zero: `mov x9, xzr` copies it to `x9`. (SEED's `mysh64.s` already does this for `x2`.)
+- To set `x9` to zero, you can use `mov x9, 0`, but then the machine code has zeros. The usual fix is the zero register `xzr`, which always reads as zero: `mov x9, xzr` copies it to `x9`. (SEED's `mysh64.s` already does this for `x2`.)
 
-- If we want to store `0x99` in `x1`, an instruction that carries a small number can still have zero bytes in its machine code, because the number sits in a field of the instruction word with other fields next to it. For such an instruction, we can use a different instruction. Another way is to use shifts. We first store `0xFFFFFFFFFFFFFF99` in `x1`. Second, we shift this register to the left by 56 bits; now `x1` contains `0x9900000000000000`. Then we shift the register to the right by 56 bits; the most significant 56 bits (7 bytes) are filled with `0x00`. After that, `x1` contains `0x0000000000000099`. The `movn` instruction (move not) puts the bitwise NOT of a 16-bit number in a register, which is one way to get the `0xFF...` value in the first step.
+- To store `0x99` in `x1`: an instruction that carries a small number can still have zero bytes in its machine code, because the number sits in a field of the instruction word, next to other fields. Use a different instruction, or use shifts. First store `0xFFFFFFFFFFFFFF99` in `x1`. Then shift the register left by 56 bits, so that `x1` holds `0x9900000000000000`. Then shift it right by 56 bits, which fills the most significant 56 bits (7 bytes) with `0x00`: `x1` now holds `0x0000000000000099`. The `movn` instruction (move not) puts the bitwise NOT of a 16-bit number in a register, which is one way to get the `0xFF...` value of the first step.
 
   ```
   movn x1, 0x66
@@ -187,9 +186,9 @@ There are many techniques that can get rid of zeros from the shellcode. In this 
 
   Check the machine code of each instruction with `objdump -d`: the register numbers are part of the instruction word, so the choice of register can put a zero byte in an instruction.
 
-- Other instructions have the same problem as `mov` with a small number. Examples are `svc 0` (which is why SEED's file uses `svc 0x1337`) and an add or move with a small immediate such as `mov x0, sp` (which is `add x0, sp, 0`). Look at the instructions of `mysh64.s` and `another_sh64.s` in `objdump` to see how SEED avoids each of them.
+- Other instructions have the same problem as `mov` with a small number. Examples are `svc 0` (which is why SEED's file uses `svc 0x1337`) and an add or move with a small immediate, such as `mov x0, sp` (which is `add x0, sp, 0`). Look at the instructions of `mysh64.s` and `another_sh64.s` in `objdump` to see how SEED avoids each of them.
 
-- Strings need to be terminated by zero, but if we define a string using the first line of the following, we will have a zero in the code. To solve this problem, we define a string using the second line, i.e., putting a non-zero byte (`0xFF`) at the end of the string first.
+- A string must end with a zero, but a string defined as in the first two lines below puts a zero in the code. Define it as in the last two lines instead, with a non-zero byte (`0xFF`) at the end of the string:
 
   ```
   .ascii "abcdef"
@@ -198,7 +197,7 @@ There are many techniques that can get rid of zeros from the shellcode. In this 
   .byte  0xFF
   ```
 
-  After getting the address of the string, we can dynamically change the non-zero byte to `0x00`. Assume that we have saved the address of the string in `x19`. We also know the length of the string (excluding the zero) is 6. Therefore, we can store a zero byte at address `x19 + 6`. The store instruction needs to get the zero from a register and the offset from a register: an offset written in the instruction, such as `[x19, 6]`, puts zero bytes in the machine code.
+  Once the code has the string's address, it changes the non-zero byte to `0x00` while it runs. Say the address of the string is in `x19`, and the string, not counting the zero, is 6 bytes long. Then store a zero byte at address `x19 + 6`. The store instruction must take the zero from a register and the offset from a register: an offset written in the instruction, such as `[x19, 6]`, puts zero bytes in the machine code.
 
 > **Differs from SEED:** SEED's bullet uses `mov al` to set the low byte of `rax`. Arm64 has no register like `al`, so the second bullet takes its place: an alternative instruction, or the shifts, with the number and the registers changed to suit arm64. The last two lines of SEED's string example (`xor al, al` then `mov [rbx+6], al`) are replaced by the sentence about the store instruction.
 

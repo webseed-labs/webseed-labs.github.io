@@ -1,4 +1,4 @@
-Shellcode is the code an attacker injects to launch a shell. SEED gives a generic arm64 shellcode in binary form; how it works is the subject of SEED's Shellcode lab. It is in `~/lab/shellcode/shellcode_64.py`:
+Shellcode is the code an attacker injects to launch a shell ([Shellcode](#concepts-shellcode)). SEED gives a generic arm64 shellcode in binary form; how it works is the subject of SEED's Shellcode lab. It is in `~/lab/shellcode/shellcode_64.py`:
 
 ```python
 shellcode= (
@@ -15,15 +15,17 @@ shellcode= (
 ).encode('latin-1')
 ```
 
-The shellcode runs `/bin/bash` with two arguments, `-c` and a command string, so the shell runs that command. Each string must end with a zero byte, but shellcode cannot contain zeros. Each `*` is therefore a placeholder that the shellcode replaces with a zero when it runs. To run another command, change the command string but keep its length, because the position of its final `*` is fixed in the binary part. Add or delete spaces to keep the `*` in place.
+The shellcode runs `/bin/bash` with two arguments, `-c` and a command string, so the shell runs that command. Each string must end with a zero byte, but shellcode cannot contain zeros. So each `*` is a placeholder, which the shellcode replaces with a zero when it runs. To run another command, change the command string but keep its length, because the position of its final `*` is fixed in the binary part. Add or delete spaces to keep the `*` in place.
 
-`shellcode_64.py` writes the binary shellcode to `codefile_64`, and `call_shellcode.c` runs it:
+1. Run the shellcode as it is. `shellcode_64.py` writes the binary shellcode to `codefile_64`, and `call_shellcode.c` runs it:
 
-```
-$ cd ~/lab/shellcode
-$ ./shellcode_64.py     # writes codefile_64
-$ make                  # builds a64.out
-$ ./a64.out             # runs the shellcode in codefile_64
-```
+   ```
+   $ cd ~/lab/shellcode
+   $ ./shellcode_64.py     # writes codefile_64
+   $ make                  # builds a64.out
+   $ ./a64.out             # runs the shellcode in codefile_64
+   ```
 
-**Task:** change the shellcode so that it deletes a file. Include your shellcode and its output in your report.
+2. Change the shellcode so that it deletes a file, and run it again with the same commands.
+
+> **Questions:** What command string did you use, and how did you keep its final `*` in place? How can you tell that the file was deleted?

@@ -1,10 +1,12 @@
-Because of the shell program invoked, calling `system()` within a Set-UID program is quite dangerous. This is because the actual behavior of the shell program can be affected by environment variables, such as `PATH`; these environment variables are provided by the user, who may be malicious. By changing these variables, malicious users can control the behavior of the Set-UID program. In Bash, you can change the `PATH` environment variable in the following way (this example adds the directory `/home/seed` to the beginning of the `PATH` environment variable):
+Calling `system()` in a Set-UID program is dangerous, because of the shell it starts. Environment variables such as `PATH` change what the shell does, and the user, who may be malicious, provides them. By changing them, a malicious user can control what the Set-UID program does ([Variables that choose code](#concepts-variables-that-choose-code)).
+
+In Bash, you change `PATH` like this. This example adds the directory `/home/seed` to the beginning of `PATH`:
 
 ```
 $ export PATH=/home/seed:$PATH
 ```
 
-The Set-UID program below is supposed to execute the `/bin/ls` command; however, the programmer only uses the relative path for the `ls` command, rather than the absolute path:
+The Set-UID program below is supposed to run the `/bin/ls` command. But the programmer gave only the relative path, `ls`, not the absolute path:
 
 ```c
 int main()
@@ -14,17 +16,21 @@ int main()
 }
 ```
 
-Please compile the above program, change its owner to root, and make it a Set-UID program. Can you get this Set-UID program to run your own malicious code, instead of `/bin/ls`? If you can, is your malicious code running with the root privilege? Describe and explain your observations.
+The `system(cmd)` function runs the `/bin/sh` program first, and asks this shell to run `cmd`. In Ubuntu 20.04 (and several versions before), `/bin/sh` is a symbolic link to `/bin/dash`. This shell has a countermeasure against being run in a Set-UID process. If `dash` detects that it is, it at once changes the effective user ID to the process's real user ID, which drops the privilege.
 
-**Note:** The `system(cmd)` function executes the `/bin/sh` program first, and then asks this shell program to run the `cmd` command. In Ubuntu 20.04 (and several versions before), `/bin/sh` is actually a symbolic link pointing to `/bin/dash`. This shell program has a countermeasure that prevents itself from being executed in a Set-UID process. Basically, if `dash` detects that it is executed in a Set-UID process, it immediately changes the effective user ID to the process's real user ID, essentially dropping the privilege.
-
-Since our victim program is a Set-UID program, the countermeasure in `/bin/dash` can prevent our attack. To see how our attack works without such a countermeasure, we will link `/bin/sh` to another shell that does not have such a countermeasure. We have installed a shell program called `zsh` in our Ubuntu 20.04 VM. We use the following commands to link `/bin/sh` to `/bin/zsh`:
+The victim program is a Set-UID program, so the countermeasure in `/bin/dash` can stop this attack. To see how the attack works without it, link `/bin/sh` to another shell that has no such countermeasure. SEED's Ubuntu 20.04 VM has `zsh` installed. This command links `/bin/sh` to `/bin/zsh`:
 
 ```
 $ sudo ln -sf /bin/zsh /bin/sh
 ```
 
 > **Note:** on this machine too, `/bin/sh` is `dash` at the start, and `zsh` is installed, so the commands above work as written. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit here.
+
+1. Save the program above, with `#include <stdlib.h>` added at the top: the listing leaves it out, and GCC 14 needs it for `system()`. Compile it, change its owner to root, and make it a Set-UID program, as in Task 5.
+2. Link `/bin/sh` to `/bin/zsh` with the command above.
+3. Try to get the Set-UID program to run your own malicious code, instead of `/bin/ls`.
+
+> **Questions:** Does your code run in place of `/bin/ls`? If it does, does it run with root's privilege? Explain why.
 
 > **Differs from SEED:** this machine runs Debian 13, not Ubuntu 20.04.
 
