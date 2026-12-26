@@ -21,6 +21,9 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
       await new Promise((r) => setTimeout(r, 500));
     }
   };
+  // The server's first lookups after a start or a flush can fail (SERVFAIL while it primes the root,
+  // see servfail-ttl 0 in its options): asking again works. Says the last answer.
+  const first = async (name: string) => (await sh(m.vm, `for i in 1 2 3; do o=$(ip netns exec user dig ${name} +short); [ -n "$o" ] && break; done; echo "$o"`, { timeoutMs: 60_000 })).trim();
   // rndc returns before named has written the file: wait for its last line.
   const dump = async () =>
     sh(m.vm, "rm -f /var/cache/bind/dump.db; ip netns exec local-server rndc dumpdb -cache; for i in $(seq 50); do grep -qx '; Dump complete' /var/cache/bind/dump.db 2>/dev/null && break; sleep 0.2; done; cat /var/cache/bind/dump.db");
@@ -55,8 +58,6 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
   });
 
   test("from user, www.example.com resolves to the stand-in's real address, through a real delegation chain", async () => {
-    // The server's very first lookups can fail (SERVFAIL, see servfail-ttl in its options): asking again works.
-    const first = async (name: string) => (await sh(m.vm, `for i in 1 2 3; do o=$(ip netns exec user dig ${name} +short); [ -n "$o" ] && break; done; echo "$o"`, { timeoutMs: 60_000 })).trim();
     assert.equal(await first("www.example.com"), REAL);
     assert.equal(await first("www.example.net"), "93.184.216.35");
     // The chain: root -> com -> example.com's server, each asked directly, from user, through the router.
@@ -99,7 +100,7 @@ describe("Local DNS Attack lab", { timeout: 1_800_000 }, () => {
   test("the main namespace sees local-server's queries on seednet, from source port 33333", async () => {
     await sh(m.vm, "ip netns exec local-server rndc flush");
     await sh(m.vm, "(timeout 15 tcpdump -i seednet -n -l udp port 53 > /tmp/dns.pcap.txt 2>&1 &); sleep 2");
-    await user("dig www.example.com +short");
+    assert.equal(await first("www.example.com"), REAL);
     await sh(m.vm, "sleep 1; pkill tcpdump; true");
     const t = await sh(m.vm, "cat /tmp/dns.pcap.txt");
     assert.match(t, /10\.9\.0\.5\.\d+ > 10\.9\.0\.53\.53:/, "the user's query");
