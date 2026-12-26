@@ -9,7 +9,9 @@
   main.front::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 4; height: 4.5rem; background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), transparent); backdrop-filter: blur(6px); mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; }
 }
 main.front > section, .site-foot { padding: clamp(2.75rem, 7vw, 5rem) max(var(--gutter), (100% - 72rem) / 2); }
-main.front > section + section { border-top: 1px solid var(--line); }
+main.front > section + section { position: relative; border-top: 1px solid var(--line); }
+/* Where one section meets the next, the style marks the seam: a neon segment, a fleuron on the double rule, an atomic star. */
+main.front > section + section::before { position: absolute; top: 0; left: max(var(--gutter), (100% - 72rem) / 2); pointer-events: none; }
 main.front h2 { margin: 0 0 1.25rem; font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1.15; text-wrap: balance; }
 main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 
@@ -23,6 +25,18 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 }
 .hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1rem + 2.6vw, 3.35rem); line-height: 1.04; text-wrap: balance; }
 .mark { flex: none; width: clamp(2.75rem, 1.15em, 4.25rem); height: auto; }
+/* The page's one authored moment: as it opens, the mark's web is spun thread by thread, then the seed sprouts at its
+   hub; behind the sketch, the style's own emblem settles in (a web, a neon web, a gear, an atom). Once, and still
+   with reduced motion. */
+.hero .mark-g { transform-box: view-box; transform-origin: 32px 32px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero .mark-w { stroke-dasharray: 180; animation: spin 1.5s cubic-bezier(0.45, 0, 0.55, 1) 0.1s backwards; } /* each thread from its start: the radii first, then the rings, inner to outer */
+  .hero .mark-g { animation: grow 0.8s cubic-bezier(0.34, 1.5, 0.64, 1) 1.15s backwards; }
+  .hero::before { animation: settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.5s backwards; }
+}
+@keyframes spin { from { stroke-dashoffset: 180; } }
+@keyframes grow { from { scale: 0; } }
+@keyframes settle { from { opacity: 0; rotate: -25deg; scale: 0.9; } }
 .hero .lede { margin: 0 0 2rem; font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); line-height: 1.55; color: var(--muted); }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin: 0; }
 .cta .button { display: inline-block; padding: 0.8rem 1.4rem; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
@@ -106,6 +120,8 @@ main.front > .catalogue { background: var(--panel); }
 
 /* Each style's details on the home page (site/style.css has the rest). */
 :root[data-style="cyberpunk"] {
+  & main.front > section + section::before { content: ""; width: 7rem; height: 2px; translate: 0 -1.5px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+  & .sketch-term { background-image: var(--scan); }
   & .sketch-check span { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
   & .cta .button { font-size: 1rem; }
   & .hero h1 span { text-shadow: 0.04em 0 color-mix(in srgb, var(--accent-2) 55%, transparent), -0.04em 0 color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -116,6 +132,8 @@ main.front > .catalogue { background: var(--panel); }
 :root[data-style="steampunk"] {
   & .cta .button, & .sketch-check span { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
   & main.front > section + section, & .site-foot { border-top: 3px double var(--line); }
+  & main.front > section + section::before { content: ""; left: 50%; width: 3.5rem; height: 1.75rem; translate: -50% calc(-50% - 1.5px); background: var(--accent-2); mask: var(--fleuron) center / contain no-repeat; }
+  & .sketch { background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet); background-size: 8px 8px; background-repeat: no-repeat; background-position: left 5px top 5px, right 5px top 5px, left 5px bottom 5px, right 5px bottom 5px; }
   & .how dl > div { border-top: 3px double var(--accent-2); }
   & .labs .status, & .hero .lede { font-style: italic; }
   & .hero .support, & .labs .counts { font-family: var(--font-body); } /* Cinzel's capitals are for headings and buttons */
@@ -123,13 +141,20 @@ main.front > .catalogue { background: var(--panel); }
 /* Atompunk: a mustard sun behind the sketch; the steps' names in teal, coral, green and gold. */
 :root[data-style="atompunk"] {
   & .sketch-check span { border-radius: 999px; }
+  & main.front > section + section::before { content: ""; width: 2rem; aspect-ratio: 1; translate: -50% -50%; background: var(--accent-2); mask: var(--star) center / contain no-repeat; }
   & .how dl > div { padding: 1.25rem 1.25rem 1.4rem; border: none; border-radius: var(--radius-lg); background: var(--panel); }
   & .how dl > div:nth-child(4n+1) dt { color: var(--accent); }
   & .how dl > div:nth-child(4n+2) dt { color: var(--bad); }
   & .how dl > div:nth-child(4n+3) dt { color: var(--ok); }
   & .how dl > div:nth-child(4n) dt { color: var(--note-fg); }
 }
+/* The emblem behind the sketch, centred where Atompunk's sun stands. */
 @media (min-width: 60rem) {
+  .hero { position: relative; isolation: isolate; overflow-x: clip; }
+  .hero::before { content: ""; position: absolute; z-index: -1; top: 34%; left: calc(100% - 4rem); width: 40rem; aspect-ratio: 1; translate: -50% -50%; background: var(--accent); opacity: 0.1; mask: url(/ornaments/web-full.svg) center / contain no-repeat; pointer-events: none; }
+  :root[data-style="cyberpunk"] .hero::before { opacity: 0.28; }
+  :root[data-style="steampunk"] .hero::before { width: 26rem; background: linear-gradient(135deg, #e7bf6a, #a8762a 50%, #6e4f1f); opacity: 0.3; mask-image: url(/ornaments/gear.svg); }
+  :root[data-style="atompunk"] .hero::before { width: 34rem; background: var(--accent); opacity: 0.55; mask-image: url(/ornaments/atom.svg); rotate: -18deg; }
   :root[data-style="atompunk"] .hero { background: radial-gradient(circle at calc(100% - 4rem) 34%, var(--accent-3) 0 7.5rem, transparent calc(7.5rem + 1px)), radial-gradient(circle at calc(100% - 4rem) 34%, transparent 0 9rem, var(--accent-2) calc(9rem + 1px) calc(9rem + 3px), transparent calc(9rem + 4px)); }
 }
 @media print { .sketch, .support, .jump { display: none; } }

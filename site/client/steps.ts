@@ -10,6 +10,9 @@ export const stepKey = (labId: string) => `webseed:${labId}:step`;
 /** A task's mark: its last Check passed or not yet, or the student marked it done (a task without a Check). */
 export type Mark = "passed" | "notyet" | "done";
 
+/** A task that counts as done: passed, or marked done. */
+const done = (r: string | null | undefined): boolean => r === "passed" || r === "done";
+
 /** The step to open first: the hash's, else the saved one, else the first. */
 export function initialStep(ids: readonly string[], fromHash: string | null, saved: string | null): string {
   if (fromHash !== null && ids.includes(fromHash)) return fromHash;
@@ -78,13 +81,26 @@ export class Steps {
     else if (step !== null) this.#toTop();
   }
 
-  /** Marks a task in the step bar and the task lists: its last Check result, marked done, or nothing (null). */
-  mark(taskId: string, result: Mark | null): void {
+  /**
+   * Marks a task in the step bar and the task lists: its last Check result, marked done, or nothing (null).
+   * A fresh mark (a Check just now, or marked done just now) is flagged for style.css's moment, and the step
+   * bar is flagged complete when it finishes the lab's every task; marks kept from before are not greeted.
+   */
+  mark(taskId: string, result: Mark | null, fresh = false): void {
     for (const link of this.#doc.querySelectorAll<HTMLElement>(`a[data-task="${taskId}"]`)) {
       if (result) link.dataset.result = result;
       else delete link.dataset.result;
+      link.removeAttribute("data-fresh");
+      if (fresh && done(result)) {
+        void link.offsetWidth; // a second pass replays the moment
+        link.dataset.fresh = "";
+      }
       const state = link.querySelector("[data-state]");
       if (state) state.textContent = result ? MSG.steps[result] : "";
+    }
+    if (fresh || !done(result)) {
+      const tasks = [...this.#doc.querySelectorAll<HTMLElement>(".steps a[data-task]")];
+      this.#doc.querySelector(".steps")?.toggleAttribute("data-complete", tasks.length > 0 && tasks.every((t) => done(t.dataset.result)));
     }
   }
 

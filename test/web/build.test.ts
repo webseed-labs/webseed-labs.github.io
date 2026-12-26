@@ -83,6 +83,15 @@ test("the home and licences pages alone carry their own rules (site/pages.css, s
   }
 });
 
+test("both sites ship every ornament the stylesheets name, from site/ornaments", () => {
+  for (const dir of [SITE, FIXTURE_SITE]) {
+    const css = readFileSync(file(dir, manifest(dir).style), "utf8") + readFileSync(join(dir, "index.html"), "utf8") + readFileSync(join(dir, "licenses.html"), "utf8");
+    const urls = new Set([...css.matchAll(/url\("?(\/ornaments\/[^")]+)"?\)/g)].map((m) => m[1]!));
+    assert.ok(urls.size >= 5, [...urls].join(" "));
+    for (const url of urls) assert.deepEqual(readFileSync(file(dir, url)), readFileSync(join(ROOT, "site", url)), url);
+  }
+});
+
 test("both sites ship every font the stylesheet names, and each font's licence, from site/fonts", () => {
   for (const dir of [SITE, FIXTURE_SITE]) {
     const css = readFileSync(file(dir, manifest(dir).style), "utf8");

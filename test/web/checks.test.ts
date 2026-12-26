@@ -44,6 +44,9 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   await page.locator('[data-check="01"] button').click();
   await waitForText(page, RESULT, /^Passed/);
   assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-result"), "passed");
+  // A pass just earned gets its moment (the style's animation); the step bar's tick plays too.
+  assert.equal(await page.locator(`${RESULT} .passed`).getAttribute("class"), "passed fresh");
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-fresh"), "");
   const stored = JSON.parse((await page.evaluate(() => localStorage.getItem("webseed:hello:checks"))) ?? "{}");
   assert.equal(stored["01"].passed, true);
   assert.ok(!Number.isNaN(Date.parse(stored["01"].at)));
@@ -53,6 +56,8 @@ test("Check gives the hint, then passes, and the result is kept", { timeout: 240
   // The result shows again at once on the next visit, before the machine is ready.
   await page.reload();
   await waitForText(page, RESULT, /^Passed/, 5_000);
+  assert.equal(await page.locator(`${RESULT} .passed`).getAttribute("class"), "passed", "a stored pass shows without the moment");
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-fresh"), null);
   assert.equal(await page.locator('[data-check="01"] button').isDisabled(), true);
   await waitForReady(page);
   assert.equal(await page.locator('[data-check="01"] button').isDisabled(), false);

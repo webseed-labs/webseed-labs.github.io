@@ -58,9 +58,9 @@ export class Checks {
   #labId: string;
   #store: Pick<Storage, "getItem" | "setItem">;
   #vm: CheckRunner | null = null;
-  #onResult: (taskId: string, mark: Mark | null) => void;
+  #onResult: (taskId: string, mark: Mark | null, fresh?: boolean) => void;
 
-  constructor(doc: Document, labId: string, store: Pick<Storage, "getItem" | "setItem">, onResult: (taskId: string, mark: Mark | null) => void = () => {}) {
+  constructor(doc: Document, labId: string, store: Pick<Storage, "getItem" | "setItem">, onResult: (taskId: string, mark: Mark | null, fresh?: boolean) => void = () => {}) {
     this.#doc = doc;
     this.#labId = labId;
     this.#store = store;
@@ -81,7 +81,7 @@ export class Checks {
         if (on) saveResult(store, labId, id, { passed: true, at: new Date().toISOString(), marked: true });
         else dropResult(store, labId, id);
         button.setAttribute("aria-pressed", String(on));
-        this.#onResult(id, on ? "done" : null);
+        this.#onResult(id, on ? "done" : null, on);
       });
     }
     for (const box of this.#boxes()) {
@@ -140,8 +140,8 @@ export class Checks {
       } catch {
         // Storage full or refused: the result is still shown.
       }
-      this.#show(id, outcome.passed ? MSG.check.passed : MSG.check.notYet, outcome.passed, at, outcome.hint);
-      this.#onResult(id, outcome.passed ? "passed" : "notyet");
+      this.#show(id, outcome.passed ? MSG.check.passed : MSG.check.notYet, outcome.passed, at, outcome.hint, true);
+      this.#onResult(id, outcome.passed ? "passed" : "notyet", true);
     } else if (outcome.notReady) {
       // Not a result: no mark in the step bar, nothing kept, the last result (if any) still stands in storage.
       this.#show(id, MSG.check.notChecked, null, null, outcome.hint);
@@ -150,11 +150,12 @@ export class Checks {
     }
   }
 
-  #show(id: string, label: string, passed: boolean | null, at: string | null, hint: string): void {
+  /** `fresh`: a result just now, not one kept from before, so style.css greets a pass with its style's moment. */
+  #show(id: string, label: string, passed: boolean | null, at: string | null, hint: string, fresh = false): void {
     const result = this.#doc.querySelector(`[data-check="${id}"] .result`);
     if (!result) return;
     const status = this.#doc.createElement("span");
-    if (passed !== null) status.className = passed ? "passed" : "notyet";
+    if (passed !== null) status.className = passed ? (fresh ? "passed fresh" : "passed") : "notyet";
     status.textContent = label;
     const nodes: Node[] = [status];
     if (at) {

@@ -209,12 +209,14 @@ export function nextLabs(labs: Lab[]): Map<string, NextLab> {
 const SKETCH_LAB = "secret-key-encryption";
 const REPO = "https://github.com/webseed-labs/webseed-labs.github.io";
 
-/** The mark (site/logo.svg) inline, for the home page's heading, so that front.css colours it from the style's tokens. */
+/** The mark (site/logo.svg) inline, for the home page's heading, so that front.css colours it from the style's tokens, and grows it as the page opens. */
 export function inlineMark(svg: string): string {
   return svg
     .replace(/<svg[^>]*>/, '<svg class="mark" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">')
     .replace(/<style>[\s\S]*?<\/style>/, "")
     .replace(/class="([wstm])"/g, 'class="mark-$1"')
+    .replace(/<g transform/, '<g class="mark-g"><g transform') // front.css grows the seed from the hub
+    .replace(/<\/g>/, "</g></g>")
     .replace(/\s*\n\s*/g, "")
     .trim();
 }

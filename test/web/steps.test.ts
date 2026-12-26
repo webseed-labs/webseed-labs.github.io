@@ -141,6 +141,31 @@ test("the step bar marks a task's last Check result, for sight and for screen re
   await page.close();
 });
 
+test("finishing the last task plays the completion moment once; a reload or an unmarked task does not", async () => {
+  const page = await chrome.context.newPage();
+  await page.route("**/disk/**", (route) => route.abort());
+  await page.addInitScript(() => { if (!sessionStorage.getItem("test-init")) { sessionStorage.setItem("test-init", "1"); localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })); } });
+  await page.goto(`${server.url}/labs/guided/#task-02`);
+  const mark = page.getByRole("button", { name: "Mark task 2 done" });
+  await mark.waitFor();
+  const nav = page.locator("nav.steps");
+  assert.equal(await nav.getAttribute("data-complete"), null, "a stored pass is not a finish");
+  assert.equal(await page.locator('nav.steps a[data-task="01"]').getAttribute("data-fresh"), null);
+  await mark.click();
+  assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-fresh"), "");
+  assert.equal(await nav.getAttribute("data-complete"), "", "the last task done finishes the lab");
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('nav.steps a[data-task="02"]')?.getAttribute("data-result") === "done", null, { timeout: 5_000 });
+  assert.equal(await nav.getAttribute("data-complete"), null, "the moment does not replay on a reload");
+  assert.equal(await page.locator('nav.steps a[data-task="02"]').getAttribute("data-fresh"), null);
+  await mark.click();
+  await mark.click();
+  assert.equal(await nav.getAttribute("data-complete"), "");
+  await mark.click();
+  assert.equal(await nav.getAttribute("data-complete"), null, "unmarking a task takes the finish back");
+  await page.close();
+});
+
 test("the step bar is one row, and where the column has room the current task shows its name there", async () => {
   const page = await chrome.context.newPage();
   await page.route("**/disk/**", (route) => route.abort());

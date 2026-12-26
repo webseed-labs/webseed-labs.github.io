@@ -35,7 +35,7 @@ const config = readConfig(document);
 const steps = Steps.start(document, window, config.id, pageStore);
 // The divider between the instructions and the workspace moves at once, before the machine boots.
 const split = Split.start(document, window, pageStore);
-const checks = new Checks(document, config.id, pageStore, (id, mark) => steps?.mark(id, mark));
+const checks = new Checks(document, config.id, pageStore, (id, mark, fresh) => steps?.mark(id, mark, fresh));
 // Command blocks copy at once; they paste into a terminal once the machine runs.
 const commands = Commands.start(document);
 let creating: Promise<WorkerKernel> | null = null;
