@@ -4,11 +4,14 @@ The pen alphabet is the B9 skill's own (assets/b9/pen-alphabet.json, the
 approved V29/V30 letter paths). EXTRA adds the symbols security labels need
 and that alphabet lacks, drawn in the same unit box: x grows right, y=0 is cap
 height and y=1 the baseline, descenders reach about 1.45.
+Chinese characters and full-width punctuation come from hanzi.py, in the same box.
 """
 import json
 import math
 import os
 from pathlib import Path
+
+import hanzi
 
 SKILL = Path(os.environ.get("B9_SKILL", "~/.agents/skills/directing-stickman-videos")).expanduser()
 ALPHA = {k: (v[0], v[1]) for k, v in json.loads((SKILL / "assets/b9/pen-alphabet.json").read_text()).items()}
@@ -53,14 +56,18 @@ def glyph(ch):
         return ALPHA[ch]
     if ch in EXTRA:
         return EXTRA[ch]
+    g = hanzi.glyph(ch)
+    if g:
+        return g
     raise ValueError(f"no pen stroke for {ch!r}")
 
 
 SUBST = str.maketrans("‘’“”–—…", "''\"\"--.")
 
 
-def text_paths(text, x, y, size=26.0, align="left", jitter=1.0):
+def text_paths(text, x, y, size=26.0, align="left", jitter=1.0, chars=None):
     """Paths for `text` with its cap top at y. Returns (paths, width).
+    `chars`, a list, receives the character each path belongs to.
 
     Small per-letter changes in stretch, slant and baseline give the line a
     handwritten rhythm, as the skill's caption painter does.
@@ -75,6 +82,8 @@ def text_paths(text, x, y, size=26.0, align="left", jitter=1.0):
         for s in strokes:
             if len(s) >= 2:
                 paths.append([((px + slant * py) * size + cursor, (py * stretch + shift) * size) for px, py in s])
+                if chars is not None:
+                    chars.append(ch)
         cursor += (advance + 0.015) * size
     width = cursor - 0.015 * size
     dx = {"left": 0.0, "center": -width / 2, "right": -width}[align]
@@ -86,4 +95,9 @@ def text_width(text, size=26.0):
 
 
 def covered(text):
-    return [ch for ch in set(text.translate(SUBST)) if ch not in ALPHA and ch not in EXTRA]
+    return [ch for ch in set(text.translate(SUBST)) if ch not in ALPHA and ch not in EXTRA and not hanzi.has(ch)]
+
+
+def caption_glyphs(text):
+    """The handwriting draw_b9_caption lacks for text: Chinese characters and punctuation."""
+    return {ch: hanzi.glyph(ch) for ch in set(text) if ch not in ALPHA and hanzi.has(ch)}

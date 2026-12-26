@@ -45,3 +45,16 @@ test("every lab has a film of one to two minutes, with its poster, small enough 
     assert.ok(existsSync(join(VIDEOS, "source", "labs", `${id}.py`)), `videos/source/labs/${id}.py, the film's storyboard`);
   }
 });
+
+test("every lab has a Chinese film too, with its poster and storyboard, kept for the site's languages", async () => {
+  for (const lab of await loadLabs(LABS_DIR)) {
+    const id = lab.manifest.id;
+    const mp4 = join(VIDEOS, "zh", `${id}.mp4`);
+    assert.ok(existsSync(mp4), `videos/zh/${id}.mp4`);
+    assert.ok(existsSync(join(VIDEOS, "zh", `${id}.webp`)), `videos/zh/${id}.webp`);
+    const seconds = mp4Seconds(readFileSync(mp4), mp4);
+    assert.ok(seconds >= 60 && seconds <= 150, `zh ${id}: ${seconds} s`);
+    assert.ok(statSync(mp4).size <= 4_000_000, `zh ${id}: ${statSync(mp4).size} B`);
+    assert.ok(existsSync(join(VIDEOS, "source", "labs", "zh", `${id}.py`)), `videos/source/labs/zh/${id}.py`);
+  }
+});

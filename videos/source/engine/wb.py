@@ -23,7 +23,8 @@ sys.path.insert(0, str(SKILL / "scripts"))
 import b9_sketch_kit as kit  # noqa: E402
 
 import shapes as S  # noqa: E402
-from glyphs import text_paths, text_width, covered  # noqa: E402
+from glyphs import text_paths, text_width, covered, caption_glyphs  # noqa: E402
+import hanzi  # noqa: E402
 
 W, H, FPS, SS = 1280, 720, 24, 2
 BG = kit.CANVAS_BG
@@ -37,6 +38,10 @@ SCENE_HOLD = 0.8       # a completed page stays at least this long before the pa
 SAFE = (16, 16, 1264, 606)  # drawing area; the caption band is below
 SPEED = {"contour": 540, "scenery": 640, "object": 580, "detail": 660, "fine": 600, "label": 640}
 MIN_DUR = 0.07
+# A Chinese character is many short strokes, written quickly: its strokes go a little faster, with a shorter
+# shortest stroke and quicker lifts within the character, so it takes about as long as a short English word.
+HAN_SPEED, HAN_MIN_DUR = 1.2, 0.035
+HAN_WIDTH = 0.92       # and a slightly finer line, as its many strokes read heavier than Latin letters
 WIDTH = dict(kit.PEN_WIDTHS)
 AUDIO = SKILL / "assets/b-audio-library/audio"
 MUSIC = AUDIO / "music/bgm-easy-lemon.mp3"
@@ -50,8 +55,26 @@ SFX = {
 }
 
 
+LANG = "en"            # the narration's language (run.py --lang): "en" or "zh"
+
+
 def norm(s):
-    return re.sub(r"[^a-z0-9]", "", s.lower())
+    """A word as matched against the narration: lower-case letters, digits and Chinese characters."""
+    return re.sub(r"[^a-z0-9\u3400-\u9fff]", "", s.lower())
+
+
+def caption_text(cap):
+    """A caption as shown: Chinese subtitles drop a line's closing comma or full stop."""
+    if any(hanzi.is_han(ch) for ch in cap):
+        return cap.rstrip().rstrip("，。、；：").rstrip()
+    return cap
+
+
+def spoken_units(text):
+    """The narration's length: words, with each Chinese character one unit."""
+    han = sum(1 for ch in text if hanzi.is_han(ch))
+    latin = re.sub(r"[\u3400-\u9fff，。、；：？！（）《》“”·]", " ", text)
+    return han + len(latin.split())
 
 
 def ease_pen(u):
@@ -75,7 +98,7 @@ def sentences(lines):
     out, cur = [], []
     for i, (cap, _) in enumerate(lines):
         cur.append(i)
-        if cap.rstrip().endswith((".", "?", "!", ":")) or i == len(lines) - 1:
+        if cap.rstrip().endswith((".", "?", "!", ":", "。", "？", "！", "：")) or i == len(lines) - 1:
             out.append(cur)
             cur = []
     return out
@@ -162,7 +185,7 @@ class Timing:
                     end = c - 0.02
                 elif k == sent and start < c and self.clips[k]["lines"][0] == i:
                     start = min(c, end - 0.6)
-            out.append({"line": i, "start": round(start, 3), "end": round(end, 3), "text": self.lines[i][0]})
+            out.append({"line": i, "start": round(start, 3), "end": round(end, 3), "text": caption_text(self.lines[i][0])})
         return out
 
 
@@ -204,9 +227,11 @@ class Film:
         bad = covered(text)
         if bad:
             raise ValueError(f"no pen strokes for {bad} in {text!r}")
-        paths, _ = text_paths(text, x, y, size, align)
+        chars = []
+        paths, _ = text_paths(text, x, y, size, align, chars=chars)
         width = WIDTH["label"] * (size / 26) ** 0.8
-        shape = S.Shape([{"pts": p, "role": "label", "color": color, "width": width} for p in paths])
+        shape = S.Shape([{"pts": p, "role": "label", "color": color, "han": hanzi.is_han(ch),
+                          "width": width * (HAN_WIDTH if hanzi.is_han(ch) else 1.0)} for p, ch in zip(paths, chars)])
         shape.text = text
         return self.draw(shape, self._gid(gid, "t"), speed)
 
@@ -284,8 +309,11 @@ class Film:
                     travel = math.dist(prev_end, pts[0]) if prev_end else 0
                     lift = (0.11 + travel / 2600) if i == 0 else (0.025 + travel / 3400)
                     if p["role"] == "label" and i > 0:
-                        lift = 0.012 + travel / 5200
-                    dur = max(MIN_DUR, arclen(pts) / (SPEED[p["role"]] * speed))
+                        lift = (0.008 + travel / 6400) if p.get("han") else (0.012 + travel / 5200)
+                    if p.get("han"):
+                        dur = max(HAN_MIN_DUR, arclen(pts) / (SPEED["label"] * HAN_SPEED * speed))
+                    else:
+                        dur = max(MIN_DUR, arclen(pts) / (SPEED[p["role"]] * speed))
                     items.append(("stroke", gid, p, dur, lift))
                     prev_end = pts[-1]
             else:
@@ -416,7 +444,7 @@ class Film:
             if not (SAFE[0] - 12 <= ex and ex + bw <= SAFE[2] + 12 and SAFE[1] - 12 <= ey and ey + bh <= SAFE[3] + 12):
                 problems.append(f"drag of {m['gids']} lands outside the drawing area")
         for c in self.cues:
-            bad = [ch for ch in set(c["text"]) if ch not in kit._letters() and ch not in "‘’“”–—"]
+            bad = [ch for ch in set(c["text"]) if ch not in kit._letters() and ch not in "‘’“”–—" and not hanzi.has(ch)]
             if bad:
                 problems.append(f"caption {c['line']} needs letters {bad}: {c['text']!r}")
             elif caption_width(c["text"]) > 1152:     # draw_b9_caption refuses wider
@@ -442,7 +470,8 @@ class Film:
 def caption_width(text, cap_h=26.0):
     letters = kit._letters()
     text = text.translate(str.maketrans("‘’“”–—", "''\"\"--"))
-    return sum(letters[ch][1] + 0.015 for ch in text if ch in letters) * cap_h
+    return sum((letters[ch][1] if ch in letters else hanzi.glyph(ch)[1]) + 0.015
+               for ch in text if ch in letters or hanzi.has(ch)) * cap_h
 
 
 # ---------------------------------------------------------------- rendering
@@ -451,7 +480,7 @@ def caption_band(text):
     h, ss, margin = 26, 4, round(0.4 * 26)
     size = (W, round(2.2 * h))
     band = Image.new("RGBA", (size[0] * ss, size[1] * ss))
-    kit.draw_b9_caption(ImageDraw.Draw(band), text, W / 2, margin, h, ss, stroke_width=1.75)
+    kit.draw_b9_caption(ImageDraw.Draw(band), text, W / 2, margin, h, ss, stroke_width=1.75, glyphs=caption_glyphs(text))
     return band.resize(size, Image.Resampling.LANCZOS), 638 - margin
 
 

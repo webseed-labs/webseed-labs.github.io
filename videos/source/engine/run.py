@@ -4,8 +4,9 @@
   python3 run.py LAB            narrate (cached), plan, check, mix, render, poster, sheets
   python3 run.py LAB --plan     narrate and plan only: print the checks and the beat table
   python3 run.py LAB --force    render even if the plan has problems
+  python3 run.py LAB --lang zh  the Chinese film: ../labs/zh/LAB.py into ../build/zh/LAB/
 
-Storyboards live in ../labs/LAB.py and define TITLE, POSTER, LINES and film(f, S).
+Storyboards live in ../labs/LAB.py (Chinese: ../labs/zh/LAB.py) and define TITLE, POSTER, LINES and film(f, S).
 Output goes to ../build/LAB/: film.mp4, poster.webp, sheet-beats.png,
 report.json, cues.json, strokes.json, stroke-schedule-review.json.
 """
@@ -27,12 +28,16 @@ import wb  # noqa: E402
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
 
 TTS_PY = Path(os.environ.get("TTS_PY", "~/.local/share/directing-stickman-videos/tts-venv/bin/python")).expanduser()
-VOICE = os.environ.get("WB_VOICE", "en-US-AndrewMultilingualNeural")
+# Each language's narrator: Edge's neural voices, at the same slightly unhurried rate.
+VOICES = {"en": "en-US-AndrewMultilingualNeural", "zh": "zh-CN-YunxiNeural"}
+VOICE = os.environ.get("WB_VOICE", VOICES["en"])
 RATE = os.environ.get("WB_RATE", "-4%")
+LANG_DIR = {"en": "", "zh": "zh"}
 
 
 def load(lab):
-    spec = importlib.util.spec_from_file_location(f"story_{lab.replace('-', '_')}", ROOT / "labs" / f"{lab}.py")
+    path = ROOT / "labs" / LANG_DIR[wb.LANG] / f"{lab}.py"
+    spec = importlib.util.spec_from_file_location(f"story_{wb.LANG}_{lab.replace('-', '_')}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -45,7 +50,7 @@ def narrate(lines, out):
     groups = wb.sentences(lines)
     todo, clips = [], []
     for g in groups:
-        text = " ".join(lines[i][1].strip() for i in g)
+        text = ("" if wb.LANG == "zh" else " ").join(lines[i][1].strip() for i in g)
         key = hashlib.sha256(f"{VOICE}|{RATE}|{text}".encode()).hexdigest()[:16]
         mp3, js = tdir / f"{key}.mp3", tdir / f"{key}.json"
         if not (mp3.exists() and js.exists()):
@@ -61,7 +66,7 @@ def narrate(lines, out):
         c["words"] = words
         c["t0"] = max(0.0, words[0]["t"] - 0.06)
         c["t1"] = words[-1]["t"] + words[-1]["d"] + 0.14
-    (out / "narration.json").write_text(json.dumps({"voice": VOICE, "rate": RATE, "engine": "edge-tts",
+    (out / "narration.json").write_text(json.dumps({"lang": wb.LANG, "voice": VOICE, "rate": RATE, "engine": "edge-tts",
                                                     "sentences": [c["text"] for c in clips]}, indent=1))
     return clips
 
@@ -84,7 +89,15 @@ def fit(film, timing):
         timing.layout(gaps)
 
 
+# The review sheets' labels (not the film): a system face that has Chinese, where there is one.
+SHEET_FONTS = ["/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/STHeiti Light.ttc",
+               "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"]
+
+
 def font(size):
+    for p in SHEET_FONTS:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
     try:
         return ImageFont.load_default(size=size)
     except TypeError:
@@ -124,8 +137,12 @@ def main():
     ap.add_argument("lab")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--lang", choices=sorted(VOICES), default="en")
     a = ap.parse_args()
-    out = ROOT / "build" / a.lab
+    global VOICE
+    wb.LANG = a.lang
+    VOICE = os.environ.get("WB_VOICE", VOICES[a.lang])
+    out = ROOT / "build" / LANG_DIR[a.lang] / a.lab
     out.mkdir(parents=True, exist_ok=True)
     mod = load(a.lab)
     film = wb.Film(a.lab, mod.TITLE, mod.LINES)
@@ -139,7 +156,8 @@ def main():
     rep["pauses"] = [g for g in timing.gaps]
     rep["speech_end"] = round(timing.end, 2)
     rep["scenes"] = [round(t, 2) for t in film.scenes]
-    rep["words"] = sum(len(l[0].split()) for l in film.lines)
+    rep["lang"] = wb.LANG
+    rep["words"] = sum(wb.spoken_units(l[1]) for l in film.lines)   # Chinese: characters
     beats = []
     for sp in rep["speed"]:
         line = int(sp["anchor"].split(":")[0])
@@ -157,6 +175,7 @@ def main():
         med = areas[len(areas) // 2] / 1000
         rep["object_median_kpx2"] = round(med, 1)
         print(f"  scale: median object {med:.1f}k px²{'  (SMALL: aim for 9k or more; the pilot is 19k)' if med < 8 else ''}")
+        (out / "report.json").write_text(json.dumps(rep, indent=1))
     for k in ("problems", "lag", "idle", "unmatched_words"):
         if rep[k]:
             print(f"  {k.upper()}: {rep[k]}")
