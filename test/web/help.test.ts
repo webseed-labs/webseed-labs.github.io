@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 import { MSG } from "../../site/client/messages.ts";
 import { LATER } from "../../site/client/messages-later.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -32,7 +32,7 @@ after(async () => {
  */
 async function open(path: string, boot: boolean, stored?: Record<string, string>): Promise<Page> {
   const page = await chrome.context.newPage();
-  if (!boot) await page.route("**/disk/**", (route) => route.abort());
+  if (!boot) await withoutDisk(page);
   await page.addInitScript((seed: Record<string, string> | null) => {
     if (sessionStorage.getItem("test-init")) return;
     sessionStorage.setItem("test-init", "1");
@@ -105,7 +105,7 @@ test("hints open in order, then the answer asks first, and Keep trying closes th
 test("nothing loads until a hint is asked; after a reload what was opened comes back folded, and Show again fetches it", async () => {
   const seen: string[] = [];
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem("test-init")) { sessionStorage.setItem("test-init", "1"); localStorage.clear(); } });
   page.on("request", (req) => seen.push(new URL(req.url()).pathname));
   await page.goto(`${server.url}/labs/guided/#task-02`);

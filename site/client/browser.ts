@@ -77,7 +77,7 @@ function shmSource(vm: WorkerKernel): HandleSource<ShmFile> {
 
 /**
  * The pane's line about Firefox, over wland's container while Firefox has no
- * window: waiting for setup, starting, closed (Start Firefox once seed-browser
+ * window: waiting for the machine, starting, closed (Start Firefox once seed-browser
  * says it has stopped), failed, or stopped with the machine.
  */
 type State = "waiting" | "starting" | "window" | "closed" | "stopped";
@@ -173,11 +173,6 @@ export class BrowserPane {
       const { width, height } = out.state();
       if (width > 0 && height > 0) out.setSize({ width, height });
     }
-  }
-
-  /** Setup did not finish, so Firefox does not start. */
-  setupFailed(): void {
-    if (this.#state === "waiting") this.#show(MSG.browser.setupFailed);
   }
 
   /**

@@ -5,6 +5,9 @@ sites get (lib/webseed-csrf.conf), and the Checks' time.
     import sys; sys.path.insert(0, "/opt/seed/lab/lib")
     import csrf         # first, so that the Check's time counts from here
 
+Importing it also waits for setup's warm-up of Elgg, if it still runs (see
+WARM_S).
+
 Every query names users by user name: AS_USERS sets @alice and @samy to their
 guids. Elgg 3.3 shows a profile field from the annotation "profile:<field>"
 (it keeps a copy in the metadata "<field>"), a user's display name from the
@@ -377,3 +380,34 @@ def others(entries: list, cookies) -> bool:
 OVERLAP = ("Someone used Elgg while the Check ran (for example, added a friend or saved a profile), so the Check cannot tell what its own visit did.\n"
            "Run the Check again, and do not use Elgg while it runs.")
 NO_COOKIE = "An Elgg action reached the site without a session cookie while the Check ran, so Elgg did not know it came from Alice."
+
+
+# Setup warms Elgg in the background (lib/warm.sh, as seed_daemon elgg-warm).
+# Importing this module waits for that, for at most WARM_S of the Check's time:
+# the Check's first visit to a page not warmed yet would build Elgg's files
+# alongside the warm-up, slower than either alone.
+WARM_PID = "/run/seed/elgg-warm.pid"
+WARM_S = 20.0
+
+
+def _warming(pid: int) -> bool:
+    """True while the warm-up runs (a zombie has ended)."""
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except (OSError, IndexError):
+        return False
+
+
+def _warmed(limit: float = WARM_S) -> None:
+    try:
+        with open(WARM_PID) as f:
+            pid = int(f.read())
+    except (OSError, ValueError):
+        return
+    end = time.monotonic() + limit
+    while time.monotonic() < end and _warming(pid):
+        time.sleep(0.2)
+
+
+_warmed()

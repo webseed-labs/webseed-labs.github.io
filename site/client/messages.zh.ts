@@ -23,6 +23,7 @@ export const MSG: Widen<typeof import("./messages.ts").MSG> = {
   },
   unsupported: (problems) =>
     `这个浏览器运行不了实验机器（${problems.join("；")}）。请使用 Chrome 或 Edge 137 及以上、Firefox 153 及以上，或 Safari 27 及以上。说明照样能读。`,
+  noWorker: "这个页面没能启动它的 service worker，而实验机器的磁盘要靠它传送。你的浏览器可能对本站禁用了它（例如本站不允许保存数据时）。允许之后，重新加载页面。说明照样能读。",
   oneCpu: "这个页面没有跨源隔离，所以实验机器只能用一个 CPU，会慢一些。",
   elsewhere: "这个实验已在另一个标签页打开。先在那里关掉它，再重新加载这个页面。",
   noOpfs: "这个浏览器无法在这里保存实验的文件（例如在隐私窗口中），关掉标签页后你的工作就会丢失。请用导出保存一份。",
@@ -90,13 +91,12 @@ export const MSG: Widen<typeof import("./messages.ts").MSG> = {
   steps: { passed: "，已通过", notyet: "，尚未通过", done: "，已标记完成" },
   browser: {
     tab: "浏览器",
-    waiting: "实验准备完后，Firefox 才会启动。",
+    waiting: "实验机器启动后，Firefox 才会启动。",
     starting: "正在启动 Firefox… 第一次启动大约需要半分钟。",
     closed: "Firefox 已关闭。",
     noWindow: "Firefox 还没有打开它的窗口。",
     start: "启动 Firefox",
     failed: (details) => `Firefox 没有启动。\n详情：${details}`,
-    setupFailed: "实验没有准备完，所以 Firefox 没有启动。",
     stopped: "实验机器已停止，Firefox 也随之停止。",
   },
   exporting: "正在导出…",

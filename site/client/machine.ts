@@ -14,12 +14,23 @@ export const LAB_MOUNT = "/opt/seed/lab";
 export const DISK_CHUNK_BYTES = 64 * 1024;
 export const dataDiskName = (id: string) => `seed-${id}`;
 
+/**
+ * The CPUs a lab boots on: what its lab.json asks for, but no more than half the computer's
+ * threads (as unkernel.dev does), and never fewer than 2. A web lab asks for 4: its setup and
+ * Firefox start together, and Firefox starts about a quarter faster on 4 (measured 2026-12-26).
+ */
+export function labCpus(asked: number, threads: number): number {
+  return Math.min(asked, Math.max(2, Math.floor(threads / 2)));
+}
+
 export interface MachinePlan {
   config: PageConfig;
   /** The page's origin: the disk's URL must be absolute, because the worker fetches it. */
   origin: string;
   /** Cross-origin isolated: CPU threads are possible. */
   isolated: boolean;
+  /** The computer's hardware threads (navigator.hardwareConcurrency; 0 or missing: unknown). */
+  threads?: number;
   /** Boot with the lab's OPFS data disk (storagePlan). */
   dataDisk: boolean;
   /** The lab bundle (bundleToTree). */
@@ -32,7 +43,7 @@ export interface MachinePlan {
 export function kernelOptions(p: MachinePlan): CreateKernelOptions & { worker: true } {
   return {
     worker: true,
-    cpus: p.isolated ? p.config.vm.cpus : 1,
+    cpus: p.isolated ? labCpus(p.config.vm.cpus, p.threads ?? 0) : 1,
     memoryMiB: p.config.vm.memoryMiB,
     distro: {
       kind: "http",

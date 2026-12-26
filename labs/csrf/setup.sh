@@ -59,14 +59,7 @@ a2enmod -q log_forensic status >/dev/null
 install -m 0644 "$L/webseed-csrf.conf" /etc/apache2/conf-available/webseed-csrf.conf
 a2enconf -q webseed-csrf >/dev/null
 seed_apache_php
-# Warm Elgg: the pages the Checks' victims are sent to and Check 04 reads, and
-# the files those pages name (Elgg builds each file the first time it is
-# asked for). Best effort: a slow page does not fail setup.
-U=http://www.seed-server.com
-for page in / /login /profile/alice; do
-	curl -s -o /dev/null --max-time 30 "$U$page" || true
-done
-html=$(curl -s --max-time 30 "$U/profile/samy") || html=
-files=$(grep -o "$U/cache/[^\"']*" <<<"$html" | sort -u) || files=
-# shellcheck disable=SC2086 # one URL per word
-[ -z "$files" ] || curl -s --max-time 60 $files >/dev/null || true
+# Elgg builds each of its files the first time it is asked for: lib/warm.sh
+# asks for the ones the Checks need, in the background, so that Firefox and
+# the student need not wait for it (a Check does).
+seed_daemon elgg-warm - / bash "$L/warm.sh"

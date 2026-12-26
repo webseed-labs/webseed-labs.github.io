@@ -77,10 +77,10 @@ https://webseed-labs.github.io/   repo webseed-labs/webseed-labs.github.io, depl
 ├── index.html                    home: what WebSeed is, requirements, lab catalogue
 ├── labs/<id>/index.html          one page per lab: instructions | workspace
 ├── labs/<id>/bundle.json         the lab package, mounted into the guest
-├── disk/seed-<hash>.erofs        the one disk every lab boots
+├── disk/seed-<hash>/            the one disk every lab boots, in 4 MiB pieces
 ├── sdk/…                         unkernel SDK, kernel wasm, renderers
 ├── licenses.html                 licences and attribution
-└── sw.js                         service worker: COOP/COEP only
+└── sw.js                         service worker: COOP/COEP, and the disk from its pieces
 
 thepatrickstar.github.io/teaching/   one link to https://webseed-labs.github.io/
 ```
@@ -88,11 +88,11 @@ thepatrickstar.github.io/teaching/   one link to https://webseed-labs.github.io/
 What happens when a student opens a lab:
 
 1. The page arrives with the instructions already in the HTML.
-2. The client registers `sw.js`. On the first visit, the page reloads once so it is cross-origin isolated.
+2. The client registers `sw.js`. On the first visit (or when an older `sw.js` serves the page), the page reloads once so that this `sw.js` serves it, and it is cross-origin isolated.
 3. `checkSupport()` runs. If it fails, a banner names what is missing, and the instructions stay usable.
 4. The page takes a Web Lock named `webseed:<lab-id>`. If another tab holds it, the page says the lab is open elsewhere and stops.
 5. It calls `createKernel` with these options:
-   - `worker: true`, with `cpus` and `memoryMiB` taken from `lab.json`
+   - `worker: true`, with `cpus` and `memoryMiB` taken from `lab.json`; the web labs ask for 4 CPUs, the others 2, and a lab gets at most half the computer's threads (`navigator.hardwareConcurrency`), never fewer than 2 (`labCpus`, `site/client/machine.ts`)
    - `distro`: the disk URL
    - `disks: [{ kind: "data", template: "bundled", backend: "opfs", name: "seed-<lab-id>" }]`
    - `mounts: { "/opt/seed/lab": <the lab bundle, read-only> }`
@@ -195,7 +195,7 @@ Rebuilt on 2026-12-23 after the final review of the web labs (`victim.py`'s tabs
 
 WebSeed's helpers (`disk/rootfs`) are installed by `pack.sh`, not `provision.sh`. `pack.sh` copies them into a layer of their own on top of the packed view: programs in `/usr/local/bin` 0755, other files 0644, all owned by root, and directories that Debian or `provision.sh` already has keep their owner, mode and time. The provisioning stamp leaves the helpers out and the disk's id still covers them, so a change to a helper reruns only the pack boot: 63 to 67 minutes in two measured runs, instead of 77. Tests of the helpers mount `disk/rootfs` over a built disk, as `test/vm/helpers.test.ts` does, and need no rebuild.
 
-Plan 2 names the deployed file by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
+Plan 2 names the deployed disk by the `sha256` in `disk.json`, so caches can never mix two builds and `ignoreValidator` stays safe. `disk.json`'s `id` (`seed-<hash>`) hashes only the build's inputs, and `mkfs.erofs` output is not reproducible (`pack.sh` uses several workers and fixes no timestamp or UUID), so two builds with the same id can differ in bytes. The `id` stays as the image's name inside unkernel. Making mkfs deterministic is optional, later work.
 
 ### 5.4 Fidelity costs of Debian 13
 
@@ -414,9 +414,9 @@ Terminals use `@wterm/dom` (Apache-2.0), the terminal unkernel's own page uses.
 
 Firefox ESR runs in the guest (R1) and appears as a window through wland (`wland` npm package, MPL-2.0 AND MIT, the version pinned by the unkernel release). Its relay `/usr/lib/kw/wlandr` already ships in unkernel's Debian disk.
 - No GL (Plan 4, decision 2): the kernel gets only `shm: true`. Firefox draws in software into `wl_shm` buffers, which the relay names by their id in shared memory (`--buffers kwshm`) and the page reads in place (`vm.shm`), so the page never loads unkernel's GL renderer (`virgl.mjs`, `virgl.wasm`). Measured: as fast as with GL, and 70 to 120 MiB lighter in the guest.
-- Firefox starts through the guest's own `wland` launcher (Plan 4, decision 3): `seed-browser start`, run as root by the page once setup succeeds, runs `wland firefox-esr --no-remote --profile /home/seed/.mozilla/webseed --remote-debugging-port 9222` as `seed`. The launcher starts the relay, which dials the page on vsock port 1023 when Firefox connects. The relay outlives Firefox: `seed-browser stop` and `restart` (and a Check's restart) leave the one relay running, and the next start uses it again. The page needs no `kernel` or `cmdline` option. Nothing waits for the window: the terminals and Checks work at once.
+- Firefox starts through the guest's own `wland` launcher (Plan 4, decision 3): `seed-browser start`, run as root by the page once the first terminal shows its prompt (with the setup, not after it: Firefox's first start takes about 20 s on 4 CPUs, longer than most setups; not before the prompt, whose disk reads it would slow on a slow connection: a web lab's first visit fetched 40.2 MB before the prompt that way, against 32 to 35 MB), runs `wland firefox-esr --no-remote --profile /home/seed/.mozilla/webseed --remote-debugging-port 9222` as `seed`. The launcher starts the relay, which dials the page on vsock port 1023 when Firefox connects. The relay outlives Firefox: `seed-browser stop` and `restart` (and a Check's restart) leave the one relay running, and the next start uses it again. The page needs no `kernel` or `cmdline` option. Nothing waits for the window: the terminals and Checks work at once.
 - The Browser tab comes after the terminal tabs. New windows are maximised to the pane. Keys go to Firefox only while the Browser tab is shown (wland's keyboard focus is dropped otherwise, also when a window maps while a terminal is shown). The tab's tooltip is Firefox's window title.
-- The pane says how Firefox is doing until its first window maps: "Firefox starts when the lab's setup finishes.", then "Starting Firefox… The first start takes about half a minute.". When the last window closes, it says "Firefox has closed." and asks `seed-browser status` (2 s later, then every 5 s while there is no window). While Firefox runs without a window (a Check restarting it, Plan 4 decision 6), the pane says it is starting. Once status says Firefox has stopped, or after three failed status calls in a row (each retry waits longer, up to 30 s), it shows a button, Start Firefox, which runs `seed-browser start`, or `restart` if Firefox still runs without a window; the polls go on, so a restart that finishes later still brings the window back. A failed start shows seed-browser's error with the same button. When the machine stops, the pane says so, with no button, and the polls end. Marks `webseed:firefox-start`, `webseed:firefox-window` and `webseed:firefox-gone` time it.
+- The pane says how Firefox is doing until its first window maps: "Firefox starts when the lab machine is up.", then "Starting Firefox… The first start takes about half a minute.". When the last window closes, it says "Firefox has closed." and asks `seed-browser status` (2 s later, then every 5 s while there is no window). While Firefox runs without a window (a Check restarting it, Plan 4 decision 6), the pane says it is starting. Once status says Firefox has stopped, or after three failed status calls in a row (each retry waits longer, up to 30 s), it shows a button, Start Firefox, which runs `seed-browser start`, or `restart` if Firefox still runs without a window; the polls go on, so a restart that finishes later still brings the window back. A failed start shows seed-browser's error with the same button. When the machine stops, the pane says so, with no button, and the polls end. Marks `webseed:firefox-start`, `webseed:firefox-window` and `webseed:firefox-gone` time it.
 - Sites resolve through the guest's `/etc/hosts`. The victim and attacker sites are therefore separate sites to Firefox, and XSS, CSRF and SameSite behave as in SEED.
 - Student payloads run inside the guest's Firefox, never in the student's own browser.
 - A victim Check's tabs are background tabs in this window, each in a user context of its own, which the tab strip does not show. A Check whose tab comes to the front while it runs, or in whose user context another tab opens, fails and says so. Firefox installs no add-on, and its policy locks the preferences that would open a victim's tab to the student (section 5.4).
@@ -447,9 +447,11 @@ The page writes the transcripts, `checks.json` and `meta.json` into the guest wi
 
 ### 8.8 Service worker
 
-`sw.js` is scoped to the whole origin. It adds `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to page responses. It passes every other request through untouched, including range requests for the disk, and caches nothing.
+`sw.js` is scoped to the whole origin. It adds `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` to page responses, and caches nothing.
 
-Without the service worker (for example, a private window that disables it), the page still runs the machine in a worker, on one CPU, and says so. It cannot run inline: the OPFS data disk needs a dedicated worker. The first visit registers `sw.js` and reloads once; if the page is still not isolated after that, it goes on without isolation.
+It also serves the disk. The site has no `disk/seed-<hash>.erofs`: the build writes the disk as `disk/seed-<hash>/0`, `1`, ... (4 MiB each, the last shorter) and `disk/seed-<hash>/index.json` (`{ size, piece }`). The kernel reads `/disk/seed-<hash>.erofs` (and `?kwb=<n>`, the SDK's per-block names for the same file) with Range requests, and `sw.js` answers each from the pieces it spans, as a server answers a range of the whole file: 206 with the exact Content-Range, the request's cache mode passed on, up to four pieces fetched ahead for a range across several. A server that sends a whole piece is cut to the range; a piece that fails gives its status, or ends the body with an error. The reason is the CDN: a GitHub Pages edge node that does not hold the 445 MB file fetched all of it before answering the first range, 21 s on about one first visit in four (2026-12-26); a piece costs it 4 MiB.
+
+`/.sw` answers the worker's version. Before booting, the page asks for it from a worker started from a `blob:` URL, as the SDK starts the kernel's, so it knows that this `sw.js` serves the kernel's requests (`site/client/isolation.ts`). If not, it registers `sw.js` (updating an older one), waits until it is active, and reloads once; served but not isolated, it reloads once too. After that reload, a page that is served but still not isolated runs the machine on one CPU and says so; a page the worker does not serve cannot load the disk, so it says that its service worker could not start and that the instructions still work. Every current browser runs service workers in private windows too (Firefox since 140).
 
 ## 9. Lab catalogue
 

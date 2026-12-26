@@ -22,6 +22,7 @@ export const MSG = {
   },
   unsupported: (problems: string[]) =>
     `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions still work.`,
+  noWorker: "This page could not start its service worker, which brings the lab machine its disk. Your browser may block it for this site (for example, if the site may not keep data). Allow that, then reload the page. The instructions still work.",
   oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower.",
   elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
   noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
@@ -107,13 +108,12 @@ export const MSG = {
   /** A web lab's Browser tab (spec 8.4): the lab machine's Firefox. */
   browser: {
     tab: "Browser",
-    waiting: "Firefox starts when the lab's setup finishes.",
+    waiting: "Firefox starts when the lab machine is up.",
     starting: "Starting Firefox… The first start takes about half a minute.",
     closed: "Firefox has closed.",
     noWindow: "Firefox has not opened its window.",
     start: "Start Firefox",
     failed: (details: string) => `Firefox did not start.\nDetails: ${details}`,
-    setupFailed: "Firefox did not start, because the lab's setup did not finish.",
     stopped: "The lab machine has stopped, so Firefox has too.",
   },
   exporting: "Exporting…",

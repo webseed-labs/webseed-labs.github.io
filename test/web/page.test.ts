@@ -4,7 +4,7 @@ import type { Request } from "playwright-core";
 import { loadLabs } from "../../src/lab/load.ts";
 import { MSG } from "../../site/client/messages.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { SITE, openChrome, startServer, waitForText, type Chrome } from "./support.ts";
+import { SITE, openChrome, startServer, waitForText, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let noJs: Chrome;
@@ -93,7 +93,7 @@ test("a guided lab's page, XSS, asks for nothing from other hosts (R5)", async (
   chrome.context.on("request", onRequest);
   try {
     const page = await chrome.context.newPage();
-    await page.route("**/disk/**", (route) => route.abort());
+    await withoutDisk(page);
     await page.goto(`${server.url}/labs/xss/`);
     await waitForText(page, "#state", new RegExp(`^${MSG.state.failed}$`), 60_000);
     await page.waitForLoadState("load");

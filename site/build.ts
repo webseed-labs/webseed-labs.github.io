@@ -10,7 +10,7 @@
 // (buildPrebuilt), which boots unkernel under Node.
 // Usage: node site/build.ts [--labs DIR] [--out DIR]
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, constants, copyFileSync, createReadStream, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
@@ -103,7 +103,14 @@ function copyFilm(videos: string, out: string, id: string, lang: Lang = "en"): F
   };
 }
 
-/** The disk, checked against disk.json and named by its sha256 (spec 5.3). */
+/** The size of the disk's pieces (site/sw.js): the SDK's range requests stay within 4 MiB blocks. */
+export const DISK_PIECE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The disk, checked against disk.json and named by its sha256 (spec 5.3), in pieces:
+ * disk/seed-<id>/0, 1, ... and index.json ({ size, piece }). Its URL, /disk/seed-<id>.erofs,
+ * is not a file: the service worker answers it from the pieces (site/sw.js says why).
+ */
 async function copyDisk(out: string): Promise<SiteManifest["disk"]> {
   const disk = diskPath();
   const meta = JSON.parse(readFileSync(join(dirname(disk), "disk.json"), "utf8")) as { sha256: string };
@@ -111,9 +118,28 @@ async function copyDisk(out: string): Promise<SiteManifest["disk"]> {
   if (sha256 !== meta.sha256) {
     throw new Error(`${disk} does not match disk.json (sha256 ${sha256}, expected ${meta.sha256}): rebuild it, or download the matching release`);
   }
-  const path = `disk/seed-${sha256.slice(0, 16)}.erofs`;
-  copy(disk, out, path);
-  return { url: `/${path}`, sha256, size: statSync(disk).size };
+  const id = `seed-${sha256.slice(0, 16)}`;
+  const dir = join(out, "disk", id);
+  mkdirSync(dir, { recursive: true });
+  const size = statSync(disk).size;
+  const buf = Buffer.alloc(DISK_PIECE_BYTES);
+  const fd = openSync(disk, "r");
+  try {
+    for (let n = 0; n * DISK_PIECE_BYTES < size; n++) {
+      const len = Math.min(DISK_PIECE_BYTES, size - n * DISK_PIECE_BYTES);
+      let got = 0;
+      while (got < len) {
+        const r = readSync(fd, buf, got, len - got, n * DISK_PIECE_BYTES + got);
+        if (r === 0) throw new Error(`${disk} ended early`);
+        got += r;
+      }
+      writeFileSync(join(dir, String(n)), buf.subarray(0, len));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  writeFileSync(join(dir, "index.json"), JSON.stringify({ size, piece: DISK_PIECE_BYTES }));
+  return { url: `/disk/${id}.erofs`, sha256, size };
 }
 
 /** unkernel's browser files, as published, under /sdk/<version>/. */

@@ -135,7 +135,7 @@ export async function runCheck(m: Vm, id: string): Promise<CheckResult> {
   return { passed: r.exitCode === 0, hint: checkHint(r.stdout, r.stderr), ms: performance.now() - t0 };
 }
 
-/** Starts the student's Firefox headless, as the page starts its window after setup; resolves with the ms until a Check can use it. */
+/** Starts the student's Firefox headless, as the page starts its window with setup; resolves with the ms until a Check can use it. */
 export async function startFirefox(m: Vm): Promise<number> {
   const t0 = performance.now();
   await sh(m.vm, "seed-browser start --headless");
@@ -146,13 +146,13 @@ export async function startFirefox(m: Vm): Promise<number> {
 export interface StartLabOptions {
   /** The data disk image (made if missing). Default: a temporary one. */
   dataDisk?: string;
-  /** For a lab with vm.browser: start Firefox after setup (default true). */
+  /** For a lab with vm.browser: start Firefox with setup (default true). */
   browser?: boolean;
   /** More host directories to mount, for tests that put helpers over the disk's. */
   mounts?: MountsOption;
 }
 
-/** Boots the lab as the page does: its bundle mounted, then setup.sh, then Firefox for a browser lab. */
+/** Boots the lab as the page does: its bundle mounted, then setup.sh, and with it Firefox for a browser lab. */
 export async function startLab(lab: Lab, opts: StartLabOptions = {}): Promise<LabVm> {
   const bundle = makeBundle(lab, prebuiltFiles(lab));
   let temp: string | undefined;
@@ -189,13 +189,13 @@ export async function startLab(lab: Lab, opts: StartLabOptions = {}): Promise<La
       }
     })());
   try {
+    // As the page does, Firefox starts with setup; headless here, since Node has no compositor.
+    const firefox = lab.manifest.vm.browser && opts.browser !== false ? startFirefox(m) : undefined;
+    firefox?.catch(() => {});
     const setup = await runSetup(m);
     // As the page does: what setup wrote (the student's ~/lab copy) is saved at once, so a stop soon after keeps it.
     await saveDataDisk(m.vm, { guestMs: 30_000, flushMs: 30_000 });
-    // As the page does once setup has succeeded; headless here, since Node has no compositor.
-    if (lab.manifest.vm.browser && opts.browser !== false && setup.exitCode === 0) {
-      return { ...m, lab, setup, dataDisk, close, firefoxReadyMs: await startFirefox(m) };
-    }
+    if (firefox) return { ...m, lab, setup, dataDisk, close, firefoxReadyMs: await firefox };
     return { ...m, lab, setup, dataDisk, close };
   } catch (e) {
     await close().catch(() => {});

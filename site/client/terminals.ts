@@ -63,6 +63,9 @@ export class Terminals {
   /** seed shells opened so far (tabs without a host), for the next one's label. */
   #shells = 0;
   #prompted = false;
+  #promptedOnce: () => void = () => {};
+  /** Settles when the first terminal shows its first prompt (MARK.prompt). */
+  readonly prompted = new Promise<void>((done) => (this.#promptedOnce = done));
   #setup: Promise<void> = Promise.resolve();
   #setupSettled = true;
   #browser: BrowserTab | null = null;
@@ -391,6 +394,7 @@ export class Terminals {
       if (!this.#prompted && PROMPT.test(cleanText(text, Infinity))) {
         this.#prompted = true;
         performance.mark(MARK.prompt);
+        this.#promptedOnce();
       }
     }
   }

@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
+import { diskKey } from "../../site/client/storage.ts";
 import { FIXTURE_SITE, openChrome, startServer, waitForReady, waitForText } from "./support.ts";
 
 let server: SiteServer;
@@ -40,14 +41,32 @@ test("the first visit reloads once, then the page is cross-origin isolated", { t
   }
 });
 
-test("without service workers the page says it runs on one CPU", { timeout: 120_000 }, async () => {
+test("without service workers the page says why the lab machine cannot start, and asks for no disk", { timeout: 120_000 }, async () => {
   const chrome = await openChrome({ serviceWorkers: "block" });
+  try {
+    const page = await chrome.context.newPage();
+    const before = server.paths.length;
+    await page.goto(`${server.url}/labs/hello/`);
+    await waitForText(page, "#state", new RegExp(`^${MSG.state.unsupported}$`));
+    assert.equal(await page.locator("#banner").textContent(), MSG.noWorker);
+    assert.equal(await page.evaluate(() => crossOriginIsolated), false);
+    assert.deepEqual(server.paths.slice(before).filter((p) => p.startsWith("/disk/")), []);
+  } finally {
+    await chrome.close();
+  }
+});
+
+test("notices do not push the workspace below the fold, and can be dismissed", { timeout: 120_000 }, async () => {
+  const chrome = await openChrome();
   try {
     const page = await chrome.context.newPage();
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto(`${server.url}/labs/hello/`);
-    await waitForText(page, "body", new RegExp(MSG.oneCpu.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    assert.equal(await page.evaluate(() => crossOriginIsolated), false);
+    await page.waitForFunction(() => crossOriginIsolated, undefined, { timeout: 30_000 });
+    // A disk other than last visit's: the page says so in a notice.
+    await page.evaluate((key) => localStorage.setItem(key, "0".repeat(64)), diskKey("hello"));
+    await page.reload();
+    await waitForText(page, "body", new RegExp(MSG.diskChanged.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     await waitForReady(page);
     // Notices must not push the workspace below the fold: as shown, then with one more.
     const measure = () =>
@@ -67,8 +86,8 @@ test("without service workers the page says it runs on one CPU", { timeout: 120_
     assert.equal(after.notices, before.notices + 1);
     assert.ok(after.bottom <= after.height, `${after.notices} notices: the workspace ends at ${after.bottom}, the viewport is ${after.height}`);
     // A notice can be dismissed, which gives its room back to the split.
-    const oneCpu = page.locator(".notice", { hasText: MSG.oneCpu }).first();
-    await oneCpu.getByRole("button", { name: MSG.dismiss }).click();
+    const changed = page.locator(".notice", { hasText: MSG.diskChanged }).first();
+    await changed.getByRole("button", { name: MSG.dismiss }).click();
     assert.equal((await measure()).notices, after.notices - 1);
   } finally {
     await chrome.close();

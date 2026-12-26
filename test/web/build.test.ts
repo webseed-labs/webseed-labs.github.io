@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { BUDGET } from "../../src/budgets.ts";
@@ -75,12 +75,26 @@ test("every lab has a Chinese page under /zh/, with its Chinese film and the Chi
   assert.match(readFileSync(file(FIXTURE_SITE, fixture.labs.hello.zh.page), "utf8"), /<html lang="zh-CN">/);
 });
 
-test("the disk is named by its sha256 and matches disk.json", () => {
+test("the disk is in 4 MiB pieces, named by its sha256, that make up the disk in disk.json (the service worker serves its URL)", () => {
   const m = manifest(SITE);
   const meta = JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8")) as { sha256: string; size: number };
+  const id = `seed-${meta.sha256.slice(0, 16)}`;
   assert.equal(m.disk.sha256, meta.sha256);
-  assert.equal(m.disk.url, `/disk/seed-${meta.sha256.slice(0, 16)}.erofs`);
-  assert.equal(statSync(file(SITE, m.disk.url)).size, meta.size);
+  assert.equal(m.disk.url, `/disk/${id}.erofs`);
+  assert.deepEqual(readdirSync(join(SITE, "disk")), [id], "no whole file, and no other disk");
+  const dir = join(SITE, "disk", id);
+  const index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8")) as { size: number; piece: number };
+  assert.deepEqual(index, { size: meta.size, piece: 4 * 1024 * 1024 });
+  const count = Math.ceil(meta.size / index.piece);
+  const names = readdirSync(dir).filter((n) => n !== "index.json");
+  assert.deepEqual(names.sort((a, b) => Number(a) - Number(b)), Array.from({ length: count }, (_, i) => String(i)));
+  const whole = createHash("sha256");
+  for (let i = 0; i < count; i++) {
+    const piece = readFileSync(join(dir, String(i)));
+    assert.equal(piece.length, Math.min(index.piece, meta.size - i * index.piece), `piece ${i}`);
+    whole.update(piece);
+  }
+  assert.equal(whole.digest("hex"), meta.sha256);
 });
 
 test("both sites ship the logo and the icon from site/", () => {

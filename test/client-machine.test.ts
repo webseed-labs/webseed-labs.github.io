@@ -50,3 +50,16 @@ test("a browser lab gets the shared memory Firefox's window is drawn into, and n
   for (const k of ["gl", "gpu", "kernel", "cmdline"]) assert.equal(k in o, false, `no ${k}`);
   assert.equal("shm" in kernelOptions({ ...base, isolated: true, dataDisk: true }), false, "other labs get no shared memory");
 });
+
+test("a lab asking for 4 CPUs gets them where the computer has 8 threads or more, else 2; no lab gets fewer than it had", () => {
+  const four: PageConfig = { ...config, id: "xss", category: "web", vm: { memoryMiB: 2048, cpus: 4, browser: true } };
+  const cpus = (c: PageConfig, threads: number, isolated = true) => kernelOptions({ ...base, config: c, isolated, dataDisk: true, threads }).cpus;
+  assert.equal(cpus(four, 12), 4);
+  assert.equal(cpus(four, 8), 4);
+  assert.equal(cpus(four, 6), 3, "half the threads");
+  assert.equal(cpus(four, 4), 2);
+  assert.equal(cpus(four, 2), 2, "never below the 2 every lab had");
+  assert.equal(cpus(four, 0), 2, "an unknown thread count");
+  assert.equal(cpus(config, 16), 2, "a 2-CPU lab stays at 2");
+  assert.equal(cpus(four, 16, false), 1, "without isolation, one CPU");
+});

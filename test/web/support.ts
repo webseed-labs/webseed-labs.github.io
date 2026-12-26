@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { chromium, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type BrowserContext, type Page, type Route } from "playwright-core";
 import { OUT } from "../../src/paths.ts";
 import { serveSite, type SiteServer } from "../../site/serve.ts";
 
@@ -39,6 +39,17 @@ export async function openChrome(opts: { javaScriptEnabled?: boolean; serviceWor
       rmSync(dir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Aborts the disk's requests until the page closes, so its machine never boots. At the context:
+ * the service worker fetches the disk's pieces, and a page's route does not see those.
+ */
+export async function withoutDisk(page: Page): Promise<void> {
+  const context = page.context();
+  const abort = (route: Route) => route.abort();
+  await context.route("**/disk/**", abort);
+  page.once("close", () => void context.unroute("**/disk/**", abort).catch(() => {}));
 }
 
 /** Waits until the text of the first element matching `selector` matches `pattern`. */

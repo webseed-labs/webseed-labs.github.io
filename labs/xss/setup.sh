@@ -79,19 +79,7 @@ if ! err=$(apache2ctl configtest 2>&1) && [[ $err == *apache_csp.conf* ]] && ! c
 	echo "WebSeed: Apache could not read $site (${err:-an error}), so the lab put SEED's file back to start its sites; your copy is $site.broken."
 fi
 seed_apache_php
-# Warm Elgg: the pages the Checks' victims visit, the files those pages name,
-# and the profile editor's script (Elgg builds each file the first time it is
-# asked for; ckeditor.js took 4 s). Best effort: a slow page does not fail
-# setup.
-U=http://www.seed-server.com
-for page in / /login /profile/alice; do
-	curl -s -o /dev/null --max-time 30 "$U$page" || true
-done
-html=$(curl -s --max-time 30 "$U/profile/samy") || html=
-if [[ $html =~ $U/cache/([0-9]+)/default/ ]]; then
-	c=$U/cache/${BASH_REMATCH[1]}/default
-	files=$(grep -o "$U/cache/[^\"']*" <<<"$html" | sort -u) || files=
-	# shellcheck disable=SC2086 # one URL per word
-	curl -s --max-time 60 $files "$c/elgg-ckeditor.js" "$c/ckeditor/ckeditor.js" "$c/ckeditor/config.js" \
-		"$c/ckeditor/styles.js" "$c/ckeditor/lang/en.js" "$c/ckeditor/skins/moono-lisa/editor.css" >/dev/null || true
-fi
+# Elgg builds each of its files the first time it is asked for: lib/warm.sh
+# asks for the ones the Checks need, in the background, so that Firefox and
+# the student need not wait for it (a Check does).
+seed_daemon elgg-warm - / bash "$L/warm.sh"

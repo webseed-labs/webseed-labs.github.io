@@ -232,7 +232,13 @@ async function main(): Promise<void> {
     ui.banner(MSG.unsupported(support.problems));
     return;
   }
-  const isolated = await ensureIsolation();
+  const isolation = await ensureIsolation();
+  if (isolation === "no-worker") {
+    ui.state(MSG.state.unsupported, "none");
+    ui.banner(MSG.noWorker);
+    return;
+  }
+  const isolated = isolation === "isolated";
   if (!isolated) ui.notice(MSG.oneCpu);
   if (!(await holdLabLock(config.id))) {
     ui.state(MSG.state.elsewhere, "none");
@@ -269,6 +275,7 @@ async function main(): Promise<void> {
       config,
       origin: location.origin,
       isolated,
+      threads: navigator.hardwareConcurrency,
       dataDisk: storage.dataDisk,
       tree,
       onProgress: (p) => {
@@ -322,7 +329,12 @@ async function main(): Promise<void> {
   ui.state(MSG.state.settingUp);
   const setup = runSetup(vm, t);
   const opening = t.openAll(config.terminals, setup);
+  // Firefox starts with the setup, not after it: its first start takes about 20 s on 4 CPUs (40 s
+  // on 2), longer than most setups, so the two overlap (measured 2026-12-26). It waits for the
+  // first prompt, though: its disk reads would slow the prompt's on a slow connection. Its window
+  // shows the lab's site, which the setup starts.
   const browser = browserCode ? openBrowser(vm, t, browserCode) : Promise.resolve(null);
+  void Promise.race([t.prompted, setup]).then(() => browser).then((b) => b?.start({ fresh: true }));
   const [, ok] = await Promise.all([opening, setup]);
   if (stopped || aborted) return;
   // The keyboard stays where the student is (reading, perhaps with a screen reader): the top bar's
@@ -335,16 +347,14 @@ async function main(): Promise<void> {
   if (ok) {
     ui.state(config.vm.browser ? MSG.state.firefox : MSG.state.ready);
     checks.enable(vm);
-    // Firefox starts now; nothing waits for its window, but the top bar says Ready only once it shows.
+    // Firefox started with the setup; nothing waits for its window, but the top bar says Ready only once it shows.
     void browser.then((b) => {
       if (!b) return ui.state(MSG.state.ready);
       void b.windowShown.then(() => !stopped && !aborted && ui.state(MSG.state.ready));
-      void b.start({ fresh: true });
     });
   } else {
     ui.state(MSG.state.setupFailed, "none");
     ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(sdk, storage.opfs) });
-    void browser.then((b) => b?.setupFailed());
   }
 }
 

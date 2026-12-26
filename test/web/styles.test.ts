@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { STYLES } from "../../site/client/styles.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -31,7 +31,7 @@ async function open(path: string, browser = chrome): Promise<{ page: Page; fonts
     const { pathname } = new URL(r.url());
     if (pathname.startsWith("/fonts/")) fonts.push(pathname);
   });
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.goto(`${server.url}${path}`);
   return { page, fonts };
 }

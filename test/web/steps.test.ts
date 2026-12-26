@@ -6,7 +6,7 @@ import { errors, type Page, type Route } from "playwright-core";
 import { MARK } from "../../site/client/marks.ts";
 import { MSG } from "../../site/client/messages.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, waitForText, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, waitForText, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -28,7 +28,7 @@ after(async () => {
 
 async function open(path: string, browser = chrome): Promise<Page> {
   const page = await browser.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.goto(`${server.url}${path}`);
   if (browser === chrome) await booted(page);
   return page;
@@ -124,7 +124,7 @@ test("find-in-page opens the step that holds the match", async () => {
 
 test("the step bar marks a task's last Check result, for sight and for screen readers", async () => {
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.addInitScript(() => localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })));
   await page.goto(`${server.url}/labs/guided/#task-02`);
   const link = page.locator('nav.steps a[data-task="01"]');
@@ -143,7 +143,7 @@ test("the step bar marks a task's last Check result, for sight and for screen re
 
 test("finishing the last task plays the completion moment once; a reload or an unmarked task does not", async () => {
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem("test-init")) { sessionStorage.setItem("test-init", "1"); localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })); } });
   await page.goto(`${server.url}/labs/guided/#task-02`);
   const mark = page.getByRole("button", { name: "Mark task 2 done" });
@@ -168,7 +168,7 @@ test("finishing the last task plays the completion moment once; a reload or an u
 
 test("the step bar is one row, and where the column has room the current task shows its name there", async () => {
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.setViewportSize({ width: 1024, height: 700 });
   await page.goto(`${server.url}/labs/guided/#task-01`);
   const current = page.locator('nav.steps a[aria-current="step"]');
@@ -187,7 +187,7 @@ test("the step bar is one row, and where the column has room the current task sh
 
 test("a task without a Check can be marked done, which the step bar ticks and a reload keeps, and unmarked", async () => {
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.addInitScript(() => { if (!sessionStorage.getItem("test-init")) { sessionStorage.setItem("test-init", "1"); localStorage.clear(); } });
   await page.goto(`${server.url}/labs/guided/#task-02`);
   const mark = page.getByRole("button", { name: "Mark task 2 done" });
@@ -211,7 +211,7 @@ test("a task without a Check can be marked done, which the step bar ticks and a 
 
 test("on a slow first visit, one step shows before the machine's code arrives; then the page boots and the step bar keeps the stored result", async () => {
   const page = await chrome.context.newPage();
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.addInitScript(() => localStorage.setItem("webseed:guided:checks", JSON.stringify({ "01": { passed: true, at: "2026-12-23T10:00:00.000Z" } })));
   // unkernel's SDK and the terminal (about 1.8 MB) each arrive 3 s late, as on a slow connection with a cold cache.
   // Routing also turns off the HTTP cache, so earlier tests' copies do not count.

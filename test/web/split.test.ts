@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
 import { MSG } from "../../site/client/messages.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -28,7 +28,7 @@ after(async () => {
 async function open(width: number, height: number, browser = chrome): Promise<Page> {
   const page = await browser.context.newPage();
   await page.setViewportSize({ width, height });
-  await page.route("**/disk/**", (route) => route.abort());
+  await withoutDisk(page);
   await page.goto(`${server.url}/labs/guided/`);
   if (browser === chrome) await page.waitForFunction(() => crossOriginIsolated && document.getElementById("divider")?.getAttribute("role") === "separator", null, { timeout: 30_000 });
   return page;
