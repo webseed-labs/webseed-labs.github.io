@@ -2,11 +2,13 @@ Most modes need an initial vector (IV). If IVs are chosen carelessly, data encry
 
 ### Task 6.1: IV experiment
 
-An IV must never be reused with the same key. Encrypt the same plaintext (1) with two different IVs and (2) with the same IV. What do you observe? Explain why an IV must be unique.
+An IV must never be reused with the same key. Encrypt the same plaintext (1) with two different IVs and (2) with the same IV.
+
+> **Questions:** How do the ciphertexts compare in each case? Why must an IV be unique?
 
 ### Task 6.2: Common mistake: using the same IV
 
-One may argue that reusing an IV is safe if the plaintext never repeats. Take Output Feedback (OFB) mode. An attacker has a plaintext P1 and its ciphertext C1. Can they decrypt other messages if the IV is always the same? Find P2 from these values:
+You might argue that reusing an IV is safe if the plaintext never repeats. Take Output Feedback (OFB) mode. An attacker has a plaintext P1 and its ciphertext C1. Can they decrypt other messages if the IV is always the same? Find P2 from these values:
 
 ```
 Plaintext  (P1): This is a known message!

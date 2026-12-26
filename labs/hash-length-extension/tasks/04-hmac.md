@@ -1,38 +1,38 @@
-In the tasks so far you saw the damage when a developer calculates a MAC by joining the key and the message. In this task you fix the developer's mistake. The standard way to calculate a MAC is HMAC.
+The attack worked because the server makes its MAC by hashing the key joined to the message. Now fix the server: make it use HMAC, the standard way to calculate a MAC, and work out why the attack then fails.
 
-Change the server program's `verify_mac()` function, in `~/lab/image_flask/app/www/lab.py`, to calculate the MAC with Python's `hmac` module. Given a key and a message (both strings), you calculate the HMAC like this. If you copy and paste the code, check that the `'` characters are plain quotes:
+1. In `~/lab/image_flask/app/www/lab.py`, change the `verify_mac()` function to calculate the MAC with Python's `hmac` module. Given a key and a message (both strings), this calculates the HMAC. If you copy and paste the code, check that the `'` characters are plain quotes:
 
-```python
-real_mac = hmac.new(bytearray(key.encode('utf-8')),
-             msg=message.encode('utf-8', 'surrogateescape'),
-             digestmod=hashlib.sha256).hexdigest()
-```
+   ```python
+   real_mac = hmac.new(bytearray(key.encode('utf-8')),
+                msg=message.encode('utf-8', 'surrogateescape'),
+                digestmod=hashlib.sha256).hexdigest()
+   ```
 
-After you make the change, run this command in a terminal. The server then runs your new code:
+2. Restart the server, so that it runs your new code:
 
-```
-$ sudo restart-server
-```
+   ```
+   $ sudo restart-server
+   ```
+
+3. Repeat Task 1: send a request to list files, with an HMAC as its MAC. This program calculates an HMAC with the key `123456`. Set `key` and `message` to your request's key and arguments (`R` in Task 1):
+
+   ```python
+   #!/bin/env python3
+
+   import hmac
+   import hashlib
+
+   key='123456'
+   message='lstcmd=1'
+   mac = hmac.new(bytearray(key.encode('utf-8')),
+                  msg=message.encode('utf-8', 'surrogateescape'),
+                  digestmod=hashlib.sha256).hexdigest()
+   print(mac)
+   ```
 
 > **Note:** `restart-server` restarts the server on this machine with your edited code. If your code has an error, it prints the error.
 
-Repeat Task 1: send a request to list files, with an HMAC as the MAC. If the chosen key is `123456`, this program calculates the HMAC:
-
-```python
-#!/bin/env python3
-
-import hmac
-import hashlib
-
-key='123456'
-message='lstcmd=1'
-mac = hmac.new(bytearray(key.encode('utf-8')),
-               msg=message.encode('utf-8', 'surrogateescape'),
-               digestmod=hashlib.sha256).hexdigest()
-print(mac)
-```
-
-> **Questions:** Explain in your report why a malicious request that uses length extension and extra commands fails the MAC check when the client and the server use HMAC.
+> **Questions:** A malicious request uses length extension to add extra commands. Why does it fail the MAC check when the client and the server use HMAC? Compare your answer with [HMAC](#concepts-hmac).
 
 > **Differs from SEED:** SEED stops the containers, rebuilds them and starts them again. Here you run `sudo restart-server`.
 

@@ -29,4 +29,6 @@ Compare them with the frequencies of English text. Wikipedia's pages on [frequen
 $ tr 'aet' 'XGE' < in.txt > out.txt
 ```
 
-Report the key and the plaintext you found, and how you found them.
+Repeat until the article reads.
+
+> **Questions:** What is the key, and what is the article about? Which letters did the frequencies give you, and which did you get from the words around them?

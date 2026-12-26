@@ -1,33 +1,33 @@
-Linux provides another way to access the random pool via the `/dev/urandom` device, except that this device will not block. Both `/dev/random` and `/dev/urandom` use the random data from the pool to generate pseudo random numbers. When the entropy is not sufficient, `/dev/random` will pause, while `/dev/urandom` will keep generating new numbers. Think of the data in the pool as the "seed", and as we know, we can use a seed to generate as many pseudo random numbers as we want.
+`/dev/urandom` is the other way into the random pool, and it never blocks. Both devices make pseudo-random numbers from the pool's random data. On the older kernels SEED's handout describes, when the entropy is not sufficient, `/dev/random` pauses, while `/dev/urandom` keeps generating new numbers. Think of the data in the pool as the seed: from a seed, a generator can make as many pseudo-random numbers as you want. Here you test what `/dev/urandom` gives, and use it to make a key.
 
-Let us see the behavior of `/dev/urandom`. We again use `cat` to get pseudo random numbers from this device. Please run the following command, and the describe whether moving the mouse has any effect on the outcome.
+1. Read pseudo-random numbers from `/dev/urandom` with `cat`:
 
-```
-$ cat /dev/urandom | hexdump
-```
+   ```
+   $ cat /dev/urandom | hexdump
+   ```
 
-> **Note:** There is no mouse on this machine, so there is nothing to move: describe what you see. Stop `cat` with Ctrl+C.
+   SEED asks whether moving the mouse has any effect; there is no mouse here, so just watch what it prints. Stop `cat` with Ctrl+C.
 
-Let us measure the quality of the random number. We can use a tool called `ent`, which has already been installed in our VM. According to its manual, "`ent` applies various tests to sequences of bytes stored in files and reports the results of those tests. The program is useful for evaluating pseudo-random number generators for encryption and statistical sampling applications, compression algorithms, and other applications where the information density of a file is of interest". Let us first generate 1 MB of pseudo random number from `/dev/urandom` and save them in a file. Then we run `ent` on the file. Please describe your outcome, and analyze whether the quality of the random numbers is good or not.
+2. Measure the quality of the numbers with `ent`, which is installed. Its manual says it "applies various tests to sequences of bytes stored in files and reports the results of those tests". It is useful for evaluating pseudo-random number generators for encryption and statistical sampling, among other uses. Save 1 MB from `/dev/urandom` in a file, and run `ent` on the file:
 
-```
-$ head -c 1M /dev/urandom > output.bin
-$ ent output.bin
-```
+   ```
+   $ head -c 1M /dev/urandom > output.bin
+   $ ent output.bin
+   ```
 
-Theoretically speaking, the `/dev/random` device is more secure, but in practice, there is not much difference, because the "seed" used by `/dev/urandom` is random and non-predictable (`/dev/urandom` does re-seed whenever new random data become available). A big problem of the blocking behavior of `/dev/random` is that blocking can lead to denial of service attacks. Therefore, it is recommended that we use `/dev/urandom` to get random numbers. To do that in our program, we just need to read directly from this device file. The following code snippet shows how.
+3. Make a key. In theory `/dev/random` is more secure, but in practice there is not much difference. The seed `/dev/urandom` uses is random and unpredictable, and it reseeds whenever new random data becomes available. A big problem with `/dev/random` is that its blocking can lead to denial-of-service attacks. So use `/dev/urandom` for random numbers. A program just reads from the device file, as this snippet does:
 
-```c
-  #define LEN 16  // 128 bits
+   ```c
+     #define LEN 16  // 128 bits
 
-  unsigned char *key = (unsigned char *) malloc(sizeof(unsigned char)*LEN);
-  FILE* random = fopen("/dev/urandom", "r");
-  fread(key, sizeof(unsigned char)*LEN, 1, random);
-  fclose(random);
-```
+     unsigned char *key = (unsigned char *) malloc(sizeof(unsigned char)*LEN);
+     FILE* random = fopen("/dev/urandom", "r");
+     fread(key, sizeof(unsigned char)*LEN, 1, random);
+     fclose(random);
+   ```
 
-Please modify the above code snippet to generate a 256-bit encryption key. Please compile and run your code; print out the numbers and include the screenshot in the report.
+   The snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs. Change it to generate a 256-bit encryption key, and print the key. Build it with `cd ~/lab && make`, and run it with `./urandom`.
 
-> **Note:** The snippet is in `~/lab/urandom.c`, inside a `main()` with the `#include` lines it needs. Build it with `cd ~/lab && make`, and run it with `./urandom`. Where the handout asks for a screenshot, Export saves a copy of your work, terminal transcripts included.
+> **Questions:** What does `ent` report about the numbers from `/dev/urandom`, and is their quality good? Which of its results show it?
 
 > **Differs from SEED:** SEED gives only the snippet; WebSeed puts it in a `main()` with the `#include` lines it needs, so it compiles, and adds a `Makefile`. SEED's VM has a mouse; this machine has none.

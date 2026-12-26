@@ -1,15 +1,21 @@
-Linux stores the random data collected from the physical resources into a random pool, and then uses two devices to turn the randomness into pseudo random numbers. These two devices are `/dev/random` and `/dev/urandom`. They have different behaviors. The `/dev/random` device is a blocking device. Namely, every time a random number is given out by this device, the entropy of the randomness pool will be decreased. When the entropy reaches zero, `/dev/random` will block, until it gains enough randomness.
+Linux keeps the random data it collects from physical sources in a random pool. Two devices turn that randomness into pseudo-random numbers, `/dev/random` and `/dev/urandom`, and they behave differently. In SEED's handout, `/dev/random` is a blocking device. Each random number it gives out lowers the pool's entropy, and when the entropy reaches zero, `/dev/random` blocks until it gains enough randomness. Here you observe how `/dev/random` behaves on this machine.
 
-Let us design an experiment to observe the behavior of the `/dev/random` device. We will use the `cat` command to keep reading pseudo random numbers from `/dev/random`. We pipe the output to `hexdump` for nice printing.
+1. In one terminal, watch the entropy, as in Task 3, with `watch -n .1 cat /proc/sys/kernel/random/entropy_avail`.
+2. In another (open one with **+**), keep reading pseudo-random numbers from `/dev/random` with `cat`, piped to `hexdump` for nice printing:
 
-```
-$ cat /dev/random | hexdump
-```
+   ```
+   $ cat /dev/random | hexdump
+   ```
 
-Please run the above command and at the same time use the `watch` command to monitor the entropy. What happens if you do not move your mouse or type anything. Then, randomly move your mouse and see whether you can observe any difference. Please describe and explain your observations.
+3. Watch both for a while, without typing anything. SEED then asks you to move the mouse and see whether anything changes; this machine has no mouse.
+4. Stop `cat` with Ctrl+C.
 
-> **Note:** This machine has no mouse, and its kernel is newer than the one SEED's handout describes (the Differs from SEED note says how). Run the commands above in two terminals (open another with **+**; stop `cat` with Ctrl+C), and describe what you see. Then explain why it differs from the handout. The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes the current behaviour. Then answer the question below for a server on an older kernel, where `/dev/random` blocks when the entropy runs out. Say whether the same attack would work on this machine, and why.
+> **Note:** This machine's kernel is newer than the one SEED's handout describes (the Differs from SEED note says how). The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes the current behaviour.
 
-> **Questions:** If a server uses `/dev/random` to generate the random session key with a client. Please describe how you can launch a Denial-Of-Service (DOS) attack on such a server.
+> **Questions:**
+>
+> - What do `cat` and the entropy estimate do? Why does that differ from the handout?
+> - A server on an older kernel, where `/dev/random` blocks when the entropy runs out, uses `/dev/random` to generate the random session key with each client. How could you launch a denial-of-service (DoS) attack on it?
+> - Would the same attack work on this machine? Why?
 
 > **Differs from SEED:** the handout describes `/dev/random` as it behaved in older kernels. Linux 5.6 changed when `/dev/random` blocks, and this machine's kernel is newer than that, so what you see can differ from the handout. `random(4)` describes the current behaviour.

@@ -1,5 +1,3 @@
-This task is for students who program. Check whether your course requires it.
-
 You are given a plaintext and its ciphertext, and must find the key. You know that:
 
 - the cipher is `aes-128-cbc`

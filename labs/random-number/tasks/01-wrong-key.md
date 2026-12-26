@@ -1,4 +1,4 @@
-To generate good pseudo random numbers, we need to start with something that is random. Otherwise, the outcome will be quite predictable. The following program uses the current time as a seed for the pseudo random number generator. It is in `~/lab/keygen.c`.
+Good pseudo-random numbers must start from something random; otherwise the outcome is quite predictable. This program, in `~/lab/keygen.c`, seeds the pseudo-random number generator with the current time, and makes a 128-bit key:
 
 ```c
 #include <stdio.h>
@@ -23,8 +23,12 @@ void main()
 }
 ```
 
-The library function `time()` returns the time as the number of seconds since the Epoch, `1970-01-01 00:00:00 +0000 (UTC)`. Run the code above, and describe your observations. Then, comment out the line marked `(1)` (the `srand` line), run the program again, and describe your observations. Use the observations in both cases to explain the purpose of the `srand()` and `time()` functions in the code.
+The library function `time()` returns the time as the number of seconds since the Epoch, `1970-01-01 00:00:00 +0000 (UTC)`.
 
-> **Note:** Build the program with `cd ~/lab && make`, and run it with `./keygen`. Run `make` again after you change `keygen.c`.
+1. Build the program with `cd ~/lab && make`, and run it with `./keygen`. Run it a few times.
+2. Comment out the line marked `(1)`, the `srand` line.
+3. Run `make` again, and run `./keygen` a few times.
+
+> **Questions:** What changes from one run to the next, with the `srand` line and without it? From what you saw, what do `srand()` and `time()` do in this program? What would someone need to know to get the same key?
 
 > **Differs from SEED:** `~/lab/keygen.c` has `int main(void)` and a `return 0;` where SEED's listing has `void main()`, and the line marker is written `// (1)`. GCC 14 only warns about `void main()`, but the fix keeps the build clean. SEED gives no `Makefile`; WebSeed adds one.

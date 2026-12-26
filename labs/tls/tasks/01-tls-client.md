@@ -1,10 +1,10 @@
-In this task you build a simple TLS client step by step. Through the process you see the essential elements of TLS programming and its security considerations. You run the client program on the `client` machine.
+In this task you build a TLS client in Python, one piece at a time, on the `client` machine. Each piece shows something a TLS program must get right: the handshake, the CAs it trusts, the host name it checks, and the data it sends.
 
 ### Task 1.a: TLS handshake
 
-Before a client and a server can communicate securely, several things need to be set up first, including what encryption algorithm and key will be used, what MAC algorithm will be used, and what algorithm will be used for the key exchange. The client and the server need to agree on these cryptographic parameters. That is the main purpose of the TLS Handshake Protocol. In this task you look at the handshake.
+Before a client and a server can talk securely, they must agree on the encryption algorithm and key, the MAC algorithm and the key exchange algorithm. That is the main job of the TLS handshake ([The handshake](#concepts-the-handshake)).
 
-The following code starts a TLS handshake with a TLS server. The name of the server is the first command line argument. It is in `~/lab/volumes/handshake.py`.
+This program, `~/lab/volumes/handshake.py`, runs a handshake with the server named in its first argument and prints the server's certificate:
 
 ```python
 #!/usr/bin/env python3
@@ -38,36 +38,29 @@ ssock.shutdown(socket.SHUT_RDWR)
 ssock.close()
 ```
 
-```
-root@client:/home/seed/lab/volumes# ./handshake.py www.example.com
-```
+> **Note:** SEED's shipped `handshake.py`, the one in your folder, also prints the cipher and the server's name, which the listing above does not.
 
-**Tasks.** Use the code to communicate with an HTTPS web server (use `www.example.com` and `www.example.org`). You may need to add code to complete the tasks. The manual for Python's `ssl` module is online.
+1. In the `seed@VM` tab, watch the client's traffic on the bridge `seednet` with `tcpdump`: run `sudo tcpdump -i seednet -n host 10.9.0.5`. To save it to a file instead, run `sudo tcpdump -i seednet -n -w ~/lab/tls.pcap host 10.9.0.5`.
+2. In the `client` tab, go to `/home/seed/lab/volumes` and run the program against `www.example.com`:
 
-> **Questions:** Report the following:
->
-> - What is the cipher used between the client and the server?
-> - Print out the server certificate in the program.
-> - Explain the purpose of `/etc/ssl/certs`.
-> - Capture the network traffic during the execution of the program with `tcpdump` on the bridge `seednet`, and explain your observation. In particular, explain which step triggers the TCP handshake, and which step triggers the TLS handshake. Explain the relationship between the TLS handshake and the TCP handshake.
+   ```
+   root@client:/home/seed/lab/volumes# ./handshake.py www.example.com
+   ```
 
-> **Note:** capture in the `seed@VM` terminal, for example with `sudo tcpdump -i seednet -n -w ~/lab/tls.pcap host 10.9.0.5`. SEED's shipped `handshake.py`, the one in your folder, also prints the cipher and the server's name, which the listing above does not.
+3. The program stops twice: after the TCP connection, and after the handshake. At each stop, look at the packets captured so far, then press Enter.
+4. Run it again against `www.example.org`.
+
+Add code to the program if you need it to answer the questions. The manual for Python's `ssl` module is online.
+
+> **Questions:** Which cipher do the client and the server use? What is `/etc/ssl/certs` for? Which step of the program sets off the TCP handshake, and which the TLS handshake, and how are the two related?
 
 > **Differs from SEED:** the web servers are the stand-ins on this machine, not real Internet sites, and you capture with `tcpdump` instead of Wireshark.
 
 ### Task 1.b: CA's certificate
 
-In the previous task you used the certificates in the `/etc/ssl/certs` folder to verify the server's certificate. In this task you create your own certificate folder, and put the corresponding certificates in it to do the verification.
+In Task 1.a the client trusted every CA in `/etc/ssl/certs`. Now give it a folder of its own, `client-certs`, that holds only the CA certificates you put there. The folder is in `~/lab/volumes` already.
 
-Create a folder called `client-certs` (it is in `~/lab/volumes` already), and change the `cadir` line in the client program to the following. Run the client program and report your observation.
-
-```python
-cadir = './client-certs'
-```
-
-You need to put the corresponding CA's certificate into your `client-certs` folder. Use your client program to find out what CA certificate is needed to verify the `www.example.com` server's certificate, and then copy the certificate from `/etc/ssl/certs` to your own folder. Run your client program again. If you have done everything correctly, your client program should be able to talk to the server.
-
-Copying the CA's certificate to `./client-certs` is not enough. When TLS tries to verify a server certificate, it generates a hash value from the issuer's identity information, uses this hash value as part of the file name, and then uses this name to find the issuer's certificate in `./client-certs`. So you need to rename each CA's certificate using the hash value generated from its subject field, or make a symbolic link out of the hash value. In the following command, `openssl` generates a hash value, which is then used to create a symbolic link.
+A CA folder needs more than the certificates. To find the issuer of a server's certificate, TLS hashes the issuer's identity and looks in the folder for a file named after that hash. So each CA certificate needs a name made from the hash of its subject field: rename it, or make a symbolic link with that name. Here `openssl` prints the hash, and `ln` makes the link:
 
 ```
 $ openssl x509 -in someCA.crt -noout -subject_hash
@@ -80,34 +73,45 @@ lrwxrwxrwx 1 ... 4a6481c9.0 -> someCA.crt
 -rw-r--r-- 1 ... someCA.crt
 ```
 
-**Additional requirement:** do this task for two different web servers that use different CA certificates (`www.example.com` and `www.example.org`).
+1. In your client program, change the `cadir` line to this one:
+
+   ```python
+   cadir = './client-certs'
+   ```
+
+2. Run the client against `www.example.com`.
+3. Use your client program to find out which CA certificate verifies `www.example.com`'s certificate. Copy that certificate from `/etc/ssl/certs` into `client-certs`, and give it its hash name.
+4. Run the client again. If everything is right, it now talks to the server.
+5. Do the same for `www.example.org`, which uses a different CA. Both sites must verify with the one folder.
+
+> **Questions:** What did the client do while `client-certs` held no certificates, and why? Which CA does each site need, and how did you tell?
 
 ### Task 1.c: Experiment with the hostname check
 
-The objective of this task is to help you understand the importance of hostname checks at the client side. Do the following steps with the client program.
-
-- **Step 1:** Get the IP address of `www.example.com`. On the `client`, run `getent hosts www.example.com`. It is `10.8.0.11`.
-- **Step 2:** Modify the `/etc/hosts` file, and add the following entry at the end of the file (the IP address is what you got in Step 1).
-
-  ```
-  10.8.0.11   www.example2020.com
-  ```
-
-- **Step 3:** Switch the following line in the client program between `True` and `False`, and then connect your client program to `www.example2020.com`. Describe and explain your observation.
-
-  ```python
-  context.check_hostname = False  # try both True and False
-  ```
-
-> **Questions:** **The importance of the hostname check.** Based on this experiment, explain the importance of the hostname check. If the client program does not perform the hostname check, what is the security consequence? Explain.
+A certificate that verifies is not enough: the client must also check that it is for the name it asked for ([Checking the server's certificate](#concepts-checking-the-servers-certificate)). In this task you give `www.example.com`'s server a second name, and see what the check does.
 
 > **Note:** the `/etc/hosts` file is the same on `seed@VM` and on all three hosts, except the proxy's own (see Task 3). Edit it in place, as root in a host or with `sudo` on `seed@VM`, for example with `nano`. Tools that replace the file, such as `sed -i`, fail with "busy".
 
-> **Differs from SEED:** `dig` asks a DNS server, and this machine has none for these names, so Step 1 uses `getent hosts`, which reads `/etc/hosts`. SEED edits the client container's own `/etc/hosts`.
+1. Get the IP address of `www.example.com`: run `getent hosts www.example.com` in the `client` tab. It is `10.8.0.11`.
+2. Add this line at the end of `/etc/hosts` (the IP address is the one from step 1):
+
+   ```
+   10.8.0.11   www.example2020.com
+   ```
+
+3. Connect your client program to `www.example2020.com`, once with this line set to `True` and once with it set to `False`:
+
+   ```python
+   context.check_hostname = False  # try both True and False
+   ```
+
+> **Questions:** What happens with each setting, and why? If a client does not check the host name, what is the security consequence?
+
+> **Differs from SEED:** `dig` asks a DNS server, and this machine has none for these names, so step 1 uses `getent hosts`, which reads `/etc/hosts`. SEED edits the client container's own `/etc/hosts`.
 
 ### Task 1.d: Sending and getting data
 
-In this task you send data to the server and get its response. Since the servers are HTTPS servers, you need to send HTTP requests to the server. Otherwise the server will not understand your request. The following code shows how to send an HTTP request and read the response.
+Now send the server a request and read its response. The servers are HTTPS servers, so the request must be an HTTP request, or the server does not understand it. This code sends one and prints the response:
 
 ```python
 # Send HTTP Request to Server
@@ -122,8 +126,11 @@ while response:
   response = ssock.recv(2048)
 ```
 
-**Tasks.** (1) Add the data sending and receiving code to your client program, and report your observation. (2) Modify the HTTP request, so you can fetch an image file of your choice from an HTTPS server (there is no need to display the image).
+1. Add the code to your client program, after the handshake, and run it against `www.example.com`.
+2. Change the HTTP request so that it fetches an image file from an HTTPS server. There is no need to display the image.
 
 > **Note:** the stand-in `www.example.com` has an image, `/logo.png`. You can also fetch it with `curl`.
+
+> **Questions:** What parts does the response have? How does the response for the image differ from the one for the page?
 
 > **Check:** the Check tests Task 1.b. It passes when `openssl s_client -CApath` with `~/lab/volumes/client-certs` verifies both `www.example.com` and `www.example.org`, each for its own name. It reads the folder and changes nothing.

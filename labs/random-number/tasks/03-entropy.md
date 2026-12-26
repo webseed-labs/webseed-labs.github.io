@@ -1,4 +1,4 @@
-In the virtual world, it is difficult to create randomness, i.e., software alone is hard to create random numbers. Most systems resort to the physical world to gain the randomness. Linux gains the randomness from the following physical resources:
+Software alone finds it hard to create random numbers, so most systems take their randomness from the physical world. Here you watch how much randomness the Linux kernel says it has. It gathers randomness from these sources:
 
 ```c
    void add_keyboard_randomness(unsigned char scancode);
@@ -7,22 +7,30 @@ In the virtual world, it is difficult to create randomness, i.e., software alone
    void add_blkdev_randomness(int major);
 ```
 
-The first two are quite straightforward to understand: the first one uses the timing between key presses; the second one uses mouse movement and interrupt timing; the third one gathers random numbers using the interrupt timing. Of course, not all interrupts are good sources of randomness. For example, the timer interrupt is not a good choice, because it is predictable. However, disk interrupts are a better measure. The last one measures the finishing time of block device requests.
+- The first uses the timing between key presses.
+- The second uses mouse movement and interrupt timing.
+- The third uses interrupt timing. Not every interrupt is a good source: the timer interrupt is predictable, so it is a poor choice, but disk interrupts are better.
+- The last measures the finishing time of block device requests.
 
-The randomness is measured using *entropy*, which is different from the meaning of entropy in the information theory. Here, it simply means how many bits of random numbers the system currently has. You can find out how much entropy the kernel has at the current moment using the following command.
+The kernel measures randomness as *entropy*. This differs from entropy in information theory: here it simply means how many bits of random numbers the system has at the moment.
 
-```
-$ cat /proc/sys/kernel/random/entropy_avail
-```
+1. See how much entropy the kernel has now:
 
-Let us monitor the change of the entropy by running the above command via `watch`, which executes a program periodically, showing the output in fullscreen. The following command runs the `cat` program every `0.1` second.
+   ```
+   $ cat /proc/sys/kernel/random/entropy_avail
+   ```
 
-```
-$ watch -n .1 cat /proc/sys/kernel/random/entropy_avail
-```
+2. Watch it change. `watch` runs a program again and again, and shows its output full screen. This runs `cat` every `0.1` seconds:
 
-Please run the above command. While it is running, move your mouse, click your mouse, type somethings, read a large file, visit a website. What activities increases the entropy significantly. Please describe your observation in your report.
+   ```
+   $ watch -n .1 cat /proc/sys/kernel/random/entropy_avail
+   ```
 
-> **Note:** This machine has no mouse and no Internet, and its kernel is newer than the one SEED's handout describes (the Differs from SEED note says how). Run the commands above, and try the activities you can in another terminal (open one with **+**). Describe what you see. In your report, say what the number is, and whether any of the activities changes it. Stop `watch` with Ctrl+C. The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes how the kernel's random number generator works today.
+3. While it runs, try some activities in another terminal (open one with **+**). SEED suggests moving and clicking the mouse, typing something, reading a large file and visiting a website. This machine has no mouse and no Internet, so try the ones you can.
+4. Stop `watch` with Ctrl+C.
+
+> **Note:** This machine's kernel is newer than the one SEED's handout describes (the Differs from SEED note says how). The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes how the kernel's random number generator works today.
+
+> **Questions:** What number does `entropy_avail` show, and does any activity change it? On the kernel SEED's handout describes, which activities would you expect to raise it most, and why?
 
 > **Differs from SEED:** SEED's VM has a mouse and Internet access; this machine has neither. Its kernel is also newer than the one SEED's handout describes: Linux 5.18 changed how the kernel counts entropy, so what `entropy_avail` shows here can differ from the handout. `random(4)` describes the current behaviour.

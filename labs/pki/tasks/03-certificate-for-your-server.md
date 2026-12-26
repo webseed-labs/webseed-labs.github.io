@@ -1,27 +1,29 @@
-The CSR file needs the CA's signature to become a certificate. In the real world, CSR files are usually sent to a trusted CA for their signature. In this lab you use your own trusted CA to generate certificates. This command turns the certificate signing request (`server.csr`) into an X509 certificate (`server.crt`), using the CA's `ca.crt` and `ca.key`:
+A CSR needs the CA's signature to become a certificate. In the real world, CSRs are usually sent to a trusted CA to sign; in this lab your own CA signs them.
 
-```
-openssl ca -config myCA_openssl.cnf -policy policy_anything \
-           -md sha256 -days 3650 \
-           -in server.csr -out server.crt -batch \
-           -cert ca.crt -keyfile ca.key
-```
+1. Let the CA copy the alternative names. For security reasons, the default settings in `openssl.cnf` do not let the `openssl ca` command copy the extension field from the request to the certificate. To enable it, uncomment this line in your copy of the configuration file:
 
-In this command, `myCA_openssl.cnf` is the configuration file you copied from `/usr/lib/ssl/openssl.cnf` (and changed in Task 1). It uses the `policy_anything` policy defined in the configuration file. This is not the default policy; the default policy is more restrictive, and requires some of the subject information in the request to match that in the CA's certificate. The `policy_anything` policy, as its name says, does not enforce any matching rule.
+   ```
+   # Extension copying option: use with caution.
+   copy_extensions = copy
+   ```
 
-### Copy the extension field
+2. Turn the certificate signing request (`server.csr`) into an X509 certificate (`server.crt`), with the CA's `ca.crt` and `ca.key`:
 
-For security reasons, the default setting in `openssl.cnf` does not allow the `openssl ca` command to copy the extension field from the request to the final certificate. To enable that, go to your copy of the configuration file and uncomment this line:
+   ```
+   openssl ca -config myCA_openssl.cnf -policy policy_anything \
+              -md sha256 -days 3650 \
+              -in server.csr -out server.crt -batch \
+              -cert ca.crt -keyfile ca.key
+   ```
 
-```
-# Extension copying option: use with caution.
-copy_extensions = copy
-```
+   `myCA_openssl.cnf` is the configuration file you copied from `/usr/lib/ssl/openssl.cnf`, and changed, in Task 1. The command uses its `policy_anything` policy. That is not the default policy: the default is more restrictive, and requires some of the subject information in the request to match that in the CA's certificate. `policy_anything`, as its name says, enforces no matching rule.
 
-After signing the certificate, print out its decoded content with this command, and check whether the alternative names are included:
+3. Print the certificate's decoded content, and check whether the alternative names are included:
 
-```
-openssl x509 -in server.crt -text -noout
-```
+   ```
+   openssl x509 -in server.crt -text -noout
+   ```
+
+> **Questions:** Why might copying extensions be off by default? What could go wrong if a CA copied every extension from any request it signed?
 
 > **Check:** the Check passes when a file named `server.crt` under `~/lab` verifies against your own CA's `ca.crt` (Task 1) and has at least three DNS names in its subject alternative name.

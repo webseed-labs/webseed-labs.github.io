@@ -1,12 +1,13 @@
-In the previous task you did the attack by hand. In this task you automate it, and this time you need all the blocks of the plaintext. The oracle for this task is Level 2. It listens on port 6000, and you can talk to it with `nc 10.9.0.80 6000`.
+You did the attack by hand in Task 2. Now automate it, and this time recover every block of the plaintext. The Level 2 oracle listens on port 6000: talk to it with `nc 10.9.0.80 6000`.
 
-SEED's Level 2 server has its key and secret message in the binary of the oracle program, hidden by obfuscation, so they are not easy to find. Learning the secret message does not help the padding oracle attack at all. Your grade depends on how you derive the secret message with the padding oracle attack, not on whether you know the message.
+Each new connection to the oracle generates a new key and IV to encrypt the secret message, so each time you see a different ciphertext of the same message. Within one connection, the key and IV do not change.
 
-Every time you make a new connection to the oracle, it generates a new key and IV to encrypt the secret message. (The message is still the same.) That is why you see a different ciphertext each time. If you stay inside one connection, the key and IV do not change.
+SEED's Level 2 server has its key and secret message in the oracle program's binary, hidden by obfuscation, so they are not easy to find. Learning the message that way would not help with the padding oracle attack at all: the task is to derive the message with the attack.
 
-You can write a program that derives all the blocks of the secret message in one run, or a program that gets one block at a time. In the end you need to print all the blocks. In your report, include your code and screenshots of the execution results.
+1. Write a program that derives all the blocks of the secret message in one run, or one that gets one block at a time. Either way, print all the blocks in the end.
+2. Write the secret message, as text and without the padding bytes, to `~/lab/level2.txt`.
 
-Write the secret message, as text and without the padding bytes, to `~/lab/level2.txt`.
+> **Questions:** At most how many questions does your program ask the oracle for one block? How does it find the first block, which has no ciphertext block in front of it?
 
 > **Differs from SEED:** SEED does not ask for the answer file. It is WebSeed's addition, so Check can test the task. The secret message is made when the lab is built, so it is not the one SEED uses.
 

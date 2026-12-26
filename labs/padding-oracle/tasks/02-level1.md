@@ -1,15 +1,19 @@
-Some systems, when decrypting a given ciphertext, check whether the padding is valid, and report an error if it is not. This looks harmless, but it makes a padding oracle attack possible. Serge Vaudenay published the attack in 2002. Many well-known systems were found vulnerable to it, including Ruby on Rails, ASP.NET and OpenSSL.
+Some systems check, when they decrypt a ciphertext, whether its padding is valid, and report an error if it is not. That looks harmless, but it allows a padding oracle attack. Serge Vaudenay published the attack in 2002, and many well-known systems turned out to be vulnerable, including Ruby on Rails, ASP.NET and OpenSSL. In this task you carry it out by hand, one byte at a time.
 
 ### 2.1 The oracle setup
 
-The Level 1 oracle is on port 5000. It has a secret message inside, and it prints the ciphertext of this message. The encryption algorithm and mode are AES-CBC. The encryption key is `K`, which you do not know. You can talk to the oracle with `nc 10.9.0.80 5000`. It sends you hexadecimal data like the following. The first 16 bytes are the IV and the rest is the ciphertext. The ciphertext has 32 bytes, which is 2 blocks, but the length of the plaintext is not known because of the padding.
+The Level 1 oracle holds a secret message, encrypted with AES-CBC under a key `K` that you do not know. Connect to it with `nc 10.9.0.80 5000`. It first sends you hexadecimal data like this:
 
 ```
 $ nc 10.9.0.80 5000
 01020304050607080102030405060708a9b2554b094411...
 ```
 
-The oracle accepts input from you. The format of the input is the same as the message above: the 16-byte IV followed by the ciphertext. The oracle decrypts the ciphertext with its secret key `K` and the IV you give it. It does not tell you the plaintext, but it does tell you whether the padding is valid. Use this information to find the secret message. You only need to find one block of the message. For debugging, SEED gives the secret message below. (It is in the source code of the oracle.)
+The first 16 bytes are the IV, and the rest is the ciphertext: 32 bytes, 2 blocks. The padding hides the plaintext's exact length.
+
+Send the oracle data in the same form, a 16-byte IV followed by ciphertext. It decrypts your ciphertext with `K` and your IV. It does not tell you the plaintext, only whether the padding is valid, and that is enough to find the secret message. You only need one block of it.
+
+For debugging, SEED gives the secret message, which is in the oracle's source code:
 
 ```c++
 static std::array<unsigned char, 29> PLAIN_TEXT = {
@@ -20,13 +24,13 @@ static std::array<unsigned char, 29> PLAIN_TEXT = {
 };
 ```
 
-The secret message is provided only for debugging. You cannot assume that you know the message. You need to use the padding oracle attack to derive it, and you need to show your steps.
+Use it only to check your results. Do not assume you know the message: derive it with the padding oracle attack, step by step.
 
 ### 2.2 Deriving the plaintext manually
 
-The objective of this task is to figure out the plaintext of the secret message. It has two blocks, P1 and P2. You only need P2 (getting P1 is similar). SEED provides a skeleton program, `~/lab/manual_attack.py`. Use it as the basis of your attack. Each piece of it is explained below.
+The message has two blocks, P1 and P2. Find P2; getting P1 is similar. Build your attack on SEED's skeleton program, `~/lab/manual_attack.py`, which you run with `cd ~/lab && python3 manual_attack.py`. Its pieces are explained below.
 
-First, get the ciphertext from the oracle. The ciphertext here has two blocks. Two 16-byte bytearrays, `C1` and `C2`, hold them.
+First it gets the ciphertext from the oracle, and puts its two blocks in two 16-byte bytearrays, `C1` and `C2`:
 
 ```python
 oracle = PaddingOracle('10.9.0.80', 5000)
@@ -41,11 +45,11 @@ print("C1:  " + C1.hex())
 print("C2:  " + C2.hex())
 ```
 
-In CBC decryption, D1 and D2 are the outputs of the AES block cipher. If you get their values, you get the plaintext by XORing them with the previous ciphertext block (or the IV for the first block). This task is about the second block, P2. If you can work out D2, you can calculate P2 = C1 ⊕ D2.
+In CBC decryption, D1 and D2 are the outputs of the AES block cipher. XOR each with the previous ciphertext block (or the IV, for the first block) and you have the plaintext. So if you find D2, you can calculate P2 = C1 ⊕ D2 ([CBC decryption](#concepts-cbc-decryption)).
 
-SEED does not explain the details of the padding oracle attack in the lab description. You can find them in online resources, such as Wikipedia. The general idea is to send the oracle a ciphertext with a modified C1 (call it CC1). The oracle does not tell you the result of D2 ⊕ CC1, but it does tell you whether the result has valid padding. That lets you find the value of D2.
+SEED's handout does not explain the details of the attack; online resources such as Wikipedia do. The idea is to send the oracle a modified C1, called CC1, in front of C2. The oracle does not tell you D2 ⊕ CC1, but it does tell you whether that result has valid padding, and from that you can find D2.
 
-D2 has 16 bytes, and you can find them one at a time. The skeleton code has two arrays, D2 and CC1. Their initial values do not matter. Your task is to find the correct values of the D2 array by an iterative process. In each iteration you need to construct CC1 properly.
+D2 has 16 bytes, and you find them one at a time. The skeleton holds D2 and CC1 in two arrays, whose starting values do not matter:
 
 ```python
 # The initial value of D2 does not matter. Our job is to
@@ -67,7 +71,7 @@ CC1[1]  = 0x00
 CC1[15] = 0x00
 ```
 
-In each iteration you focus on one byte of CC1. Try all 256 possible values for that byte. Send the constructed ciphertext CC1 + C2 (plus the IV) to the oracle, and see which value makes the padding valid. If your construction is correct, exactly one value is valid. That value gives you one byte of D2. The code below is for K=1. It finds D2[15].
+Each round finds one byte of D2: construct CC1 properly, then try all 256 values of one of its bytes. For each value, send CC1 + C2 (with the IV) to the oracle, and see which value makes the padding valid. If your construction is correct, exactly one value is valid, and it gives you one byte of D2. The code for this, with `K = 1`, finds D2[15]. (This `K` counts bytes from the end; it is not the key.)
 
 ```python
 K = 1
@@ -79,7 +83,12 @@ for i in range(256):
           print("CC1: " + CC1.hex())
 ```
 
-Use the skeleton as your basis. Change the value of K by hand, use the result of each round to set D2, and run the program again with an updated CC1 to get the next byte of D2, that is D2[14]. Repeat to get D2[13], D2[12], ..., D2[0]. Once you have all of D2, you have the plaintext P2.
+1. Run the program, and work out D2[15] from the valid value.
+2. Change `K` by hand, use the results so far to set D2, and update CC1.
+3. Run the program again to get the next byte, D2[14].
+4. Repeat for D2[13], D2[12], ..., D2[0].
+
+With all of D2, the end of the skeleton gives you P2:
 
 ```python
 # Once you get all the 16 bytes of D2, you can easily get P2
@@ -87,6 +96,6 @@ P2 = xor(C1, D2)
 print("P2:  " + P2.hex())
 ```
 
-**Note.** Finding all 16 bytes of D2 may be too tedious. You can stop after getting 6 bytes of D2. That unlocks the last 6 bytes of the plaintext P2 (including the padding). That is enough. You could write code to automate the whole process, but the lab intends you to do it by hand. So the lab report needs to include how you got each byte (at least 6 bytes) of D2. In the next task you automate the process.
+> **Note:** Finding all 16 bytes of D2 by hand is tedious, so you can stop after 6. They give the last 6 bytes of P2, padding included, and that is enough. You could write code to automate the whole process, but this task is meant to be done by hand, so that you see how each byte comes out. Task 3 automates it.
 
-There is no Check for this task.
+> **Questions:** For each byte of D2 you found, which valid value gave it, and how? What are the last 6 bytes of P2, and which of them are padding?

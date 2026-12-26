@@ -15,9 +15,9 @@
    $ seedview new.bmp
    ```
 
-   Can you learn anything about the original picture from each encrypted one? Explain what you see.
+3. Repeat the experiment with another picture. `pic_shapes.bmp` is one you can use.
 
-Repeat the experiment with another picture. `pic_shapes.bmp` is one you can use.
+> **Questions:** Can you learn anything about the original picture from each encrypted one? Explain what you see.
 
 > **Differs from SEED:** SEED shows pictures with the image viewer `eog` and edits headers with the bless hex editor. Here `seedview` shows pictures in the terminal, and the commands above replace the header. SEED asks you to choose your own second picture.
 

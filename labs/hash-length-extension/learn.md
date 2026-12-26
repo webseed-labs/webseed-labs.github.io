@@ -28,7 +28,7 @@ This is a length extension. You can only add to the end, and M's padding stays i
 
 A message authentication code (MAC) is a short tag computed from a message and a secret key that the sender and the receiver share. The receiver computes the tag again and compares. Without the key, nobody should be able to make a valid tag for a new message.
 
-The obvious MAC puts the key in front of the message and hashes both. With a Merkle-Damgård hash such as SHA-256, that tag is an ordinary digest, so length extension applies: someone with one message and its tag, who knows or guesses the key's length, can compute a valid tag for that message with more data added, without learning the key.
+The obvious MAC puts the key in front of the message and hashes both. With a Merkle-Damgård hash such as SHA-256, that tag is an ordinary digest, so length extension applies. Someone with one message and its tag, who knows or guesses the key's length, can compute a valid tag for that message with more data added. They never learn the key.
 
 ### HMAC
 
@@ -55,7 +55,7 @@ Here ‖ joins byte strings and ⊕ is XOR. K is padded with zero bytes to the b
 ```question
 How many bytes of padding does SHA-256 add to a 60-byte message?
 ---
-68. The `0x80` byte and the 8-byte length need 9 bytes, but only 4 are free in the first block. So the padding fills a second block: `0x80`, 59 zero bytes, then the length, 480 bits (`0x1E0`).
+68 bytes. The `0x80` byte and the 8-byte length need 9 bytes, but only 4 are free in the first block. So the padding fills a second block: `0x80`, 59 zero bytes, then the length, 480 bits (`0x1E0`).
 ```
 
 ```question

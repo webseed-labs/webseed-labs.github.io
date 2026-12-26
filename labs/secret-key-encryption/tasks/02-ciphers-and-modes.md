@@ -1,4 +1,4 @@
-Encrypt and decrypt files with `openssl enc`:
+`openssl enc` encrypts and decrypts files. Its general form is:
 
 ```
 $ openssl enc -ciphertype -e -in plain.txt -out cipher.bin \
