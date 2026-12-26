@@ -26,9 +26,9 @@ cat >/etc/apache2/conf-available/webseed-small.conf <<'CONF'
 	ServerLimit 2
 </IfModule>
 CONF
-a2enmod -q cgid >/dev/null
-a2enconf -q webseed-small >/dev/null
-a2ensite -q server_name.conf >/dev/null
+seed_a2en mod cgid
+seed_a2en conf webseed-small
+seed_a2en site server_name.conf
 # There is no init system, so make the directories its script would make.
 install -d -o www-data -g www-data /run/apache2 /run/apache2/socks /run/lock/apache2
 install -d -o root -g adm -m 0750 /var/log/apache2

@@ -119,3 +119,37 @@ seed_wait_tcp() {
 	echo "seed: nothing listens on port $port in ${host/#-/the main namespace}" >&2
 	return 1
 }
+
+# seed_a2en mod|site|conf NAME...: a2enmod, a2ensite or a2enconf, quietly, for
+# the NAMEs ("x" or "x.conf") not already enabled. Each is a Perl program that
+# took 0.3 to 0.4 s even with nothing to do, and a web lab's setup ran eight of
+# them at every boot (measured 2026-12-27). A module is enabled when its .load,
+# and its .conf if it has one, are in mods-enabled; a site or a conf when its
+# .conf is in sites-enabled or conf-enabled (each a link to an existing file).
+seed_a2en() {
+	local kind=$1 n d=/etc/apache2 missing=()
+	shift
+	for n in "$@"; do
+		n=${n%.conf}
+		case $kind in
+		mod) [ -e "$d/mods-enabled/$n.load" ] && { [ ! -e "$d/mods-available/$n.conf" ] || [ -e "$d/mods-enabled/$n.conf" ]; } && continue ;;
+		site) [ -e "$d/sites-enabled/$n.conf" ] && continue ;;
+		conf) [ -e "$d/conf-enabled/$n.conf" ] && continue ;;
+		*)
+			echo "seed_a2en: mod, site or conf, not $kind" >&2
+			return 2
+			;;
+		esac
+		missing+=("$n")
+	done
+	[ ${#missing[@]} = 0 ] || "a2en$kind" -q "${missing[@]}" >/dev/null
+}
+
+# seed_a2dismod NAME...: a2dismod, quietly, for the modules that are enabled.
+seed_a2dismod() {
+	local n on=()
+	for n in "$@"; do
+		[ ! -e "/etc/apache2/mods-enabled/$n.load" ] || on+=("$n")
+	done
+	[ ${#on[@]} = 0 ] || a2dismod -q "${on[@]}" >/dev/null
+}

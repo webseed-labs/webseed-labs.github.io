@@ -28,8 +28,8 @@ install -m 0644 "$L/apache_sql_injection.conf" /etc/apache2/sites-available/apac
 install -D -m 0644 "$L/sqli-prepend.php" /usr/local/lib/seed-sqli/prepend.php
 install -m 0644 "$L/webseed-sqli.conf" /etc/apache2/conf-available/webseed-sqli.conf
 install -d -o www-data -g www-data -m 0700 /var/log/seed-sqli
-a2ensite -q apache_sql_injection >/dev/null
-a2enconf -q webseed-sqli >/dev/null
+seed_a2en site apache_sql_injection
+seed_a2en conf webseed-sqli
 seed_apache_php
 # Warm PHP with the page Check 04 asks for (no employee has an empty name).
 curl -s -o /dev/null --max-time 30 'http://www.seed-server.com/defense/getinfo.php?username=&Password='
