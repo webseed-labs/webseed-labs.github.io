@@ -2,7 +2,10 @@
 // terminals[].welcome): what the tab is for, and where to start. The lab
 // gives plain text; the page adds the colours, so `code` stands out. It is
 // written to the terminal only: it is not the student's work, so Export's
-// transcript leaves it out.
+// transcript leaves it out. Chinese takes two columns a character and wraps between characters
+// (site/client/lang.zh.ts): the code for it is in the Chinese pages' build only (CJK).
+
+import { breaks, charCols, CJK } from "./lang.ts";
 
 const ESC = "\x1b[";
 const RESET = `${ESC}0m`;
@@ -26,15 +29,16 @@ const MIN_BOX_COLS = 30;
 const MAX_BOX_COLS = 60;
 const BULLET = "›";
 
-/** A run of text in one style; a word is the pieces between two spaces. */
+/** A run of text in one style; a word is the pieces between two spaces, or a tight one none. */
 interface Piece {
   text: string;
   style: Style;
 }
-type Word = Piece[];
+type Word = Piece[] & { tight?: boolean };
 
 const clean = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, "");
-const width = (w: Word) => w.reduce((n, p) => n + p.text.length, 0);
+const width = (w: Word) => w.reduce((n, p) => n + (CJK ? [...p.text].reduce((m, ch) => m + charCols(ch), 0) : p.text.length), 0);
+const gap = (w: Word) => (CJK && w.tight ? 0 : 1);
 
 /** A lab's line as words; text between backticks is code. */
 function words(line: string, style: Style = null): Word[] {
@@ -42,6 +46,7 @@ function words(line: string, style: Style = null): Word[] {
   let word: Word = [];
   let code = false;
   let text = "";
+  let last = "";
   const flush = () => {
     if (text) word.push({ text, style: code ? "code" : style });
     text = "";
@@ -54,7 +59,18 @@ function words(line: string, style: Style = null): Word[] {
       flush();
       if (word.length) out.push(word);
       word = [];
-    } else text += ch;
+      last = "";
+    } else {
+      if (CJK) {
+        if (last && breaks(last, ch)) {
+          flush();
+          out.push(word);
+          word = Object.assign([], { tight: true });
+        }
+        last = ch;
+      }
+      text += ch;
+    }
   }
   flush();
   if (word.length) out.push(word);
@@ -67,13 +83,18 @@ function cut(word: Word, max: number): Word[] {
   let part: Word = [];
   let used = 0;
   for (const p of word) {
-    let text = p.text;
-    while (text) {
-      const take = text.slice(0, max - used);
-      part.push({ text: take, style: p.style });
-      used += take.length;
-      text = text.slice(take.length);
-      if (used === max) {
+    for (const ch of p.text) {
+      const n = CJK ? charCols(ch) : 1;
+      if (used && used + n > max) {
+        out.push(part);
+        part = [];
+        used = 0;
+      }
+      const prev = part[part.length - 1];
+      if (prev?.style === p.style) prev.text += ch;
+      else part.push({ text: ch, style: p.style });
+      used += n;
+      if (used >= max) {
         out.push(part);
         part = [];
         used = 0;
@@ -81,6 +102,8 @@ function cut(word: Word, max: number): Word[] {
     }
   }
   if (part.length) out.push(part);
+  // The pieces are one word: the first sits where the word did, the rest follow it without a space.
+  if (CJK) out.forEach((w, i) => (w.tight = i ? true : word.tight));
   return out;
 }
 
@@ -90,13 +113,12 @@ function wrap(ws: Word[], max: number): Word[][] {
   let row: Word[] = [];
   let used = 0;
   for (const w of ws.flatMap((w) => (width(w) > max ? cut(w, max) : [w]))) {
-    const need = (row.length ? 1 : 0) + width(w);
-    if (row.length && used + need > max) {
+    if (row.length && used + gap(w) + width(w) > max) {
       rows.push(row);
       row = [];
       used = 0;
     }
-    used += (row.length ? 1 : 0) + width(w);
+    used += (row.length ? gap(w) : 0) + width(w);
     row.push(w);
   }
   if (row.length) rows.push(row);
@@ -116,14 +138,14 @@ function paint(row: Word[]): string {
     out += text;
   };
   row.forEach((word, i) => {
-    if (i > 0) put(" ", current === "code" && word[0].style === "code" ? "code" : null);
+    if (i > 0 && gap(word)) put(" ", current === "code" && word[0].style === "code" ? "code" : null);
     for (const p of word) put(p.text, p.style);
   });
   if (current) out += RESET;
   return out;
 }
 
-const rowWidth = (row: Word[]) => row.reduce((n, w) => n + width(w), 0) + Math.max(0, row.length - 1);
+const rowWidth = (row: Word[]) => row.reduce((n, w, i) => n + width(w) + (i ? gap(w) : 0), 0);
 
 /**
  * The welcome box for a terminal `cols` wide: the lab's title and the tab's

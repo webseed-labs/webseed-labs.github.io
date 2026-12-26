@@ -5,8 +5,10 @@
 // or sent. Without JavaScript the line stays hidden, and the requirements above it still say it all.
 import { MSG } from "./messages.ts";
 
-/** An inline script, after the #support line: fills it in and shows it. data-ok says which colour it takes. */
-export const SUPPORT_CHECK = `(()=>{const p=document.getElementById("support");if(!p)return;const m=${JSON.stringify(MSG.support)};
+/** An inline script, after the #support line: fills it in, in `m`'s words, and shows it. data-ok says which colour it takes. */
+export const supportCheck = (m: Record<keyof typeof MSG.support, string>): string => `(()=>{const p=document.getElementById("support");if(!p)return;const m=${JSON.stringify(m)};
 const W=typeof WebAssembly==="object"?WebAssembly:null,ok=!!W&&typeof W.Suspending==="function"&&typeof W.promising==="function"&&typeof BigInt==="function";
 const phone=ok&&matchMedia("(pointer: coarse) and (hover: none)").matches;
 p.textContent=ok?(phone?m.phone:m.ok):m.no;p.dataset.ok=String(ok&&!phone);p.hidden=false})()`;
+
+export const SUPPORT_CHECK = supportCheck(MSG.support);

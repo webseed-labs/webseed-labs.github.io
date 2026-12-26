@@ -10,15 +10,16 @@
 /* The bar. */
 .site-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.75rem; margin: 0.75rem max(0.75rem, 50% - 37rem) 0; padding: 0.4rem 0.4rem 0.4rem 1.1rem; }
 .site-bar .home { font-size: 1.1rem; }
-.site-bar nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; }
-.site-bar nav a { color: var(--fg); font-family: var(--font-ui); text-decoration: none; text-underline-offset: 0.35em; }
-.site-bar nav a:hover, .site-bar nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.site-bar > nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; }
+.site-bar > nav a { color: var(--fg); font-family: var(--font-ui); text-decoration: none; text-underline-offset: 0.35em; }
+.site-bar > nav a:hover, .site-bar > nav a[aria-current] { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+.site-bar .picks { display: flex; gap: 0.15rem; }
 @media (max-width: 40rem) {
   .site-bar { display: grid; grid-template: "home pick" auto "nav nav" auto / minmax(0, 1fr) auto; }
   .site-bar .home { grid-area: home; }
-  .site-bar .style-pick { grid-area: pick; }
-  .site-bar nav { grid-area: nav; gap: 0.25rem 1.25rem; margin-left: 0; }
-  .site-bar nav a[href="/licenses.html"]:not([aria-current]) { display: none; } /* the home page's footer links it: the other three fit on one row */
+  .site-bar .picks { grid-area: pick; }
+  .site-bar > nav { grid-area: nav; gap: 0.25rem 1.25rem; margin-left: 0; }
+  .site-bar > nav a[href$="licenses.html"]:not([aria-current]) { display: none; } /* the home page's footer links it: the other three fit on one row */
 }
 .prose h1 { font-size: clamp(2rem, 1.5rem + 2vw, 2.75rem); line-height: 1.1; }
 .prose { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem; }

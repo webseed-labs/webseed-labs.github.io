@@ -54,6 +54,27 @@ test("every lab's film and poster are named by their content beside its bundle, 
   }
 });
 
+test("every lab has a Chinese page under /zh/, with its Chinese film and the Chinese client; a fixture without a translation shows its English text there", async () => {
+  const m = manifest(SITE);
+  for (const lab of await loadLabs()) {
+    const id = lab.manifest.id;
+    const zh = m.labs[id].zh;
+    assert.equal(zh.page, `/zh/labs/${id}/index.html`);
+    const html = readFileSync(file(SITE, zh.page), "utf8");
+    assert.match(html, /^<!doctype html>\n<html lang="zh-CN">/, id);
+    assert.ok(html.includes(`<script type="module" src="${m.zh.app}"></script>`), `${id} loads the Chinese client`);
+    assert.ok(zh.film, `${id} has a Chinese film`);
+    assert.ok(readFileSync(file(SITE, zh.film)).equals(readFileSync(join(ROOT, "videos", "zh", `${id}.mp4`))), `${id}: the film is videos/zh/${id}.mp4`);
+    assert.ok(html.includes(`src="${zh.film}"`), `${id}: the page shows it`);
+    const config = JSON.parse(/<script type="application\/json" id="webseed-config">(.*?)<\/script>/s.exec(html)![1]) as { checkText?: string; bundle: string };
+    assert.equal(config.bundle, m.labs[id].bundle, `${id}: one bundle for both languages`);
+    if (config.checkText) assert.ok(Array.isArray(JSON.parse(readFileSync(file(SITE, config.checkText), "utf8"))), id);
+  }
+  for (const page of ["/zh/index.html", "/zh/licenses.html"]) assert.match(readFileSync(file(SITE, page), "utf8"), /<html lang="zh-CN">/, page);
+  const fixture = manifest(FIXTURE_SITE);
+  assert.match(readFileSync(file(FIXTURE_SITE, fixture.labs.hello.zh.page), "utf8"), /<html lang="zh-CN">/);
+});
+
 test("the disk is named by its sha256 and matches disk.json", () => {
   const m = manifest(SITE);
   const meta = JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8")) as { sha256: string; size: number };
@@ -74,7 +95,7 @@ test("the home and licences pages alone carry their own rules (site/pages.css, s
   for (const dir of [SITE, FIXTURE_SITE]) {
     const m = manifest(dir);
     const home = readFileSync(join(dir, "index.html"), "utf8");
-    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.site-bar nav\{[^<]*\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
+    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.site-bar>nav\{[^<]*\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
     const licences = readFileSync(join(dir, "licenses.html"), "utf8");
     assert.match(licences, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.prose\{[^<]*<\/style>\n<\/head>/);
     assert.doesNotMatch(licences, /\.sketch\{/);
@@ -144,7 +165,7 @@ test("every relative import in the SDK and the terminal resolves within the site
   }
 });
 
-test("each lab page's own code is within its budget, a web lab's with the Browser tab's code and wland's wasm", async () => {
+test("each lab page's own code is within its budget, a web lab's with the Browser tab's code and wland's wasm, in each language", async () => {
   const sites = [
     { dir: SITE, labs: LABS_DIR, key: (id: string) => id },
     { dir: FIXTURE_SITE, labs: join(ROOT, "test", "fixtures", "labs"), key: (id: string) => `fixture:${id}` },
@@ -155,12 +176,20 @@ test("each lab page's own code is within its budget, a web lab's with the Browse
     const sum = (urls: string[]) => urls.reduce((n, u) => n + gz(u), 0);
     const always = gz(m.style) + gz(m.app) + sum(m.appChunks);
     const browser = sum(m.browserChunks) + gz(m.wlandWasm);
+    const zhAlways = gz(m.style) + gz(m.zh.app) + sum(m.zh.appChunks);
+    const zhBrowser = sum(m.zh.browserChunks) + gz(m.wlandWasm);
     for (const lab of await loadLabs(site.labs)) {
       const { id, category, vm } = lab.manifest;
       const parts = { page: gz(m.labs[id].page), always, browser: vm.browser ? browser : 0 };
       const bytes = parts.page + parts.always + parts.browser;
       record("page-code", site.key(id), { bytes, ...parts, budget: BUDGET.pageCodeBytes[category] });
       assert.ok(bytes <= BUDGET.pageCodeBytes[category], `${id}: ${bytes} B`);
+      // Its Chinese page, with the Chinese pages' client.
+      const zh = { page: gz(m.labs[id].zh.page), always: zhAlways, browser: vm.browser ? zhBrowser : 0 };
+      const zhBytes = zh.page + zh.always + zh.browser;
+      const zhBudget = BUDGET.pageCodeBytes[category] + BUDGET.translationExtraBytes;
+      record("page-code", `${site.key(id)}:zh`, { bytes: zhBytes, ...zh, budget: zhBudget });
+      assert.ok(zhBytes <= zhBudget, `${id} in Chinese: ${zhBytes} B`);
     }
   }
 });

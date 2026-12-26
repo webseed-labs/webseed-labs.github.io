@@ -67,3 +67,31 @@ test("rows are never wider than 60 columns, so a terminal made narrower later wr
   for (const row of r) assert.ok(row.length <= 60, `"${row}" is ${row.length} wide`);
   assert.ok(r.filter((row) => row.length > 1).length > 2, "the long line wraps");
 });
+
+/** The screen columns of a row: Chinese takes two. */
+const cols = (row: string) => [...row].reduce((n, ch) => n + (/[　-〿一-鿿＀-｠]/.test(ch) ? 2 : 1), 0);
+
+test("in Chinese, a character takes two columns, and a line breaks between characters, not before closing punctuation", async () => {
+  const { bannerIn } = await import("../site/build.ts");
+  const zh = await bannerIn("zh");
+  const line = "这是实验机器。Elgg（`www.seed-server.com`）和防御网站（`www.example32.com`）在 `10.9.0.5`，Elgg 的 MySQL 数据库在 `10.9.0.6`。";
+  for (const width of [34, 44, 60, 100]) {
+    const r = rows(zh({ title: "跨站脚本（XSS）攻击实验", label: "seed@VM", lines: [line], cols: width }));
+    for (const row of r) assert.ok(cols(row) <= Math.min(width, 60), `${width}: "${row}" is ${cols(row)} columns`);
+    for (const row of r.slice(1)) assert.doesNotMatch(row, /^│ {1,3}[，。、；：）]/, `${width}: "${row}" starts with closing punctuation`);
+    // Nothing is lost or doubled: the rows hold the line's characters, in order.
+    const text = r.join("").replace(/[│›\s]/g, "");
+    assert.ok(text.includes(line.replace(/[`\s]/g, "")), `${width}: ${text}`);
+  }
+  // Rows fill: a Chinese sentence does not move whole to the next row.
+  const prose = "实验说明就在这个终端旁边。检查用来测试一个任务；导出会保存一份你的工作。实验机器没有互联网连接，你的文件只留在这个浏览器里。";
+  const filled = rows(zh({ title: "实验", label: "seed@VM", lines: [prose], cols: 60 })).filter((r) => /^│ [› ] /.test(r));
+  assert.ok(filled.length >= 3);
+  for (const row of filled.slice(0, -1)) assert.ok(cols(row) >= 58, `"${row}" is ${cols(row)} columns`);
+});
+
+test("in English, the build leaves out the code that measures Chinese", async () => {
+  const { build } = await import("esbuild");
+  const out = await build({ entryPoints: [new URL("../site/client/welcome.ts", import.meta.url).pathname], bundle: true, minify: true, format: "esm", write: false, logLevel: "silent" });
+  assert.doesNotMatch(out.outputFiles[0].text, /tight/);
+});

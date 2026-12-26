@@ -2,6 +2,7 @@
 // then shows and keeps the result. Hints are guest output, shown as text only.
 // A task without a Check has a button instead that marks it done, kept with the results.
 import { CHECK_TIMEOUT_MS, NOT_READY, TIMEOUT_HINT, checkCommand, checkHint, cleanText, notReady } from "../../src/lab/check.ts";
+import { localHint } from "./lang.ts";
 import { checkMeasure } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { dropResult, loadResults, saveResult } from "./results.ts";
@@ -168,7 +169,7 @@ export class Checks {
       // Guest text, as text, in the page's own type: its paragraphs and list lines stay (style.css).
       const p = this.#doc.createElement("p");
       p.className = "hint";
-      p.textContent = reflow(hint);
+      p.textContent = reflow(localHint(hint, (h) => (p.textContent = reflow(h))));
       nodes.push(p);
     }
     result.replaceChildren(...nodes);

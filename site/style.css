@@ -123,19 +123,23 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 .skip:focus-visible { translate: none; outline-color: var(--fg); }
 
 /* The style picker: a button and its menu (a popover, so it needs no code of its own). Without
-   JavaScript the page is Classic and the picker is hidden. */
+   JavaScript the page is Classic and the picker is hidden. The language picker beside it is the
+   same, a menu of links, which work without JavaScript too. */
 :root:not([data-style]) .style-pick { display: none; }
 .style-button { display: inline-flex; align-items: center; gap: 0.45rem; anchor-name: --style; }
+.lang-pick .style-button { anchor-name: --lang; }
+.lang-mark { font-size: 0.8125rem; font-weight: 700; line-height: 1; }
 .swatch { display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; border: 1px solid var(--muted); border-radius: 50%; background: linear-gradient(135deg, var(--bg) 0 50%, var(--accent) 50% 75%, var(--accent-2) 75%); }
 .style-menu { position: fixed; inset: 3.25rem 0.75rem auto auto; margin: 0; padding: 0.4rem; color: var(--fg); }
 @supports (position-anchor: --style) {
   .style-menu { position-anchor: --style; inset: anchor(bottom) anchor(right) auto auto; margin-top: 0.4rem; position-try-fallbacks: flip-inline; }
+  #lang-menu { position-anchor: --lang; }
 }
-.style-menu fieldset { display: grid; gap: 0.15rem; margin: 0; padding: 0; border: none; min-width: 11rem; }
-.style-menu legend { padding: 0.3rem 0.6rem 0.4rem; color: var(--muted); font-size: 0.8125rem; }
-.style-menu label { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: calc(min(var(--g-r), 1rem) - 0.4rem); font-family: var(--font-ui); cursor: pointer; }
-.style-menu label:hover { background: var(--g-lens); }
-.style-menu label:has(:checked) { background: var(--accent-soft); font-weight: 600; }
+.style-menu :is(fieldset, nav) { display: grid; gap: 0.15rem; margin: 0; padding: 0; border: none; min-width: 11rem; }
+.style-menu :is(legend, p) { margin: 0; padding: 0.3rem 0.6rem 0.4rem; color: var(--muted); font-size: 0.8125rem; }
+.style-menu :is(label, a) { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: calc(min(var(--g-r), 1rem) - 0.4rem); color: inherit; font-family: var(--font-ui); text-decoration: none; cursor: pointer; }
+.style-menu :is(label, a):hover { background: var(--g-lens); }
+.style-menu :is(label:has(:checked), [aria-current]) { background: var(--accent-soft); font-weight: 600; }
 .style-menu input { margin: 0; accent-color: var(--accent); }
 .style-menu label:has(> input:focus-visible) { outline-offset: -3px; }
 .style-menu input:focus-visible { outline: none; }
@@ -487,7 +491,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
   body.lab { display: block; height: auto; }
   .split { display: block; }
   .instructions { height: auto; overflow: visible; border-right: none; }
-  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick, .skip, .cmd-bar, .finish button, .help, .mark { display: none; }
+  .workspace, .divider, .banner, .notice, .bar .state, .bar .actions, .style-pick, .lang-pick, .skip, .cmd-bar, .finish button, .help, .mark { display: none; }
   .cmd { border: 1px solid var(--line); background: none; color: inherit; }
   .cmd .p { color: inherit; }
   body { background: none; }
@@ -604,7 +608,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
   .steps a.task { width: 2.5rem; }
   .steps a.task > span[aria-hidden] { line-height: 2.5rem; }
   .divider[role]::before { inset: -0.75rem 0; }
-  .style-menu label { min-height: 2.75rem; }
+  .style-menu :is(label, a) { min-height: 2.75rem; }
   .style-button { min-width: 2.75rem; justify-content: center; }
 }
 /* wterm blinks its cursor; with reduced motion it stays still, as the home page's does. */

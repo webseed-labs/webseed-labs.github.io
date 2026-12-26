@@ -4,7 +4,8 @@
 // - each lab's film and its poster, from videos/ (videos/README.md);
 // - the disk, named by its sha256;
 // - the unkernel SDK, the terminal and wland's wasm;
-// - the client, split so that only web labs load the Browser tab's code.
+// - the client, split so that only web labs load the Browser tab's code;
+// - each page again in Chinese, under /zh/, with a client of its own (Chinese site spec).
 // Lab programs are built in the guest first when they are stale
 // (buildPrebuilt), which boots unkernel under Node.
 // Usage: node site/build.ts [--labs DIR] [--out DIR]
@@ -13,14 +14,16 @@ import { constants, copyFileSync, createReadStream, existsSync, mkdirSync, readd
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
-import { build, transform } from "esbuild";
+import { build, transform, type Plugin } from "esbuild";
 import { makeBundle } from "../src/lab/bundle.ts";
-import { LABS_DIR, loadLabs } from "../src/lab/load.ts";
+import { LABS_DIR, loadLabs, type Lab } from "../src/lab/load.ts";
+import { checkTexts, hasLang, localeProblems, localize, TRANSLATIONS, type Lang } from "../src/lab/locale.ts";
 import { OUT, ROOT, diskPath } from "../src/paths.ts";
 import { buildPrebuilt, prebuiltFiles } from "../src/vm/lab.ts";
 import { renderHelp } from "./help.ts";
 import { mp4Seconds } from "./film.ts";
-import type { Film } from "./instructions.ts";
+import type { welcomeBanner } from "./client/welcome.ts";
+import { langBase, type Film } from "./instructions.ts";
 import { labConfig, nextLabs, renderHome, renderLabPage, renderLicenses, type Download, type PageAssets } from "./render.ts";
 
 export interface SiteManifest {
@@ -38,7 +41,9 @@ export interface SiteManifest {
   /** wland's compositor, loaded by the Browser tab. */
   wlandWasm: string;
   style: string;
-  labs: Record<string, { page: string; bundle: string; help?: string; film?: string }>;
+  labs: Record<string, { page: string; bundle: string; help?: string; film?: string; zh: { page: string; help?: string; film?: string } }>;
+  /** The Chinese pages' client, built as `app` is with the Chinese words (site/client/*.zh.ts). */
+  zh: Pick<SiteManifest, "app" | "appChunks" | "browserChunks">;
 }
 
 const SITE = join(ROOT, "site");
@@ -79,20 +84,22 @@ function copy(from: string, out: string, path: string): void {
 }
 
 /**
- * A lab's film, videos/<id>.mp4 with its poster videos/<id>.webp, under hashed names beside the
- * lab's bundle; undefined when the lab has none.
+ * A lab's film, videos/<id>.mp4 with its poster videos/<id>.webp (in Chinese, videos/zh/'s), under
+ * hashed names beside the lab's bundle; undefined when the lab has none.
  */
-function copyFilm(videos: string, out: string, id: string): Film | undefined {
-  const mp4 = join(videos, `${id}.mp4`);
+function copyFilm(videos: string, out: string, id: string, lang: Lang = "en"): Film | undefined {
+  const dir = lang === "en" ? videos : join(videos, lang);
+  const name = (ext: string) => `videos/${lang === "en" ? "" : `${lang}/`}${id}.${ext}`;
+  const mp4 = join(dir, `${id}.mp4`);
   if (!existsSync(mp4)) return undefined;
-  const webp = join(videos, `${id}.webp`);
-  if (!existsSync(webp)) throw new Error(`videos/${id}.mp4 has no poster: videos/${id}.webp`);
+  const webp = join(dir, `${id}.webp`);
+  if (!existsSync(webp)) throw new Error(`${name("mp4")} has no poster: ${name("webp")}`);
   const video = readFileSync(mp4);
   const poster = readFileSync(webp);
   return {
     video: emit(out, `labs/${id}/film-${hash(video)}.mp4`, video),
     poster: emit(out, `labs/${id}/film-${hash(poster)}.webp`, poster),
-    seconds: mp4Seconds(video, `videos/${id}.mp4`),
+    seconds: mp4Seconds(video, name("mp4")),
   };
 }
 
@@ -143,13 +150,43 @@ async function buildWterm(out: string): Promise<SiteManifest["wterm"]> {
   return { version: v, dir: `/${dir}` };
 }
 
+/** The client's modules that have a twin in each other language (site/client/messages.zh.ts and the like). */
+const TWINS = /^\.\/(messages|messages-later|lang)\.ts$/;
+
+/** Builds the client in `lang`: its modules with a twin import the twin instead. */
+const langPlugin = (lang: Lang): Plugin => ({
+  name: "webseed-lang",
+  setup(b) {
+    b.onResolve({ filter: TWINS }, (args) =>
+      args.resolveDir === join(SITE, "client") ? { path: join(args.resolveDir, args.path.replace(/\.ts$/, `.${lang}.ts`)) } : undefined,
+    );
+  },
+});
+
+/** The terminal's welcome box as `lang`'s pages draw it (its lang.ts decides how text is measured), for the home page's sketch. */
+export async function bannerIn(lang: Lang): Promise<typeof welcomeBanner> {
+  const result = await build({
+    stdin: { contents: 'export { welcomeBanner } from "./welcome.ts";', resolveDir: join(SITE, "client"), loader: "ts" },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    write: false,
+    plugins: [langPlugin(lang)],
+    logLevel: "warning",
+  });
+  const mod = (await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].contents).toString("base64")}`)) as { welcomeBanner: typeof welcomeBanner };
+  return mod.welcomeBanner;
+}
+
 /**
  * The client, with the SDK and the terminal left to the import map: the entry
  * (app-<sha256-12>.js), the chunks it imports statically, and the Browser tab's
- * chunks, which boot.ts imports dynamically for web labs only (spec 8.4).
+ * chunks, which boot.ts imports dynamically for web labs only (spec 8.4). In a
+ * language other than English, its words and Check messages are that language's.
  */
-async function buildApp(out: string): Promise<Pick<SiteManifest, "app" | "appChunks" | "browserChunks">> {
+async function buildApp(out: string, lang: Lang = "en"): Promise<Pick<SiteManifest, "app" | "appChunks" | "browserChunks">> {
   const result = await build({
+    plugins: lang === "en" ? [] : [langPlugin(lang)],
     absWorkingDir: ROOT,
     entryPoints: { app: join(SITE, "client", "boot.ts") },
     bundle: true,
@@ -157,6 +194,8 @@ async function buildApp(out: string): Promise<Pick<SiteManifest, "app" | "appChu
     format: "esm",
     minify: true,
     target: "es2022",
+    // Module scripts are UTF-8: Chinese words as themselves, not \u escapes, which take twice the bytes.
+    ...(lang === "en" ? {} : { charset: "utf8" as const }),
     external: ["unkernel/web", "@wterm/dom"],
     loader: { ".sh": "text" },
     write: false,
@@ -231,6 +270,7 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
   const sdk = copySdk(out);
   const wterm = await buildWterm(out);
   const { app, appChunks, browserChunks } = await buildApp(out);
+  const zh = await buildApp(out, "zh");
   const { wland, wlandWasm } = copyWland(out);
   // The stylesheet without its comments and spaces: every page fetches it (spec 10's page-code budget).
   // The home and licences pages' own rules go into those pages alone (pages.css; the home page's front.css too).
@@ -254,39 +294,81 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
     bundles.set(lab.manifest.id, emit(out, `labs/${lab.manifest.id}/bundle-${hash(json)}.json`, json));
   }
   // Each lab's hints and answers, which its page fetches when a student asks (hints and answers spec 4.1).
-  const helps = new Map<string, string>();
-  for (const lab of labs) {
-    const help = renderHelp(lab);
-    if (!help) continue;
-    const json = JSON.stringify(help);
-    helps.set(lab.manifest.id, emit(out, `labs/${lab.manifest.id}/help-${hash(json)}.json`, json));
+  // Each lab in each translation (src/lab/locale.ts): a lab not translated yet shows its English text there.
+  const translated = new Map<Lang, Map<string, Lab>>();
+  for (const lang of TRANSLATIONS) {
+    const inLang = new Map<string, Lab>();
+    for (const lab of labs) {
+      if (!hasLang(lab, lang)) {
+        inLang.set(lab.manifest.id, lab);
+        continue;
+      }
+      const { errors } = localeProblems(lab, lang);
+      if (errors.length) throw new Error(`${lab.manifest.id}'s ${lang} translation:\n  ${errors.join("\n  ")}`);
+      inLang.set(lab.manifest.id, localize(lab, lang));
+    }
+    translated.set(lang, inLang);
   }
-  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, wlandWasm, style, ...bundles.values(), ...helps.values()].join("\n"));
+  const helps = new Map<string, string>();
+  for (const [lang, inLang] of [["en", new Map(labs.map((l) => [l.manifest.id, l]))] as const, ...translated]) {
+    for (const lab of inLang.values()) {
+      const help = renderHelp(lab, lang);
+      if (!help) continue;
+      const json = JSON.stringify(help);
+      helps.set(`${lang}:${lab.manifest.id}`, emit(out, `labs/${lab.manifest.id}/help-${hash(json)}.json`, json));
+    }
+  }
+  // Each translation's Check messages, which its page fetches when it first shows a hint (site/client/lang.zh.ts).
+  const checks = new Map<string, string>();
+  for (const lang of TRANSLATIONS) {
+    for (const lab of labs) {
+      const texts = checkTexts(lab, lang);
+      if (!texts.length) continue;
+      const json = JSON.stringify(texts);
+      checks.set(`${lang}:${lab.manifest.id}`, emit(out, `labs/${lab.manifest.id}/checks-${lang}-${hash(json)}.json`, json));
+    }
+  }
+  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, zh.app, ...zh.appChunks, ...zh.browserChunks, wlandWasm, style, ...bundles.values(), ...helps.values(), ...checks.values()].join("\n"));
 
-  const assets: PageAssets = {
+  const assetsFor = (client: Pick<SiteManifest, "app" | "appChunks">): PageAssets => ({
     styles: [style, `${wterm.dir}wterm.css`],
-    app,
+    app: client.app,
     importMap: { "unkernel/web": `${sdk.dir}web.mjs`, "@wterm/dom": `${wterm.dir}wterm.js` },
-    preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`, ...appChunks],
-  };
+    preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`, ...client.appChunks],
+  });
   const pages: SiteManifest["labs"] = {};
   const videos = o.videos ?? join(dirname(o.labsDir), "videos");
   const downloads = measured();
   const next = nextLabs(labs);
-  for (const lab of labs) {
-    const id = lab.manifest.id;
-    const bundle = bundles.get(id)!;
-    const help = helps.get(id);
-    const config = labConfig(lab, { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm, help });
-    const film = copyFilm(videos, out, id);
-    const page = emit(out, `labs/${id}/index.html`, renderLabPage(lab, config, assets, downloads[id], next.get(id), film));
-    pages[id] = { page, bundle, ...(help ? { help } : {}), ...(film ? { film: film.video } : {}) };
-  }
   const icon = readFileSync(join(SITE, "favicon.svg"), "utf8");
-  emit(out, "index.html", renderHome(labs, [style], { downloads, css: frontCss, mark: readFileSync(join(SITE, "logo.svg"), "utf8"), icon }));
-  emit(out, "licenses.html", renderLicenses([style], { sdk, wterm, wland }, pagesCss, icon));
+  const mark = readFileSync(join(SITE, "logo.svg"), "utf8");
+  // English's pages, then each translation's under its own directory (langBase), from the same bundles, disk and stylesheet.
+  for (const [lang, inLang] of [["en", new Map(labs.map((l) => [l.manifest.id, l]))] as const, ...translated]) {
+    const dir = langBase(lang).slice(1);
+    const assets = assetsFor(lang === "en" ? { app, appChunks } : zh);
+    for (const lab of labs) {
+      const id = lab.manifest.id;
+      const shown = inLang.get(id)!;
+      const bundle = bundles.get(id)!;
+      const help = helps.get(`${lang}:${id}`);
+      const checkText = checks.get(`${lang}:${id}`);
+      const urls = { bundle, disk: { url: disk.url, sha256: disk.sha256 }, termWasm: `${wterm.dir}wterm.wasm`, build: buildId, wlandWasm, help, checkText };
+      const config = labConfig(shown, urls);
+      // A film in the page's language, else English's.
+      const film = (lang === "en" ? undefined : copyFilm(videos, out, id, lang)) ?? copyFilm(videos, out, id);
+      const n = next.get(id);
+      const nextLab = n ? { id: n.id, title: inLang.get(n.id)?.manifest.title ?? n.title } : undefined;
+      const page = emit(out, `${dir}labs/${id}/index.html`, renderLabPage(shown, config, assets, downloads[id], nextLab, film, lang === "en" ? {} : { lang, en: lab }));
+      const entry = { page, ...(help ? { help } : {}), ...(film ? { film: film.video } : {}) };
+      if (lang === "en") pages[id] = { ...entry, bundle, zh: { page: "" } };
+      else pages[id][lang] = entry;
+    }
+    const banner = lang === "en" ? undefined : await bannerIn(lang);
+    emit(out, `${dir}index.html`, renderHome([...inLang.values()], [style], { downloads, css: frontCss, mark, icon, lang, en: labs, banner }));
+    emit(out, `${dir}licenses.html`, renderLicenses([style], { sdk, wterm, wland }, pagesCss, icon, lang));
+  }
 
-  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages };
+  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages, zh };
   emit(out, "build.json", `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }

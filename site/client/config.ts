@@ -22,6 +22,8 @@ export interface PageConfig {
   wlandWasm?: string;
   /** URL of the lab's hints and answers (help-<hash>.json), for labs with help only. */
   help?: string;
+  /** URL of a translated page's Check messages (checks-<hash>.json): each English one beside its translation (src/lab/locale.ts). */
+  checkText?: string;
 }
 
 export const CONFIG_ID = "webseed-config";

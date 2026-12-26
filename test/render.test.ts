@@ -7,9 +7,12 @@ import { ROOT } from "../src/paths.ts";
 import { CONFIG_ID, scriptJson } from "../site/client/config.ts";
 import { SPLIT_HEAD } from "../site/client/split.ts";
 import { labMarkdown } from "../site/markdown.ts";
-import { esc, FONTS, inlineMark, labConfig, labFacts, labSketch, nextLabs, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
+import { esc, FONTS, HTML_LANG, inlineMark, labConfig, labFacts, labSketch, nextLabs, renderHome, renderLabPage, renderLicenses, type PageAssets } from "../site/render.ts";
 import { SUPPORT_CHECK } from "../site/client/support.ts";
 import { STYLE_HEAD, STYLES } from "../site/client/styles.ts";
+import { LANG_HEAD } from "../site/client/langs.ts";
+import { localize, type Lang } from "../src/lab/locale.ts";
+import { pageWordsFor } from "../site/pages-words.ts";
 
 const assets: PageAssets = {
   styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
@@ -338,22 +341,36 @@ test("the home page's sketch is a lab page in that lab's own words, hidden from 
   for (const row of text.split("\n").filter((r) => r.startsWith("│"))) assert.ok([...row].length <= 34, row);
 });
 
-test("every page sets its style before it paints, and has the style picker", async () => {
+test("every page, in each language, sets its style and language before it paints, and has the style and language pickers", async () => {
   const labs = await loadLabs(LABS_DIR);
   const lab = labs[0]!;
-  const pages = {
-    home: renderHome(labs, ["/style-abc.css"]),
-    lab: renderLabPage(lab, labConfig(lab, urls), assets),
-    licences: renderLicenses(["/style-abc.css"], { sdk: { version: "1", dir: "/s/" }, wterm: { version: "1", dir: "/t/" }, wland: { version: "1", dir: "/w/" } }),
-  };
-  for (const [name, html] of Object.entries(pages)) {
+  const zhLabs = labs.map((l) => localize(l, "zh"));
+  const licences = (lang: Lang) =>
+    renderLicenses(["/style-abc.css"], { sdk: { version: "1", dir: "/s/" }, wterm: { version: "1", dir: "/t/" }, wland: { version: "1", dir: "/w/" } }, "", "", lang);
+  const pages: [string, string, Lang, string][] = [
+    ["home", renderHome(labs, ["/style-abc.css"]), "en", "/"],
+    ["lab", renderLabPage(lab, labConfig(lab, urls), assets), "en", `/labs/${lab.manifest.id}/`],
+    ["licences", licences("en"), "en", "/licenses.html"],
+    ["Chinese home", renderHome(zhLabs, ["/style-abc.css"], { lang: "zh", en: labs }), "zh", "/"],
+    ["Chinese lab", renderLabPage(zhLabs[0]!, labConfig(zhLabs[0]!, urls), assets, undefined, undefined, undefined, { lang: "zh", en: lab }), "zh", `/labs/${lab.manifest.id}/`],
+    ["Chinese licences", licences("zh"), "zh", "/licenses.html"],
+  ];
+  for (const [name, html, lang, path] of pages) {
+    assert.match(html, new RegExp(`^<!doctype html>\n<html lang="${HTML_LANG[lang]}">`), name);
     const head = html.slice(0, html.indexOf("</head>"));
-    // Before the stylesheet, so the first paint is already in the picked style.
-    assert.ok(head.indexOf(`<script>${STYLE_HEAD}</script>`) > 0, name);
-    assert.ok(head.indexOf(`<script>${STYLE_HEAD}</script>`) < head.indexOf("<link rel=\"stylesheet\""), name);
+    // Before the stylesheet, so the first paint is already in the picked style, and the page in the picked language.
+    const script = `<script>${STYLE_HEAD};${LANG_HEAD}</script>`;
+    assert.ok(head.indexOf(script) > 0, name);
+    assert.ok(head.indexOf(script) < head.indexOf("<link rel=\"stylesheet\""), name);
     assert.equal(html.match(/popovertarget="style-menu"/g)?.length, 1, name);
     assert.match(html, /<div class="style-menu" id="style-menu" popover>/, name);
-    for (const s of STYLES) assert.match(html, new RegExp(`<input type="radio" name="style" value="${s.id}"><span class="swatch" data-for="${s.id}" aria-hidden="true"></span>${s.name}</label>`), name);
+    const names = pageWordsFor(lang).styles;
+    for (const s of STYLES) assert.match(html, new RegExp(`<input type="radio" name="style" value="${s.id}"><span class="swatch" data-for="${s.id}" aria-hidden="true"></span>${names[s.id]}</label>`), name);
+    // The language menu: this page in each language, the page's own marked.
+    assert.equal(html.match(/popovertarget="lang-menu"/g)?.length, 1, name);
+    const menu = html.slice(html.indexOf('<div class="style-menu" id="lang-menu" popover>'));
+    assert.match(menu, new RegExp(`<a href="${path}" lang="en-AU" data-lang="en"${lang === "en" ? ' aria-current="true"' : ""}>English</a>`), name);
+    assert.match(menu, new RegExp(`<a href="/zh${path}" lang="zh-CN" data-lang="zh"${lang === "zh" ? ' aria-current="true"' : ""}>中文</a>`), name);
   }
 });
 
