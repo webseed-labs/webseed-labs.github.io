@@ -1,6 +1,6 @@
 ### Hosts
 
-The first DNS system consists of four name servers, each one representing a specific role in the DNS infrastructure. In the real world, these name servers are on different networks, but in this lab, for the sake of simplicity, they are on the same network, `10.9.0.0/24`. The purposes of the four name servers are:
+The lab's DNS system has four name servers, each in one role of the DNS infrastructure. In the real world they are on different networks; here, for simplicity, they share one network, `10.9.0.0/24`. Their roles:
 
 - Local DNS server `local-dns`, `10.9.0.53`: conducts the DNS resolution process for other computers.
 - Root server `root-server`, `10.9.0.30`: a name server serving the root zone.

@@ -1,4 +1,6 @@
-The firewall in the lab setup prevents outside machines from connecting to any TCP server on the internal network, other than the SSH server. In this task, we would like to use static port forwarding to evade this restriction. More specifically, we will use `ssh` to create a static port forwarding tunnel between host A (on the external network) and host B (on the internal network), so whatever data is received on A's port X will be sent to B, from where the data is forwarded to the target T's port Y. In the following command, we use `ssh` to create such a tunnel.
+The firewall stops outside machines from connecting to any TCP server on the internal network other than the SSH server. In this task you evade that restriction with static port forwarding (see [SSH port forwarding](#concepts-ssh-port-forwarding)).
+
+`ssh` creates a static port-forwarding tunnel between host A, on the external network, and host B, on the internal network. Whatever data A receives on its port X goes to B, and B forwards it to port Y of the target T. This command creates such a tunnel:
 
 ```
 $ ssh -4NT -L <A's IP>:<A's port X>:<T's IP>:<T's port Y>  <user id>@<B's IP>
@@ -8,16 +10,20 @@ $ ssh -4NT -L <A's IP>:<A's port X>:<T's IP>:<T's port Y>  <user id>@<B's IP>
 // -T: disable pseudo-terminal allocation (save resources).
 ```
 
-Regarding A's IP, typically we use `0.0.0.0`, indicating that our port forwarding will listen to the connection from all the interfaces on A. If we want to limit the connection from a particular interface, we should use that interface's IP address. For example, if we want to limit the connection to the loopback interface, so only the program on the local host can use this port forwarding, we can use `127.0.0.1:<port>` or simply omit the IP address (the default IP address is `127.0.0.1`).
+For A's IP you usually give `0.0.0.0`: the tunnel then listens for connections on all of A's interfaces. To accept connections on one interface only, give that interface's IP address. For example, to limit the tunnel to the loopback interface, so that only programs on A itself can use it, give `127.0.0.1:<port>`, or leave the IP address out (the default is `127.0.0.1`).
 
 ### Lab task
 
-Please use static port forwarding to create a tunnel between the external network and the internal network, so we can telnet into the server on `B1`. Please demonstrate that you can do such telnet from hosts `A`, `A1` and `A2`.
+Here A is `hosta` (`10.8.0.99`), B is `hostb` (`192.168.20.99`, user `root`, password `dees`), and T is the telnet server on `B1`, `hostb1` (`192.168.20.5`).
 
-> **Questions:** Please answer the following questions:
+1. On `hosta`, create a static port-forwarding tunnel between the external network and the internal network, so that you can telnet into the server on `B1`.
+2. Start `tcpdump` on the machines whose traffic you want to see, in their tabs.
+3. Telnet into `B1` through the tunnel from hosts `A`, `A1` and `A2`: `hosta`, `hosta1` and `hosta2` (`seedsh hosta1` opens a shell on `hosta1`).
+
+> **Questions:**
 >
-> 1. How many TCP connections are involved in this entire process? You should run `tcpdump` to capture the network traffic, and then point out all the involved TCP connections from the captured traffic.
-> 2. Why can this tunnel successfully help users evade the firewall rule specified in the lab setup?
+> 1. How many TCP connections does this whole process involve? Point out each of them in the traffic you captured.
+> 2. Why does this tunnel get past the firewall rule from the lab setup?
 
 > **Differs from SEED:** SEED suggests Wireshark or `tcpdump`; here you use `tcpdump`.
 

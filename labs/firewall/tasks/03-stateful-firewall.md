@@ -1,23 +1,25 @@
-In the previous task, you set up stateless firewalls, which inspect each packet independently. However, packets are usually not independent. They may be part of a TCP connection, or they may be ICMP packets triggered by other packets. Treating them independently does not take into consideration the context of the packets, and can lead to inaccurate, unsafe or complicated firewall rules. For example, if you want to allow TCP packets into your network only if a connection was made first, you cannot easily do that with a stateless packet filter. When the firewall examines each individual TCP packet, it has no idea whether the packet belongs to an existing connection, unless the firewall keeps some state information for each connection. If it does that, it becomes a stateful firewall.
+In Task 2 you set up stateless firewalls, which inspect each packet independently. But packets are usually not independent: they may be part of a TCP connection, or ICMP packets triggered by other packets. Treating them independently ignores their context, and can lead to inaccurate, unsafe or complicated firewall rules. For example, a stateless packet filter cannot easily allow TCP packets into your network only if a connection was made first. Examining each TCP packet alone, the firewall has no idea whether it belongs to an existing connection, unless it keeps some state information for each connection. A firewall that does is a stateful firewall.
 
 ### Task 3.A: Experiment with the Connection Tracking
 
-To support stateful firewalls, the kernel needs to track connections. This is done by the `conntrack` mechanism inside the kernel. In this task, you experiment with it and get familiar with connection tracking. You check the connection tracking information on the router. This can be done using the following command:
+To support stateful firewalls, the kernel tracks connections, with its `conntrack` mechanism. Here you experiment with it, to understand what a connection is to this tracking mechanism. ICMP and UDP matter most, because unlike TCP, they do not have connections. This command, in the `router` tab, shows the router's connection tracking information:
 
 ```
 root@router:~# conntrack -L
 ```
 
-The goal of the task is to use a series of experiments to help you understand the connection concept in this tracking mechanism, especially for ICMP and UDP, because unlike TCP, they do not have connections. Conduct the following experiments. For each experiment, describe your observation, along with your explanation.
+In each experiment below, run the commands, then run `conntrack -L` on the router, and again a while after the traffic stops.
 
-**ICMP experiment.** Run the following command, and check the connection tracking information on the router. Describe your observation. How long is the ICMP connection state kept?
+**ICMP experiment.** In the `hosta` tab (`10.9.0.5`):
 
 ```console
 // On 10.9.0.5, send out ICMP packets
 # ping 192.168.60.5
 ```
 
-**UDP experiment.** Run the following commands, and check the connection tracking information on the router. Describe your observation. How long is the UDP connection state kept?
+> **Questions:** What does the router record for the ping? How long is the ICMP connection state kept?
+
+**UDP experiment.** Start the server in the `host1` tab (`192.168.60.5`), then send to it from the `hosta` tab (`10.9.0.5`):
 
 ```console
 // On 192.168.60.5, start a netcat UDP server
@@ -28,7 +30,9 @@ The goal of the task is to use a series of experiments to help you understand th
 <type something, then hit return>
 ```
 
-**TCP experiment.** Run the following commands, and check the connection tracking information on the router. Describe your observation. How long is the TCP connection state kept?
+> **Questions:** What does the router record for the UDP packets, though UDP has no connections? How long is the UDP connection state kept?
+
+**TCP experiment.** Again, start the server in the `host1` tab, then connect from the `hosta` tab:
 
 ```console
 // On 192.168.60.5, start a netcat TCP server
@@ -39,32 +43,34 @@ The goal of the task is to use a series of experiments to help you understand th
 <type something, then hit return>
 ```
 
+> **Questions:** What does the router record for the TCP connection? How long is the TCP connection state kept?
+
 ### Task 3.B: Setting Up a Stateful Firewall
 
-Now you set up firewall rules based on connections. In the following example, the `-m conntrack` option indicates that you are using the `conntrack` module, which is a very important module for `iptables`. It tracks connections, and `iptables` relies on the tracking information to build stateful firewalls. The `--ctstate ESTABLISHED,RELATED` option indicates whether a packet belongs to an `ESTABLISHED` or `RELATED` connection. The rule allows TCP packets that belong to an existing connection to pass through.
+Now set up firewall rules based on connections. In this example, the `-m conntrack` option uses the `conntrack` module, a very important module for `iptables`: it tracks connections, and `iptables` relies on its tracking information to build stateful firewalls. The `--ctstate ESTABLISHED,RELATED` option matches a packet that belongs to an `ESTABLISHED` or `RELATED` connection. So the rule lets TCP packets that belong to an existing connection pass through:
 
 ```
 iptables -A FORWARD -p tcp -m conntrack          \
          --ctstate ESTABLISHED,RELATED -j ACCEPT
 ```
 
-The rule above does not cover the SYN packets, which do not belong to any established connection. Without a rule for them, you will not be able to create a connection in the first place. Therefore, you need to add a rule to accept incoming SYN packets:
+That rule does not cover SYN packets, which do not belong to any established connection. Without a rule for them, no connection can be created in the first place. So add a rule that accepts incoming SYN packets:
 
 ```
 iptables -A FORWARD -p tcp -i eth0 --dport 8080 --syn  \
          -m conntrack --ctstate NEW -j ACCEPT
 ```
 
-Finally, set the default policy on `FORWARD` to drop everything. This way, if a packet is not accepted by the two rules above, it is dropped.
+Finally, set the default policy of `FORWARD` to drop everything, so that a packet that neither rule accepts is dropped:
 
 ```
 iptables -P FORWARD DROP
 ```
 
-Rewrite the firewall rules of Task 2.C, but this time, **add a rule allowing internal hosts to visit any external server** (this was not allowed in Task 2.C).
+Rewrite the firewall rules of Task 2.C with connection tracking, but this time **add a rule allowing internal hosts to visit any external server** (Task 2.C did not allow this). Test them as in Task 2.C.
 
-> **Questions:** After you write the rules using the connection tracking mechanism, think about how to do it without using connection tracking (you do not need to implement it). Based on these two sets of rules, compare the two approaches, and explain the advantage and disadvantage of each.
+> **Questions:** Think about how you would write the same rules without connection tracking (you need not implement them). Compare the two sets of rules: what are the advantages and disadvantages of each approach?
 
-When you are done with this task, remember to clear all the rules.
+When you are done with this task, and have pressed Check, clear all the rules, and set the `FORWARD` chain's default policy back to `ACCEPT` (`iptables -P FORWARD ACCEPT`).
 
 > **Check:** Check tests Task 3.B's policy: as in Task 2.C, except that `host1` can now telnet to `10.9.0.5`. Set your rules on `router` only, as in Task 2.C, and leave them in place when you press Check.

@@ -1,14 +1,20 @@
-After `tun_server.py` gets a packet from the tunnel, it needs to feed the packet to the kernel, so the kernel can route the packet towards its final destination. This is done through a TUN interface, as in Task 2. Modify `tun_server.py` so it does the following:
+Packets now reach `tun_server.py` through the tunnel, but they stop there. In this task the server hands each one to its kernel, which routes it on towards its final destination. As in Task 2, a TUN interface does that. Change `tun_server.py` so that it does the following:
 
 - Create a TUN interface and configure it.
-- Get the data from the socket interface; treat the received data as an IP packet.
+- Get the data from the socket interface, and treat the received data as an IP packet.
 - Write the packet to the TUN interface.
 
-Before running the modified `./tun_server.py`, IP forwarding needs to be enabled. Unless specifically configured, a computer acts only as a host, not as a gateway. The VPN server needs to forward packets between the private network and the tunnel, so it needs to function as a gateway. IP forwarding is already enabled on `router`.
+The kernel passes such a packet on only if IP forwarding is on. A computer acts only as a host, not as a gateway, unless you configure it to be one. The VPN server forwards packets between the private network and the tunnel, so it must be a gateway. IP forwarding is already on in `router`.
 
-**Testing.** If everything is set up properly, you can `ping` Host V from Host U. The ICMP echo request packets should eventually arrive at Host V through the tunnel. Show your proof. Although Host V responds to the ICMP packets, the reply does not get back to Host U yet, because not everything is set up. So for this task it is enough to show (with `tcpdump`) that the ICMP packets have arrived at Host V.
+Test your server:
 
-> **Note:** Watch for the packets with `tcpdump` in the `host1` tab.
+1. Watch for packets in the `host1` tab, with `tcpdump -i eth0 -n`.
+2. Run your client and the new `./tun_server.py`.
+3. `ping` Host V, `192.168.60.5`, from Host U. The ICMP echo requests should arrive at Host V through the tunnel.
+
+Host V answers the pings, but the replies do not get back to Host U yet, because not everything is set up. For this task it is enough that the ICMP packets arrive at Host V.
+
+> **Questions:** Follow one of Host V's replies. Where does it go, and where is it lost?
 
 > **Differs from SEED:** SEED enables forwarding with a Compose `sysctls` entry; here the lab's setup does it. SEED suggests Wireshark or `tcpdump`; here you use `tcpdump`.
 

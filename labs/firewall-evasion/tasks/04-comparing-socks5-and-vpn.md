@@ -1,1 +1,7 @@
-Both SOCKS5 proxy (dynamic port forwarding) and VPN are commonly used in creating tunnels to bypass firewalls, as well as to protect communications. Many VPN service providers provide both types of services. Sometimes, when a VPN service provider tells you that it provides the VPN service, but in reality, it is just a SOCKS5 proxy. Although both technologies can be used to solve the same problem, they do have significant differences. Based on your experience from this lab, please compare these two technologies, describing their differences, pros and cons.
+SOCKS5 proxies (dynamic port forwarding) and VPNs are both common ways to create tunnels that bypass firewalls, and to protect communications. Many VPN service providers offer both types of service. Sometimes a provider says it offers a VPN service when it is really just a SOCKS5 proxy. The two technologies can solve the same problem, but they differ in important ways. Compare them, from what you saw in this lab (Tasks 2 and 3).
+
+> **Questions:**
+>
+> 1. What does each one carry: which applications and which kinds of traffic can use it?
+> 2. What did each one need you to set up, and on which machines?
+> 3. What are the pros and cons of each?

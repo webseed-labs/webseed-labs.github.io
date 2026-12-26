@@ -1,8 +1,10 @@
-You conduct a series of experiments on several computers in two separate networks. In this lab, the network `10.8.0.0/24` serves as the external network, and `192.168.20.0/24` as the internal network. The host `10.8.0.1` is the VM. It is the gateway to the Internet: to reach the Internet from the hosts in both networks, packets must be routed to `10.8.0.1`. The routing has already been set up.
+The lab runs on two networks joined by a router with a firewall. In this task you read the router's rules, which the rest of the lab gets around, and add rules of your own.
+
+The network `10.8.0.0/24` is the external network, and `192.168.20.0/24` the internal network. The host `10.8.0.1` is the VM. It is the gateway to the Internet: hosts in both networks reach the Internet by routing packets to `10.8.0.1`. The routing is already set up.
 
 ### Router configuration: setting up NAT
 
-This `iptables` command is already set on the router. It sets up a NAT for the traffic going out from its `eth0` interface, except for the packets to `10.8.0.0/24`. With this rule, packets going out to the Internet get the router's address `10.8.0.11` as their source address. Packets going to `10.8.0.0/24` do not go through NAT.
+This `iptables` command is already set on the router. It sets up NAT for the traffic that goes out of its `eth0` interface, except for packets to `10.8.0.0/24`. With this rule, packets that go out to the Internet get the router's address, `10.8.0.11`, as their source address. Packets to `10.8.0.0/24` do not go through NAT.
 
 ```
 iptables -t nat -A POSTROUTING ! -d 10.8.0.0/24 -j MASQUERADE -o eth0
@@ -14,7 +16,7 @@ iptables -t nat -A POSTROUTING ! -d 10.8.0.0/24 -j MASQUERADE -o eth0
 
 ### Router configuration: firewall rules
 
-These firewall rules are also already set on the router.
+These firewall rules are also already set on the router (see [Firewalls: ingress and egress filtering](#concepts-firewalls-ingress-and-egress-filtering)):
 
 ```
 // Ingress filtering: only allows SSH traffic
@@ -27,12 +29,19 @@ iptables -A FORWARD -i eth0 -p tcp -j DROP
 iptables -A FORWARD -i eth1 -d 93.184.216.0/24 -j DROP
 ```
 
-The first rule allows TCP packets to come in if they belong to an established or related connection. This is a stateful firewall rule. The second rule allows SSH, and the third rule drops all other TCP packets if they do not satisfy the first or the second rule. The fourth rule is an egress firewall rule, and it prevents the internal hosts from sending packets to `93.184.216.0/24`, which is the network for `www.example.com`.
+- The first rule lets TCP packets in if they belong to an established or related connection. This is a stateful firewall rule.
+- The second rule lets SSH in.
+- The third rule drops every other TCP packet that comes in: those that satisfy neither the first rule nor the second.
+- The fourth rule is an egress rule. It stops the internal hosts from sending packets to `93.184.216.0/24`, the network of `www.example.com`.
 
 ### Lab task
 
-Please block two more websites and add the firewall rules to the router. The choice of websites is up to you. We will use them in one of the tasks. Keep in mind that most popular websites have multiple IP addresses that can change from time to time. After adding the rules, verify that all the ingress and egress firewall rules are working as expected.
+1. Block two more websites: add firewall rules for them on `router` itself. The two sites are the stand-ins `www.example.net` and `www.example.org`; their addresses are in `/etc/hosts`. Later tasks use them. (Most popular real websites have several IP addresses, which can change from time to time; each stand-in has one.)
+2. Check that each site is blocked: `curl` it from `hostb1`.
+3. Check that all the ingress and egress rules work as expected. For example, from `hosta1` (`seedsh hosta1`), run `telnet 192.168.20.5`, `hostb1`'s telnet server. From `hosta`, run `ssh root@192.168.20.99` (password `dees`). From `hostb1`, run `curl www.example.com`.
 
-> **Note:** Add the rules on `router` itself. If you stop and start the lab, setup puts back only SEED's rules, so add yours again. The two sites are the stand-ins `www.example.net` and `www.example.org` (their addresses are in `/etc/hosts`); `curl` from `hostb1` shows whether a site is blocked. Later Checks need the firewall's ingress rules and the `www.example.com` rule to still work.
+> **Questions:** Which of these connections get through, and which rule decides each? Can `hostb1` telnet out to `hosta`, `10.8.0.99`? Why?
+
+> **Note:** If you stop and start the lab, setup puts back only SEED's rules, so add yours again. Later Checks need the firewall's ingress rules and the `www.example.com` rule to still work.
 
 > **Differs from SEED:** SEED asks you to add the rules to the setup files and restart the containers, and lets you choose any two real websites. Here the guest has no Internet, so the two sites are stand-ins.

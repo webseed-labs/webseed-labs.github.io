@@ -1,3 +1,9 @@
-On Host U, `telnet` to Host V. While keeping the `telnet` connection alive, break the VPN tunnel by stopping the `tun_client.py` or `tun_server.py` program. Then type something in the `telnet` window. Do you see what you type? What happens to the TCP connection? Is the connection broken?
+A tunnel can fail while connections run through it. In this experiment you find out what happens to a TCP connection when the tunnel under it goes away for a while.
 
-Now reconnect the VPN tunnel (do not wait for too long). Run the `./tun_client.py` and `./tun_server.py` programs again, and set up their TUN interfaces and routing (this is where you find that including the configuration commands in the programs makes your life much easier). Once the tunnel is re-established, what happens to the `telnet` connection? Describe and explain your observations.
+1. On Host U, `telnet` to Host V (`telnet 192.168.60.5`, login `seed`, password `dees`).
+2. Keep the `telnet` connection alive, and break the VPN tunnel: stop the `tun_client.py` or `tun_server.py` program.
+3. Type something in the `telnet` window.
+4. Reconnect the VPN tunnel, without waiting too long: run the `./tun_client.py` and `./tun_server.py` programs again, and set up their TUN interfaces and routing. This is where including the configuration commands in the programs makes your life much easier.
+5. Watch the `telnet` window once the tunnel is back.
+
+> **Questions:** While the tunnel is down, do you see what you type? Is the TCP connection broken? Once the tunnel is back, what happens to the `telnet` connection, and why?

@@ -16,7 +16,7 @@ Every machine runs a telnet server. Each has an account `seed` with the password
 
 `router` starts with no rules in its `filter` and `nat` tables. Its `raw` table has one rule. The rule matches no traffic, but it keeps connection tracking switched on, which Task 3.A needs, so leave it where it is: do not flush the `raw` table. To start again from no rules, clear the tables, as Task 2.A's cleanup shows.
 
-The rules you set are lost when you stop the lab, so keep your commands in your lab report.
+The rules you set are lost when you stop the lab, so keep a copy of your commands.
 
 ### The Checks
 

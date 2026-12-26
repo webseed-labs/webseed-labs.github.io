@@ -28,7 +28,7 @@
       "host": "hostb",
       "welcome": [
         "A root shell on `hostb` (host B), `192.168.20.99`, inside the firewall. It runs `sshd`: try `ssh root@10.8.0.99` (password `dees`).",
-        "Its way out is `router`. The blocked sites are `www.example.com` and the two you choose in Task 0 (see `/etc/hosts`)."
+        "Its way out is `router`. The blocked sites are `www.example.com` and the two you block in Task 0 (see `/etc/hosts`)."
       ]
     },
     {

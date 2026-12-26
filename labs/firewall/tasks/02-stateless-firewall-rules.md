@@ -1,8 +1,8 @@
-Linux has a built-in firewall, also based on Netfilter, called `iptables`. Technically, the kernel part of the firewall is called Xtables, while `iptables` is the user-space program that configures it, but `iptables` often refers to both. In this task you use it to set up a firewall.
+Linux has a built-in firewall based on Netfilter, called `iptables`. Strictly, the kernel part of the firewall is called Xtables, and `iptables` is the user-space program that configures it, but `iptables` often means both. In this task you use it to set up a firewall on `router`.
 
 ### Background of iptables
 
-The `iptables` firewall is designed not only to filter packets, but also to make changes to packets. To help manage these rules for different purposes, it organises them as tables, chains and rules. Each table specifies the main purpose of its rules: rules for packet filtering go in the `filter` table, and rules that change packets go in the `nat` or `mangle` tables.
+The `iptables` firewall can change packets as well as filter them. To manage the rules for these purposes, it organises them as tables, chains and rules. A table says what its rules are for: rules for packet filtering go in the `filter` table, and rules that change packets go in the `nat` or `mangle` tables.
 
 | Table | Chain | Functionality |
 | --- | --- | --- |
@@ -10,9 +10,9 @@ The `iptables` firewall is designed not only to filter packets, but also to make
 | nat | `PREROUTING`, `INPUT`, `OUTPUT`, `POSTROUTING` | Modifying source or destination network addresses |
 | mangle | `PREROUTING`, `INPUT`, `FORWARD`, `OUTPUT`, `POSTROUTING` | Packet content modification |
 
-Each table contains several chains, and each chain corresponds to a Netfilter hook. A chain says where its rules are enforced. For example, rules on the `FORWARD` chain are enforced at the `NF_INET_FORWARD` hook, and rules on the `INPUT` chain at the `NF_INET_LOCAL_IN` hook. When you set up a firewall, you add rules to these chains. For example, to block all incoming telnet traffic, you add a rule to the `INPUT` chain of the `filter` table. To redirect all incoming telnet traffic to a different port on a different host (port forwarding), you can add a rule to the `INPUT` chain of the `mangle` table, because the packets must be changed.
+Each table contains several chains, and each chain corresponds to a Netfilter hook: it says where its rules are enforced. Rules on the `FORWARD` chain, for example, are enforced at the `NF_INET_FORWARD` hook, and rules on the `INPUT` chain at the `NF_INET_LOCAL_IN` hook ([Netfilter hooks](#concepts-netfilter-hooks) shows where each hook is). To set up a firewall, you add rules to these chains. To block all incoming telnet traffic, for example, you add a rule to the `INPUT` chain of the `filter` table. To redirect all incoming telnet traffic to a different port on a different host (port forwarding), you can add a rule to the `INPUT` chain of the `mangle` table, because the packets must be changed.
 
-To add rules to the chains in each table, you use the `iptables` command. Its many command-line arguments make it look complicated, but its structure is simple. In a typical command you add a rule to, or remove a rule from, one chain in one table. You give a table name (the default is `filter`), a chain name and an operation. Then you give the rule, which is a pattern that is matched with each packet that passes through. If a packet matches, an action is performed on it. You can find the manual with `man iptables`.
+The `iptables` command adds rules to the chains of each table. Its many command-line arguments make it look complicated, but its structure is simple. A typical command adds a rule to, or removes a rule from, one chain in one table. You give a table name (the default is `filter`), a chain name and an operation. Then you give the rule: a pattern matched against each packet that passes through. If a packet matches, an action is performed on it. `man iptables` shows the manual.
 
 ```
 iptables -t <table> -<operation> <chain>  <rule>   -j <target>
@@ -42,21 +42,23 @@ iptables -t filter -A INPUT <rule>  -j DROP
 
 ### Task 2.A: Protecting the Router
 
-In this task, you set up rules to prevent outside machines from accessing the router machine, except ping. Run the following `iptables` commands in `router`, and then try to access it from `10.9.0.5` (the `hosta` tab).
+Here you set rules that stop outside machines from reaching the router machine, except by ping.
 
-1. Can you ping the router?
-2. Can you telnet into the router? A telnet server is running on all the machines, and an account called `seed` exists on them, with the password `dees`.
+1. Run these `iptables` commands in the `router` tab:
 
-Report your observation and explain the purpose of each rule.
+   ```
+   iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
+   iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
+   iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
+   iptables -P INPUT  DROP     <- Set default rule for INPUT
+   ```
 
-```
-iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
-iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
-iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
-iptables -P INPUT  DROP     <- Set default rule for INPUT
-```
+2. From `10.9.0.5`, in the `hosta` tab, ping the router: `ping 10.9.0.11`.
+3. Telnet into the router from the `hosta` tab: `telnet 10.9.0.11`. A telnet server runs on every machine, each with the account `seed`, password `dees`.
 
-**Cleanup.** Before moving on to the next task, restore the `filter` table to its original state by running the following commands:
+> **Questions:** Can you ping the router? Can you telnet into it? What is each of the four rules for?
+
+**Cleanup.** Before you move on to the next task, restore the `filter` table to its original state with these commands:
 
 ```
 iptables -F
@@ -70,41 +72,45 @@ iptables -P INPUT  ACCEPT
 
 ### Task 2.B: Protecting the Internal Network
 
-In this task, you set up firewall rules on the router to protect the internal network `192.168.60.0/24`. You need the `FORWARD` chain for this.
+Here you set firewall rules on the router to protect the internal network, `192.168.60.0/24`. You need the `FORWARD` chain for this.
 
-The directions of packets in the `INPUT` and `OUTPUT` chains are clear: packets are either coming into the machine (`INPUT`) or going out of it (`OUTPUT`). This is not true for the `FORWARD` chain, because it is bi-directional: packets going into the internal network and packets going out to the external network all go through this chain. To specify the direction, add the interface options `-i xyz` (coming in from the interface `xyz`) and/or `-o xyz` (going out from the interface `xyz`). The interfaces for the internal and external networks are different. You can find out the interface names with the `ip addr` command.
+In the `INPUT` and `OUTPUT` chains, the direction of a packet is clear: it is coming into the machine (`INPUT`) or going out of it (`OUTPUT`). The `FORWARD` chain is bi-directional: packets going into the internal network and packets going out to the external network all go through it. To specify the direction, add the interface options `-i xyz` (coming in from the interface `xyz`) and/or `-o xyz` (going out from the interface `xyz`). The internal and external networks are on different interfaces: run `ip addr` in the `router` tab to find their names.
 
-You need to enforce the following restrictions on the ICMP traffic:
+Enforce these restrictions on the ICMP traffic:
 
-1. Outside hosts cannot ping internal hosts.
-2. Outside hosts can ping the router.
-3. Internal hosts can ping outside hosts.
-4. All other packets between the internal and external networks should be blocked.
+- Outside hosts cannot ping internal hosts.
+- Outside hosts can ping the router.
+- Internal hosts can ping outside hosts.
+- All other packets between the internal and external networks are blocked.
 
-Use the `-p icmp` options to specify the match options related to the ICMP protocol. You can run `iptables -p icmp -h` to find out all the ICMP match options. The following example drops the ICMP echo request.
+The `-p icmp` options give the match options for the ICMP protocol, and `iptables -p icmp -h` lists them all. This example drops ICMP echo requests:
 
 ```
 iptables -A FORWARD -p icmp --icmp-type echo-request -j DROP
 ```
 
-In your lab report, include your rules and screenshots to demonstrate that your firewall works as expected. When you are done with this task, clean the table before moving on to the next task.
+Test each restriction: in the `hosta` tab, `ping 192.168.60.5` and `ping 10.9.0.11`; in the `host1` tab, `ping 10.9.0.5`. When you are done with this task, clean the table, as in Task 2.A's cleanup, before you move on.
+
+> **Questions:** Internal hosts can ping outside hosts, but outside hosts cannot ping internal hosts. How do your rules tell the two apart, with no record of which pings were sent?
 
 ### Task 2.C: Protecting Internal Servers
 
-In this task, you protect the TCP servers inside the internal network (`192.168.60.0/24`). You need to achieve the following objectives:
+Here you protect the TCP servers inside the internal network (`192.168.60.0/24`). Your rules on the router must meet these objectives:
 
-1. All the internal hosts run a telnet server (listening on port `23`). Outside hosts can only access the telnet server on `192.168.60.5`, not the other internal hosts.
-2. Outside hosts cannot access other internal servers.
-3. Internal hosts can access all the internal servers.
-4. Internal hosts cannot access external servers.
-5. In this task, the connection tracking mechanism is not allowed. It is used in a later task.
+- All the internal hosts run a telnet server (listening on port `23`). Outside hosts can access only the telnet server on `192.168.60.5`, not those of the other internal hosts.
+- Outside hosts cannot access other internal servers.
+- Internal hosts can access all the internal servers.
+- Internal hosts cannot access external servers.
+- The connection tracking mechanism is not allowed in this task. A later task uses it.
 
-Use the `-p tcp` options to specify the match options related to the TCP protocol. You can run `iptables -p tcp -h` to find out all the TCP match options. The following example allows the TCP packets coming from the interface `eth0` if their source port is `5000`.
+The `-p tcp` options give the match options for the TCP protocol, and `iptables -p tcp -h` lists them all. This example accepts TCP packets that come in from the interface `eth0` with source port `5000`:
 
 ```
 iptables -A FORWARD -i eth0 -p tcp --sport 5000  -j ACCEPT
 ```
 
-When you are done with this task, clean the table before moving on to the next task.
+Test your rules from both sides: `telnet 192.168.60.5` and `telnet 192.168.60.6` in the `hosta` tab, and `telnet 10.9.0.5` in the `host1` tab. When you are done with this task, and have pressed Check, clean the table before you move on.
+
+> **Questions:** Without connection tracking, how do your rules let the replies of an allowed telnet connection through? What else could pass through the same rules?
 
 > **Check:** Check tests Task 2.C. It tries telnet connections from `hosta` and `host1`, and a connection to a second server on `192.168.60.5`. Set your rules on `router` only: the other machines must keep no firewall rules, and their interfaces and routes must stay as they are. Leave your 2.C rules in place when you press Check.

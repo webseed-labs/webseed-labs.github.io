@@ -26,7 +26,7 @@ TCP checks only that a segment fits the connection: the addresses, the ports, an
 
 ### Session hijacking and reverse shells
 
-Forged data works the same way. A segment with the right addresses, ports, and sequence and acknowledgement numbers is taken as the next bytes from the other side, and the receiving program cannot tell them from the real sender's. Telnet sends plain text, and after login the server takes every byte of the connection as the user's. TLS and SSH do stop this: they check every record with a secret key the attacker lacks, and reject injected bytes.
+Forged data works the same way. A segment with the right addresses, ports, and sequence and acknowledgement numbers is taken as the next bytes from the other side. The receiving program cannot tell them from the real sender's. Telnet sends plain text, and after login the server takes every byte of the connection as the user's. TLS and SSH do stop this: they check every record with a secret key the attacker lacks, and reject injected bytes.
 
 One injected command is rarely enough. A reverse shell gives an attacker many: a shell on the victim whose input and output go over a connection it opens to the attacker, where a program such as netcat listens. It is "reverse" because the victim connects out, which firewalls often allow when they block connections coming in.
 

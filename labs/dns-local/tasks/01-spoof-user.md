@@ -1,6 +1,6 @@
-When a user types the name of a web site (a host name, such as `www.example.com`) in a web browser, the user's computer sends a DNS request to the local DNS server to resolve the IP address of the host name. Attackers can sniff the DNS request message, then immediately create a fake DNS response and send it back to the user machine. If the fake reply arrives earlier than the real reply, it is accepted by the user machine.
+When a user types a web site's name (a host name, such as `www.example.com`) into a web browser, the user's computer asks the local DNS server for the host name's IP address. An attacker can sniff that DNS request, at once create a fake DNS response, and send it back to the user machine. If the fake reply arrives before the real one, the user machine accepts it.
 
-Write a program to launch such an attack. A code skeleton is provided in the following. The Guideline at the end of this task has an example showing how to create a DNS packet that includes various types of records. Detailed guidelines are provided in the SEED book.
+Write a program that launches this attack, in the `seed@VM` tab. Here is a code skeleton. The Guideline at the end of this task has an example of a DNS packet with several types of record, and the SEED book has detailed guidelines.
 
 ```python
 #!/usr/bin/env python3
@@ -24,15 +24,20 @@ myFilter = "..."    # Set the filter
 pkt=sniff(iface='seednet', filter=myFilter, prn=spoof_dns)
 ```
 
-While the attack program is running, on the user machine, you can run the `dig` command on behalf of the user. This command triggers the user machine to send out a DNS query to the local DNS server, which will eventually send out a DNS query to the authoritative name server of the `example.com` domain (if the cache does not contain the answer). If your attack is successful, you should be able to see your spoofed information in the reply. Compare your results obtained before and after the attack.
+On the user machine, `dig` stands in for the user. It makes the user machine send a DNS query to the local DNS server. If the server's cache does not hold the answer, the server then sends its own query to the authoritative name server of the `example.com` domain.
 
-Before launching the attack, make sure that the cache in the local DNS server is cleaned. If the cache has the answer, the reply from the local DNS server will be faster than the one you spoofed, and your attack will not be able to succeed.
+1. In the `user` tab, run `dig www.example.com` to see the answer before the attack.
+2. In the `local-server` tab, empty the local DNS server's cache with `rndc flush`. If the cache holds the answer, the local DNS server replies faster than your spoofed reply can, and your attack cannot succeed.
+3. Start your program in the `seed@VM` tab with `sudo python3`, and leave it running.
+4. In the `user` tab, run `dig www.example.com` again. If your attack works, the reply shows your spoofed information.
+
+> **Questions:** How does the reply after the attack differ from the one before? Which fields of the user's query did your reply have to copy for the user machine to accept it? Compare with [Forging a reply](#concepts-forging-a-reply).
 
 > **Differs from SEED:** SEED's `iface` is `br-43d947d991eb`; here it is `seednet`. SEED has a "potential issue": sniffing and spoofing in containers can be so slow that the spoofed packets arrive later than the real one, and SEED then slows the router's outgoing traffic with `tc qdisc add dev eth0 root netem delay 100ms`. This kernel has no `tc netem`, so there is no such command. Instead, the stand-in server of `example.com` (`10.8.0.23`) holds each answer back for 400 ms, so that your program, which needs about 150 ms in this emulated machine, can win the race. The other stand-in servers (the root and `com`) answer at once.
 
 ### Guideline
 
-You need to use Scapy for several tasks in this lab. The following sample code shows how to sniff a DNS query and then spoof a DNS reply, which contains a record in the Answer section, two records in the Authority section and two records in the Additional section. The code is `dns_sniff_spoof.py`, in the `volumes` folder of your lab files.
+You use Scapy in several tasks of this lab. This sample code sniffs a DNS query, then spoofs a DNS reply with one record in the Answer section, two in the Authority section and two in the Additional section. The code is `dns_sniff_spoof.py`, in the `volumes` folder of your lab files (`~/lab/volumes`).
 
 ```python
 #!/usr/bin/env python3
@@ -77,10 +82,10 @@ f = 'udp and dst port 53'
 pkt = sniff(iface='seednet', filter=f, prn=spoof_dns)               # (2)
 ```
 
-The interface name in line (2) is `seednet`. Line (1) constructs the DNS payload, including the DNS header and data. Each field of the DNS payload is explained in the following:
+The interface name in line (2) is `seednet`. Line (1) builds the DNS payload: the DNS header and data. Its fields are:
 
-- `id`: Transaction ID; should be the same as that in the request.
-- `qd`: Query Domain; should be the same as that in the request.
+- `id`: Transaction ID; the same as in the request.
+- `qd`: Query Domain; the same as in the request.
 - `aa`: Authoritative answer (1 means that the answer contains an authoritative answer).
 - `rd`: Recursion Desired (0 means to disable recursive queries).
 - `qr`: Query Response bit (1 means response).

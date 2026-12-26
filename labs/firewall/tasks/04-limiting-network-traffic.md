@@ -1,4 +1,4 @@
-In addition to blocking packets, you can limit the number of packets that can pass through the firewall. This can be done using the `limit` module of `iptables`. In this task, you use it to limit how many packets from `10.9.0.5` are allowed to get into the internal network. You can use `iptables -m limit -h` to see the manual.
+Besides blocking packets, a firewall can limit how many packets pass through it, with the `limit` module of `iptables`. Here you use it to limit how many packets from `10.9.0.5` get into the internal network. `iptables -m limit -h` shows the module's manual:
 
 ```
 $ iptables -m limit -h
@@ -9,13 +9,18 @@ limit match options:
 --limit-burst number    number to match in a burst, default 5
 ```
 
-Run the following commands on the router, and then ping `192.168.60.5` from `10.9.0.5`. Describe your observation. Do the experiment with and without the second rule, and then explain whether the second rule is needed or not, and why.
+1. Run these commands in the `router` tab:
 
-```
-iptables -A FORWARD -s 10.9.0.5 -m limit \
-         --limit 10/minute --limit-burst 5 -j ACCEPT
+   ```
+   iptables -A FORWARD -s 10.9.0.5 -m limit \
+            --limit 10/minute --limit-burst 5 -j ACCEPT
 
-iptables -A FORWARD -s 10.9.0.5 -j DROP
-```
+   iptables -A FORWARD -s 10.9.0.5 -j DROP
+   ```
+
+2. Ping `192.168.60.5` from `10.9.0.5`, in the `hosta` tab, and watch which pings get replies.
+3. Do the experiment again without the second rule. `iptables -D FORWARD 2`, in the `router` tab, deletes it.
+
+> **Questions:** Which pings get replies, with and without the second rule? Is the second rule needed, and why?
 
 > **Check:** Check sends 20 pings from `hosta` to `192.168.60.5`, 0.2 seconds apart, and passes when your rules limit how many of them get a reply. Leave your rules in place when you press Check. Set the rules on `router` only: the other machines must keep no firewall rules.

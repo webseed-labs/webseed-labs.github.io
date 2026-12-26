@@ -23,18 +23,18 @@ This machine has no Internet, so one host, `internet` (`10.8.0.20`, on the outsi
 
 ### Summary of the DNS configuration
 
-**Local DNS server.** The machine `local-server` runs the BIND 9 DNS server. BIND 9 gets its configuration from the file `/etc/bind/named.conf`. This file is the primary configuration file, and it usually contains several `include` entries, that is, the actual configurations are stored in those included files. One of the included files is `/etc/bind/named.conf.options`. This is where the actual configuration is set.
+**Local DNS server.** The machine `local-server` runs the BIND 9 DNS server. BIND 9 gets its configuration from the primary configuration file, `/etc/bind/named.conf`. That file usually holds several `include` entries: the actual configuration is in the included files. One of them, `/etc/bind/named.conf.options`, is where the actual configuration is set.
 
-- *Simplification.* DNS servers now randomize the source port number in their DNS queries; this makes the attacks much more difficult. Unfortunately, many DNS servers still use a predictable source port number. For the sake of simplicity in this lab, we fix the source port number to `33333` in the configuration file.
-- *Turning off DNSSEC.* DNSSEC is introduced to protect against spoofing attacks on DNS servers. To show how attacks work without this protection mechanism, we have turned off the protection in the configuration file.
-- *DNS cache.* During the attack, you need to inspect the DNS cache on the local DNS server. The following two commands are related to the DNS cache. The first command dumps the content of the cache to the file `/var/cache/bind/dump.db`, and the second command clears the cache. Run them in the `local-server` tab; `rndc` there needs no key option.
+- *Simplification.* DNS servers now randomize the source port number of their DNS queries, which makes the attacks much more difficult. Many DNS servers still use a predictable source port number, though. For simplicity, this lab's configuration file fixes the source port number to `33333`.
+- *Turning off DNSSEC.* DNSSEC protects against spoofing attacks on DNS servers. To show how the attacks work without it, the configuration file turns that protection off.
+- *DNS cache.* During the attack, you inspect the DNS cache on the local DNS server with these two commands. The first dumps the content of the cache to the file `/var/cache/bind/dump.db`, and the second clears the cache. Run them in the `local-server` tab; `rndc` there needs no key option.
 
 ```console
 # rndc dumpdb -cache    // Dump the cache to the specified file
 # rndc flush            // Flush the DNS cache
 ```
 
-- *Forwarding the `attacker32.com` zone.* A forward zone is added to the local DNS server, so if anybody queries the `attacker32.com` domain, the query is forwarded to this domain's name server, which is hosted in the attacker's name server machine. The zone entry is in the `named.conf` file:
+- *Forwarding the `attacker32.com` zone.* The local DNS server has a forward zone for the `attacker32.com` domain. A query for a name in it is forwarded to the domain's name server, on the attacker's name server machine. The zone entry is in the `named.conf` file:
 
 ```
 zone "attacker32.com" {
@@ -45,9 +45,9 @@ zone "attacker32.com" {
 };
 ```
 
-**User machine.** The machine `user` (`10.9.0.5`) is already configured to use `10.9.0.53` as its local DNS server. This is achieved by changing its resolver configuration file (`/etc/resolv.conf`), so the server `10.9.0.53` is the first `nameserver` entry in the file, that is, this server is used as the primary DNS server.
+**User machine.** The machine `user` (`10.9.0.5`) already uses `10.9.0.53` as its local DNS server. That server is the first `nameserver` entry in its resolver configuration file (`/etc/resolv.conf`), so it is the primary DNS server.
 
-**Attacker's name server.** On the attacker's name server, we host two zones. One is the attacker's legitimate zone `attacker32.com`, and the other is the fake `example.com` zone. The zones are configured in `/etc/bind/named.conf`:
+**Attacker's name server.** The attacker's name server hosts two zones: the attacker's legitimate zone `attacker32.com`, and the fake `example.com` zone. They are configured in `/etc/bind/named.conf`:
 
 ```
 zone "attacker32.com" {
@@ -63,15 +63,15 @@ zone "example.com" {
 
 ### Testing the DNS setup
 
-From the `user` tab, run a series of commands to make sure that the lab setup is correct. In your lab report, document your testing results.
+In the `user` tab, run these commands to make sure that the lab setup is correct.
 
-**Get the IP address of `ns.attacker32.com`.** When you run the following `dig` command, the local DNS server forwards the request to the attacker's name server, because of the `forward` zone entry in the local DNS server's configuration file. Therefore, the answer should come from the zone file (`zone_attacker32.com`) of the attacker's name server. If this is not what you get, your setup has issues. Describe your observation in your lab report.
+**Get the IP address of `ns.attacker32.com`.** For this `dig` command, the local DNS server forwards the request to the attacker's name server, because of the `forward` zone entry in its configuration file. So the answer should come from the attacker's name server's zone file, `zone_attacker32.com`. If it does not, your setup has issues.
 
 ```
 root@user:~# dig ns.attacker32.com
 ```
 
-**Get the IP address of `www.example.com`.** Two name servers are now hosting the `example.com` domain: one is the domain's official name server, and the other is the attacker's name server. Query these two name servers and see what responses you get. Run the following two commands (from the `user` tab), and describe your observation.
+**Get the IP address of `www.example.com`.** Two name servers now host the `example.com` domain: the domain's official name server, and the attacker's name server. Query each, with these two commands in the `user` tab, and compare their answers.
 
 ```
 // Send the query to our local DNS server, which will send the query
@@ -82,7 +82,7 @@ root@user:~# dig www.example.com
 root@user:~# dig @ns.attacker32.com www.example.com
 ```
 
-Obviously, nobody is going to ask `ns.attacker32.com` for the IP address of `www.example.com`; they will always ask the `example.com` domain's official name server for answers. The objective of the DNS cache poisoning attack is to get the victims to ask `ns.attacker32.com` for the IP address of `www.example.com`. Namely, if your attack is successful, when you run the first `dig` command, the one without the `@` option, you should get the fake result from the attacker, instead of the authentic one from the domain's legitimate name server.
+Nobody is going to ask `ns.attacker32.com` for the IP address of `www.example.com`: they ask the `example.com` domain's official name server. The DNS cache poisoning attack aims to make the victims ask `ns.attacker32.com` instead. If your attack succeeds, the first `dig` command, the one without the `@` option, gets the fake result from the attacker, not the authentic one from the domain's legitimate name server.
 
 > **Note:** A lookup may now and then return `SERVFAIL`, because the fixed source port can be busy for a moment. Run `dig` again.
 

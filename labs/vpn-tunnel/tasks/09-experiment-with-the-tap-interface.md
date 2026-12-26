@@ -1,6 +1,8 @@
-In this task you do a simple experiment with the TAP interface, so you can get some idea of this type of interface. A TAP interface works in a way that is quite similar to the TUN interface. The main difference is that the kernel end of the TUN interface is hooked to the IP layer, while the kernel end of the TAP interface is hooked to the MAC layer. Therefore, the packet going through the TAP interface includes the MAC header, while the packet going through the TUN interface only includes the IP header. Other than getting the frames containing IP packets, applications that use the TAP interface can also get other types of frames, such as ARP frames.
+In this task you try a TAP interface, to get an idea of how it differs from the TUN interfaces you have used.
 
-You use the following program for the experiment, and only use the VPN client (`client`; either lab setup is fine). The code for creating the TUN interface and TAP interface is quite similar; the only difference is the interface type. For TAP interfaces, use `IFF_TAP`, while for TUN, use `IFF_TUN`. The rest of the code is the same, so it is not included in the following. The way to configure a TAP interface is exactly the same as the way to configure a TUN interface.
+A TAP interface works much like a TUN interface. The main difference is where the kernel end is hooked: to the IP layer for a TUN interface, to the MAC layer for a TAP interface. So a packet through a TAP interface includes the MAC header, while a packet through a TUN interface includes only the IP header. Besides frames that carry IP packets, a program behind a TAP interface also gets other types of frames, such as ARP frames.
+
+Use only the VPN client, `client`, for this experiment. The code that creates a TAP interface is the same as for a TUN interface, except for the interface type: `IFF_TAP` for TAP, `IFF_TUN` for TUN. The program below leaves out the code that is the same. You configure a TAP interface exactly as you configure a TUN interface.
 
 ```python
 ...
@@ -18,9 +20,14 @@ while True:
       print(ether.summary())
 ```
 
-The code above simply reads from the TAP interface. It then casts the data to a Scapy `Ether` object, and prints out all its fields. Try to `ping` an IP address in the `192.168.53.0/24` network; report and explain your observations.
+The program reads from the TAP interface, casts the data to a Scapy `Ether` object, and prints out its fields.
 
-To make this more interesting, once you get an Ethernet frame from the TAP interface, you can check whether it is an ARP request; if it is, generate a corresponding ARP reply and write it to the TAP interface. Sample code is provided in the following:
+1. Run the program on `client`, and configure the TAP interface.
+2. `ping` an IP address in the `192.168.53.0/24` network, and watch what the program prints.
+
+> **Questions:** What does the program print, and why?
+
+To make this more interesting, check each Ethernet frame you get from the TAP interface: if it is an ARP request, build the matching ARP reply and write it to the TAP interface. This sample code does that:
 
 ```python
 while True:
@@ -43,7 +50,7 @@ while True:
          os.write(tap, bytes(newpkt))
 ```
 
-To test your TAP program, you can run the `arping` command on any IP address. This command sends out an ARP request for the specified IP address via the specified interface. If your spoof-arp-reply TAP program works, you should get a response. See these examples:
+Test your TAP program with the `arping` command, on any IP address. It sends an ARP request for that address through the interface you name. If your spoof-arp-reply TAP program works, you get a response. For example:
 
 ```
 arping -I tap0 192.168.53.33

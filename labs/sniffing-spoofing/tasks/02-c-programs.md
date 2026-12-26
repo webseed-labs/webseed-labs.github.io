@@ -1,10 +1,10 @@
-In this set of tasks, you write C programs to sniff and spoof packets. Compile and run them on the attacker (the VM), with `sudo` when a program needs root.
+In these tasks you write C programs that sniff and spoof packets. Compile and run them on the attacker (the VM), in the `seed@VM` tab, with `sudo` when a program needs root.
 
 > **Differs from SEED:** SEED has you compile on the VM and copy the program into the attacker container. Here the attacker is the VM, so there is nothing to copy.
 
 ### Task 2.1: Writing a packet sniffing program
 
-Sniffer programs can be written easily with the `pcap` library. With `pcap`, the task of a sniffer becomes invoking a simple sequence of procedures in the `pcap` library. At the end of the sequence, packets are put in a buffer for further processing as soon as they are captured. All the details of packet capturing are handled by the `pcap` library. The SEED book provides sample code that shows how to write a simple sniffer program using `pcap`. The sample is in `~/lab/sniff.c`:
+The `pcap` library makes a sniffer easy to write, because it handles all the details of capturing packets. A sniffer calls a short sequence of `pcap` functions. At the end of it, each packet is put in a buffer for the program to process as soon as it is captured. This sample sniffer, from the SEED book, is in `~/lab/sniff.c`:
 
 ```c
 #include <pcap.h>
@@ -49,19 +49,23 @@ int main()
 // For example: gcc -o sniff sniff.c -lpcap
 ```
 
-Tim Carstens has also written a tutorial on how to use the `pcap` library to write a sniffer program. It is available at <https://www.tcpdump.org/pcap.html>.
+Tim Carstens's tutorial on writing a sniffer with the `pcap` library is at <https://www.tcpdump.org/pcap.html>.
 
 > **Differs from SEED:** the interface is `seednet`, where SEED's sample has `eth3` to be changed to the `br-<id>` interface. In `~/lab/sniff.c`, `net` starts at 0 so that GCC does not warn about it.
 
 #### Task 2.1A: Understanding how a sniffer works
 
-In this task, write a sniffer program to print out the source and destination IP addresses of each captured packet. You can type in the code above, or start from `~/lab/sniff.c`. Provide screenshots as evidence that your sniffer program runs successfully and produces the expected results.
+Write a sniffer that prints the source and destination IP addresses of each packet it captures. Type in the code above, or start from `~/lab/sniff.c`.
 
-> **Questions:** In addition, answer the following questions:
+1. Change `got_packet()` to print the two addresses.
+2. Build the sniffer in the `seed@VM` tab: `cd ~/lab && gcc -o sniff sniff.c -lpcap`.
+3. Run it with `sudo ./sniff`, and in the `hosta` tab run `ping 10.9.0.6` to make some ICMP traffic.
+
+> **Questions:**
 >
-> - **Question 1.** Use your own words to describe the sequence of the library calls that are essential for sniffer programs. This is meant to be a summary, not a detailed explanation like the one in the tutorial or book.
-> - **Question 2.** Why do you need root privilege to run a sniffer program? Where does the program fail if it is executed without root privilege?
-> - **Question 3.** Turn the promiscuous mode on and off in your sniffer program. The value `1` of the third parameter in `pcap_open_live()` turns on the promiscuous mode (use `0` to turn it off). Can you show the difference when this mode is on and off? Describe how you can show it. You can use the following command to check whether an interface's promiscuous mode is on or off (look at the `promiscuity` value):
+> - **Question 1.** In your own words, describe the sequence of library calls a sniffer needs. A summary, not a detailed explanation like the tutorial's or the book's.
+> - **Question 2.** Why do you need root privilege to run a sniffer? Where does the program fail if you run it without root privilege?
+> - **Question 3.** Turn promiscuous mode on and off in your sniffer: `1` as the third argument of `pcap_open_live()` turns it on, and `0` turns it off. Can you show the difference between on and off? Describe how. [Sniffing and promiscuous mode](#concepts-sniffing-and-promiscuous-mode) explains the mode. This command shows whether an interface's promiscuous mode is on or off (look at the `promiscuity` value):
 >
 >   ```
 >   $ ip -d link show dev seednet
@@ -70,24 +74,33 @@ In this task, write a sniffer program to print out the source and destination IP
 
 #### Task 2.1B: Writing filters
 
-Write filter expressions for your sniffer program to capture each of the following. You can find online manuals for `pcap` filters. In your lab report, include screenshots to show the results after applying each of these filters.
+Write a filter expression for your sniffer to capture each of these, and run the sniffer with each one. The manuals for `pcap` filters are online.
 
-- Capture the ICMP packets between two specific hosts.
-- Capture the TCP packets with a destination port number in the range from 10 to 100.
+- The ICMP packets between two particular hosts.
+- The TCP packets with a destination port number from 10 to 100.
+
+To test a filter, make traffic it should catch and traffic it should not. From the `hosta` tab, for example, ping `10.9.0.6` or `8.8.8.8`, or run `telnet 10.9.0.6` (port 23).
 
 #### Task 2.1C: Sniffing passwords
 
-Show how you can use your sniffer program to capture the password when somebody is using `telnet` on the network that you are monitoring. You may need to modify your sniffer code to print out the data part of a captured TCP packet (`telnet` uses TCP). It is acceptable if you print out the entire data part, and then manually mark where the password (or part of it) is. To make some telnet traffic, log in from `hosta` to `hostb` as `seed` (password `dees`):
+Use your sniffer to capture the password of someone using `telnet` on the network you are watching.
 
-```
-root@hosta:~# telnet 10.9.0.6
-```
+1. Change your sniffer to capture `telnet`'s packets and print the data part of each one (`telnet` uses TCP).
+2. Start the sniffer. Then make some telnet traffic: in the `hosta` tab, log in to `hostb` as `seed` (password `dees`):
+
+   ```
+   root@hosta:~# telnet 10.9.0.6
+   ```
+
+3. Find the password in what your sniffer printed. You may print the whole data part and mark by hand where the password, or part of it, is.
+
+> **Questions:** In what form does the password cross the network? What would keep it from a sniffer?
 
 ### Task 2.2: Spoofing
 
-When a normal user sends out a packet, operating systems usually do not allow the user to set all the fields in the protocol headers (such as TCP, UDP, and IP headers). The OS sets most of the fields, while only allowing users to set a few fields, such as the destination IP address and the destination port number. However, if users have root privilege, they can set any arbitrary field in the packet headers. This is called packet spoofing, and it can be done through *raw sockets*.
+When a normal user sends a packet, the operating system usually does not let them set every field of its headers (TCP, UDP, IP). The OS sets most fields, and lets the user set only a few, such as the destination IP address and port number. A user with root privilege can set any field to any value. This is packet spoofing, and a C program does it through *raw sockets*.
 
-Raw sockets give programmers absolute control over the packet construction, allowing programmers to construct any arbitrary packet, including setting the header fields and the payload. Using raw sockets is quite straightforward; it involves four steps: (1) create a raw socket, (2) set socket option, (3) construct the packet, and (4) send out the packet through the raw socket. There are many online tutorials that can teach you how to use raw sockets in C programming. Read them, and learn how to write a packet spoofing program. This is a simple skeleton of such a program, also in `~/lab/rawsocket.c`:
+A raw socket gives the programmer full control of the packet: every header field, and the payload. Using one takes four steps: (1) create a raw socket, (2) set a socket option, (3) build the packet, and (4) send it through the raw socket. Many online tutorials teach raw sockets in C: read one, and learn how to write a spoofing program. This simple skeleton of one is also in `~/lab/rawsocket.c`:
 
 ```c
 int sd;
@@ -127,31 +140,33 @@ if(sendto(sd, buffer, ip_len, 0, (struct sockaddr *)&sin,
 
 #### Task 2.2A: Write a spoofing program
 
-Write your own packet spoofing program in C. Provide evidence (for example a `tcpdump` packet trace) to show that your program successfully sends out spoofed IP packets.
+Write your own packet spoofing program in C. Check with a `tcpdump` packet trace that it sends out spoofed IP packets. For packets sent to `hosta`, for example, run `tcpdump -i eth0 -n` in the `hosta` tab.
 
 #### Task 2.2B: Spoof an ICMP echo request
 
-Spoof an ICMP echo request packet on behalf of another machine (that is, using another machine's IP address as its source IP address). This packet should be sent to a remote machine on the Internet (the machine must be alive). Run `tcpdump` so that, if your spoofing is successful, you can see the echo reply coming back from the remote machine.
+Spoof an ICMP echo request on behalf of another machine: give it another machine's IP address as its source IP address. Send it to a remote machine on the Internet that is alive. Run `tcpdump` to watch for the echo reply that comes back from the remote machine if your spoofing works. With `hosta`'s address as the source, for example, run `tcpdump -i eth0 -n icmp` in the `hosta` tab.
 
 > **Note:** for the alive remote machine, use `8.8.8.8` (an address of the attacker) or `remote`, `192.168.60.5`.
 
 > **Differs from SEED:** SEED's remote machine is on the real Internet, which this lab cannot reach.
 
-> **Questions:** Answer the following questions.
+> **Questions:**
 >
-> - **Question 4.** Can you set the IP packet length field to an arbitrary value, regardless of how big the actual packet is?
-> - **Question 5.** Using raw socket programming, do you have to calculate the checksum for the IP header?
-> - **Question 6.** Why do you need root privilege to run programs that use raw sockets? Where does the program fail if executed without root privilege?
+> - **Question 4.** Can you set the IP packet length field to any value, whatever the actual size of the packet?
+> - **Question 5.** With a raw socket, do you have to calculate the checksum of the IP header?
+> - **Question 6.** Why do you need root privilege to run a program that uses raw sockets? Where does the program fail if you run it without root privilege?
 
 ### Task 2.3: Sniff and then spoof
 
-In this task, you combine the sniffing and spoofing techniques to implement the following sniff-and-then-spoof program. You need two machines on the same LAN. From machine `hosta`, you `ping` an IP X. This generates an ICMP echo request packet. If X is alive, the `ping` program receives an echo reply, and prints out the response. Your sniff-and-then-spoof program runs on the attacker machine, which monitors the LAN through packet sniffing. Whenever it sees an ICMP echo request, regardless of what the target IP address is, your program should immediately send out an echo reply using the packet spoofing technique. Therefore, regardless of whether machine X is alive or not, the `ping` program always receives a reply, indicating that X is alive. You need to write such a program in C, and include screenshots in your report to show that your program works. Also attach the code (with an adequate amount of comments) to your report.
+Now write Task 1.4's sniff-and-then-spoof program in C. It needs two machines on the same LAN. From `hosta`, you `ping` an IP address X, which sends an ICMP echo request. If X is alive, `ping` gets an echo reply and prints it. Your program runs on the attacker and watches the LAN by sniffing. Whenever it sees an ICMP echo request, whatever the target IP address, it sends an echo reply at once, by spoofing. So `ping` always gets a reply, and X seems alive whether it is or not.
+
+The guidelines below help with building packets in C. Run your program in the `seed@VM` tab, and ping from the `hosta` tab, as in Task 1.4.
 
 ### Guidelines
 
 #### Filling in data in raw packets
 
-When you send out a packet using raw sockets, you construct the packet inside a buffer, so when you need to send it out, you give the operating system the buffer and the size of the packet. Working directly on the buffer is not easy, so a common way is to typecast the buffer (or part of the buffer) into structures, such as an IP header structure, so you can refer to the elements of the buffer using the fields of those structures. You can define the IP, ICMP, TCP, UDP and other header structures in your program. The following example shows how you can construct a UDP packet:
+To send a packet through a raw socket, you build it in a buffer, and give the operating system the buffer and the size of the packet. Working on the buffer directly is not easy. A common way is to typecast the buffer, or part of it, to a structure such as an IP header structure, and refer to the bytes of the buffer by the structure's fields. Define the IP, ICMP, TCP, UDP and other header structures in your program. This example builds a UDP packet:
 
 ```c
 struct ipheader {
@@ -181,7 +196,7 @@ udp->field = ...;
 
 #### Network and host byte order and the conversions
 
-Pay attention to the network and host byte orders. If you use an x86 CPU, your host byte order is little endian, while the network byte order is big endian. Whatever data you put into the packet buffer has to use the network byte order; if you do not do that, your packet is not correct. You do not need to worry about what kind of endian your machine uses, and you should not worry about it if you want your program to be portable. What you need to do is always remember to convert your data to the network byte order when you place it in the buffer, and convert it to the host byte order when you copy it from the buffer to a data structure on your computer. If the data is a single byte, you do not need to worry about the order, but if the data is a `short`, `int`, `long`, or a data type that consists of more than one byte, you need to call one of the following functions to convert it:
+Mind the network and host byte orders. On an x86 CPU the host byte order is little endian, and the network byte order is big endian. Data you put into the packet buffer must be in network byte order, or the packet is not correct. You need not know which byte order your machine uses, and a portable program should not depend on it. Just always convert data to network byte order when you place it in the buffer, and to host byte order when you copy it from the buffer to a data structure on your computer. A single byte needs no conversion. A `short`, `int`, `long`, or any other type of more than one byte does, with one of these functions:
 
 ```
 htonl(): convert unsigned int from host to network byte order.
@@ -190,6 +205,6 @@ htons(): convert unsigned short int from host to network byte order.
 ntohs(): reverse of htons().
 ```
 
-You may also need to use `inet_addr()`, `inet_network()`, `inet_ntoa()` and `inet_aton()` to convert IP addresses from the dotted decimal form (a string) to a 32-bit integer of network or host byte order. You can get their manuals from the Internet.
+You may also need `inet_addr()`, `inet_network()`, `inet_ntoa()` and `inet_aton()`, to convert IP addresses between the dotted decimal form (a string) and a 32-bit integer in network or host byte order. Their manuals are on the Internet.
 
 > **Check:** the Check tests Task 2.3. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is C or Scapy, so write it in C, as the task asks. Start your program before you press Check, and leave it running.

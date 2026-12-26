@@ -1,8 +1,15 @@
-In this task you set up a VPN between two private networks. The setup is as follows: Host A and Host B (`192.168.50.0/24`) are behind the VPN client `crouter`, which has `10.9.0.12` on the "Internet" and `192.168.50.12` on its private network. Host 1 and Host 2 (`192.168.60.0/24`) are behind the VPN server `router`, as before. The VPN tunnel joins the two gateways, so the two private networks can reach each other through it.
+So far your tunnel joins one computer to a private network. In this task it joins two private networks, as a company joins its offices' networks.
 
-The machines of the second network are already running: `hosta` is `192.168.50.5`, `hostb` is `192.168.50.6`, and their default route is `crouter`.
+- Host A and Host B (`192.168.50.0/24`) are behind the VPN client, `crouter`, which has `10.9.0.12` on the "Internet" and `192.168.50.12` on its private network.
+- Host 1 and Host 2 (`192.168.60.0/24`) are behind the VPN server, `router`, as before.
 
-You can reuse the code you developed earlier, but you need to think about how to set up the correct routing, so packets between these two private networks get routed into the VPN tunnel. In your report, describe and explain what you did. You need to provide proof to show that the packets between the two private networks do go through a VPN tunnel.
+The VPN tunnel joins the two gateways, so the two private networks can reach each other through it. The machines of the second network are already running: `hosta` is `192.168.50.5`, `hostb` is `192.168.50.6`, and their default route is `crouter`.
+
+1. Run your VPN client on `crouter` and your server on `router`. You can reuse the code you wrote earlier.
+2. Work out the routing that sends packets between the two private networks into the tunnel, and set it up.
+3. In the `hosta` tab, run `ping 192.168.60.5`. Check with `tcpdump` that the packets between the two private networks go through the VPN tunnel.
+
+> **Questions:** Which routes did you add, and on which machines? Why does each one matter?
 
 > **Differs from SEED:** SEED has you start `docker-compose2.yml` here. Both Compose files are already running together, since they share the VPN server. `crouter` is SEED's `VPN_Client` of `docker-compose2.yml` and `router` is its `Router`. SEED's network figure is left out: the hosts and addresses are listed in the Lab environment step.
 

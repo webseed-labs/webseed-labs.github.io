@@ -6,7 +6,7 @@ It is a good idea to finish the PKI and TLS labs first. If you only want the tun
 
 A VPN lets a computer outside a private network, such as a laptop at home, use that network as if it were plugged in. It does this with a tunnel. The laptop's packet for a host inside becomes the data of an outer packet, addressed to a VPN server at the network's edge. The server takes the inner packet out and sends it on.
 
-On Linux, a VPN program such as `miniVPN` can sit behind a TUN interface: a virtual network interface that passes the IP packets the kernel routes to it to the program, and takes packets back.
+On Linux, a VPN program such as `miniVPN` can sit behind a TUN interface, a virtual network interface. The kernel routes IP packets to the interface, which passes them to the program, and the program writes packets back.
 
 A tunnel alone protects nothing: anyone on the path can read, change, replay or inject packets. A VPN adds confidentiality, integrity, and authentication of both ends.
 
@@ -36,7 +36,7 @@ Linux keeps password hashes in `/etc/shadow`, which ordinary users cannot read. 
 
 ### Serving several clients
 
-A VPN server usually serves many clients, each with its own TLS session and keys. A common design forks a child process for each. Packets from a tunnel are simple: the child writes them to the TUN interface. Packets from the private network all arrive at the one TUN interface, so the server must decide which tunnel each belongs to, and hand it to that tunnel's process, for example through a pipe.
+A VPN server usually serves many clients, each with its own TLS session and keys. A common design forks a child process for each. Packets from a tunnel are simple: the child writes them to the TUN interface. Packets from the private network all arrive at the one TUN interface. So the server must decide which tunnel each belongs to, and hand it to that tunnel's process, for example through a pipe.
 
 Each process then waits for more than one input. A blocking `read()` waits on one; `select()` waits on several file descriptors at once, and says which are ready.
 

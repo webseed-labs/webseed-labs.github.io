@@ -1,10 +1,10 @@
-The VPN tunnel that you build is based on the TUN/TAP technologies. TUN and TAP are virtual network kernel drivers; they implement network devices that are supported entirely in software. TAP (as in network tap) simulates an Ethernet device and operates with layer-2 packets such as Ethernet frames. TUN (as in network tunnel) simulates a network layer device and operates with layer-3 packets such as IP packets. With TUN/TAP, you can create virtual network interfaces.
+Your VPN tunnel is built on TUN/TAP. In this task you get to know a TUN interface by experiment: you create one, configure it, and then read packets from it and write packets to it.
 
-A user-space program is usually attached to the TUN/TAP virtual network interface. Packets that the operating system sends via the interface are delivered to the program. Packets that the program sends via the interface are injected into the operating system's network stack. To the operating system, it appears that the packets come from an external source through the virtual interface.
+TUN and TAP are virtual network interfaces, made by kernel drivers entirely in software. A TAP interface (as in network tap) acts like an Ethernet device and carries layer-2 packets, such as Ethernet frames. A TUN interface (as in network tunnel) acts at the network layer and carries layer-3 packets, such as IP packets.
 
-When a program is attached to a TUN/TAP interface, IP packets sent by the kernel to this interface are piped into the program. IP packets that the program writes to the interface are piped into the kernel, as if they came from the outside through this interface. The program can use the standard `read()` and `write()` system calls to receive packets from, or send packets to, the virtual interface.
+A user-space program is usually attached to the interface. IP packets that the kernel sends to the interface go to the program. IP packets that the program writes to the interface go into the kernel's network stack, as if they had come in from outside through the interface. The program uses the standard `read()` and `write()` system calls to receive and send them. See [Virtual interfaces: TUN and TAP](#concepts-virtual-interfaces-tun-and-tap).
 
-The objective of this task is to get familiar with the TUN/TAP technology. You will do several experiments to learn its technical details. You will use the following Python program as the basis for the experiments, and modify it throughout this lab. The code is already in `volumes/tun.py`.
+This Python program is the basis of the experiments, and you change it throughout the lab. It is already in `volumes/tun.py`.
 
 ```python
 #!/usr/bin/env python3
@@ -35,27 +35,30 @@ while True:
 
 ### Task 2.a: Name of the Interface
 
-You run the `./tun.py` program on Host U, which is `client`. Make the program executable, and run it with root privilege (the `client` tab is a root shell):
+1. On Host U, `client`, make the program executable, and run it with root privilege (the `client` tab is a root shell):
 
-```
-// Make the Python program executable
-root@client:/home/seed/lab/volumes# chmod a+x tun.py
+   ```
+   // Make the Python program executable
+   root@client:/home/seed/lab/volumes# chmod a+x tun.py
 
-// Run the program using the root privilege
-root@client:/home/seed/lab/volumes# ./tun.py
-```
+   // Run the program using the root privilege
+   root@client:/home/seed/lab/volumes# ./tun.py
+   ```
 
-Once the program is running, it blocks. Open another shell on `client` (`seedsh client` in another tab), and print all the interfaces. Report your observation after running:
+2. The program blocks. Open another shell on `client` (`seedsh client` in another tab), and list all the interfaces:
 
-```console
-# ip address
-```
+   ```console
+   # ip address
+   ```
 
-You should find an interface called `tun0`. Your job is to change `tun.py` so that, instead of `tun` as the prefix of the interface name, it uses your last name as the prefix. For example, if your last name is smith, use `smith` as the prefix. If your last name is long, you can use the first five characters. Show your results.
+   You should find an interface called `tun0`.
+3. Change `tun.py` so that the interface's name starts with your last name instead of `tun`. If your last name is smith, the prefix is `smith`; if your last name is long, use its first five characters. Run it again, and list the interfaces.
+
+> **Questions:** How does the TUN interface's entry in the `ip address` output differ from `eth0`'s?
 
 ### Task 2.b: Set up the TUN Interface
 
-At this point the TUN interface is not usable, because it has not been configured. There are two things to do before it can be used. First, assign an IP address to it. Second, bring it up, because it is still in the down state. These two commands do that:
+The TUN interface is not usable yet, because it is not configured. It needs two things: an IP address, and to be brought up, because it is still down. These two commands do both (use your interface's name in place of `tun0`):
 
 ```console
 // Assign IP address to the interface
@@ -65,18 +68,20 @@ At this point the TUN interface is not usable, because it has not been configure
 # ip link set dev tun0 up
 ```
 
-To make life easier, you can add these two lines to `tun.py`, so the program configures the interface automatically:
+To make life easier, add these two lines to `tun.py`, so that the program configures the interface itself:
 
 ```python
 os.system("ip addr add 192.168.53.99/24 dev {}".format(ifname))
 os.system("ip link set dev {} up".format(ifname))
 ```
 
-After running the two commands above, run `ip address` again, and report your observation. How is it different from before running the configuration commands?
+Then run `ip address` again.
+
+> **Questions:** How is the output different from before you configured the interface?
 
 ### Task 2.c: Read from the TUN Interface
 
-In this task you read from the TUN interface. Whatever comes out of the TUN interface is an IP packet. You can cast the data you receive from the interface into a Scapy `IP` object, and print out each field of the packet. Use the following `while` loop to replace the one in `tun.py`:
+Whatever comes out of the TUN interface is an IP packet. Cast the data you read from the interface into a Scapy `IP` object, and you can print each field of the packet. Replace the `while` loop in `tun.py` with this one:
 
 ```python
 while True:
@@ -89,16 +94,17 @@ while True:
 
 > **Note:** Keep `./tun.py` running in the `client` tab, and run `ip address`, `ping` and other commands in a second `client` shell (`seedsh client` in another tab).
 
-Run the revised `./tun.py` on Host U, configure the TUN interface, and then do the following experiments. Describe your observations:
+1. Run the new `./tun.py` on Host U, and configure the TUN interface.
+2. On Host U, `ping` a host in the `192.168.53.0/24` network, and watch what `tun.py` prints.
+3. On Host U, `ping` a host in the internal network `192.168.60.0/24`, such as Host V, `192.168.60.5`, and watch `tun.py` again.
 
-- On Host U, `ping` a host in the `192.168.53.0/24` network. What does the `tun.py` program print out? What has happened? Why?
-- On Host U, `ping` a host in the internal network `192.168.60.0/24`. Does `tun.py` print out anything? Why?
+> **Questions:** What does `tun.py` print for the first ping? What has happened, and why? Does it print anything for the second ping? Why?
 
 ### Task 2.d: Write to the TUN Interface
 
-In this task you write to the TUN interface. Since this is a virtual network interface, whatever the application writes to the interface appears in the kernel as an IP packet.
+The TUN interface is a virtual network interface, so whatever a program writes to it reaches the kernel as an IP packet.
 
-Modify `tun.py`, so that after getting a packet from the TUN interface, it constructs a new packet based on the received packet, and writes the new packet to the TUN interface. How the new packet is constructed is up to you. This code shows an example of how to write an IP packet to the TUN interface:
+Change `tun.py` so that, after it gets a packet from the TUN interface, it builds a new packet from the one it received, and writes the new packet to the TUN interface. How you build the new packet is up to you. This code shows how to write an IP packet to the TUN interface:
 
 ```python
 # Send out a spoof packet using the tun interface
@@ -107,7 +113,7 @@ newpkt = newip/ip.payload
 os.write(tun, bytes(newpkt))
 ```
 
-Modify the `tun.py` code according to the following requirements:
+1. If the packet you get from the TUN interface is an ICMP echo request, build the matching echo reply, and write it to the TUN interface. Test it with `ping` from Host U, and check that the code works as expected.
+2. Instead of an IP packet, write some arbitrary data to the interface.
 
-- After getting a packet from the TUN interface, if this packet is an ICMP echo request packet, construct a corresponding echo reply packet and write it to the TUN interface. Provide evidence to show that the code works as expected.
-- Instead of writing an IP packet to the interface, write some arbitrary data to the interface, and report your observation.
+> **Questions:** What does `ping` show when your reply comes back? What happens when you write data that is not an IP packet?

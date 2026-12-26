@@ -1,6 +1,8 @@
-In this task you put the IP packet received from the TUN interface into the UDP payload of a new IP packet, and send it to another computer. Namely, you place the original packet inside a new packet. This is called IP tunnelling. The tunnel implementation is standard client/server programming. It can be built on top of TCP or UDP. In this task you use UDP: you put an IP packet inside the payload of a UDP packet.
+In this task you send each IP packet from the TUN interface to another computer, inside the UDP payload of a new IP packet. Putting the original packet inside a new one like this is IP tunnelling (see [Encapsulation: a packet inside a packet](#concepts-encapsulation-a-packet-inside-a-packet)). A tunnel is standard client/server programming, and can be built on TCP or UDP; here you use UDP.
 
-**The server program `tun_server.py`.** You run `./tun_server.py` on the VPN server (`router`). This is a standard UDP server program. It listens on port `9090` and prints out whatever it receives. The program assumes that the data in the UDP payload is an IP packet, so it casts the payload to a Scapy `IP` object, and prints the source and destination addresses of the enclosed IP packet.
+### The server program `tun_server.py`
+
+`tun_server.py` runs on the VPN server, `router`. It is a standard UDP server program: it listens on port `9090` and prints whatever it receives. It assumes that the UDP payload is an IP packet, so it casts the payload to a Scapy `IP` object, and prints the source and destination addresses of the enclosed packet.
 
 ```python
 #!/usr/bin/env python3
@@ -20,7 +22,11 @@ while True:
    print("   Inside: {} --> {}".format(pkt.src, pkt.dst))
 ```
 
-**Implement the client program `tun_client.py`.** First, modify the TUN program `tun.py`: rename it, and call it `tun_client.py`. Sending data to another computer over UDP is standard socket programming. Replace the `while` loop in the program with the following. Replace `SERVER_IP` and `SERVER_PORT` with the actual IP address and port number of the server program running on the VPN server.
+Save it as `tun_server.py` in `~/lab/volumes`, and make it executable with `chmod a+x tun_server.py`, as you did `tun.py` in Task 2.a.
+
+### The client program `tun_client.py`
+
+Rename your TUN program, `tun.py`, to `tun_client.py`. Sending data to another computer over UDP is standard socket programming. Replace the `while` loop in the program with the following. Replace `SERVER_IP` and `SERVER_PORT` with the IP address and port of the server program on the VPN server: `10.9.0.11` and `9090`.
 
 ```python
 # Create UDP socket
@@ -34,14 +40,21 @@ while True:
       sock.sendto(packet, (SERVER_IP, SERVER_PORT))
 ```
 
-**Testing.** Run `./tun_server.py` on the VPN server, and then run `./tun_client.py` on Host U. To test whether the tunnel works, `ping` any IP address in the `192.168.53.0/24` network. What is printed out on the VPN server? Why?
+### Testing
 
-Your ultimate goal is to access the hosts inside the private network `192.168.60.0/24` using the tunnel. `ping` Host V, and see whether the ICMP packet is sent to the VPN server through the tunnel. If not, what are the problems? You need to solve this problem, so the `ping` packet is sent through the tunnel. This is done through routing: packets going to the `192.168.60.0/24` network should be routed to the TUN interface and be given to the `tun_client.py` program. This command shows how to add an entry to the routing table:
+> **Note:** `client` and `router` are the VPN client and server, and both tabs are root shells.
+
+1. Run `./tun_server.py` in the `router` tab.
+2. Run `./tun_client.py` in the `client` tab.
+3. In a second `client` shell (`seedsh client`), `ping` any IP address in the `192.168.53.0/24` network, and watch what the server prints.
+4. `ping` Host V, `192.168.60.5`, and see whether the ICMP packets reach the VPN server through the tunnel.
+
+> **Questions:** What does the VPN server print for the first ping, and why? Do Host V's pings go through the tunnel? If not, what is the problem?
+
+Your goal is to reach the hosts in the private network `192.168.60.0/24` through the tunnel, so the pings to Host V must go through it. That is a job for routing: packets for the `192.168.60.0/24` network must be routed to the TUN interface, and so to `tun_client.py`. This command shows how to add an entry to the routing table:
 
 ```console
 # ip route add <network> dev <interface> via <router ip>
 ```
 
-Provide proof to demonstrate that when you `ping` an IP address in the `192.168.60.0/24` network, the ICMP packets are received by `tun_server.py` through the tunnel.
-
-> **Note:** `client` and `router` are the VPN client and server. Run `./tun_server.py` in the `router` tab and `./tun_client.py` in the `client` tab; both are root shells. Run `ping` in a second `client` shell (`seedsh client`).
+Add the route on `client`. Then `ping` an IP address in `192.168.60.0/24` again, and check that `tun_server.py` receives the ICMP packets through the tunnel.

@@ -1,18 +1,20 @@
-In static port forwarding, each port-forwarding tunnel forwards the data to a particular destination. If we want to forward data to multiple destinations, we need to set up multiple tunnels. For example, using port forwarding, we can successfully visit the blocked `example.com` website, but what if the firewall blocks many other sites? How do we avoid tediously establishing one SSH tunnel for each site? We can use dynamic port forwarding to solve this problem.
+A static tunnel forwards data to one destination, so reaching several destinations takes several tunnels. Port forwarding can get you to the blocked `example.com` website, but the firewall may block many other sites, and one SSH tunnel per site is tedious. In this task one tunnel, with dynamic port forwarding, reaches them all (see [Dynamic forwarding and SOCKS](#concepts-dynamic-forwarding-and-socks)).
 
-In the lab setup, the router already blocks `example.com`, so hosts on the internal network cannot access the `example.com` website. Please add firewall rules to the router, so two more websites are blocked. The choice of websites is up to individual students. Please provide evidence to show that the websites are indeed blocked.
+The router already blocks `example.com`, so the hosts on the internal network cannot reach that website. Add firewall rules to the router so that two more websites are blocked, and check that they are.
 
 > **Note:** If you did the lab task of Task 0, those rules are the ones this paragraph asks for.
 
 ### Task 2.1: Setting Up Dynamic Port Forwarding
 
-We can use `ssh` to create a dynamic port-forwarding tunnel between `B` and `A`. We run the following command on host `B`. In dynamic port forwarding, `B` is often called the proxy.
+`ssh` creates a dynamic port-forwarding tunnel between `B` and `A`. Run this command on host `B`, which in dynamic port forwarding is often called the proxy:
 
 ```
 $ ssh -4NT -D  <B's IP>:<B's port X>   <user id>@<A's IP>
 ```
 
-Regarding B's IP, typically we use `0.0.0.0`, indicating that our port forwarding will listen to the connection from all the interfaces on B. After the tunnel is set up, we can test it using the `curl` command. We specify a proxy option, so `curl` will send its HTTP request to the proxy B, which listens on port `X`. The proxy forwards the data received on this port to the other end of the tunnel (host A), from where the data will be further forwarded to the target website. The type of proxy is called SOCKS version 5, so that is why we specify `socks5h`.
+For B's IP you usually give `0.0.0.0`: the tunnel then listens for connections on all of B's interfaces.
+
+Test the tunnel with `curl`. Its proxy option makes `curl` send its HTTP request to the proxy, B, which listens on port `X`. The proxy forwards the data through the tunnel to its other end, host A, and A forwards it to the target website. This type of proxy is SOCKS version 5, which is why the URL says `socks5h`:
 
 ```
 $ curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
@@ -20,14 +22,15 @@ $ curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
 
 #### Lab task
 
-Please demonstrate that you can visit all the blocked websites using `curl` from hosts `B`, `B1` and `B2` on the internal network.
+Here B is `hostb` (`192.168.20.99`) and A is `hosta` (`10.8.0.99`, user `root`, password `dees`).
 
-> **Questions:** Please also answer the following questions:
+1. On `hostb`, create the dynamic port-forwarding tunnel to `hosta`.
+2. With `curl` through the proxy, visit all the blocked websites from hosts `B`, `B1` and `B2` on the internal network: `hostb`, `hostb1` and `hostb2`. The blocked websites are the stand-ins `www.example.com` and the two you blocked in Task 0.
+
+> **Questions:**
 >
-> 1. Which computer establishes the actual connection with the intended web server?
+> 1. Which computer makes the actual connection with the intended web server?
 > 2. How does this computer know which server it should connect to?
-
-> **Note:** The blocked websites are the stand-ins `www.example.com` and the two you blocked in Task 0.
 
 ### Task 2.2: Testing the Tunnel Using Browser
 
@@ -37,11 +40,9 @@ Please demonstrate that you can visit all the blocked websites using `curl` from
 
 ### Task 2.3: Writing a SOCKS Client Using Python
 
-For port forwarding to work, we need to specify where the data should be forwarded to (the final destination). In the static case, this piece of information is provided when we set up the tunnel, i.e., it is hard-wired into the tunnel setup. In the dynamic case, the final destination is dynamic, not specified during the setup, so how can the proxy know where to forward the data?
+For port forwarding to work, the tunnel must know where to forward the data: its final destination. A static tunnel is told when you set it up, so the destination is hard-wired into the tunnel. A dynamic tunnel is not told at setup, so how does the proxy know where to forward the data?
 
-Applications using a dynamic port forwarding proxy must tell the proxy where to forward their data. This is done through an additional protocol between the application and the proxy. A common protocol for such a purpose is the SOCKS (Socket Secure) protocol, which becomes a de facto proxy standard.
-
-Since the application needs to interact with the proxy using the SOCKS protocol, the application software must have a native SOCKS support in order to use SOCKS proxies. `curl` has such a support (so does Firefox), but we cannot directly use this type of proxy for the `telnet` program, because it does not provide a native SOCKS support. In this task, we implement a very simple SOCKS client program using Python.
+The application tells it, using an extra protocol between the application and the proxy. A common protocol for this is SOCKS (Socket Secure), a de facto proxy standard. So an application can use a SOCKS proxy only if it supports SOCKS itself. `curl` does, and so does Firefox, but `telnet` does not, so it cannot use this type of proxy directly. In this task you write a very simple SOCKS client in Python:
 
 ```
 #!/bin/env python3
@@ -62,8 +63,11 @@ while response:
 
 #### Lab task
 
-Please complete this program, and use it to access `http://www.example.com` from hosts `B`, `B1` and `B2`. The code given above is only for sending HTTP requests, not HTTPS requests (sending HTTPS requests is much more complicated due to the TLS handshake). For this task, students only need to send HTTP requests.
-
 > **Note:** SEED's file is `socks_client.py` in `/home/seed/lab`. Copy it to another name before you edit it, and do not name your copy `socks.py`: Python would then import your program instead of the `socks` module.
+
+1. Complete the program.
+2. Use it to visit `http://www.example.com` from hosts `B`, `B1` and `B2`, through the proxy from Task 2.1.
+
+The program sends only HTTP requests, not HTTPS requests: sending HTTPS requests is much more complicated, because of the TLS handshake. HTTP is all this task needs.
 
 > **Check:** the Check tests Task 2.1. It passes when `hostb1` gets `www.example.com`'s page through the SOCKS port of an `ssh` process on `hostb`, and the web site sees the request come from `hosta`. It also needs the router's egress rule for `www.example.com` to still stop `hostb1` from reaching the site directly. Keep the tunnel running when you press Check.

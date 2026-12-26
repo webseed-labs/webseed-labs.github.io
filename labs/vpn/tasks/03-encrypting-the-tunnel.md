@@ -1,10 +1,14 @@
-At this point, you have created an IP tunnel, but the tunnel is not protected. Only after you have secured the tunnel can you call it a VPN tunnel. To secure it, you need two goals: confidentiality and integrity. Confidentiality is achieved with encryption: the contents that go through the tunnel are encrypted. Integrity ensures that nobody can tamper with the traffic in the tunnel or launch a replay attack. It can be achieved with a Message Authentication Code (MAC). Both goals can be achieved with the Transport Layer Security protocol (TLS).
+Your tunnel carries packets, but it does not protect them. In this task you secure it with TLS; only a secured tunnel is a VPN tunnel.
 
-TLS is typically built on top of TCP. The sample VPN client and server in Task 2 use UDP, so first replace the UDP channel in your code with a TCP channel, and then establish a TLS session between the two ends of the tunnel. A sample TLS client and server (`tlsclient` and `tlsserver`) are explained in Chapter 25 of the SEED book, *Computer & Internet Security: A Hands-on Approach, 2nd Edition*. In your demonstration, use `tcpdump` to capture the traffic inside the VPN tunnel, and show that it is indeed encrypted.
+A secure tunnel needs two things. Confidentiality: what goes through the tunnel is encrypted. Integrity: no one can tamper with the traffic in the tunnel, or replay it, which a Message Authentication Code (MAC) ensures. The Transport Layer Security protocol (TLS) gives you both: see [TLS for the tunnel](#concepts-tls-for-the-tunnel).
 
-**Showing TLS traffic.** A traffic analyser identifies TLS/SSL traffic by port number: it knows `443` is the default port for HTTPS, but your VPN server listens on a different, non-standard port. (SEED's Wireshark steps for adding your port, and for decrypting the traffic with the server's private key, apply to Wireshark. `tcpdump` shows packets as they are and does not decrypt.)
+1. TLS is usually built on top of TCP. SEED's sample VPN client and server use UDP, so if yours do too, first replace the UDP channel in your code with a TCP channel.
+2. Set up a TLS session between the two ends of the tunnel, and send the tunnel's packets through it. Write the TLS part yourself with OpenSSL (`gcc ... -lssl -lcrypto`). Chapter 25 of the SEED book, *Computer & Internet Security: A Hands-on Approach, 2nd Edition*, explains a sample TLS client and server (`tlsclient` and `tlsserver`).
+3. Capture the traffic inside the tunnel, and see that it is encrypted: run `sudo tcpdump -i seednet -n -X` in the `seed@VM` tab, or use `-w` to save a capture. The `seed@VM` tab can sniff the whole `10.9.0.0/24` network through the `seednet` bridge.
 
-> **Note:** Write the TLS part yourself with OpenSSL (`gcc ... -lssl -lcrypto`). To see the tunnel's traffic, run `sudo tcpdump -i seednet -n -X` in the `seed@VM` tab, or use `-w` to save a capture. The `seed@VM` tab can sniff the whole `10.9.0.0/24` network through the `seednet` bridge.
+A traffic analyser identifies TLS/SSL traffic by port number: it knows `443` is the default port for HTTPS, but your VPN server listens on a different, non-standard port. SEED's steps for adding your port in Wireshark, and for decrypting the traffic with the server's private key, are for Wireshark. `tcpdump` shows packets as they are, and does not decrypt them.
+
+> **Questions:** In your capture, which parts of each packet can you still read, and which look random? What can someone on `seednet` still learn about your tunnel?
 
 > **Differs from SEED:** SEED's sample `tlsclient` and `tlsserver` are not in its repository, so they are not here. SEED shows the traffic in Wireshark.
 

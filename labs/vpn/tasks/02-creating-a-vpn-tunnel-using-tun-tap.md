@@ -1,10 +1,19 @@
-The enabling technology for TLS/SSL VPNs is TUN/TAP, which is widely implemented in modern operating systems. TUN and TAP are virtual network kernel drivers; they implement network devices that are supported entirely in software. TAP (as in network tap) simulates an Ethernet device and operates with layer-2 packets such as Ethernet frames. TUN (as in network tunnel) simulates a network-layer device and operates with layer-3 packets such as IP packets. With TUN/TAP, you can create virtual network interfaces.
+In this task you build the tunnel half of your VPN, with no protection yet: Task 3 adds TLS. Your client and server carry IP packets between their TUN interfaces, and routes send the private network's traffic through them.
 
-A user-space program is usually attached to the TUN/TAP virtual network interface. Packets that the operating system sends via the interface are delivered to the program. Packets that the program sends via the interface are injected into the operating system's network stack. To the operating system, it appears that the packets come from an external source through the virtual interface. The program can use the standard `read()` and `write()` system calls to receive packets from, or send packets to, the virtual interface.
+TLS/SSL VPNs are built on TUN/TAP, which most modern operating systems have. TUN and TAP are virtual network interfaces, made by kernel drivers entirely in software. A TAP interface (as in network tap) acts like an Ethernet device and carries layer-2 frames. A TUN interface (as in network tunnel) acts at the network layer and carries layer-3 packets, such as IP packets.
 
-The `vpnclient` and `vpnserver` programs are the two ends of a VPN tunnel. They communicate with each other using TCP or UDP, through sockets. In SEED's sample code the choice is UDP, for simplicity. Both programs connect to the hosting system through a TUN interface, through which they do two things: (1) get IP packets from the hosting system, so the packets can be sent through the tunnel, and (2) get IP packets from the tunnel, and forward them to the hosting system, which forwards the packets to their final destination. The following procedure creates a VPN tunnel with such a client and server.
+A user-space program sits behind the interface. Packets the operating system sends out of the interface go to the program. Packets the program writes to the interface enter the operating system's network stack, as if they had come in from outside through it. The program uses the standard `read()` and `write()` system calls for both.
 
-**Step 1: Run the VPN server.** Run your VPN server program on `server`. After it runs, a virtual TUN interface appears in the system (see it with `ifconfig -a`; the name is `tun0` in most cases, but it can be `tunX`, where `X` is a number). The new interface is not yet configured, so give it an IP address. Use `192.168.53.1` for this interface. The first command starts the server and blocks, so run the second command in another window.
+`vpnclient` and `vpnserver` are the two ends of the tunnel. They talk to each other through sockets, over TCP or UDP; SEED's sample code uses UDP, for simplicity. Each also sits behind a TUN interface, through which it does two things:
+
+- It gets IP packets from its system, and sends them through the tunnel.
+- It gets IP packets from the tunnel, and gives them to its system, which forwards them to their destination.
+
+> **Note:** Write your own `vpnclient` and `vpnserver`, as `vpnclient.c` and `vpnserver.c` or in any form you like, and run them as root in the `client` and `server` tabs. `ifconfig` and `route` are installed. Host V is `host-v`, at `192.168.60.5`.
+
+### Step 1: Run the VPN server
+
+Run your VPN server on `server`. A TUN interface appears: `ifconfig -a` shows it. It is `tun0` in most cases, but it can be `tunX`, where `X` is a number. The interface is not configured yet, so give it the address `192.168.53.1`. The server blocks, so run the second command in another shell on `server` (`seedsh server` in another tab):
 
 ```
 root@server:# ./vpnserver
@@ -12,13 +21,15 @@ Run the following command in another window:
 root@server:# ifconfig tun0 192.168.53.1/24 up
 ```
 
-Unless it is specifically configured, a computer acts only as a host, not as a gateway. The VPN server needs to forward packets between the private network and the tunnel, so it needs to function as a gateway, with IP forwarding enabled:
+A computer acts only as a host, not as a gateway, unless you configure it to be one. The VPN server forwards packets between the private network and the tunnel, so it must be a gateway, with IP forwarding on. On `server` it is already on; this is the command that turns it on:
 
 ```
 root@server:# sysctl net.ipv4.ip_forward=1
 ```
 
-**Step 2: Run the VPN client.** Run your VPN client program on `client`. The client connects to the VPN server, whose address your program needs (you type it on the command line, or it is in the program: change it as needed). This command blocks as well, so configure the `tun0` interface that the client creates from another window. Assign `192.168.53.5` to it.
+### Step 2: Run the VPN client
+
+Run your VPN client on `client`. It connects to the VPN server, so it needs the server's address, `10.9.0.11`: take it from the command line, or write it into the program. The client blocks too, so configure the `tun0` interface it creates from another shell on `client` (`seedsh client`). Give it the address `192.168.53.5`:
 
 ```
 root@client:# ./vpnclient
@@ -26,26 +37,45 @@ Run the following command in a different window:
 root@client:# ifconfig tun0 192.168.53.5/24 up
 ```
 
-**Step 3: Set up routing on the client and the server.** After the two steps above, the tunnel is established. Before you can use it, you need to set up routing paths on both machines to direct the intended traffic through the tunnel. On the client, direct all packets for the private network (`192.168.60.0/24`) to the `tun0` interface, from where they are forwarded through the VPN tunnel. Without this, you cannot reach the private network at all. Use the `route` command to add a routing entry. The following example routes the `10.20.30.0/24`-bound packets to the interface `eth0`:
+### Step 3: Set up routing on the client and the server
 
-```
-$ sudo route add -net 10.20.30.0/24 eth0
-```
+The tunnel is now up, but no traffic uses it until routes on both machines send the intended traffic into it.
 
-On both the client and the server, you also need a routing entry that directs all traffic for the `192.168.53.0/24` network to the `tun0` interface. This entry is usually added automatically when you assign `192.168.53.X` to `tun0`. If for some reason it is not, add it with `route`.
+1. On `client`, route all packets for the private network, `192.168.60.0/24`, to `tun0`, which passes them through the tunnel. Without this route the private network cannot be reached at all. The `route` command adds the route. This example routes packets for `10.20.30.0/24` to the interface `eth0`:
 
-**Step 4: Set up routing on Host V.** When Host V replies to a packet sent from Host U, it needs to route the packets to the VPN server, from where they can be fed into the tunnel towards the other end. You need to find out what entry to add, and then use the `route` command to add it. Hint (SEED's): when Host V receives a packet from Host U (through the tunnel), you need to know the source IP of the packet. In the reply, that source becomes the destination IP, which the routing table uses. So you need to work out the source IP of the packets from U to V, and set the routing correctly.
+   ```
+   $ sudo route add -net 10.20.30.0/24 eth0
+   ```
 
-**Step 5: Test the VPN tunnel.** After everything is set up, access Host V from Host U through the tunnel. Run these tests with `ping` and `telnet`, and report your results. Use `tcpdump` to capture the network traffic on all the interfaces on the client, and point out which packets are part of the tunnel traffic and which are not.
+   So in the `client` tab, run `route add -net 192.168.60.0/24 tun0` (with your interface's name, if it is not `tun0`).
+2. On both `client` and `server`, packets for the `192.168.53.0/24` network must also go to `tun0`. Assigning the `192.168.53.X` address to `tun0` usually adds this route. If it does not, add it with `route`.
 
-```
-root@client:# ping 192.168.60.5
-root@client:# telnet 192.168.60.5
-```
+### Step 4: Set up routing on Host V
 
-**Step 6: Tunnel-breaking test.** On Host U, `telnet` to Host V. While keeping the `telnet` connection alive, break the VPN tunnel. Then type something in the `telnet` window, and report what you observe. Then reconnect the VPN tunnel. What happens to the `telnet` connection? Is it broken, or resumed? Describe and explain your observations.
+When Host V replies to a packet from Host U, the reply must go to the VPN server, which feeds it into the tunnel towards the other end. Work out which routing entry Host V needs for that. Then look at Host V's routing table, and if no entry there does the job, add one with `route`.
 
-> **Note:** Write your own `vpnclient` and `vpnserver`, as `vpnclient.c` and `vpnserver.c` or in any form you like, and run them as root in the `client` and `server` tabs. `ifconfig` and `route` are installed. IP forwarding is already enabled on `server`. Host V is `host-v`, at `192.168.60.5`, and the login for `telnet` is `seed`, password `dees`. Capture the traffic with `tcpdump`.
+SEED's hint: when Host V receives a packet from Host U through the tunnel, find its source IP address. In the reply, that address becomes the destination, which is what the routing table looks at. So work out the source address of U's packets at V, and set the routing to match.
+
+### Step 5: Test the VPN tunnel
+
+1. Capture the traffic on the client's interfaces: run `tcpdump -i eth0 -n` and `tcpdump -i tun0 -n` in two more shells on `client`.
+2. Reach Host V from Host U through the tunnel, with `ping` and `telnet` (login `seed`, password `dees`):
+
+   ```
+   root@client:# ping 192.168.60.5
+   root@client:# telnet 192.168.60.5
+   ```
+
+> **Questions:** Do `ping` and `telnet` both work? Which of the packets you captured are tunnel traffic, and which are not? How does a packet on `tun0` relate to the one that carries it on `eth0`?
+
+### Step 6: Tunnel-breaking test
+
+1. On Host U, `telnet` to Host V, and log in.
+2. Keep the `telnet` connection open, and break the VPN tunnel: for example, stop your `vpnclient`.
+3. Type something in the `telnet` window.
+4. Reconnect the VPN tunnel: start the program again, and redo its configuration from Steps 2 and 3 if it is gone.
+
+> **Questions:** What happens when you type while the tunnel is down? Once the tunnel is back, is the `telnet` connection broken, or does it resume? Explain why.
 
 > **Differs from SEED:** SEED's `vpnclient` and `vpnserver` samples are not in its repository (see the Lab environment step), so they are not here. SEED's commands use `192.168.60.101` for Host V; here it is `192.168.60.5`. SEED suggests Wireshark; here you use `tcpdump`.
 

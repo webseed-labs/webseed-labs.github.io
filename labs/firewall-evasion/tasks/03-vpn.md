@@ -1,4 +1,4 @@
-VPN is often used to bypass firewalls. In this task, we will use VPN to bypass ingress and egress firewalls. OpenVPN is a powerful tool that we can use, but in this task, we will simply use SSH, which is often called the poor man's VPN. We need to change some default SSH settings on the server to allow VPN creation. The changes made in `/etc/ssh/sshd_config` are listed in the following. They are already enabled in `hosta` and `hostb`.
+VPNs are often used to bypass firewalls. In this task you use VPNs to bypass the ingress firewall, then the egress firewall. OpenVPN is a powerful tool for this, but here you use SSH, often called the poor man's VPN (see [VPNs over SSH](#concepts-vpns-over-ssh)). Some of SSH's default settings must change on the server before it allows VPNs. These are the changes in `/etc/ssh/sshd_config`, and they are already made in `hosta` and `hostb`:
 
 ```
 PermitRootLogin yes
@@ -7,13 +7,13 @@ PermitTunnel    yes
 
 ### Task 3.1: Bypassing Ingress Firewall
 
-To create a VPN tunnel from a client to a server, we run the following `ssh` command. This command creates a TUN interface `tun0` on the VPN client and server machines, and then connects these two TUN interfaces using an encrypted TCP connection. Both zeros in option `0:0` mean `tun0`. A detailed explanation of the `-w` option can be found in the manual of SSH.
+This `ssh` command creates a VPN tunnel from a client to a server. It creates a TUN interface, `tun0`, on the VPN client and on the server, and joins the two TUN interfaces with an encrypted TCP connection. Each zero in the option `0:0` means `tun0`. The SSH manual explains the `-w` option in detail.
 
 ```console
 # ssh -w 0:0 root@<VPN Server's IP>
 ```
 
-It should also be noted that creating TUN interfaces requires the root privilege, so we need to have the root privilege on both ends of the tunnel. That is why we run it inside the root account, and also SSH into the root account on the server. The above command only creates a tunnel; further configuration is needed on both ends of the tunnel. The following improved command includes some of the configuration commands:
+Creating TUN interfaces needs root privilege, so you need root on both ends of the tunnel. That is why you run the command as root, and log in to the root account on the server. The command only creates the tunnel: both ends need more configuration. This improved command includes some of it:
 
 ```console
 # ssh -w 0:0 root@<VPN Server's IP> \
@@ -25,19 +25,24 @@ It should also be noted that creating TUN interfaces requires the root privilege
 root@<VPN Server's IP> password: ****     <- Password: dees
 ```
 
-The `LocalCommand` entry specifies the command running on the VPN client side. It configures the client-side TUN interface: assigning the `192.168.53.88/24` address to the interface and bringing it up. The `RemoteCommand` entry specifies the command running on the VPN server side. It configures the server-side TUN interface. The configuration is incomplete, and further configuration is still needed.
+The `LocalCommand` entry is the command that runs on the VPN client. It configures the client's TUN interface: it gives the interface the address `192.168.53.88/24` and brings it up. The `RemoteCommand` entry is the command that runs on the VPN server, and configures the server's TUN interface. This configuration is not complete: more is still needed.
 
 #### Lab task
 
-Please create a VPN tunnel between `A` and `B`, with `B` being the VPN server. Then conduct all the necessary configuration. Once everything is set up, please demonstrate that you can telnet to `B`, `B1` and `B2` from the outside network. Please capture the packet trace, and explain why the packets are not blocked by the firewall.
+1. Create a VPN tunnel between `A` and `B`, with `B` as the VPN server: run the command on `hosta`, with `hostb`'s address, `192.168.20.99`.
+2. Do all the configuration the tunnel still needs.
+3. Start `tcpdump` on the machines whose traffic you want to see.
+4. From the outside network, telnet to `B`, `B1` and `B2` (`hostb`, `hostb1` and `hostb2`) through the tunnel.
+
+> **Questions:** In your capture, what do the tunnel's packets look like as they cross the router? Why does the firewall not block them?
 
 ### Task 3.2: Bypassing Egress Firewall
 
-In this task, we will use VPN to bypass the egress firewall. In our setup, we have blocked three external websites, so the hosts on `192.168.20.0/24` cannot access these websites. The objective of this task is to use the VPN tunnelling technique to bypass these rules. This objective is the same as that of Task 2, except that this time we use VPN, instead of dynamic port forwarding. The command for creating VPN tunnels is similar to that in Task 3.1. In this task, we use `B` as the VPN client and `A` as the VPN server.
+Now use a VPN to bypass the egress firewall. The router blocks three external websites, so the hosts on `192.168.20.0/24` cannot reach them. Your goal is the same as in Task 2, but with a VPN in place of dynamic port forwarding. Create the tunnel as in Task 3.1, but this time `B` is the VPN client and `A` the VPN server.
 
-It should be noted that when a packet generated on the VPN client is sent to the VPN server via the tunnel, the source IP address of the packet will be `192.168.53.88` according to our setup. When this packet goes out, it goes to the Internet's gateway, where the reply packet will come back. This is where the problem comes up: the gateway knows nothing about the `192.168.53.0/24` network, because this is the one that we create internally for our TUN interface, and it has no idea how to route to this network, much less knowing that the packet should be given to the VPN server. As a result, the reply packet from the web site will be dropped.
+There is a problem to solve first. A packet from the VPN client goes through the tunnel to the VPN server with the source IP address `192.168.53.88`, as set up above. The VPN server sends it on to the Internet's gateway, and the website's reply comes back to that gateway. But the gateway knows nothing about the `192.168.53.0/24` network: you made it up for your TUN interfaces. So the gateway has no route to it, and no idea that the packet should go to the VPN server. The reply from the website is dropped.
 
-To solve this problem, we will set up our own NAT server on the VPN server, so when packets from `192.168.53.88` go out, their source IP addresses are always replaced by the VPN server `A`'s IP address (`10.8.0.99`). We can use the following command to create a NAT server on the `eth0` interface of the VPN server.
+To solve this, set up your own NAT server on the VPN server. Then, as packets from `192.168.53.88` go out, their source IP address is always replaced with the IP address of the VPN server, `A` (`10.8.0.99`). This command creates a NAT server on the VPN server's `eth0` interface:
 
 ```console
 # iptables -t nat -A POSTROUTING -j MASQUERADE -o eth0
@@ -45,7 +50,12 @@ To solve this problem, we will set up our own NAT server on the VPN server, so w
 
 #### Lab task
 
-Please set up a VPN tunnel between `B` and `A`, with `A` being the VPN server. Please demonstrate that you can use this VPN tunnel to successfully reach the blocked websites from hosts `B`, `B1` and `B2`. Please capture the packet trace, and explain why the packets are not blocked by the firewall.
+1. Create a VPN tunnel between `B` and `A`, with `A` as the VPN server: run the command on `hostb`, with `hosta`'s address, `10.8.0.99`.
+2. Set up NAT on `hosta`, and do the rest of the configuration the tunnel needs.
+3. Start `tcpdump` on the machines whose traffic you want to see.
+4. Reach the blocked websites through the tunnel from `B`, `B1` and `B2`, with `curl`.
+
+> **Questions:** In your capture, which source address do the requests carry when they leave `hosta` for the website? Why does the firewall not block the tunnel's packets?
 
 > **Differs from SEED:** In SEED's VM, the packet goes out through VirtualBox's NAT server. Here the same thing happens at the VM, which is the Internet's gateway (`10.8.0.1`) and serves the stand-in web sites.
 
