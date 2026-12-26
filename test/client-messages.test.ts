@@ -10,19 +10,19 @@ test("the boot progress reads as a status line", () => {
 });
 
 test("the unsupported banner names the problems and the supported browsers", () => {
-  const text = MSG.unsupported(["no JSPI", "no memory64"]);
+  const text = LATER.boot.unsupported(["no JSPI", "no memory64"]);
   assert.match(text, /\(no JSPI; no memory64\)/);
   assert.match(text, /Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later/);
 });
 
 test("the stopped message promises saved files only when there is a data disk", () => {
-  assert.match(MSG.stopped("power off", true), /Your files are saved/);
-  assert.doesNotMatch(MSG.stopped("power off", false), /files are saved/);
-  assert.match(MSG.stopped("power off", false), /not saved/);
+  assert.match(LATER.boot.stopped("power off", true), /Your files are saved/);
+  assert.doesNotMatch(LATER.boot.stopped("power off", false), /files are saved/);
+  assert.match(LATER.boot.stopped("power off", false), /not saved/);
 });
 
 test("the one-CPU notice does not promise that reloading helps", () => {
-  assert.doesNotMatch(MSG.oneCpu, /[Rr]eload/);
+  assert.doesNotMatch(LATER.boot.oneCpu, /[Rr]eload/);
 });
 
 test("a help row folded away says what was opened", () => {

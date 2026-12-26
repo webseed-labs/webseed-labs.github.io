@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MSG } from "../site/client/messages.ts";
 import { LOW_SPACE_BYTES, diskChanged, pageStore, storagePlan, type StorageDeps } from "../site/client/storage.ts";
 
 const GB = 1024 ** 3;
@@ -23,25 +22,25 @@ test("normally the lab keeps its files on a data disk, with no notices", async (
 });
 
 test("without OPFS there is no data disk, and a notice says so", async () => {
-  assert.deepEqual(await storagePlan(deps({ opfs: false })), { opfs: false, dataDisk: false, notices: [MSG.noOpfs] });
+  assert.deepEqual(await storagePlan(deps({ opfs: false })), { opfs: false, dataDisk: false, notices: ["noOpfs"] });
 });
 
 test("a refused persist() gives a notice", async () => {
-  assert.deepEqual((await storagePlan(deps({ persist: false }))).notices, [MSG.notPersisted]);
-  assert.deepEqual((await storagePlan(deps({ persist: "throws" }))).notices, [MSG.notPersisted]);
+  assert.deepEqual((await storagePlan(deps({ persist: false }))).notices, ["notPersisted"]);
+  assert.deepEqual((await storagePlan(deps({ persist: "throws" }))).notices, ["notPersisted"]);
 });
 
 test("a persist() that never settles does not hold the boot: it counts as refused", async () => {
   const stuck = { ...deps(), persist: () => new Promise<boolean>(() => {}) };
-  assert.deepEqual(await storagePlan(stuck, 20), { opfs: true, dataDisk: true, notices: [MSG.notPersisted] });
+  assert.deepEqual(await storagePlan(stuck, 20), { opfs: true, dataDisk: true, notices: ["notPersisted"] });
 });
 
 test("little space left: a new lab runs without a data disk, an existing one keeps its disk", async () => {
   const low = { quota: LOW_SPACE_BYTES, usage: 1 };
-  assert.deepEqual(await storagePlan(deps(low)), { opfs: true, dataDisk: false, notices: [MSG.lowSpace] });
+  assert.deepEqual(await storagePlan(deps(low)), { opfs: true, dataDisk: false, notices: ["lowSpace"] });
   const kept = await storagePlan(deps({ ...low, exists: true }));
   assert.equal(kept.dataDisk, true);
-  assert.deepEqual(kept.notices, [MSG.lowSpaceSaved]);
+  assert.deepEqual(kept.notices, ["lowSpaceSaved"]);
 });
 
 test("diskChanged is true only when a different disk was seen before", () => {

@@ -106,7 +106,7 @@ test("a failed setup shows its output and offers Reset lab, which repairs it", {
   await waitForText(page, "#pane-0", /BROKE-2/);
   await page.reload();
   await waitForText(page, "#state", new RegExp(`^${MSG.state.setupFailed}$`), 120_000);
-  await waitForText(page, "#banner", new RegExp(MSG.setupFailed.slice(0, 30)));
+  await waitForText(page, "#banner", new RegExp(LATER.boot.setupFailed.slice(0, 30)));
   await waitForText(page, "#pane-0", /\/opt\/seed\/run/);
   await page.locator("#banner button", { hasText: MSG.resetLab }).click();
   await Promise.all([page.waitForEvent("load", { timeout: 60_000 }), answerReset(page, LATER.reset.only)]);

@@ -1,6 +1,5 @@
 // Where the lab keeps the student's files (spec 8.7 and 12): a data disk in
 // OPFS when the browser allows, with notices when it may not last.
-import { MSG } from "./messages.ts";
 
 /** Below this much free quota, a new lab runs without a data disk. */
 export const LOW_SPACE_BYTES = 256 * 1024 * 1024;
@@ -14,13 +13,16 @@ export interface StorageDeps {
   persist(): Promise<boolean>;
 }
 
+/** What the page says about where the lab's files are kept: notPersisted is MSG's, the rest LATER.boot's (they are rare). */
+export type StorageNotice = "noOpfs" | "lowSpace" | "lowSpaceSaved" | "notPersisted";
+
 export interface StoragePlan {
   /** OPFS answers here. */
   opfs: boolean;
   /** Boot with the lab's data disk. */
   dataDisk: boolean;
   /** Notices to show before boot. */
-  notices: string[];
+  notices: StorageNotice[];
 }
 
 /** How long the boot waits for persist(): Firefox may ask the student, and the answer can take any time. */
@@ -38,15 +40,15 @@ function persistOrTimeout(deps: StorageDeps, timeoutMs: number): Promise<boolean
 }
 
 export async function storagePlan(deps: StorageDeps, persistTimeoutMs = PERSIST_TIMEOUT_MS): Promise<StoragePlan> {
-  if (!(await deps.opfsAvailable().catch(() => false))) return { opfs: false, dataDisk: false, notices: [MSG.noOpfs] };
+  if (!(await deps.opfsAvailable().catch(() => false))) return { opfs: false, dataDisk: false, notices: ["noOpfs"] };
   const { quota, usage = 0 } = await deps.estimate().catch(() => ({ quota: undefined, usage: 0 }));
   if (quota !== undefined && quota - usage < LOW_SPACE_BYTES) {
     return (await deps.hasDataDisk().catch(() => false))
-      ? { opfs: true, dataDisk: true, notices: [MSG.lowSpaceSaved] }
-      : { opfs: true, dataDisk: false, notices: [MSG.lowSpace] };
+      ? { opfs: true, dataDisk: true, notices: ["lowSpaceSaved"] }
+      : { opfs: true, dataDisk: false, notices: ["lowSpace"] };
   }
   const persisted = (await deps.persisted().catch(() => false)) || (await persistOrTimeout(deps, persistTimeoutMs));
-  return { opfs: true, dataDisk: true, notices: persisted ? [] : [MSG.notPersisted] };
+  return { opfs: true, dataDisk: true, notices: persisted ? [] : ["notPersisted"] };
 }
 
 export function browserStorage(nav: Navigator, opfsAvailable: () => Promise<boolean>, hasDataDisk: () => Promise<boolean>): StorageDeps {

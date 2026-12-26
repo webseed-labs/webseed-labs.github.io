@@ -41,7 +41,8 @@ const layout = (page: Page) =>
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
     const box = (id: string) => {
       const r = document.querySelector(id)!.getBoundingClientRect();
-      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
+      // The edges are rounded on their own: y and h rounded apart can add up to a pixel more (a bar of 108.56 px).
+      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom), right: Math.round(r.right) };
     };
     const d = document.getElementById("divider")!;
     return {
@@ -69,13 +70,13 @@ test("at every size the split fills the screen and the page never scrolls; wide 
     const l = await layout(page);
     const at = `${width}x${height}`;
     assert.equal(l.scrolls, false, `${at}: the page scrolls`);
-    assert.equal(l.instructions.y + l.instructions.h <= height && l.workspace.y + l.workspace.h === height, true, `${at}: ${JSON.stringify(l)}`);
+    assert.equal(l.instructions.bottom <= height && l.workspace.bottom === height, true, `${at}: ${JSON.stringify(l)}`);
     if (side) {
       assert.equal(l.orientation, "vertical", at);
-      assert.ok(l.workspace.x > l.instructions.x + l.instructions.w - 1 && l.workspace.x + l.workspace.w === width, `${at}: ${JSON.stringify(l)}`);
+      assert.ok(l.workspace.x > l.instructions.right - 1 && l.workspace.right === width, `${at}: ${JSON.stringify(l)}`);
     } else {
       assert.equal(l.orientation, "horizontal", at);
-      assert.ok(l.workspace.y > l.instructions.y + l.instructions.h - 1 && l.workspace.w === width, `${at}: ${JSON.stringify(l)}`);
+      assert.ok(l.workspace.y > l.instructions.bottom - 1 && l.workspace.w === width, `${at}: ${JSON.stringify(l)}`);
     }
   }
   await page.close();

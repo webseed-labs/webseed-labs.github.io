@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
+import { LATER } from "../../site/client/messages-later.ts";
 import { diskKey } from "../../site/client/storage.ts";
 import { FIXTURE_SITE, openChrome, startServer, waitForReady, waitForText } from "./support.ts";
 
@@ -30,7 +31,7 @@ test("the first visit reloads once, then the page is cross-origin isolated", { t
     await waitForText(page, "#state", /^(?!Loading the page$|Checking your browser$).+/);
     await page.waitForLoadState("load");
     assert.equal(loads, 2, "one reload");
-    assert.equal(await page.locator(".notice", { hasText: MSG.oneCpu }).count(), 0);
+    assert.equal(await page.locator(".notice", { hasText: LATER.boot.oneCpu }).count(), 0);
     assert.deepEqual(problems, [], "no page errors or failed requests (COEP) after the reload");
     loads = 0;
     await page.reload();
@@ -48,7 +49,7 @@ test("without service workers the page says why the lab machine cannot start, an
     const before = server.paths.length;
     await page.goto(`${server.url}/labs/hello/`);
     await waitForText(page, "#state", new RegExp(`^${MSG.state.unsupported}$`));
-    assert.equal(await page.locator("#banner").textContent(), MSG.noWorker);
+    assert.equal(await page.locator("#banner").textContent(), LATER.boot.noWorker);
     assert.equal(await page.evaluate(() => crossOriginIsolated), false);
     assert.deepEqual(server.paths.slice(before).filter((p) => p.startsWith("/disk/")), []);
   } finally {
@@ -66,7 +67,7 @@ test("notices do not push the workspace below the fold, and can be dismissed", {
     // A disk other than last visit's: the page says so in a notice.
     await page.evaluate((key) => localStorage.setItem(key, "0".repeat(64)), diskKey("hello"));
     await page.reload();
-    await waitForText(page, "body", new RegExp(MSG.diskChanged.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    await waitForText(page, "body", new RegExp(LATER.boot.diskChanged.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     await waitForReady(page);
     // Notices must not push the workspace below the fold: as shown, then with one more.
     const measure = () =>
@@ -86,7 +87,7 @@ test("notices do not push the workspace below the fold, and can be dismissed", {
     assert.equal(after.notices, before.notices + 1);
     assert.ok(after.bottom <= after.height, `${after.notices} notices: the workspace ends at ${after.bottom}, the viewport is ${after.height}`);
     // A notice can be dismissed, which gives its room back to the split.
-    const changed = page.locator(".notice", { hasText: MSG.diskChanged }).first();
+    const changed = page.locator(".notice", { hasText: LATER.boot.diskChanged }).first();
     await changed.getByRole("button", { name: MSG.dismiss }).click();
     assert.equal((await measure()).notices, after.notices - 1);
   } finally {
@@ -104,7 +105,7 @@ test("a second tab of the same lab says it is open elsewhere", { timeout: 120_00
     const second = await chrome.context.newPage();
     await second.goto(`${server.url}/labs/hello/`);
     await waitForText(second, "#state", new RegExp(`^${MSG.state.elsewhere}$`));
-    assert.equal(await second.locator("#banner").textContent(), MSG.elsewhere);
+    assert.equal(await second.locator("#banner").textContent(), LATER.boot.elsewhere);
     assert.equal(await second.locator("#tabs [role=tab]").count(), 0, "no terminals");
   } finally {
     await chrome.close();

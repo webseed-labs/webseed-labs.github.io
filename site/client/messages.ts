@@ -20,24 +20,7 @@ export const MSG = {
     failed: "Could not start",
     resetting: "Resetting the lab",
   },
-  unsupported: (problems: string[]) =>
-    `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions still work.`,
-  noWorker: "This page could not start its service worker, which brings the lab machine its disk. Your browser may block it for this site (for example, if the site may not keep data). Allow that, then reload the page. The instructions still work.",
-  oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower.",
-  elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
-  noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
-  lowSpace: "Your browser has little storage space left for this site, so the lab runs without saving your files. Use Export to keep a copy of your work.",
-  lowSpaceSaved: "Your browser has little storage space left for this site. Use Export to keep a copy of your work.",
   notPersisted: "Your browser may clear this lab's files if it runs short of space. Use Export now and then to keep a copy of your work.",
-  diskChanged: "The lab machine's disk has been updated since your last visit. If anything misbehaves, use Export, then Reset lab.",
-  diskError: "The lab machine could not save to its disk, perhaps because your browser's storage is full. Use Export to keep a copy of your work, then reload the page.",
-  setupFailed: "The lab's setup did not finish. Its output is in the first terminal. Reset lab starts the lab again on a fresh machine.",
-  stopped: (reason: string, saved: boolean) =>
-    saved
-      ? `The lab machine stopped (${reason}). Your files are saved.`
-      : `The lab machine stopped (${reason}). Your files from this visit are not saved, and Restart starts again without them.`,
-  bootFailed: (reason: string) => `The lab machine could not start (${reason}). Reload the page to try again.`,
-  resetFailed: (reason: string) => `Reset did not finish (${reason}). Reload the page and try again.`,
   /** Reset lab's question (site/client/reset-ask.ts; boot.ts asks it with the browser's confirm() if that cannot load). Its answers are messages-later.ts. */
   reset: {
     ask: "Reset this lab? This deletes your files, Check results and the help you opened for this lab, and starts a fresh machine.",

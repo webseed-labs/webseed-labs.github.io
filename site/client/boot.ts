@@ -24,7 +24,7 @@ import { Split } from "./split.ts";
 import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
-import { Ui } from "./ui.ts";
+import { Ui, type BannerAction } from "./ui.ts";
 import type { ResetChoice } from "./reset-ask.ts";
 
 type Sdk = typeof import("unkernel/web");
@@ -90,6 +90,15 @@ if (config.help) {
 }
 
 const reason = (e: unknown) => cleanText(e instanceof Error ? e.message : String(e), 1000);
+/** The boot's rare outcomes' messages, fetched only when one happens (spec 10's page-code budget). */
+const rare = () => import("./messages-later.ts").then((m) => m.LATER.boot);
+type Rare = Awaited<ReturnType<typeof rare>>;
+/** A rare outcome's banner, once its message has arrived; if it cannot (no network), `fallback` with the same actions, or none if both are empty. */
+function rareBanner(text: (t: Rare) => string, fallback: string, ...actions: BannerAction[]): void {
+  void rare().then(text, () => fallback).then((s) => {
+    if (s || actions.length) ui.banner(s, ...actions);
+  });
+}
 
 /** Save to the lab (hints and answers spec 4.4): the file, as seed, under ~/lab/answers/ only. */
 async function saveAnswer(vm: WorkerKernel, name: string, text: string): Promise<void> {
@@ -217,7 +226,7 @@ async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
     resetting = false;
     enterStopped();
     resetButton.disabled = false;
-    ui.banner(MSG.resetFailed(reason(e)), { label: MSG.reload, run: () => location.reload() });
+    rareBanner((t) => t.resetFailed(reason(e)), reason(e), { label: MSG.reload, run: () => location.reload() });
   }
 }
 
@@ -229,20 +238,20 @@ async function main(): Promise<void> {
   const support = await checkSupport();
   if (!support.ok) {
     ui.state(MSG.state.unsupported, "none");
-    ui.banner(MSG.unsupported(support.problems));
+    rareBanner((t) => t.unsupported(support.problems), support.problems.join("; "));
     return;
   }
   const isolation = await ensureIsolation();
   if (isolation === "no-worker") {
     ui.state(MSG.state.unsupported, "none");
-    ui.banner(MSG.noWorker);
+    rareBanner((t) => t.noWorker, "");
     return;
   }
   const isolated = isolation === "isolated";
-  if (!isolated) ui.notice(MSG.oneCpu);
+  if (!isolated) void rare().then((t) => ui.notice(t.oneCpu), () => {});
   if (!(await holdLabLock(config.id))) {
     ui.state(MSG.state.elsewhere, "none");
-    ui.banner(MSG.elsewhere);
+    rareBanner((t) => t.elsewhere, "");
     return;
   }
   // A web lab's Browser tab code (and wland's) loads while the machine boots.
@@ -257,14 +266,15 @@ async function main(): Promise<void> {
   );
   // That the browser may clear the files is said while the machine starts, not above the work (a notice).
   for (const n of storage.notices) {
-    const note = n === MSG.notPersisted ? document.querySelector(".boot-note") : null;
-    if (note) note.textContent += ` ${n}`;
-    else ui.notice(n);
+    const note = n === "notPersisted" ? document.querySelector(".boot-note") : null;
+    if (note) note.textContent += ` ${MSG.notPersisted}`;
+    else if (n === "notPersisted") ui.notice(MSG.notPersisted);
+    else void rare().then((t) => ui.notice(t[n]), () => {});
   }
   const resetButton = ui.button("reset");
   resetButton.disabled = false;
   resetButton.addEventListener("click", () => void reset(sdk, storage.opfs));
-  if (diskChanged(pageStore, config.id, config.disk.sha256)) ui.notice(MSG.diskChanged);
+  if (diskChanged(pageStore, config.id, config.disk.sha256)) void rare().then((t) => ui.notice(t.diskChanged), () => {});
 
   ui.state(MSG.state.starting);
   const tree = bundleToTree(await bundle);
@@ -282,7 +292,7 @@ async function main(): Promise<void> {
         if (!aborted) ui.state(MSG.progress(p, false), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy", MSG.progress(p));
       },
       onDiskError: () => {
-        if (!aborted) ui.banner(MSG.diskError, { label: MSG.reload, run: () => location.reload() });
+        if (!aborted) rareBanner((t) => t.diskError, "", { label: MSG.reload, run: () => location.reload() });
       },
       log: (msg) => console.debug(`[unkernel] ${msg}`),
     }),
@@ -323,7 +333,7 @@ async function main(): Promise<void> {
   void vm.exited.then((r) => {
     if (aborted) return;
     enterStopped();
-    ui.banner(MSG.stopped(reason(r.reason || r.kind), storage.dataDisk), { label: MSG.restart, run: () => location.reload() });
+    rareBanner((t) => t.stopped(reason(r.reason || r.kind), storage.dataDisk), reason(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
 
   ui.state(MSG.state.settingUp);
@@ -354,7 +364,7 @@ async function main(): Promise<void> {
     });
   } else {
     ui.state(MSG.state.setupFailed, "none");
-    ui.banner(MSG.setupFailed, { label: MSG.resetLab, run: () => void reset(sdk, storage.opfs) });
+    rareBanner((t) => t.setupFailed, "", { label: MSG.resetLab, run: () => void reset(sdk, storage.opfs) });
   }
 }
 
@@ -362,5 +372,5 @@ main().catch((e: unknown) => {
   console.error(e);
   if (stopped || aborted) return;
   ui.state(MSG.state.failed, "none");
-  ui.banner(MSG.bootFailed(reason(e)));
+  rareBanner((t) => t.bootFailed(reason(e)), reason(e));
 });

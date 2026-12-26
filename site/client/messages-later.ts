@@ -1,5 +1,6 @@
-// The messages only code loaded on first use needs (help.ts, reset-ask.ts, export-run.ts): they come
-// with that code, not with every lab page (spec 10's page-code budget). The rest are messages.ts.
+// The messages only code loaded on first use needs (help.ts, reset-ask.ts, export-run.ts), and the
+// boot's rare outcomes (boot.ts loads them only then): they come with that code, not with every lab
+// page (spec 10's page-code budget). The rest are messages.ts.
 export const LATER = {
   /** Hints and answers (hints and answers spec 4.3): each task's row, and its parts' labels. */
   help: {
@@ -27,4 +28,24 @@ export const LATER = {
   /** meta.json's note (spec 8.6). */
   exportNote:
     "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files.",
+  /** The boot's rare outcomes, loaded only when one happens (boot.ts). */
+  boot: {
+    unsupported: (problems: string[]) =>
+      `This browser cannot run the lab machine (${problems.join("; ")}). Use Chrome or Edge 137 or later, Firefox 153 or later, or Safari 27 or later. The instructions still work.`,
+    noWorker: "This page could not start its service worker, which brings the lab machine its disk. Your browser may block it for this site (for example, if the site may not keep data). Allow that, then reload the page. The instructions still work.",
+    oneCpu: "This page is not cross-origin isolated, so the lab machine runs on one CPU and is slower.",
+    elsewhere: "This lab is open in another tab. Close it there, then reload this page.",
+    noOpfs: "This browser cannot store the lab's files here (for example, in a private window), so your work is lost when you close the tab. Use Export to keep a copy.",
+    lowSpace: "Your browser has little storage space left for this site, so the lab runs without saving your files. Use Export to keep a copy of your work.",
+    lowSpaceSaved: "Your browser has little storage space left for this site. Use Export to keep a copy of your work.",
+    diskChanged: "The lab machine's disk has been updated since your last visit. If anything misbehaves, use Export, then Reset lab.",
+    diskError: "The lab machine could not save to its disk, perhaps because your browser's storage is full. Use Export to keep a copy of your work, then reload the page.",
+    setupFailed: "The lab's setup did not finish. Its output is in the first terminal. Reset lab starts the lab again on a fresh machine.",
+    stopped: (reason: string, saved: boolean) =>
+      saved
+        ? `The lab machine stopped (${reason}). Your files are saved.`
+        : `The lab machine stopped (${reason}). Your files from this visit are not saved, and Restart starts again without them.`,
+    bootFailed: (reason: string) => `The lab machine could not start (${reason}). Reload the page to try again.`,
+    resetFailed: (reason: string) => `Reset did not finish (${reason}). Reload the page and try again.`,
+  },
 };
