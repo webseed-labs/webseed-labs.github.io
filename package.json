@@ -12,6 +12,7 @@
     "test:vm": "node scripts/build-labs.ts && node --test --test-concurrency=1 test/vm/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p site/client",
     "disk:build": "node disk/build.ts",
+    "disk:trace": "node disk/build.ts --trace && node disk/trace.ts",
     "labs:build": "node scripts/build-labs.ts",
     "test:web": "node site/build.ts && node site/build.ts --labs test/fixtures/labs --out out/site-fixture && node --test --test-concurrency=1 test/web/*.test.ts",
     "site:build": "node site/build.ts",

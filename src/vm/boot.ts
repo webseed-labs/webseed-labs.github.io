@@ -10,14 +10,15 @@ import {
   directBackend,
   fetchDistro,
   loadKernelModule,
+  type BlockDevice,
   type KernelInstance,
   type MountsOption,
 } from "unkernel/node";
 import { OUT, diskPath } from "../paths.ts";
 
 export interface BootOptions {
-  /** The distro image (default: diskPath()). */
-  distro?: string;
+  /** The distro image (default: diskPath()): a file, or a disk (disk/trace.ts logs one's reads). */
+  distro?: string | BlockDevice;
   memoryMiB?: number;
   cpus?: number;
   /** A data disk image (newDataDisk()). Without one, the root's changes stay in memory. */
@@ -27,6 +28,8 @@ export interface BootOptions {
   cmdline?: string;
   /** The host's network (disk builds only: labs run without one). */
   net?: boolean;
+  /** Offer kwshm, as a web lab's page does: Firefox in a window draws into it (disk/trace.ts). */
+  shm?: boolean;
 }
 
 export interface Vm {
@@ -89,7 +92,7 @@ export async function newDataDisk(path: string): Promise<void> {
 
 export async function bootVm(opts: BootOptions = {}): Promise<Vm> {
   const distro = opts.distro ?? diskPath();
-  if (!existsSync(distro)) throw new Error(`${distro} does not exist: run "npm run disk:build", or set WEBSEED_DISK`);
+  if (typeof distro === "string" && !existsSync(distro)) throw new Error(`${distro} does not exist: run "npm run disk:build", or set WEBSEED_DISK`);
   const cpus = opts.cpus ?? 2;
   const kernel = await kernelModule(cpus > 1);
   let cmdline: string | undefined;
@@ -112,6 +115,7 @@ export async function bootVm(opts: BootOptions = {}): Promise<Vm> {
     disks: opts.dataDisk ? [{ kind: "file", path: opts.dataDisk }] : [],
     ...(opts.mounts ? { mounts: opts.mounts } : {}),
     ...(opts.net ? { net: directBackend() } : {}),
+    ...(opts.shm ? { shm: true } : {}),
     ...(cmdline ? { cmdline } : {}),
     onOutput: (bytes) => keep(decoder.decode(bytes, { stream: true })),
     log: (msg) => keep(`[unkernel] ${msg}\n`),

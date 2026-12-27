@@ -277,6 +277,22 @@ test("a command block's Copy copies only the commands; Paste in terminal waits f
   await page.close();
 });
 
+test("on a wide screen only the instructions pane scrolls, on every step: the page itself does not", async () => {
+  // A short window puts each step's task list below the fold. Its screen-reader texts (.sr, position: absolute)
+  // once took the page as their containing block and stretched it, so a page on the Lab environment or the last
+  // step scrolled up and down, past a blank space under the lab.
+  const page = await open("/labs/guided/");
+  await page.setViewportSize({ width: 1280, height: 360 });
+  const ids = await page.locator("section.step").evaluateAll((s) => s.map((e) => e.id));
+  for (const id of ids) {
+    await page.evaluate((h) => (location.hash = h), id);
+    await expectShown(page, [id]);
+    const doc = await page.evaluate(() => ({ scroll: document.scrollingElement!.scrollHeight, client: innerHeight }));
+    assert.ok(doc.scroll <= doc.client, `on ${id}, the page is ${doc.scroll} px tall in a ${doc.client} px window`);
+  }
+  await page.close();
+});
+
 test("printing a lab page lays out one column and shows every step", async () => {
   const page = await open("/labs/guided/");
   await page.setViewportSize({ width: 1100, height: 800 });

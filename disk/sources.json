@@ -1,0 +1,15 @@
+[
+  {
+    "name": "erofs-utils-1.9.4.tar.gz",
+    "sha256": "7d135aa2550326a5acf20f53c518aea5a8900015ce50700044e40f818c31dd80",
+    "urls": [
+      "https://git.kernel.org/pub/scm/linux/kernel/git/xiang/erofs-utils.git/snapshot/erofs-utils-1.9.4.tar.gz",
+      "https://github.com/erofs/erofs-utils/archive/refs/tags/v1.9.4.tar.gz"
+    ]
+  },
+  {
+    "name": "zstd-1.5.7.tar.gz",
+    "sha256": "eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3",
+    "urls": ["https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz"]
+  }
+]

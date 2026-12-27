@@ -243,7 +243,7 @@ class DnsWatch(threading.Thread):
 
 class Watch:
     """The victim tab's requests and navigations, from Firefox's events (BiDi), for the tab and its
-    frames (top_of: a browsing context's top-level context, victim.Victim._top_of)."""
+    frames (top_of: a browsing context's top-level context, victim.Victim.top_of)."""
 
     def __init__(self, ctx, top_of=None):
         self.ctx = ctx
@@ -467,7 +467,7 @@ def open_page(v: Victim, tab: Tab, w: Watch) -> None:
     """Opens URL in the victim's tab. A page that fails (the server down, the name unknown) is no error here:
     Firefox answers such a navigation with an error at once, which is recorded as the page's own, unless
     the tab's network events already have it."""
-    m = v._command("browsingContext.navigate", {"context": tab._ctx, "url": URL, "wait": "none"})
+    m = v.command("browsingContext.navigate", {"context": tab.ctx, "url": URL, "wait": "none"})
     if m.get("type") != "error":
         return
     tab.wait(0.3)
@@ -509,17 +509,11 @@ def _visit(vid: str, visiting) -> tuple:
             started = time.time()
             tab = direct_tab(v)
             # The tab's frames too: victim.py maps each frame to its tab (its contextCreated comes first).
-            w = Watch(tab._ctx, top_of=v._top_of.get)
-            seen = v._event
-
-            def on_event(m):
-                seen(m)
-                w.event(m)
-
-            v._event = on_event
-            v._call("session.subscribe", {"events": ["network.beforeRequestSent", "network.responseCompleted", "network.fetchError",
-                                                     "browsingContext.navigationStarted"],
-                                          "contexts": [tab._ctx]}, "The victim's browser did not let the Check watch its tab. Run the Check again.")
+            w = Watch(tab.ctx, top_of=v.top_of)
+            v.watch(w.event)
+            v.call("session.subscribe", {"events": ["network.beforeRequestSent", "network.responseCompleted", "network.fetchError",
+                                                    "browsingContext.navigationStarted"],
+                                         "contexts": [tab.ctx]}, "The victim's browser did not let the Check watch its tab. Run the Check again.")
             open_page(v, tab, w)
             visiting(v.left() + 3)
             retried, server_up = False, None

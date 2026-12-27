@@ -58,3 +58,16 @@ for (const name of ["images.sh", "images.json", "elgg/php84.diff"]) {
     });
   });
 }
+
+// Boot 2's own inputs: how the image is packed and laid out.
+for (const name of ["pack.sh", "erofs-utils.sh", "erofs-utils.patch", "sources.json", "order/boot.txt", "order/web.txt", "order/labs.txt"]) {
+  test(`${name} changes the disk id but not the provisioning stamp`, () => {
+    withDiskCopy((dir) => {
+      const before = { id: diskId(dir), provision: provisionStamp(dir) };
+      const file = join(dir, name);
+      writeFileSync(file, Buffer.concat([readFileSync(file), Buffer.from("\n")]));
+      assert.notEqual(diskId(dir), before.id);
+      assert.equal(provisionStamp(dir), before.provision);
+    });
+  });
+}

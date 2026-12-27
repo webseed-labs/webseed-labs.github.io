@@ -4,7 +4,7 @@ student's own Firefox (started by seed-browser with --remote-debugging-port).
     import sys; sys.path.insert(0, "/usr/local/lib/seed")
     from victim import Victim, VictimError
 
-    with Victim(deadline=25) as v:
+    with Victim(deadline=35) as v:
         t = v.tab()                 # a background tab with its own cookie jar, and no proxy
         t.set_cookie("www.seed-server.com", "Elgg", value)
         t.goto("http://www.seed-server.com/profile/samy")
@@ -12,7 +12,8 @@ student's own Firefox (started by seed-browser with --remote-debugging-port).
         v.untouched()               # before a pass: the student left the tab alone
 
 The with block returns within `deadline` seconds of Victim() (the page stops a
-Check at 30 s), provided everything slow in it takes timeout=v.left(): every
+Check at 45 s, src/lab/check.ts; a lab's victim Checks give their Victim what
+is left of 39.5 s), provided everything slow in it takes timeout=v.left(): every
 call stops early enough to leave time for the cleanup, and v.left() is the time
 left for calls, so give it to anything else slow in the block
 (elgg.login(..., timeout=v.left()), elgg.sql(..., timeout=v.left())). If the
@@ -34,8 +35,13 @@ runs): a tab asked for with a proxy of its own (tab(proxy=...)) takes that.
 
 The Victim talks only to Firefox: before it connects, it checks that the
 socket listening on the port belongs to Firefox's main process (firefox-esr,
-seed's, running Firefox's own program), and fails with a hint if anything
-else listens there (NOT_FIREFOX).
+seed's, running Firefox's own program) and to no other process (one that
+holds the same socket could answer in Firefox's place), and fails with a hint
+if anything else listens there or holds it (NOT_FIREFOX).
+
+Labs' Checks that need more of BiDi than Tab offers use Victim.command(),
+commands() and call(), Tab.ctx, Victim.top_of() and Victim.watch() (every
+event Firefox sends, after the Victim's own handling).
 
 A Victim's tabs are background tabs in the student's Firefox window (out of
 its tab strip: userChrome.css hides every tab of a user context), where the
@@ -103,7 +109,8 @@ POPUP = ("A page in the Check's victim tab opened another tab or window (a pop-u
 DEVTOOLS = ("Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check "
             "cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).")
 NOT_FIREFOX = ("Something other than the lab's Firefox listens on Firefox's remote-control port (127.0.0.1:9222), so the Check cannot "
-               "use the browser. Stop that program (ss -ltnp names it), then run the Check again.")
+               "use the browser. Stop that program (sudo ss -ltnp names it), then restart Firefox (close its window and start it again "
+               "in the Browser tab: a Firefox that started while the port was taken has no remote control) and run the Check again.")
 
 PROMPT_OPENED = "browsingContext.userPromptOpened"
 CONTEXT_CREATED = "browsingContext.contextCreated"
@@ -229,30 +236,46 @@ def _listening(port):
     return inodes
 
 
+def _sockets_of(pid, inodes):
+    """The sockets of `inodes` (socket inode numbers, as text) that process
+    pid has open."""
+    held = set()
+    try:
+        fds = os.listdir(f"/proc/{pid}/fd")
+    except OSError:
+        return held
+    for fd in fds:
+        try:
+            link = os.readlink(f"/proc/{pid}/fd/{fd}")
+        except OSError:
+            continue
+        if link.startswith("socket:[") and link[8:-1] in inodes:
+            held.add(link[8:-1])
+    return held
+
+
 def firefox_on(port):
     """The pid of Firefox's main process (_is_firefox) that listens on `port`,
-    or None if nothing listens there. Raises _NotFirefox if anything else does
-    (every socket listening on the port must be that Firefox's)."""
-    left = _listening(port)
-    if not left:
+    or None if nothing listens there. Raises _NotFirefox if anything else does:
+    every socket listening on the port must be that Firefox's, and no other
+    process may have one open (one that does, given it or left it by Firefox's
+    process, could take the Check's connection in Firefox's place). Reads every
+    process's open files (0.03 s with a lab and Firefox running, 81 processes;
+    measured 2026-12-27), but only while the port is listened on."""
+    listening = _listening(port)
+    if not listening:
         return None
     found = None
     for pid in firefox_pids():
-        try:
-            fds = os.listdir(f"/proc/{pid}/fd")
-        except OSError:
-            continue
-        for fd in fds:
-            try:
-                link = os.readlink(f"/proc/{pid}/fd/{fd}")
-            except OSError:
-                continue
-            if link.startswith("socket:[") and link[8:-1] in left:
-                left.discard(link[8:-1])
-                found = pid
-        if not left:
-            return found
-    raise _NotFirefox()
+        if _sockets_of(pid, listening) == listening:
+            found = pid
+            break
+    if found is None:
+        raise _NotFirefox()
+    for pid in os.listdir("/proc"):
+        if pid.isdigit() and int(pid) != found and _sockets_of(pid, listening):
+            raise _NotFirefox()
+    return found
 
 
 def firefox_running():
@@ -411,6 +434,7 @@ class Victim:
         self._contexts = []  # our user contexts, one per tab
         self._uc_of = {}  # browsing context -> our user context: our tabs, their frames and popups
         self._top_of = {}  # browsing context -> its top-level context
+        self._watchers = []  # watch(): called with every event, after _event
         self._tabs = weakref.WeakValueDictionary()  # user context -> Tab (weak: a dropped Victim is freed at once)
         self._own = set()  # the top-level contexts of our tabs
         self._tops = {}  # every top-level context in our user contexts (ours, copies, popups) -> its originalOpener
@@ -458,7 +482,7 @@ class Victim:
         caps = {"alwaysMatch": {"unhandledPromptBehavior": {"default": "ignore"}}}
         try:
             self._session_asked = self._bidi.send("session.new", {"capabilities": caps})
-            m = self._bidi.recv(self._ops_end, [self._session_asked], self._event)[self._session_asked]
+            m = self._bidi.recv(self._ops_end, [self._session_asked], self._on_event)[self._session_asked]
         except _Timeout:
             raise VictimError(TIMEOUT) from None
         except (ConnectionClosed, OSError):
@@ -472,7 +496,7 @@ class Victim:
                 raise VictimError(STUCK)
             raise _hint("Firefox did not let the Check use it. Run the Check again.", f"{m.get('error')}: {m.get('message')}")
         self._session = m["result"]["sessionId"]
-        self._call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED, CONTEXT_DESTROYED, NAVIGATION_STARTED, MESSAGE]},
+        self.call("session.subscribe", {"events": [PROMPT_OPENED, CONTEXT_CREATED, CONTEXT_DESTROYED, NAVIGATION_STARTED, MESSAGE]},
                    "Firefox did not let the Check use it. Run the Check again.")
 
     def __enter__(self):
@@ -510,7 +534,7 @@ class Victim:
         # The student can change Firefox's proxy settings while it runs, and a
         # user context follows them unless it has a proxy of its own (measured).
         params = {"proxy": {"proxyType": "direct"}, **user_context}
-        made = self._commands([("browser.createUserContext", params)] * n)
+        made = self.commands([("browser.createUserContext", params)] * n)
         ucs = [(m.get("result") or {}).get("userContext") for m in made]
         self._contexts.extend(uc for uc in ucs if uc)
         self._check(made, hint)
@@ -518,7 +542,7 @@ class Victim:
         # tabs open a page (Firefox answers once every process has it).
         guard = ("script.addPreloadScript", {"functionDeclaration": SEEN_JS, "arguments": [{"type": "channel", "value": {"channel": SEEN}}],
                                              "userContexts": ucs, "sandbox": SANDBOX})
-        made = self._commands([guard] + [("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}) for uc in ucs])
+        made = self.commands([guard] + [("browsingContext.create", {"type": "tab", "userContext": uc, "background": True}) for uc in ucs])
         self._check(made, hint)
         tabs = []
         for uc, m in zip(ucs, made[1:]):
@@ -573,20 +597,39 @@ class Victim:
         ids = [self._bidi.send("script.evaluate", {"expression": "document.visibilityState", "target": {"context": c, "sandbox": SANDBOX},
                                                    "awaitPromise": False, "resultOwnership": "none"}) for c in ctxs]
         try:
-            got = self._bidi.recv(min(until, time.monotonic() + 1.0), [tree] + ids, self._event)
+            got = self._bidi.recv(min(until, time.monotonic() + 1.0), [tree] + ids, self._on_event)
         except _Timeout:
             return
         for c in (got[tree].get("result") or {}).get("contexts") or []:
             self._address(c.get("url"))
         for c, i in zip(ctxs, ids):
             r = got[i].get("result") or {}
-            if r.get("type") == "success" and _value(r.get("result")) not in ("hidden", None):
+            if r.get("type") == "success" and value(r.get("result")) not in ("hidden", None):
                 self._seen.add(c)
 
     def _address(self, url):
         """Notes a tab's address: a toolbox's (TOOLBOX) fails untouched()."""
         if isinstance(url, str) and url.strip().lower().startswith(TOOLBOX):
             self._devtools = True
+
+    def watch(self, fn) -> None:
+        """Calls fn(event) with every BiDi event that Firefox sends while the
+        Victim runs (the event's whole message: method, params), after the
+        Victim's own handling, so that top_of() already knows a frame that has
+        just been made. Events come while the Victim waits for Firefox (any
+        call, Tab.wait()). For a lab's Check that subscribes to more events
+        (call("session.subscribe", ...)) than the Victim does."""
+        self._watchers.append(fn)
+
+    def top_of(self, ctx):
+        """The top-level browsing context of ctx (a tab of this Victim's, or a
+        frame or pop-up in one of its user contexts), or None if unknown."""
+        return self._top_of.get(ctx)
+
+    def _on_event(self, m):
+        self._event(m)
+        for fn in list(self._watchers):
+            fn(m)
 
     def _event(self, m):
         p = m.get("params") or {}
@@ -624,18 +667,20 @@ class Victim:
                 t.prompts.append((p.get("type"), p.get("message")))
             self._bidi.send("browsingContext.handleUserPrompt", {"context": top, "accept": True})
 
-    def _command(self, method, params):
-        """Firefox's answer to a command, by the calls' end; else cleans up and raises."""
-        return self._commands([(method, params)])[0]
+    def command(self, method: str, params: dict) -> dict:
+        """Firefox's answer to a BiDi command (its whole message: an error
+        too), by the calls' end; else cleans up and raises a VictimError."""
+        return self.commands([(method, params)])[0]
 
-    def _commands(self, commands):
-        """Firefox's answers to commands sent at once, in order, by the calls'
-        end; else cleans up and raises."""
+    def commands(self, commands: list) -> list:
+        """Firefox's answers to BiDi commands, (method, params) pairs sent at
+        once (Firefox works on them side by side), in order, by the calls'
+        end; else cleans up and raises a VictimError."""
         if self._closed:
             raise VictimError(ENDED)
         try:
             ids = [self._bidi.send(method, params) for method, params in commands]
-            got = self._bidi.recv(self._ops_end, ids, self._event)
+            got = self._bidi.recv(self._ops_end, ids, self._on_event)
             return [got[i] for i in ids]
         except _Timeout:
             self._fail(TIMEOUT)
@@ -649,9 +694,10 @@ class Victim:
             if m.get("type") == "error":
                 raise _hint(hint, f"{m.get('error')}: {m.get('message')}")
 
-    def _call(self, method, params, hint):
-        """The result of a command; a BiDi error raises `hint` (with its details)."""
-        m = self._command(method, params)
+    def call(self, method: str, params: dict, hint: str) -> dict:
+        """The result of a BiDi command; a BiDi error raises the VictimError
+        `hint` (with its details), as command() does otherwise."""
+        m = self.command(method, params)
         if m.get("type") == "error":
             raise _hint(hint, f"{m.get('error')}: {m.get('message')}")
         return m.get("result") or {}
@@ -666,7 +712,7 @@ class Victim:
             while True:
                 if time.monotonic() >= self._next_poll:
                     self._poll(end)
-                self._bidi.recv(min(end, self._next_poll), (), self._event)
+                self._bidi.recv(min(end, self._next_poll), (), self._on_event)
                 if time.monotonic() >= end:
                     return
         except (ConnectionClosed, OSError):
@@ -814,35 +860,35 @@ class Tab:
     def set_cookie(self, domain: str, name: str, value: str, path: str = "/") -> None:
         """A cookie in this tab's cookie jar (as if the site had set it)."""
         cookie = {"name": name, "value": {"type": "string", "value": value}, "domain": domain, "path": path}
-        self._v._call("storage.setCookie", {"cookie": cookie, "partition": self._partition()},
+        self._v.call("storage.setCookie", {"cookie": cookie, "partition": self._partition()},
                       "The victim's browser did not take the Check's cookie. Run the Check again.")
 
     def cookies(self, domain: str) -> dict[str, str]:
         """This tab's cookies for `domain`, by name."""
-        r = self._v._call("storage.getCookies", {"filter": {"domain": domain}, "partition": self._partition()},
+        r = self._v.call("storage.getCookies", {"filter": {"domain": domain}, "partition": self._partition()},
                           "The Check could not read the victim's cookies. Run the Check again.")
         return {c["name"]: c["value"].get("value", "") for c in r.get("cookies", [])}
 
     def goto(self, url: str, wait: str = "complete") -> None:
         """Opens url and waits for it ("none", "interactive" or "complete")."""
-        self._v._call("browsingContext.navigate", {"context": self._ctx, "url": url, "wait": wait},
+        self._v.call("browsingContext.navigate", {"context": self._ctx, "url": url, "wait": wait},
                       f"The victim's browser could not open {url}. Check that the site is running, then run the Check again.")
 
     def eval(self, js: str):
         """Runs js in the page (awaiting a promise) and returns its value as
         JSON-like Python. Firefox does not answer while a promise is pending
         and the page navigates away: such a call ends at the deadline."""
-        r = self._v._call("script.evaluate", {"expression": js, "target": {"context": self._ctx},
+        r = self._v.call("script.evaluate", {"expression": js, "target": {"context": self._ctx},
                                                "awaitPromise": True, "resultOwnership": "none"},
                           "The victim's page closed or changed while the Check was reading it. Run the Check again.")
         if r.get("type") == "exception":
             raise _hint("The Check could not read the victim's page. Run the Check again.",
                         r.get("exceptionDetails", {}).get("text"))
-        return _value(r.get("result"))
+        return value(r.get("result"))
 
     def click(self, x: int, y: int) -> None:
         """A left mouse click at (x, y), in CSS pixels from the page's top left corner."""
-        self._v._call("input.performActions", {"context": self._ctx, "actions": [{
+        self._v.call("input.performActions", {"context": self._ctx, "actions": [{
             "type": "pointer", "id": "mouse", "parameters": {"pointerType": "mouse"},
             "actions": [{"type": "pointerMove", "x": int(x), "y": int(y)},
                         {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}]}]},
@@ -853,6 +899,11 @@ class Tab:
         or until the calls' time is up."""
         self._v._pump(time.monotonic() + seconds)
 
+    @property
+    def ctx(self) -> str:
+        """The tab's browsing context, for BiDi commands (Victim.command())."""
+        return self._ctx
+
     def _partition(self):
         return {"type": "storageKey", "userContext": self._uc}
 
@@ -860,7 +911,7 @@ class Tab:
 _NUMBERS = {"NaN": float("nan"), "-0": -0.0, "Infinity": float("inf"), "-Infinity": float("-inf")}
 
 
-def _value(rv):
+def value(rv):
     """A BiDi RemoteValue as Python: lists for arrays and sets, dicts for objects and maps."""
     if not isinstance(rv, dict):
         return None
@@ -872,9 +923,9 @@ def _value(rv):
     if t == "bigint":
         return int(v)
     if t in ("array", "set"):
-        return [_value(x) for x in v]
+        return [value(x) for x in v]
     if t in ("object", "map"):
-        return {(k if isinstance(k, str) else str(_value(k))): _value(x) for k, x in v}
+        return {(k if isinstance(k, str) else str(value(k))): value(x) for k, x in v}
     return v
 
 

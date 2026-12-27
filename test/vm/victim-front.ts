@@ -32,7 +32,7 @@ _made = Victim.tabs
 def _tabs_in_front(self, n, **user_context):
     tabs = _made(self, n, **user_context)
     for t in tabs:
-        self._call("browsingContext.activate", {"context": t._ctx}, "activate")
+        self.call("browsingContext.activate", {"context": t.ctx}, "activate")
     return tabs
 
 

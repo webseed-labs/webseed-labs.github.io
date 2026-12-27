@@ -35,7 +35,21 @@ const POPUP =
 const DEVTOOLS =
   "Firefox's developer tools were open in a tab of their own (about:devtools-toolbox) while the Check ran, so the Check cannot tell who acted as the victim. Close that tab, then run the Check again (the developer tools in your own tab, F12, are fine).";
 const NOT_FIREFOX =
-  "Something other than the lab's Firefox listens on Firefox's remote-control port (127.0.0.1:9222), so the Check cannot use the browser. Stop that program (ss -ltnp names it), then run the Check again.";
+  "Something other than the lab's Firefox listens on Firefox's remote-control port (127.0.0.1:9222), so the Check cannot use the browser. Stop that program (sudo ss -ltnp names it), then restart Firefox (close its window and start it again in the Browser tab: a Firefox that started while the port was taken has no remote control) and run the Check again.";
+/**
+ * Root's program that takes a copy of Firefox's socket listening on 9222 (pidfd_getfd, syscall 438), as a
+ * process given it or left it by Firefox would have, says "holding", and keeps it for 300 s.
+ */
+const HOLD_SOCKET = `import ctypes, os, sys, time
+ff = int(sys.argv[1])
+ino = next(p[9] for p in (l.split() for l in open("/proc/net/tcp").readlines()[1:]) if p[3] == "0A" and int(p[1].rpartition(":")[2], 16) == 9222)
+fd = next(int(n) for n in os.listdir(f"/proc/{ff}/fd") if os.readlink(f"/proc/{ff}/fd/{n}") == f"socket:[{ino}]")
+libc = ctypes.CDLL(None, use_errno=True)
+if libc.syscall(438, os.pidfd_open(ff), fd, 0) < 0:
+    raise OSError(ctypes.get_errno(), "pidfd_getfd")
+print("holding", flush=True)
+time.sleep(300)
+`;
 /** A server of seed's that takes Firefox's name (firefox-esr) and BiDi port, and answers BiDi's session commands as Firefox would. */
 const FAKE_BIDI = `import json
 from websockets.sync.server import serve
@@ -428,6 +442,36 @@ with Victim() as v:
     assert.equal(await py(m, COUNT_CONTEXTS), contexts);
   });
 
+  test("a lab's Check sends BiDi commands of its own and watches Firefox's events through the Victim's public calls", async () => {
+    // watch() gets each event after the Victim's own handling: top_of() already names a new frame's tab.
+    assert.equal(
+      await py(m, `
+from victim import value
+with Victim() as v:
+    t = v.tab()
+    frames, lines = [], []
+    def on_event(m):
+        p = m.get("params") or {}
+        if m.get("method") == "browsingContext.contextCreated" and p.get("parent"):
+            frames.append(v.top_of(p["context"]) == t.ctx)
+        elif m.get("method") == "log.entryAdded":
+            lines.append(p.get("text"))
+    v.watch(on_event)
+    v.call("session.subscribe", {"events": ["log.entryAdded"], "contexts": [t.ctx]}, "The hint.")
+    t.goto("http://www.web-test.com/frame.html")
+    a, b = v.commands([("script.evaluate", {"expression": f"console.log('line {n}'), {n}", "target": {"context": t.ctx}, "awaitPromise": False}) for n in (1, 2)])
+    t.wait(1)
+    print(frames, value(a["result"]["result"]), value(b["result"]["result"]), sorted(lines))
+    print(v.command("no.such", {})["type"])
+    try:
+        v.call("no.such", {}, "The hint.")
+    except VictimError as e:
+        print(e)
+`),
+      "[True] 1 2 ['line 1', 'line 2']\nerror\nThe hint.\nDetails: unknown command: no.such\n",
+    );
+  });
+
   test("untouched() fails once a Victim's tab has come to the front, and passes for tabs left alone", async () => {
     // browsingContext.activate brings a tab to the front, as the student's click on it does.
     const out = await py(m, `
@@ -438,9 +482,9 @@ def report(v):
     except VictimError as e:
         print(json.dumps(str(e)))
 def front(v, ctx):
-    v._call("browsingContext.activate", {"context": ctx}, "activate")
+    v.call("browsingContext.activate", {"context": ctx}, "activate")
 def students_tab(v):
-    return next(c["context"] for c in v._call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
+    return next(c["context"] for c in v.call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
 # Left alone: the Check's own clicks, screenshots and frames bring no tab to the front.
 with Victim() as v:
     t0 = time.monotonic()
@@ -449,7 +493,7 @@ with Victim() as v:
     a.goto("http://www.web-test.com/button.html")
     b.goto("http://www.web-test.com/frame.html")
     a.click(150, 125)
-    v._call("browsingContext.captureScreenshot", {"context": b._ctx}, "screenshot")
+    v.call("browsingContext.captureScreenshot", {"context": b.ctx}, "screenshot")
     b.wait(1.5)
     t1 = time.monotonic()
     report(v)
@@ -459,14 +503,14 @@ report(v)
 with Victim() as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
-    front(v, t._ctx)
+    front(v, t.ctx)
     front(v, students_tab(v))
     report(v)
 report(v)
 # In front before its page has loaded: the page starts in front.
 with Victim() as v:
     t = v.tab()
-    front(v, t._ctx)
+    front(v, t.ctx)
     t.goto("http://www.web-test.com/button.html")
     front(v, students_tab(v))
     report(v)
@@ -474,7 +518,7 @@ with Victim() as v:
 with Victim() as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
-    front(v, t._ctx)
+    front(v, t.ctx)
     t.wait(0.2)
     v._seen.clear()
     t.goto("http://www.web-test.com/button.html?next")
@@ -486,7 +530,7 @@ with Victim() as v:
     t.goto("http://www.web-test.com/button.html")
     t.eval("document.open(); document.write('<title>written</title>'); document.close(); 1")
     t.wait(0.2)
-    front(v, t._ctx)
+    front(v, t.ctx)
     t.wait(0.2)
     front(v, students_tab(v))
     report(v)
@@ -494,7 +538,7 @@ with Victim() as v:
 with Victim() as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
-    front(v, t._ctx)
+    front(v, t.ctx)
     report(v)
 # A page that silences the listener: document.open(), then a capturing listener of its own that stops the
 # event. The Victim's own reads, while the Check waits, still see the tab in front. (Firefox's activate waits
@@ -504,7 +548,7 @@ with Victim() as v:
     t.goto("http://www.web-test.com/button.html")
     t.eval("document.open(); window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true); document.write('<title>w</title>'); document.close(); 1")
     t.wait(0.2)
-    v._bidi.send("browsingContext.activate", {"context": t._ctx})
+    v._bidi.send("browsingContext.activate", {"context": t.ctx})
     t.wait(0.6)
     v._bidi.send("browsingContext.activate", {"context": students_tab(v)})
     # Back in the background before untouched() (the page's own reading, which the Victim does not see).
@@ -517,7 +561,7 @@ with Victim() as v:
 with Victim() as v:
     t = v.tab()
     t.goto("http://www.web-test.com/button.html")
-    v._call("browsingContext.create", {"type": "tab", "userContext": t._uc, "background": True}, "create")
+    v.call("browsingContext.create", {"type": "tab", "userContext": t._uc, "background": True}, "create")
     t.wait(0.2)
     print(json.dumps(["touched", getattr(v, "touched", None)]))
     report(v)
@@ -683,8 +727,8 @@ def report(v):
     except VictimError as e:
         print(json.dumps(str(e)))
 def chrome(v, js):
-    ctx = v._call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
-    r = v._call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
+    ctx = v.call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
+    r = v.call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
     if r.get("type") != "success":
         raise SystemExit(json.dumps(r))
     return r["result"].get("value")
@@ -777,8 +821,8 @@ ${PY}
 import victim
 assert victim._probe(9333, time.monotonic() + 120) == "ready"
 def chrome(v, js):
-    ctx = v._call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
-    r = v._call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
+    ctx = v.call("browsingContext.getTree", {"moz:scope": "chrome"}, "chrome")["contexts"][0]["context"]
+    r = v.call("script.evaluate", {"expression": js, "target": {"context": ctx}, "awaitPromise": True, "resultOwnership": "none"}, "evaluate")
     if r.get("type") != "success":
         raise SystemExit(json.dumps(r))
     return r["result"].get("value")
@@ -786,9 +830,9 @@ URL = "http://www.web-test.com/button.html"
 with Victim(port=9333) as v:
     chrome(v, 'Services.prefs.setStringPref("network.proxy.http", "127.0.0.1"); Services.prefs.setIntPref("network.proxy.http_port", 5555); Services.prefs.setIntPref("network.proxy.type", 1); 1')
     # The student's own tab goes through the proxy.
-    own = next(c["context"] for c in v._call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
-    v._call("browsingContext.navigate", {"context": own, "url": URL, "wait": "complete"}, "navigate")
-    print(v._call("script.evaluate", {"expression": "document.title", "target": {"context": own}, "awaitPromise": False, "resultOwnership": "none"}, "title")["result"]["value"])
+    own = next(c["context"] for c in v.call("browsingContext.getTree", {"maxDepth": 0}, "tree")["contexts"] if c.get("userContext") == "default")
+    v.call("browsingContext.navigate", {"context": own, "url": URL, "wait": "complete"}, "navigate")
+    print(v.call("script.evaluate", {"expression": "document.title", "target": {"context": own}, "awaitPromise": False, "resultOwnership": "none"}, "title")["result"]["value"])
     t = v.tab()
     t.goto(URL)
     print(t.eval("document.title"))
@@ -1226,6 +1270,58 @@ os.unlink("${READY}")
     } finally {
       await sh(m.vm, `pkill -f '^python3 -I /tmp/fake-bidi\\.py'; seed-browser stop; rm -f ${READY} /tmp/fake-bidi.py /tmp/fake-bidi.out`);
     }
+    assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
+  });
+
+  test("a process that also holds Firefox's listening socket makes a Check refuse Firefox, until it has gone", async () => {
+    // Firefox is stopped (the test before). Another process with a copy of Firefox's socket could take a Check's
+    // connection in Firefox's place: neither a wait nor a Victim talks to Firefox then.
+    await sh(m.vm, "seed-browser start --headless");
+    await sh(m.vm, "seed-browser wait 120", { timeoutMs: 180_000 * SLACK });
+    const ff = await firefoxPid(m);
+    // What firefox_on costs, for victim.py's note: it reads every process's open files.
+    const cost = await py(m, `
+import victim
+t0 = time.monotonic()
+for _ in range(5):
+    victim.firefox_on(9222)
+print(round((time.monotonic() - t0) / 5, 3))
+`);
+    console.log(`firefox_on: ${cost.trim()} s, ${(await sh(m.vm, "ls /proc | grep -c '^[0-9]'")).trim()} processes`);
+    await sh(m.vm, "cat > /tmp/hold-socket.py", { input: HOLD_SOCKET });
+    await sh(m.vm, [
+      `setsid timeout 300 python3 -I /tmp/hold-socket.py ${ff} </dev/null >/tmp/hold-socket.out 2>&1 &`,
+      "for i in $(seq 100); do grep -qx holding /tmp/hold-socket.out && exit 0; sleep 0.1; done; cat /tmp/hold-socket.out; exit 1",
+    ].join("\n"));
+    try {
+      assert.equal(
+        await py(m, `
+try:
+    with Victim() as v:
+        v.tab()
+        print("used it")
+except VictimError as e:
+    print(e)
+`),
+        `${NOT_FIREFOX}\n`,
+      );
+      // A wait marks nothing while the socket is held (Firefox runs, unmarked).
+      await sh(m.vm, `rm -f ${READY}`);
+      const wait = await run(m.vm, "seed-browser wait 10", { timeoutMs: 60_000 });
+      assert.deepEqual([wait.exitCode, wait.stderr], [1, "seed-browser: something other than Firefox listens on 127.0.0.1:9222\n"]);
+    } finally {
+      await sh(m.vm, "pkill -f '^python3 -I /tmp/hold-socket\\.py'; for i in $(seq 50); do pgrep -f '^python3 -I /tmp/hold-socket[.]py' >/dev/null || exit 0; sleep 0.1; done; exit 1");
+    }
+    await sh(m.vm, "seed-browser wait 30", { timeoutMs: 60_000 * SLACK });
+    assert.equal(
+      await py(m, `
+with Victim() as v:
+    v.tab()
+    print("used it")
+`),
+      "used it\n",
+    );
+    await sh(m.vm, `seed-browser stop; rm -f /tmp/hold-socket.py /tmp/hold-socket.out`);
     assert.equal(await sh(m.vm, "seed-browser status"), "stopped\n");
   });
 
