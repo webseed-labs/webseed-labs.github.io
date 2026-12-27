@@ -1,5 +1,6 @@
 // The terminal tabs (spec 8.3). Each tab is one vm.spawn() session: a login
-// shell as seed, or `seedsh <host>` as root for a host tab. A `+` opens
+// shell as seed, or `seedsh <host>` as root for a host tab. Sessions are
+// detachable, so a paused machine's tabs come back on them (pause.ts). A `+` opens
 // another seed shell; a seed shell's × (or Delete on the tab) closes it and
 // hangs up its session. A host tab has no ×: nothing could open it again. A
 // closed tab's transcript stays for Export. A web lab's Browser tab (spec 8.4)
@@ -28,10 +29,17 @@ interface BrowserTab {
   onShow: (on: boolean) => void;
 }
 
+/** An open tab, as a Pause keeps it: its session's id, for attach() in the resumed machine. */
+export interface SavedTab {
+  label: string;
+  host?: string;
+  id: string;
+}
+
 interface Tab {
   label: string;
   /** A host's root shell (seedsh), which stays open. */
-  host: boolean;
+  host?: string;
   /** The tab and its close button. */
   item: HTMLElement;
   button: HTMLButtonElement;
@@ -72,6 +80,8 @@ export class Terminals {
   #browser: BrowserTab | null = null;
   /** The terminal tab shown last, also while the Browser tab is: commands are pasted into it. */
   #last = 0;
+  /** The machine is pausing or paused: its sessions' ends are not news. */
+  paused = false;
 
   constructor(doc: Document, vm: WorkerKernel, wterm: typeof WTerm, wasmUrl: string, title: string) {
     this.#doc = doc;
@@ -122,7 +132,20 @@ export class Terminals {
     await Promise.all(list.map((t) => this.open(t)));
   }
 
-  async open(t: Terminal, label = t.label): Promise<void> {
+  /** A paused machine's tabs again, each on its session (`shown`: the one shown at the Pause). */
+  async resume(tabs: SavedTab[], shown: number): Promise<void> {
+    await Promise.all(tabs.map((s) => this.open(s, s.label, s.id)));
+    this.select(shown, false);
+  }
+
+  /** The open tabs' sessions, and which of them is shown, for a Pause. */
+  saved(): { tabs: SavedTab[]; shown: number } {
+    const open = this.#tabs.filter((t) => !t.closed && t.pty?.sessionId);
+    return { tabs: open.map((t) => ({ label: t.label, host: t.host, id: t.pty!.sessionId! })), shown: Math.max(0, open.indexOf(this.#tabs[this.#last]!)) };
+  }
+
+  /** `session`: a paused machine's session to take over, in place of a new one. */
+  async open(t: Terminal, label = t.label, session?: string): Promise<void> {
     const i = this.#tabs.length;
     if (!t.host) this.#shells++;
     const button = this.#doc.createElement("button");
@@ -168,13 +191,13 @@ export class Terminals {
       if (before instanceof HTMLElement && before !== this.#doc.body && before.isConnected) before.focus({ preventScroll: true });
       else now.blur();
     });
-    const tab: Tab = { label, host: Boolean(t.host), item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false, escHeld: false };
+    const tab: Tab = { label, host: t.host, item, button, pane, term, transcript: new Transcript(), pty: null, ready, closed: false, escHeld: false };
     this.#tabs.push(tab);
     // Show the first tab at once; later tabs open behind the selected one. Neither takes the focus.
     if (this.#browser?.shown) this.selectBrowser();
     else this.select(i === 0 ? 0 : this.#selected(), false);
     await ready;
-    if (t.welcome && !tab.closed) {
+    if (t.welcome && !tab.closed && !session) {
       // Screen only: the box is not the student's work, so the transcript leaves it out.
       term.write(new TextEncoder().encode(welcomeBanner({ title: this.#title, label, lines: t.welcome, cols: term.cols })));
     }
@@ -187,13 +210,16 @@ export class Terminals {
       }
       if (tab.closed) return;
       const { cols, rows } = term;
-      const pty = await this.#vm.spawn(t.host ? SEEDSH : undefined, t.host ? [t.host] : [], {
-        user: t.host ? "root" : "seed",
-        cwd: t.host ? "/root" : "/home/seed",
-        cols,
-        rows,
-        term: "xterm-256color",
-      });
+      const pty = await (session
+        ? this.#vm.attach(session, { cols, rows })
+        : this.#vm.spawn(t.host ? SEEDSH : undefined, t.host ? [t.host] : [], {
+            user: t.host ? "root" : "seed",
+            cwd: t.host ? "/root" : "/home/seed",
+            cols,
+            rows,
+            term: "xterm-256color",
+            detachable: true,
+          }));
       tab.pty = pty;
       // Closed while the session was starting.
       if (tab.closed) {
@@ -400,7 +426,7 @@ export class Terminals {
   }
 
   #ended(tab: Tab): void {
-    if (tab.closed || tab.button.classList.contains("ended")) return;
+    if (this.paused || tab.closed || tab.button.classList.contains("ended")) return;
     tab.button.classList.add("ended");
     this.write(this.#tabs.indexOf(tab), `\n${MSG.sessionEnded}\n`);
   }

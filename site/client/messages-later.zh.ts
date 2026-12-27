@@ -25,6 +25,17 @@ export const LATER: Widen<typeof import("./messages-later.ts").LATER> = {
   exportTooLarge: (detail) => `导出停止了：${detail}\n先从 ~/lab 删掉或移走不需要的文件，然后再试一次。`,
   exportNote:
     "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files. (本存档由 WebSeed 在学生自己的电脑上生成，记录了他们的工作，但不能防篡改：任何人都可以修改其中的文件。)",
+  pause: {
+    pausing: "正在暂停实验…",
+    paused: "已暂停",
+    done: "实验已暂停。你可以关掉这个标签页：下次在这个浏览器里访问时，实验会从你离开的地方继续。",
+    resume: "立即继续",
+    failed: (reason) => `暂停没有完成（${reason}）。实验仍在运行。`,
+    noTabs: "没有打开的终端",
+    noRecord: "这个浏览器没能保存暂停",
+    resuming: "正在恢复实验",
+    notResumed: "暂停的实验没能从你离开的地方继续（WebSeed 已更新，或者保存的内容读不出来），所以实验重新启动了。你的文件还在，但之前运行的程序没有保留。",
+  },
   /** The boot's rare outcomes, loaded only when one happens (boot.ts). */
   boot: {
     unsupported: (problems) =>

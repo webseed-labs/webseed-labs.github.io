@@ -45,6 +45,8 @@ export const WORDS = {
   pager: { back: "Back", next: "Next" },
   checkTask: (n: number) => `Check task ${n}`,
   /** The top bar's buttons and the page's regions (site/render.ts). */
+  pauseButton: "Pause",
+  pauseTitle: "Save the running lab, to go on where you left off on your next visit",
   exportButton: "Export",
   resetButton: "Reset lab",
   instructions: "Instructions",
@@ -99,6 +101,8 @@ export const WORDS_ZH: Words = {
   task: (n, title) => `任务 ${n}：${title}`,
   pager: { back: "上一步", next: "下一步" },
   checkTask: (n) => `检查任务 ${n}`,
+  pauseButton: "暂停",
+  pauseTitle: "保存正在运行的实验，下次访问时从你离开的地方继续",
   exportButton: "导出",
   resetButton: "重置实验",
   instructions: "说明",

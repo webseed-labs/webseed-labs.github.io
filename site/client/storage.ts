@@ -62,6 +62,8 @@ export function browserStorage(nav: Navigator, opfsAvailable: () => Promise<bool
 }
 
 export const diskKey = (id: string) => `webseed:${id}:disk`;
+/** A paused machine's record (pause.ts); its file is in the site's private storage. */
+export const pausedKey = (id: string) => `webseed:${id}:paused`;
 
 /** The page's localStorage, read only when used: reading the global itself throws when the browser blocks site data. */
 export const pageStore: Pick<Storage, "getItem" | "setItem" | "removeItem"> = {

@@ -81,7 +81,7 @@ export class Ui {
     this.#get("banner").after(box);
   }
 
-  button(id: "export" | "reset"): HTMLButtonElement {
+  button(id: "pause" | "export" | "reset"): HTMLButtonElement {
     return this.#get(id) as HTMLButtonElement;
   }
 }

@@ -12,6 +12,7 @@ import {
   loadKernelModule,
   type BlockDevice,
   type KernelInstance,
+  type KernelSnapshot,
   type MountsOption,
 } from "unkernel/node";
 import { OUT, diskPath } from "../paths.ts";
@@ -30,6 +31,8 @@ export interface BootOptions {
   net?: boolean;
   /** Offer kwshm, as a web lab's page does: Firefox in a window draws into it (disk/trace.ts). */
   shm?: boolean;
+  /** Resume this snapshot instead of booting (a Pause's, test/vm/pause.test.ts): same CPUs, memory and disks. */
+  restore?: KernelSnapshot;
 }
 
 export interface Vm {
@@ -117,6 +120,7 @@ export async function bootVm(opts: BootOptions = {}): Promise<Vm> {
     ...(opts.net ? { net: directBackend() } : {}),
     ...(opts.shm ? { shm: true } : {}),
     ...(cmdline ? { cmdline } : {}),
+    ...(opts.restore ? { restore: opts.restore } : {}),
     onOutput: (bytes) => keep(decoder.decode(bytes, { stream: true })),
     log: (msg) => keep(`[unkernel] ${msg}\n`),
   });

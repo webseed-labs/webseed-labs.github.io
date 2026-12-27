@@ -28,6 +28,18 @@ export const LATER = {
   /** meta.json's note (spec 8.6). */
   exportNote:
     "This archive was made by WebSeed on the student's own computer. It records their work, but it is not tamper-proof: anyone can change its files.",
+  /** Pause and resume (site/client/pause.ts). */
+  pause: {
+    pausing: "Pausing the lab…",
+    paused: "Paused",
+    done: "Lab paused. You can close this tab: on your next visit in this browser, the lab goes on where you left off.",
+    resume: "Resume now",
+    failed: (reason: string) => `Pause did not finish (${reason}). The lab is still running.`,
+    noTabs: "no terminal is open",
+    noRecord: "this browser would not keep the pause",
+    resuming: "Resuming the lab",
+    notResumed: "Your paused lab could not go on where you left off (WebSeed has been updated, or the save could not be read), so it started again. Your files are kept; the programs that were running are not.",
+  },
   /** The boot's rare outcomes, loaded only when one happens (boot.ts). */
   boot: {
     unsupported: (problems: string[]) =>

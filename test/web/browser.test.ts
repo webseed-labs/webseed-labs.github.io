@@ -181,6 +181,26 @@ test("Firefox closed: the pane says so, and Start Firefox brings a window back",
   await waitForTitle(/^Fixture page\b/, TITLE_MS);
 });
 
+test("Pause stops Firefox; the resumed lab starts it again, and the terminal goes on (spec 8.7)", { timeout: 300_000 }, async () => {
+  assert.equal(await lineHidden(), true, "Firefox's window is up");
+  await typeLine(page, 0, "export PAUSED=42; echo SET-$((40+2))");
+  await waitForText(page, "#pane-0", /SET-42/);
+  const asked = await page.evaluate(() => performance.now());
+  await page.locator("#pause:enabled").click();
+  await page.locator("#banner", { hasText: LATER.pause.done }).waitFor({ timeout: 120_000 });
+  const saved = await page.evaluate(() => performance.now());
+  measured.pauseMs = saved - asked;
+  await page.getByRole("button", { name: LATER.pause.resume }).click();
+  await waitForReady(page, 180_000);
+  await typeLine(page, 0, "echo AFTER-$PAUSED");
+  await waitForText(page, "#pane-0", /AFTER-42/);
+  const [ready] = await marks(MARK.prompt);
+  const window = await waitForMarks(MARK.firefoxWindow, 1, LATER_WINDOW_MS + 30_000);
+  measured.resumeWindowMs = window;
+  console.log(`Pause: saved in ${Math.round(saved - asked)} ms; after the reload, Firefox's window at ${Math.round(window)} ms (prompt mark ${ready === undefined ? "none" : Math.round(ready)})`);
+  await waitForTitle(/^Fixture page\b/, TITLE_MS);
+});
+
 test("the machine stops with Firefox's window up: the pane says so, with no button", { timeout: 120_000 }, async () => {
   assert.equal(await lineHidden(), true, "Firefox's window is up");
   // Whether Start Firefox ever shows from here on. The window goes first (the relay's link drops),

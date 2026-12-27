@@ -21,7 +21,7 @@ export const BUDGET = {
   /** Spike S5: compiling a lab program. */
   compileMs: 10_000,
   /** Our own page code per lab page (HTML, CSS and client JS, gzip), by category (spec 10). Bytes, so no SLACK. */
-  pageCodeBytes: { crypto: 100_000, software: 100_000, network: 100_000, web: 158_000 } as Record<Category, number>,
+  pageCodeBytes: { crypto: 100_000, software: 100_000, network: 100_000, web: 159_000 } as Record<Category, number>,
   /**
    * What a lab's page in another language may add to pageCodeBytes (Chinese site spec): the same code with the
    * language's words, and its instructions, which in Chinese take 3 bytes a character and pack less tightly.

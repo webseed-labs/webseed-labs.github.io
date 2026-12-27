@@ -135,6 +135,78 @@ test("work typed just before the tab is hidden and closed is there on the next v
   await again.close();
 });
 
+/** Pauses the lab (spec 8.7) and waits for the banner that says it is saved. */
+async function pause(page: Page): Promise<void> {
+  await page.locator("#pause:enabled").click();
+  await page.locator("#banner", { hasText: LATER.pause.done }).waitFor({ timeout: 120_000 });
+  assert.equal(await page.locator("#state").textContent(), LATER.pause.paused);
+  assert.notEqual(await page.evaluate(() => localStorage.getItem("webseed:hello:paused")), null);
+}
+
+/** The pause's file is in the site's private storage. */
+const saveFile = (page: Page) =>
+  page.evaluate(async () => {
+    try {
+      await (await navigator.storage.getDirectory()).getFileHandle("webseed-paused-hello.gz");
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+test("Pause keeps the running lab: the next visit goes on in the same shell, once (spec 8.7)", { timeout: 300_000 }, async () => {
+  const page = await chrome.context.newPage();
+  await page.goto(`${server.url}/labs/hello/#task-01`);
+  await waitForReady(page);
+  await typeLine(page, 0, "cd /tmp; export PAUSED=42; sleep 900 & echo BEFORE-$((40+2))");
+  await waitForText(page, "#pane-0", /BEFORE-42/);
+  await pause(page);
+  assert.equal(await saveFile(page), true);
+  await page.getByRole("button", { name: LATER.pause.resume }).click();
+  await waitForReady(page);
+  // The tab shows the session's recent output again, and its shell is the one paused: directory, variable and job.
+  await waitForText(page, "#pane-0", /BEFORE-42/);
+  await typeLine(page, 0, "echo AFTER-$PAUSED-$(pwd)-$(jobs | grep -c sleep)");
+  await waitForText(page, "#pane-0", /AFTER-42-\/tmp-1/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("webseed:hello:paused")), null);
+  assert.equal(await saveFile(page), false);
+  // One resume per pause: the next visit boots afresh.
+  await page.reload();
+  await waitForReady(page);
+  await typeLine(page, 0, "echo FRESH-${PAUSED:-none}-$(pwd)");
+  await waitForText(page, "#pane-0", /FRESH-none-\/home\/seed/);
+  await page.close();
+});
+
+test("a pause the page cannot resume boots the lab afresh with a notice; Reset lab deletes a pause", { timeout: 300_000 }, async () => {
+  const page = await chrome.context.newPage();
+  await page.goto(`${server.url}/labs/hello/#task-01`);
+  await waitForReady(page);
+  await typeLine(page, 0, "export PAUSED=42; echo SET-$((40+2))");
+  await waitForText(page, "#pane-0", /SET-42/);
+  await pause(page);
+  // As after a deploy that changed the disk.
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("webseed:hello:paused")!);
+    localStorage.setItem("webseed:hello:paused", JSON.stringify({ ...p, disk: "0".repeat(64) }));
+  });
+  await page.reload();
+  await page.locator(".notice", { hasText: LATER.pause.notResumed }).waitFor({ timeout: 60_000 });
+  await waitForReady(page);
+  await typeLine(page, 0, "echo FRESH-${PAUSED:-none}");
+  await waitForText(page, "#pane-0", /FRESH-none/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("webseed:hello:paused")), null);
+  assert.equal(await saveFile(page), false);
+
+  await pause(page);
+  await page.locator("#reset:enabled").click();
+  await answerReset(page, LATER.reset.only);
+  await waitForReady(page);
+  assert.equal(await page.evaluate(() => localStorage.getItem("webseed:hello:paused")), null);
+  assert.equal(await saveFile(page), false);
+  await page.close();
+});
+
 /** A lab page without its machine, once Reset can be pressed. */
 async function pageOnly(): Promise<Page> {
   const page = await chrome.context.newPage();

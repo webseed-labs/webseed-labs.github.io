@@ -461,6 +461,7 @@ The page writes the transcripts, `checks.json` and `meta.json` into the guest wi
 - Each lab has its own data disk (`seed-<lab-id>` in OPFS). Progress survives closing the tab, and labs cannot affect each other.
 - The page asks for `navigator.storage.persist()`. If the browser refuses, the note under the progress bar says the browser may clear the lab's data and suggests exporting.
 - Reset lab stops the machine, deletes that lab's data disk, its stored check results, the tasks marked done and the help opened, and boots fresh, after a dialog (`site/client/reset-ask.ts`, loaded on first use; Cancel has the focus, and Escape cancels) that offers **Export, then reset** (once the machine is ready), **Reset without a copy** and **Cancel**.
+- **Pause** saves the running machine, so that the next visit in the same browser goes on where the student left off: the terminals, with their programs, directories and last 64 KiB of output, and the lab's services. Its code (`site/client/pause.ts`) loads on first use. The terminals are detachable sessions (`PtyOptions.detachable`). A Pause stops a web lab's Firefox first (the page is its compositor, so its window cannot be kept), syncs the guest, and saves the machine with `snapshot({ commit })`: its memory, gzipped (`CompressionStream`), to `webseed-paused-<lab-id>.gz` in OPFS, and a record in localStorage (`webseed:<lab-id>:paused`: the disk's sha256, the SDK's URL, the CPUs, the size and the tabs' sessions). A snapshot that fails because a kernel thread busy with disk I/O did not park is tried again, up to four times (`src/lab/pause.ts`). The banner then says the tab may be closed, with **Resume now**. The next visit reads the save and deletes it (one resume per pause), resumes the machine with `createKernel({ restore })`, attaches each tab to its session and starts Firefox again; setup does not run. A save whose disk, SDK or CPU count differs from the page's (a deploy, another computer), or that cannot be read or restored, is dropped with a notice, and the lab boots as usual, its files kept. A failed Pause leaves the machine running, says why, and starts Firefox again. Reset lab deletes a save. Without a data disk there is no Pause button. A save is about 60 MB for a web lab (2 GiB of memory, 367 MiB once free pages are left out); test/vm/pause.test.ts resumes a terminal lab and XSS.
 - A task without a Check has a **Mark task N done** toggle; it is kept with the Check results (`marked: true`), and the step bar and the last step's list tick it like a passed Check.
 
 ### 8.8 Service worker
@@ -531,7 +532,7 @@ The reference machine is an 8 GB laptop with current Chrome on a 50 Mbit/s conne
 
 | Measure | Crypto and software | Network | Web |
 |---|---|---|---|
-| Our own page code: HTML, CSS and client JS, excluding the SDK and kernel, compressed | ≤ 100 KB | ≤ 100 KB | ≤ 158 KB (155 KB until 2026-12-27, 150 KB until 2026-12-24) |
+| Our own page code: HTML, CSS and client JS, excluding the SDK and kernel, compressed | ≤ 100 KB | ≤ 100 KB | ≤ 159 KB (158 KB until 2026-12-28, 155 KB until 2026-12-27, 150 KB until 2026-12-24) |
 | Guest memory (`memoryMiB`) | 512 MiB | 1024 MiB | 2048 MiB |
 | Bytes fetched on a first visit, up to the first shell prompt | ≤ 40 MB | ≤ 40 MB | ≤ 40 MB |
 | First shell prompt, warm | ≤ 3 s | ≤ 3 s | ≤ 3 s |
@@ -543,7 +544,7 @@ The reference machine is an 8 GB laptop with current Chrome on a 50 Mbit/s conne
 
 The shell prompt appears before `setup.sh` finishes. The top bar shows "setting up" until it does.
 
-The web labs' page-code budget went from 150 to 155 KB with the site's styles (section 8.2), whose rules every lab page loads. A web lab's page code is mostly the Browser chunk and `wland.wasm` (111 KB), and CI, which checks the budget on Linux, measured the XSS lab's page at 150.3 KB where the reference machine measured 149.1 KB: gzip compresses the same files a little less well there. It went to 158 KB with the glass's refraction (`site/client/glass.ts`, 1.6 KB, section 8.2), which every page loads: with it the reference machine measured the XSS page at 155.3 KB.
+The web labs' page-code budget went from 150 to 155 KB with the site's styles (section 8.2), whose rules every lab page loads. A web lab's page code is mostly the Browser chunk and `wland.wasm` (111 KB), and CI, which checks the budget on Linux, measured the XSS lab's page at 150.3 KB where the reference machine measured 149.1 KB: gzip compresses the same files a little less well there. It went to 158 KB with the glass's refraction (`site/client/glass.ts`, 1.6 KB, section 8.2), which every page loads: with it the reference machine measured the XSS page at 155.3 KB. It went to 159 KB with Pause (section 8.7), whose hooks every lab page loads (0.7 KB; the rest loads on first use): with them the reference machine measured the XSS page at 157.0 KB.
 
 How the design meets them:
 - **Fetch only what is used.** Disk reads are lazy and the disk is compressed, so the compiler, MariaDB and Firefox are fetched only by labs that run them.

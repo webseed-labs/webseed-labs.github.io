@@ -215,6 +215,7 @@ ${preload}
 <div class="actions">
 ${stylePicker(lang)}
 ${langPicker(lang, `/labs/${m.id}/`)}
+<button type="button" id="pause" disabled hidden title="${esc(w.pauseTitle)}">${esc(w.pauseButton)}</button>
 <button type="button" id="export" disabled>${esc(w.exportButton)}</button>
 <button type="button" id="reset" disabled>${esc(w.resetButton)}</button>
 </div>

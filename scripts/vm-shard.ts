@@ -42,6 +42,7 @@ export const SECONDS: Record<string, number> = {
   "lab-secret-key-encryption.test.ts": 6,
   "lab-shellshock.test.ts": 5,
   "persistence.test.ts": 38,
+  "pause.test.ts": 52,
   "lab-rsa.test.ts": 4,
   "lab-race-condition.test.ts": 3,
   "harness.test.ts": 3,

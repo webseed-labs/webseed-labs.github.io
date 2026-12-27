@@ -19,13 +19,14 @@ import { MSG } from "./messages.ts";
 import { resetLab } from "./reset.ts";
 import { clearHelp, loadLevels } from "./help-store.ts";
 import { clearResults, loadResults } from "./results.ts";
-import { browserStorage, diskChanged, pageStore, storagePlan } from "./storage.ts";
+import { browserStorage, diskChanged, pageStore, pausedKey, storagePlan } from "./storage.ts";
 import { Split } from "./split.ts";
 import { Steps } from "./steps.ts";
 import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui, type BannerAction } from "./ui.ts";
 import type { ResetChoice } from "./reset-ask.ts";
+import type { Resumed } from "./pause.ts";
 import { watchForUpdate } from "./update.ts";
 
 type Sdk = typeof import("unkernel/web");
@@ -231,6 +232,8 @@ async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
         clearHelp(pageStore, config.id);
       },
     });
+    // A pause's file too; its record at least, if pause.ts cannot load.
+    if (pageStore.getItem(pausedKey(config.id)) !== null) await import("./pause.ts").then((p) => p.drop(config.id), () => pageStore.removeItem(pausedKey(config.id)));
     location.reload();
   } catch (e) {
     // The machine is stopped (or never started), so the page shows that, as when it powers off.
@@ -296,24 +299,31 @@ async function main(): Promise<void> {
   ui.state(MSG.state.starting);
   const tree = bundleToTree(await bundle);
   if (aborted) return;
+  const opts = kernelOptions({
+    config,
+    origin: location.origin,
+    isolated,
+    threads: navigator.hardwareConcurrency,
+    dataDisk: storage.dataDisk,
+    tree,
+    onProgress: (p) => {
+      if (!aborted) ui.state(MSG.progress(p, false), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy", MSG.progress(p));
+    },
+    onDiskError: () => {
+      if (!aborted) rareBanner((t) => t.diskError, "", { label: MSG.reload, run: () => location.reload() });
+    },
+    log: (msg) => console.debug(`[unkernel] ${msg}`),
+  });
+  // A paused machine goes on where it was (pause.ts); one that cannot boots afresh, its files kept.
+  let resumed = null as Resumed | null;
   performance.mark(MARK.boot);
-  creating = createKernel(
-    kernelOptions({
-      config,
-      origin: location.origin,
-      isolated,
-      threads: navigator.hardwareConcurrency,
-      dataDisk: storage.dataDisk,
-      tree,
-      onProgress: (p) => {
-        if (!aborted) ui.state(MSG.progress(p, false), p.stage === "download" && p.total > 0 ? p.loaded / p.total : "busy", MSG.progress(p));
-      },
-      onDiskError: () => {
-        if (!aborted) rareBanner((t) => t.diskError, "", { label: MSG.reload, run: () => location.reload() });
-      },
-      log: (msg) => console.debug(`[unkernel] ${msg}`),
-    }),
-  );
+  creating =
+    storage.dataDisk && pageStore.getItem(pausedKey(config.id)) !== null
+      ? import("./pause.ts").then(
+          (p) => p.resume({ ui, id: config.id, disk: config.disk.sha256, opts, create: createKernel, gone: () => aborted, got: (r) => (resumed = r) }),
+          () => createKernel(opts),
+        )
+      : createKernel(opts);
   const vm = await creating;
   if (aborted) {
     // A Reset came while the machine was being created; if it gave up waiting, this stops it.
@@ -353,9 +363,9 @@ async function main(): Promise<void> {
     rareBanner((t) => t.stopped(reason(r.reason || r.kind), storage.dataDisk), reason(r.reason || r.kind), { label: MSG.restart, run: () => location.reload() });
   });
 
-  ui.state(MSG.state.settingUp);
-  const setup = runSetup(vm, t);
-  const opening = t.openAll(config.terminals, setup);
+  if (!resumed) ui.state(MSG.state.settingUp);
+  const setup = resumed ? Promise.resolve(true) : runSetup(vm, t);
+  const opening = resumed ? t.resume(resumed.tabs, resumed.shown) : t.openAll(config.terminals, setup);
   // Firefox starts with the setup, not after it: its first start takes about 20 s on 4 CPUs (40 s
   // on 2), longer than most setups, so the two overlap (measured 2026-12-26). It waits for the
   // first prompt, though: its disk reads would slow the prompt's on a slow connection. Its window
@@ -366,11 +376,13 @@ async function main(): Promise<void> {
   if (stopped || aborted) return;
   // The keyboard stays where the student is (reading, perhaps with a screen reader): the top bar's
   // status says Ready, and the skip link or a click goes to the terminal.
-  commands.enable({
-    paste: (text) => t.paste(text),
-    save: (name, text) => saveAnswer(vm, name, text),
-    firefox: () => t.selectBrowser(),
-  });
+  const use = () =>
+    commands.enable({
+      paste: (text) => t.paste(text),
+      save: (name, text) => saveAnswer(vm, name, text),
+      firefox: () => t.selectBrowser(),
+    });
+  use();
   if (ok) {
     ui.state(config.vm.browser ? MSG.state.firefox : MSG.state.ready);
     checks.enable(vm);
@@ -378,6 +390,28 @@ async function main(): Promise<void> {
     void browser.then((b) => {
       if (!b) return ui.state(MSG.state.ready);
       void b.windowShown.then(() => !stopped && !aborted && ui.state(MSG.state.ready));
+    });
+    // Pause (spec 8.7) needs the data disk: the save is the machine's memory, its files are there.
+    const pause = ui.button("pause");
+    pause.hidden = !storage.dataDisk;
+    pause.disabled = false;
+    /** Off while a Pause saves the machine; on again if it fails, and the machine runs on. */
+    const live = (on: boolean) => {
+      aborted = !on;
+      for (const b of [pause, ui.button("export"), resetButton]) b.disabled = !on;
+      if (!on) return checks.disable(), commands.disable();
+      use();
+      checks.enable(vm);
+      ui.state(MSG.state.ready);
+      void browser.then((b) => b?.start());
+    };
+    pause.addEventListener("click", () => {
+      if (aborted) return;
+      live(false);
+      void import("./pause.ts")
+        .then((p) => p.pauseLab({ ui, vm, id: config.id, disk: config.disk.sha256, cpus: opts.cpus!, terms: t, browser: !!config.vm.browser }))
+        .catch((e: unknown) => (ui.banner(reason(e)), false))
+        .then((paused) => (paused ? (resetButton.disabled = false) : live(true)));
     });
   } else {
     ui.state(MSG.state.setupFailed, "none");

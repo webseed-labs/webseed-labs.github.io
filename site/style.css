@@ -202,6 +202,8 @@ button, .button, .tabs .tab, .steps a, .style-menu :is(label, a) { transition: b
   .bar .state { align-self: center; }
   .bar .brand, .bar .style-button .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .bar .style-button { padding-inline: 0.6rem; }
+  .bar .actions { flex-wrap: wrap; justify-content: flex-end; } /* five buttons: a second row, not a page wider than the screen */
+  .bar .actions button { white-space: nowrap; }
 }
 .banner, .notice { margin: 0; padding: 0.6rem 1rem; background: var(--note); color: var(--note-fg); border-bottom: 1px solid var(--line); white-space: pre-line; }
 .notice { display: flex; align-items: flex-start; gap: 0.75rem; }
