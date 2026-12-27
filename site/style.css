@@ -24,10 +24,11 @@
   --radius: 4px; --radius-lg: 8px; --pill: 1rem;
   --frame: 1px solid var(--line);
   /* Liquid Glass, the controls' one material, tinted by each style: fill (more opaque in the style menu, which is
-     all text), backdrop, rim, highlight and shadow, the lens that marks a selected or pointed-at control, the
-     capsule's radius. */
+     all text), backdrop, rim, rim light (brightest upper-left, a glint lower-right, as a thick lens's bevel
+     catches light), shadow, the lens that marks a selected or pointed-at control, the capsule's radius. */
   --g: rgb(255 255 255 / 68%); --g-menu: rgb(255 255 255 / 84%); --g-fx: blur(20px) saturate(1.6); --g-rim: rgb(255 255 255 / 75%);
-  --g-sh: inset 0 1px 0 rgb(255 255 255 / 85%), 0 0 0 0.5px rgb(60 20 55 / 16%), 0 6px 20px -6px rgb(60 20 55 / 24%); --g-lens: rgb(29 26 30 / 8%); --g-r: 999px;
+  --g-hi: inset 1px 1px 0 rgb(255 255 255 / 95%), inset -1px -1px 0 rgb(255 255 255 / 60%);
+  --g-sh: 0 0 0 0.5px rgb(60 20 55 / 16%), 0 1px 2px rgb(60 20 55 / 6%), 0 6px 20px -6px rgb(60 20 55 / 24%); --g-lens: rgb(29 26 30 / 8%); --g-r: 999px;
   /* Ornaments (site/ornaments, fetched only where a style shows one), as masks in the style's colours: a corner of
      the mark's web, an atomic star, a gear, an engraver's fleuron; Cyberpunk's corner brackets are a border image. */
   --web: url(/ornaments/web.svg); --star: url(/ornaments/star.svg); --gear: url(/ornaments/gear.svg); --fleuron: url(/ornaments/fleuron.svg);
@@ -41,8 +42,9 @@
     --bg: #161216; --fg: #ece7ec; --muted: #b5adb7; --line: #3d343e; --panel: #221b22;
     --accent: #eaa7dd; --accent-soft: #3b2037; --on-accent: #2c0a26; --accent-2: #8ae234;
     --ok: #9be37a; --bad: #ff9a9a; --note: #3a3000; --note-fg: #ffe9a8;
-    --g: rgb(34 27 34 / 66%); --g-menu: rgb(34 27 34 / 86%); --g-rim: rgb(255 255 255 / 12%);
-    --g-sh: inset 0 1px 0 rgb(255 255 255 / 10%), 0 8px 24px -8px rgb(0 0 0 / 70%); --g-lens: rgb(255 255 255 / 11%);
+    --g: rgb(34 27 34 / 66%); --g-menu: rgb(34 27 34 / 86%); --g-rim: rgb(255 255 255 / 9%);
+    --g-hi: inset 1px 1px 0 rgb(255 255 255 / 20%), inset -1px -1px 0 rgb(255 255 255 / 8%);
+    --g-sh: 0 8px 24px -8px rgb(0 0 0 / 70%); --g-lens: rgb(255 255 255 / 11%);
   }
 }
 /* Cyberpunk: a night city's screen. Cyan and magenta on near-black, square cut corners, a faint grid. */
@@ -55,9 +57,10 @@
   --display-weight: 700; --display-tracking: 0.01em;
   --radius: 0; --radius-lg: 0; --pill: 0;
   --frame: 1px solid var(--line);
-  /* Smoked glass on a night screen: a cyan edge on top, a magenta one beneath, square. */
-  --g: rgb(21 19 42 / 64%); --g-menu: rgb(21 19 42 / 88%); --g-fx: blur(18px) saturate(1.8); --g-rim: rgb(0 225 240 / 32%);
-  --g-sh: inset 0 1px 0 rgb(0 225 240 / 55%), inset 0 -1px 0 rgb(255 47 213 / 50%), 0 10px 30px -10px rgb(255 47 213 / 35%); --g-lens: rgb(0 225 240 / 15%); --g-r: 0;
+  /* Smoked glass on a night screen, square: cyan light on its upper-left edges, magenta on its lower-right. */
+  --g: rgb(21 19 42 / 64%); --g-menu: rgb(21 19 42 / 88%); --g-fx: blur(18px) saturate(1.8); --g-rim: rgb(0 225 240 / 22%);
+  --g-hi: inset 1px 1px 0 rgb(0 225 240 / 65%), inset -1px -1px 0 rgb(255 47 213 / 55%);
+  --g-sh: 0 10px 30px -10px rgb(255 47 213 / 35%); --g-lens: rgb(0 225 240 / 15%); --g-r: 0;
   --t-bg: #07060f; --t-fg: #d8e3ff; --t-cursor: #ff2fd5; --t-sel: rgb(0 225 240 / 28%);
   --t0: #1d1b33; --t1: #ff5c9a; --t2: #3cf5a0; --t3: #f5e663; --t4: #6f9bff; --t5: #ff5ce0; --t6: #00e1f0; --t7: #c8d0f0;
   --t8: #6c6a94; --t9: #ff8ab8; --t10: #7dffc4; --t11: #fff59a; --t12: #9cb9ff; --t13: #ff8ae9; --t14: #6ff5ff; --t15: #ffffff;
@@ -75,7 +78,8 @@
   --frame: 3px double var(--line);
   /* A gauge's crystal: amber glass (it warms what it shows) set in a double brass ring. */
   --g: rgb(248 236 208 / 62%); --g-menu: rgb(246 233 204 / 92%); --g-fx: blur(14px) sepia(0.4) saturate(1.25); --g-rim: #8a6a32;
-  --g-sh: inset 0 1px 0 rgb(255 250 235 / 75%), inset 0 -2px 5px rgb(90 55 15 / 18%), 0 0 0 2px rgb(255 244 215 / 60%), 0 0 0 3px #b48d55, 0 6px 16px -6px rgb(70 40 10 / 35%); --g-lens: rgb(168 118 42 / 22%); --g-r: 0.6rem;
+  --g-hi: inset 1px 1px 0 rgb(255 250 235 / 85%), inset -1px -1px 0 rgb(110 74 26 / 30%);
+  --g-sh: inset 0 -2px 5px rgb(90 55 15 / 18%), 0 0 0 2px rgb(255 244 215 / 60%), 0 0 0 3px #b48d55, 0 6px 16px -6px rgb(70 40 10 / 35%); --g-lens: rgb(168 118 42 / 22%); --g-r: 0.6rem;
   --t-bg: #1f160c; --t-fg: #f0dcb4; --t-cursor: #e0a84a; --t-sel: rgb(224 168 74 / 30%);
   --t0: #33261a; --t1: #e0704a; --t2: #a9b766; --t3: #e0a84a; --t4: #8fabc4; --t5: #cf98ae; --t6: #8cbcac; --t7: #e6d2a8;
   --t8: #85704f; --t9: #f08f6c; --t10: #c4d083; --t11: #f2c46e; --t12: #aec8de; --t13: #e2b2c5; --t14: #aad6c8; --t15: #fff3d6;
@@ -92,7 +96,8 @@
   --frame: 1.5px solid var(--line);
   /* A bubble canopy: round, a gloss along its top, teal in its shade. */
   --g: rgb(252 247 236 / 56%); --g-menu: rgb(250 244 230 / 90%); --g-fx: blur(20px) saturate(1.7); --g-rim: rgb(255 255 255 / 80%);
-  --g-sh: inset 0 1px 1px rgb(255 255 255 / 95%), inset 0 0.75rem 0.9rem -0.75rem rgb(255 255 255 / 85%), inset 0 -0.5rem 0.9rem -0.7rem rgb(11 103 103 / 28%), 0 6px 18px -6px rgb(11 103 103 / 32%); --g-lens: rgb(11 103 103 / 13%); --g-r: 999px;
+  --g-hi: inset 1px 1px 1px rgb(255 255 255 / 95%), inset -1px -1px 0 rgb(11 103 103 / 18%);
+  --g-sh: inset 0 0.75rem 0.9rem -0.75rem rgb(255 255 255 / 85%), inset 0 -0.5rem 0.9rem -0.7rem rgb(11 103 103 / 28%), 0 6px 18px -6px rgb(11 103 103 / 32%); --g-lens: rgb(11 103 103 / 13%); --g-r: 999px;
   --t-bg: #102a2a; --t-fg: #e9f1e4; --t-cursor: #f2b134; --t-sel: rgb(242 177 52 / 28%);
   --t0: #1d3d3c; --t1: #ff8661; --t2: #8fd17d; --t3: #f2c14e; --t4: #7bbfdd; --t5: #e39bcb; --t6: #5fd4c4; --t7: #e3e8da;
   --t8: #6a8a86; --t9: #ffa385; --t10: #ade59a; --t11: #ffd877; --t12: #9fd2ea; --t13: #f0b6dc; --t14: #8ce8db; --t15: #ffffff;
@@ -147,16 +152,28 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 
 /* Liquid Glass (Apple's Materials and Color guidelines): the controls float above the content on one material.
    Only the functional layer wears it: the top bar's buttons, the step bar, the tab row, the home page's bar and
-   the style menu. The content (instructions, cards, terminals) never does. With reduced transparency or more
-   contrast, the same shapes turn opaque, with a firmer rim. */
-.bar .actions, .steps ol, .tabs, .site-bar, .style-menu { border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.4rem); background: var(--g); backdrop-filter: var(--g-fx); box-shadow: var(--g-sh); }
-.style-menu { border-radius: min(var(--g-r), 1rem); background: var(--g-menu); box-shadow: var(--g-sh), 0 18px 40px -12px rgb(0 0 0 / 35%); }
+   the style menu. The content (instructions, cards, terminals) never does. Where text passes beneath a bar (the step
+   bar, the home and licences pages' bar), Chromium also bends it at the rim (site/client/glass.ts). A browser without
+   backdrop-filter gets the menus' fuller fill; with reduced transparency or more contrast, the same shapes turn
+   opaque, with a firmer rim. */
+.bar .actions, .steps ol, .tabs, .site-bar, .style-menu { border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.4rem); background: var(--g); backdrop-filter: var(--g-fx); box-shadow: var(--g-hi), var(--g-sh); }
+.style-menu { border-radius: min(var(--g-r), 1rem); background: var(--g-menu); box-shadow: var(--g-hi), var(--g-sh), 0 18px 40px -12px rgb(0 0 0 / 35%); }
+/* Bending (glass.ts, Chromium), the rim's band (--bend wide) is clearer, so what bends there shows; the middle keeps
+   the full fill behind the glass's words. */
+:is(.steps ol, .site-bar)[data-bend] { background: linear-gradient(color-mix(in srgb, var(--g) 55%, transparent), var(--g) var(--bend) calc(100% - var(--bend)), color-mix(in srgb, var(--g) 55%, transparent)); }
+@supports not (backdrop-filter: blur(1px)) {
+  .bar .actions, .steps ol, .tabs, .site-bar { background: var(--g-menu); }
+}
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .bar .actions, .steps ol, .tabs, .site-bar, .style-menu { border-color: var(--muted); background: var(--bg); backdrop-filter: none; }
+  .bar .actions, .steps ol, .tabs, .site-bar, .style-menu, .ask { border-color: var(--muted); background: var(--bg); backdrop-filter: none !important; }
 }
 /* A control on the glass has no fill of its own: the lens marks the one under the pointer, or the selected tab. */
 .bar .actions button, .site-bar .style-button, .tabs button { border-color: transparent; background: none; border-radius: min(var(--g-r), 1.1rem); }
 .bar .actions button:hover:not(:disabled), .site-bar .style-button:hover, .tabs .tab:hover, .tabs .add:hover { background: var(--g-lens); }
+/* Pressed, the lens deepens and the control gives a little (Apple: without a press state a control feels unresponsive). */
+.bar .actions button, .site-bar .style-button, .tabs :is(.tab, .add), .steps a, .style-menu :is(label, a) { transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+:is(.bar .actions button:not(:disabled), .site-bar .style-button, .tabs :is(.tab, .add), .steps a:not([aria-current]), .style-menu :is(label, a)):active { background: color-mix(in srgb, currentColor 16%, transparent); scale: 0.96; }
+@media (prefers-reduced-motion: reduce) { :active { scale: none !important; } }
 
 /* The lab page's top bar: one row on a wide screen; on a narrower one the state goes under the title;
    on a phone's, the buttons go under the title too, and the logo stands for WebSeed's name. */
@@ -283,9 +300,10 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
 .instructions [id] { scroll-margin-top: 5rem; } /* clear of the sticky step bar */
-/* The scroll edge: text fades from a little below the glass, and is gone at its top; the fade's own room overlaps
-   the step's top padding, and lets a click through to the text beneath it. */
-.steps { position: sticky; top: 0; z-index: 1; margin-bottom: -0.75rem; padding: 0.5rem 0.75rem 1.25rem; background: linear-gradient(var(--bg) 35%, transparent); pointer-events: none; }
+/* The scroll edge: text fades a little from below the glass, passes beneath it (bending at its rim where the browser
+   can, glass.ts), and is gone above it; the fade's own room overlaps the step's top padding, and lets a click through
+   to the text beneath it. */
+.steps { position: sticky; top: 0; z-index: 1; margin-bottom: -0.75rem; padding: 0.5rem 0.75rem 1.25rem; background: linear-gradient(var(--bg) 0.5rem, color-mix(in srgb, var(--bg) 30%, transparent) 0 calc(100% - 1.25rem), transparent); pointer-events: none; }
 /* One row at every width: a long bar scrolls sideways inside its capsule, and site/client/steps.ts keeps the current step in view. */
 .steps ol { display: flex; gap: 0.25rem; margin: 0; padding: 0.3rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; list-style: none; pointer-events: auto; }
 .steps li { position: relative; flex: none; } /* places a task's number and Check mark, outside the link's clip */
@@ -473,7 +491,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .mark button { display: inline-flex; align-items: center; gap: 0.45rem; }
 .mark button[aria-pressed="true"] { border-color: var(--ok); font-weight: 600; }
 /* Reset lab's question (site/client/reset-ask.ts): on the functional layer's glass, over a dimmed page. */
-.ask { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.25rem); background: var(--g-menu); backdrop-filter: var(--g-fx); box-shadow: var(--g-sh), 0 24px 60px -16px rgb(0 0 0 / 45%); color: var(--fg); }
+.ask { max-width: min(30rem, calc(100vw - 2rem)); padding: 1.25rem; border: 1px solid var(--g-rim); border-radius: min(var(--g-r), 1.25rem); background: var(--g-menu); backdrop-filter: var(--g-fx); box-shadow: var(--g-hi), var(--g-sh), 0 24px 60px -16px rgb(0 0 0 / 45%); color: var(--fg); }
 .ask::backdrop { background: rgb(0 0 0 / 35%); }
 .ask p { margin: 0 0 1rem; }
 .ask div { display: flex; flex-wrap: wrap; gap: 0.5rem; }

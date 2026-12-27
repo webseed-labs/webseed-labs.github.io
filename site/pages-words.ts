@@ -83,6 +83,8 @@ export const PAGE_WORDS = {
     pageTitle: "Licences · WebSeed",
     /** HTML. */
     own: `WebSeed's own code is under the <a href="${REPO}/blob/main/LICENSE">MIT licence</a>; its source is at <a href="${REPO}">github.com/webseed-labs</a>.`,
+    /** HTML. */
+    glass: `Where text passes beneath the controls' glass, it bends at the rim through code adapted from <a href="https://github.com/xenitv1/liquid-glass-skill">liquid-glass-skill</a> by Xenit (Mehmet), under the MIT licence: <a href="/licenses/liquid-glass-skill.txt">liquid-glass-skill's LICENSE</a>.`,
     labs: "Labs",
     /** HTML. */
     labsText: `The lab instructions and files are adapted from <a href="https://seedsecuritylabs.org/">SEED Labs</a> by Wenliang Du and keep their licence, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>. Each lab page links to the lab it adapts. The Chinese pages translate them, under the same licence. This site is non-commercial.`,
@@ -183,6 +185,7 @@ export const PAGE_WORDS_ZH: PageWords = {
     title: "许可",
     pageTitle: "许可 · WebSeed",
     own: `WebSeed 自身的代码采用 <a href="${REPO}/blob/main/LICENSE">MIT 许可</a>，源代码在 <a href="${REPO}">github.com/webseed-labs</a>。`,
+    glass: `文字从控件的玻璃下经过时，会在玻璃边缘弯折。这段代码改编自 Xenit (Mehmet) 的 <a href="https://github.com/xenitv1/liquid-glass-skill">liquid-glass-skill</a>，采用 MIT 许可：<a href="/licenses/liquid-glass-skill.txt">liquid-glass-skill 的 LICENSE</a>。`,
     labs: "实验",
     labsText: `实验的说明和文件改编自杜文亮（Wenliang Du）的 <a href="https://seedsecuritylabs.org/">SEED Labs</a>，沿用其许可 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>。每个实验页面都链接到它改编的原实验。中文页面是这些内容的翻译，采用同样的许可。本站为非商业用途。`,
     films: "实验短片",

@@ -16,6 +16,7 @@ import { pageWordsFor } from "../site/pages-words.ts";
 
 const assets: PageAssets = {
   styles: ["/style-abc.css", "/vendor/wterm-0.6.1/wterm.css"],
+  glass: "/glass-GGG.js",
   app: "/app-XYZ.js",
   importMap: { "unkernel/web": "/sdk/0.3.0/web.mjs", "@wterm/dom": "/vendor/wterm-0.6.1/wterm.js" },
   preload: ["/sdk/0.3.0/web.mjs", "/sdk/0.3.0/_chunks/core.mjs", "/vendor/wterm-0.6.1/wterm.js"],
@@ -115,6 +116,9 @@ test("a lab page has the instructions, one Check per checked task, and its confi
   assert.deepEqual(JSON.parse(json), config);
   assert.match(html, /<script type="importmap">\{"imports":\{"unkernel\/web":"\/sdk\/0.3.0\/web.mjs"/);
   assert.match(html, /<script type="module" src="\/app-XYZ.js"><\/script>/);
+  // Liquid Glass's refraction, last: after the import map, which must come before any module script.
+  assert.match(html, /<script type="module" src="\/glass-GGG.js"><\/script>\n<\/head>/);
+  assert.ok(html.indexOf('<script type="importmap">') < html.indexOf("/glass-GGG.js"));
   for (const href of assets.preload) assert.match(html, new RegExp(`<link rel="modulepreload" href="${href.replace(/[.\/]/g, "\\$&")}">`));
   assert.match(html, /<link rel="stylesheet" href="\/style-abc.css">/);
   assert.match(html, /<link rel="icon" href="\/favicon.svg" type="image\/svg\+xml">/);
@@ -318,6 +322,9 @@ test("the home page's mark is inline, so it takes the style's colours, and stand
   // The page's own rules follow the stylesheet.
   const own = renderHome(labs, ["/style-abc.css"], { css: ".hero{gap:1rem}" });
   assert.match(own, /<link rel="stylesheet" href="\/style-abc.css">\n<style>\.hero\{gap:1rem\}<\/style>\n<\/head>/);
+  // Liquid Glass's refraction, which every page loads.
+  const glass = renderHome(labs, ["/style-abc.css"], { css: ".hero{gap:1rem}", glass: "/glass-GGG.js" });
+  assert.match(glass, /<style>\.hero\{gap:1rem\}<\/style>\n<script type="module" src="\/glass-GGG.js"><\/script>\n<\/head>/);
 });
 
 test("the home page's sketch is a lab page in that lab's own words, hidden from assistive technology", async () => {
@@ -380,9 +387,11 @@ test("the licences page links the SDK's, the terminal's and wland's licence file
     wterm: { version: "0.6.1", dir: "/vendor/wterm-0.6.1/" },
     wland: { version: "0.1.0-261208-e72f4c9", dir: "/vendor/wland-0.1.0-261208-e72f4c9/" },
   });
-  const files = ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE", "/vendor/wland-0.1.0-261208-e72f4c9/LICENSE"];
+  const files = ["/sdk/0.3.0/LICENSE", "/sdk/0.3.0/LICENSE-MIT", "/sdk/0.3.0/THIRD-PARTY.md", "/vendor/wterm-0.6.1/LICENSE", "/vendor/wland-0.1.0-261208-e72f4c9/LICENSE", "/licenses/liquid-glass-skill.txt"];
   for (const href of files) assert.match(html, new RegExp(`href="${href}"`));
   assert.match(html, /CC BY-NC-SA 4.0/);
+  // The glass's refraction adapts MIT code, whose notice the site serves.
+  assert.match(html, /<a href="https:\/\/github\.com\/xenitv1\/liquid-glass-skill">liquid-glass-skill<\/a> by Xenit \(Mehmet\), under the MIT licence/);
   // The lab films' music needs its credit as its author asks; the sound effects are CC0.
   assert.match(html, /<h2>Lab films<\/h2>/);
   assert.match(html, /"Easy Lemon" Kevin MacLeod \(<a href="https:\/\/incompetech\.com\/">incompetech\.com<\/a>\), licensed under Creative Commons: By Attribution 4\.0 License/);

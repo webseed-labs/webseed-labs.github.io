@@ -27,6 +27,8 @@ const text = (s: string) => s.replace(/[&<>]/g, (c) => esc(c));
 export interface PageAssets {
   /** Stylesheet URLs, in order. */
   styles: string[];
+  /** Liquid Glass's refraction module's URL (site/client/glass.ts). */
+  glass: string;
   /** The client module's URL. */
   app: string;
   /** Bare module names to URLs: the page's import map. */
@@ -56,8 +58,10 @@ const LANG_NAMES: Record<Lang, string> = { en: "English", zh: "中文" };
 export const pathIn = (lang: Lang, path: string): string => langBase(lang) + path.slice(1);
 
 /** A page in `lang`; `path` is its address in English, given when the page is in every language, which LANG_HEAD then switches between. */
-function page(o: { title: string; styles: string[]; head?: string; bodyClass: string; body: string; lang: Lang; path: string }): string {
+function page(o: { title: string; styles: string[]; glass?: string; head?: string; bodyClass: string; body: string; lang: Lang; path: string }): string {
   const links = o.styles.map((href) => `<link rel="stylesheet" href="${esc(href)}">`).join("\n");
+  // Last, after a lab page's import map, which must come before any module script.
+  const glass = o.glass ? `\n<script type="module" src="${esc(o.glass)}"></script>` : "";
   return `<!doctype html>
 <html lang="${HTML_LANG[o.lang]}">
 <head>
@@ -68,7 +72,7 @@ function page(o: { title: string; styles: string[]; head?: string; bodyClass: st
 <title>${esc(o.title)}</title>
 <script>${STYLE_HEAD};${LANG_HEAD}</script>
 ${links}
-${o.head ?? ""}
+${o.head ?? ""}${glass}
 </head>
 <body class="${o.bodyClass}">
 ${o.body}
@@ -231,7 +235,7 @@ ${renderInstructions(lab, next, film, { lang, en: o.en })}
 <a class="skip back" href="#instructions">${esc(w.back)}</a>
 </section>
 </main>`;
-  return page({ title: `${m.title} · WebSeed`, styles: assets.styles, head, bodyClass: "lab", body, lang, path: `/labs/${m.id}/` });
+  return page({ title: `${m.title} · WebSeed`, styles: assets.styles, glass: assets.glass, head, bodyClass: "lab", body, lang, path: `/labs/${m.id}/` });
 }
 
 const CATEGORIES: Category[] = ["crypto", "software", "network", "web"];
@@ -356,6 +360,8 @@ const HOME_LINKS = (lang: Lang, base: string, current = "") => {
  * language's pages draw it (`banner`: site/client/welcome.ts built with the language's lang.ts).
  */
 export interface HomeExtras {
+  /** Liquid Glass's refraction module's URL. */
+  glass?: string;
   downloads?: Record<string, Download>;
   css?: string;
   mark?: string;
@@ -367,7 +373,7 @@ export interface HomeExtras {
 
 /** The home page. */
 export function renderHome(labs: Lab[], styles: string[], extras: HomeExtras = {}): string {
-  const { downloads = {}, css = "", mark = "", icon = "", lang = "en" } = extras;
+  const { glass, downloads = {}, css = "", mark = "", icon = "", lang = "en" } = extras;
   const pw = pageWordsFor(lang);
   const base = langBase(lang);
   const local = new Map(labs.map((l) => [l.manifest.id, l]));
@@ -461,7 +467,7 @@ ${pw.teach
 <footer class="site-foot">
 <p>${pw.foot(`${base}licenses.html`)}</p>
 </footer>`;
-  return page({ title: pw.homeTitle, styles, head: css ? `<style>${css}</style>` : "", bodyClass: "front", body, lang, path: "/" });
+  return page({ title: pw.homeTitle, styles, glass, head: css ? `<style>${css}</style>` : "", bodyClass: "front", body, lang, path: "/" });
 }
 
 /** The self-hosted fonts of the styles other than Classic, each with its licence (site/fonts). */
@@ -471,8 +477,8 @@ export const FONTS = [
   { name: "Jost", dir: "jost", style: "Atompunk" },
 ] as const;
 
-/** The licences page; `css` is its own rules (site/pages.css), inlined after the stylesheet, and `icon` the small mark (site/favicon.svg). */
-export function renderLicenses(styles: string[], links: LicenseLinks, css = "", icon = "", lang: Lang = "en"): string {
+/** The licences page; `css` is its own rules (site/pages.css), inlined after the stylesheet, `icon` the small mark (site/favicon.svg), `glass` the refraction module's URL. */
+export function renderLicenses(styles: string[], links: LicenseLinks, css = "", icon = "", lang: Lang = "en", glass?: string): string {
   const { sdk, wterm, wland } = links;
   const pw = pageWordsFor(lang);
   const t = pw.licences;
@@ -482,6 +488,7 @@ export function renderLicenses(styles: string[], links: LicenseLinks, css = "", 
 <main class="prose">
 <h1>${text(t.title)}</h1>
 <p>${t.own}</p>
+<p>${t.glass}</p>
 <h2>${text(t.labs)}</h2>
 <p>${t.labsText}</p>
 <h2>${text(t.films)}</h2>
@@ -505,5 +512,5 @@ ${fonts}
 <footer class="site-foot">
 <p>${t.foot(base)}</p>
 </footer>`;
-  return page({ title: t.pageTitle, styles, head: css ? `<style>${css}</style>` : "", bodyClass: "licences", body, lang, path: "/licenses.html" });
+  return page({ title: t.pageTitle, styles, glass, head: css ? `<style>${css}</style>` : "", bodyClass: "licences", body, lang, path: "/licenses.html" });
 }

@@ -109,9 +109,9 @@ test("the home and licences pages alone carry their own rules (site/pages.css, s
   for (const dir of [SITE, FIXTURE_SITE]) {
     const m = manifest(dir);
     const home = readFileSync(join(dir, "index.html"), "utf8");
-    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.site-bar>nav\{[^<]*\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<\/head>/);
+    assert.match(home, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.site-bar>nav\{[^<]*\.front\{--gutter:[^<]*\.sketch\{[^<]*<\/style>\n<script type="module" src="\/glass-[0-9a-f]{12}\.js"><\/script>\n<\/head>/);
     const licences = readFileSync(join(dir, "licenses.html"), "utf8");
-    assert.match(licences, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.prose\{[^<]*<\/style>\n<\/head>/);
+    assert.match(licences, /<link rel="stylesheet" href="[^"]+">\n<style>[^<]*\.prose\{[^<]*<\/style>\n<script type="module" src="\/glass-[0-9a-f]{12}\.js"><\/script>\n<\/head>/);
     assert.doesNotMatch(licences, /\.sketch\{/);
     assert.doesNotMatch(readFileSync(file(dir, m.style), "utf8"), /\.sketch|\.hero|\.prose|\.site-bar nav|\/\*/);
     for (const { page } of Object.values(m.labs)) assert.doesNotMatch(readFileSync(file(dir, page), "utf8"), /\.sketch/);
@@ -124,6 +124,16 @@ test("both sites ship every ornament the stylesheets name, from site/ornaments",
     const urls = new Set([...css.matchAll(/url\("?(\/ornaments\/[^")]+)"?\)/g)].map((m) => m[1]!));
     assert.ok(urls.size >= 5, [...urls].join(" "));
     for (const url of urls) assert.deepEqual(readFileSync(file(dir, url)), readFileSync(join(ROOT, "site", url)), url);
+  }
+});
+
+test("every page loads Liquid Glass's refraction, and the site serves the licence of the code it adapts", () => {
+  for (const dir of [SITE, FIXTURE_SITE]) {
+    const m = manifest(dir);
+    const tag = `<script type="module" src="${m.glass}"></script>`;
+    const pages = ["index.html", "licenses.html", "zh/index.html", "zh/licenses.html", ...Object.values(m.labs).flatMap((l) => [l.page, l.zh.page])];
+    for (const page of pages) assert.ok(readFileSync(file(dir, page.startsWith("/") ? page : `/${page}`), "utf8").includes(tag), `${dir} ${page}`);
+    assert.deepEqual(readFileSync(join(dir, "licenses", "liquid-glass-skill.txt")), readFileSync(join(ROOT, "site", "licenses", "liquid-glass-skill.txt")));
   }
 });
 
@@ -141,7 +151,7 @@ test("both sites ship every font the stylesheet names, and each font's licence, 
 
 test("the client, the stylesheet and wland's wasm are named by their content, and the client's chunks by esbuild's hash", () => {
   const m = manifest(SITE);
-  for (const url of [m.app, m.style, m.wlandWasm]) {
+  for (const url of [m.app, m.style, m.wlandWasm, m.glass]) {
     assert.match(url, new RegExp(`-${sha(readFileSync(file(SITE, url))).slice(0, 12)}\\.(js|css|wasm)$`), url);
   }
   assert.ok(m.browserChunks.length > 0, "the Browser tab is a chunk of its own");
@@ -188,9 +198,9 @@ test("each lab page's own code is within its budget, a web lab's with the Browse
     const m = manifest(site.dir);
     const gz = (url: string) => gzipSync(readFileSync(file(site.dir, url)), { level: 9 }).length;
     const sum = (urls: string[]) => urls.reduce((n, u) => n + gz(u), 0);
-    const always = gz(m.style) + gz(m.app) + sum(m.appChunks);
+    const always = gz(m.style) + gz(m.glass) + gz(m.app) + sum(m.appChunks);
     const browser = sum(m.browserChunks) + gz(m.wlandWasm);
-    const zhAlways = gz(m.style) + gz(m.zh.app) + sum(m.zh.appChunks);
+    const zhAlways = gz(m.style) + gz(m.glass) + gz(m.zh.app) + sum(m.zh.appChunks);
     const zhBrowser = sum(m.zh.browserChunks) + gz(m.wlandWasm);
     for (const lab of await loadLabs(site.labs)) {
       const { id, category, vm } = lab.manifest;
