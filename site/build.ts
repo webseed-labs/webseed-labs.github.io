@@ -41,6 +41,8 @@ export interface SiteManifest {
   /** wland's compositor, loaded by the Browser tab. */
   wlandWasm: string;
   style: string;
+  /** Liquid Glass's refraction (site/client/glass.ts), which every page loads. */
+  glass: string;
   labs: Record<string, { page: string; bundle: string; help?: string; film?: string; zh: { page: string; help?: string; film?: string } }>;
   /** The Chinese pages' client, built as `app` is with the Chinese words (site/client/*.zh.ts). */
   zh: Pick<SiteManifest, "app" | "appChunks" | "browserChunks">;
@@ -263,6 +265,21 @@ async function buildApp(out: string, lang: Lang = "en"): Promise<Pick<SiteManife
 }
 
 /** wland's compositor, named by its sha256, and its licence (MPL-2.0 for the wasm, MIT for the JavaScript). */
+/** Liquid Glass's refraction, on its own, for every page: glass-<sha256-12>.js. */
+async function buildGlass(out: string): Promise<string> {
+  const result = await build({
+    entryPoints: [join(SITE, "client", "glass.ts")],
+    bundle: true,
+    format: "esm",
+    minify: true,
+    target: "es2022",
+    write: false,
+    logLevel: "warning",
+  });
+  const js = result.outputFiles[0].contents;
+  return emit(out, `glass-${hash(js)}.js`, js);
+}
+
 function copyWland(out: string): Pick<SiteManifest, "wland" | "wlandWasm"> {
   const v = version("wland");
   const dir = `vendor/wland-${v}/`;
@@ -304,9 +321,12 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
   const pagesCss = await minifyCss("pages.css");
   const frontCss = pagesCss + (await minifyCss("front.css"));
   const style = emit(out, `style-${hash(css)}.css`, css);
+  const glass = await buildGlass(out);
   copy(join(SITE, "sw.js"), out, "sw.js");
   copy(join(SITE, "logo.svg"), out, "logo.svg");
   copy(join(SITE, "favicon.svg"), out, "favicon.svg");
+  // The licence of the code glass.ts adapts, which the licences page links.
+  copy(join(SITE, "licenses", "liquid-glass-skill.txt"), out, "licenses/liquid-glass-skill.txt");
   // The styles' ornaments (style.css's masks and border image), fetched only where a style shows one.
   for (const file of readdirSync(join(SITE, "ornaments")).filter((f) => f.endsWith(".svg"))) copy(join(SITE, "ornaments", file), out, `ornaments/${file}`);
   // The styles' fonts and their licences (style.css's @font-face rules, the licences page).
@@ -354,10 +374,11 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
       checks.set(`${lang}:${lab.manifest.id}`, emit(out, `labs/${lab.manifest.id}/checks-${lang}-${hash(json)}.json`, json));
     }
   }
-  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, zh.app, ...zh.appChunks, ...zh.browserChunks, wlandWasm, style, ...bundles.values(), ...helps.values(), ...checks.values()].join("\n"));
+  const buildId = hash([disk.sha256, app, ...appChunks, ...browserChunks, zh.app, ...zh.appChunks, ...zh.browserChunks, wlandWasm, style, glass, ...bundles.values(), ...helps.values(), ...checks.values()].join("\n"));
 
   const assetsFor = (client: Pick<SiteManifest, "app" | "appChunks">): PageAssets => ({
     styles: [style, `${wterm.dir}wterm.css`],
+    glass,
     app: client.app,
     importMap: { "unkernel/web": `${sdk.dir}web.mjs`, "@wterm/dom": `${wterm.dir}wterm.js` },
     preload: [`${sdk.dir}web.mjs`, `${sdk.dir}_chunks/core.mjs`, `${wterm.dir}wterm.js`, ...client.appChunks],
@@ -390,11 +411,11 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
       else pages[id][lang] = entry;
     }
     const banner = lang === "en" ? undefined : await bannerIn(lang);
-    emit(out, `${dir}index.html`, renderHome([...inLang.values()], [style], { downloads, css: frontCss, mark, icon, lang, en: labs, banner }));
-    emit(out, `${dir}licenses.html`, renderLicenses([style], { sdk, wterm, wland }, pagesCss, icon, lang));
+    emit(out, `${dir}index.html`, renderHome([...inLang.values()], [style], { glass, downloads, css: frontCss, mark, icon, lang, en: labs, banner }));
+    emit(out, `${dir}licenses.html`, renderLicenses([style], { sdk, wterm, wland }, pagesCss, icon, lang, glass));
   }
 
-  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, labs: pages, zh };
+  const manifest: SiteManifest = { build: buildId, disk, sdk, wterm, app, appChunks, browserChunks, wland, wlandWasm, style, glass, labs: pages, zh };
   emit(out, "build.json", `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
 }
