@@ -97,15 +97,19 @@ def sql(query: str, db: str = "elgg_seed", timeout: float = 20.0) -> list[list[s
     error, or when the database does not answer in time."""
     try:
         r = subprocess.run(["mariadb", "-N", "-B", "-u", "root", "-pdees", db, "-e", query],
-                           capture_output=True, text=True, timeout=max(0.01, timeout))
+                           capture_output=True, timeout=max(0.01, timeout))
     except subprocess.TimeoutExpired:
         raise RuntimeError("The site's database did not answer in time. Run the Check again.") from None
     except OSError as e:
         raise RuntimeError(_details("The Check could not reach the site's database. Run the Check again.", e)) from None
     if r.returncode != 0:
-        error = (r.stderr.strip().splitlines() or [f"exit {r.returncode}"])[-1]
+        error = (r.stderr.decode("utf-8", "replace").strip().splitlines() or [f"exit {r.returncode}"])[-1]
         raise RuntimeError(_details("The site's database did not answer the Check's question. Check that the site is running, then run the Check again.", error))
-    return [[_unescape(v) for v in line.split("\t")] for line in r.stdout.splitlines()]
+    # A newline, and nothing else, ends a row: text mode and splitlines() would
+    # also cut a value at a carriage return, which a browser puts before each
+    # newline of a form's text and mariadb prints as it is.
+    rows = r.stdout.decode("utf-8", "replace").split("\n")[:-1]
+    return [[_unescape(v) for v in line.split("\t")] for line in rows]
 
 
 _ESCAPES = {"\\\\": "\\", "\\t": "\t", "\\n": "\n", "\\0": "\0"}

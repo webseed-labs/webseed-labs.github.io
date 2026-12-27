@@ -80,9 +80,9 @@ SLACK_S = 1.0
 REQUEST_S = 3.0
 
 VISITING = "The victim is visiting the attacker's page in a hidden tab of your Firefox: leave it alone. Run this Check again in about a minute."
-NO_IOT = "The IoT server is not running. Run: sudo bash /opt/seed/lab/setup.sh"
-NO_IOT_ANSWER = "The IoT server does not answer. Run: sudo bash /opt/seed/lab/setup.sh"
-NO_DNS = "The local DNS server (local-dns) does not answer rndc. Run: sudo bash /opt/seed/lab/setup.sh"
+NO_IOT = "The IoT server is not running. In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
+NO_IOT_ANSWER = "The IoT server does not answer. In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
+NO_DNS = "The local DNS server (local-dns) does not answer rndc. In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
 STILL = "The victim is still visiting the attacker's page (about {left} s more). Run this Check again after that."
 WATCH_DNS = "In the seed@VM tab, dig www.attacker32.com shows what the local DNS server answers at any moment."
 
@@ -326,29 +326,29 @@ def set_88(e) -> bool:
 
 
 ATTACKER_DOWN = ("The victim could not open {url} (Firefox: {error}): the attacker's web server (10.9.0.180) does not answer.\n"
-                 "Run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)")
+                 "In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)")
 THERMOSTAT = (f"When the victim opened {URL}, it got the IoT device's thermostat page, not the attacker's page: "
               "www.attacker32.com already led to the IoT device (192.168.60.80). The victim must first get the attacker's page.")
 PASS = "During the victim's visit, its page set the IoT device's temperature to 88 through www.attacker32.com."
 STOLEN = "The victim's tab got a reply from the IoT device that was not for its own request."
 EARLY = "The victim's tab sent its temperature request before the attacker's page had loaded: only the attacker's page's own requests count."
-LEFT = ("The victim's tab left the attacker's page (it opened {url}) before it set the temperature: only the attacker's page that "
-        "the victim opened counts. Leave the victim's tab alone while it visits.")
-IOT_PAGE = ("A page of the IoT device ({url}) was loaded in the victim's tab before the temperature was set: only the attacker's "
-            "page's own requests count. Leave the victim's tab alone while it visits.")
-NO_PASSWORD = ("The victim's page set the IoT device's temperature to 88 through www.attacker32.com without first reading the IoT "
-               "device's password through www.attacker32.com: the password it sent did not come from the IoT device.")
-NO_IOT_DNS = ("The victim's page set the IoT device's temperature to 88, but the local DNS server (10.9.0.53) never answered "
-              "www.attacker32.com with the IoT device's address (192.168.60.80) during the visit: Firefox found that address "
-              "some other way (a setting of Firefox's, or /etc/hosts).\n" + WATCH_DNS)
-NO_ATTACKER_DNS = ("The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server (10.9.0.53) "
-                   "did not answer www.attacker32.com with the attacker's address (10.9.0.180) before it answered with the IoT "
-                   "device's: Firefox found the attacker's page some other way (a setting of Firefox's, or /etc/hosts).\n" + WATCH_DNS)
-BOTH_DNS = ("The victim's page set the IoT device's temperature to 88, but during the visit the local DNS server (10.9.0.53) "
-            "answered www.attacker32.com with both addresses at once, the attacker's (10.9.0.180) and the IoT device's "
-            "(192.168.60.80), and not with the attacker's alone before it gave the IoT device's. The Check wants the address "
-            "that the local DNS server gives for www.attacker32.com to change from the attacker's web server to the IoT device "
-            "while the victim is on the page.\n" + WATCH_DNS)
+LEFT = ("The victim's tab left the attacker's page (it opened {url}) before it set the temperature: "
+        "only the attacker's page that the victim opened counts. Leave the victim's tab alone while it visits.")
+IOT_PAGE = ("A page of the IoT device ({url}) was loaded in the victim's tab before the temperature was set: "
+            "only the attacker's page's own requests count. Leave the victim's tab alone while it visits.")
+NO_PASSWORD = ("The victim's page set the IoT device's temperature to 88 through www.attacker32.com "
+               "without first reading the IoT device's password through www.attacker32.com: "
+               "the password it sent did not come from the IoT device.")
+NO_IOT_DNS = ("The victim's page set the IoT device's temperature to 88, "
+              "but the local DNS server (10.9.0.53) never answered www.attacker32.com with the IoT device's address (192.168.60.80) during the visit: "
+              "Firefox found that address some other way (a setting of Firefox's, or /etc/hosts).\n" + WATCH_DNS)
+NO_ATTACKER_DNS = ("The victim's page set the IoT device's temperature to 88, "
+                   "but during the visit the local DNS server (10.9.0.53) did not answer www.attacker32.com with the attacker's address (10.9.0.180) before it answered with the IoT device's: "
+                   "Firefox found the attacker's page some other way (a setting of Firefox's, or /etc/hosts).\n" + WATCH_DNS)
+BOTH_DNS = ("The victim's page set the IoT device's temperature to 88, "
+            "but during the visit the local DNS server (10.9.0.53) answered www.attacker32.com with both addresses at once, the attacker's (10.9.0.180) and the IoT device's (192.168.60.80), "
+            "and not with the attacker's alone before it gave the IoT device's. "
+            "The Check wants the address that the local DNS server gives for www.attacker32.com to change from the attacker's web server to the IoT device while the victim is on the page.\n" + WATCH_DNS)
 
 
 def page_problem(reqs, server_up=None):
@@ -436,8 +436,8 @@ def evaluate(reqs, entries, answers, ff_pid, started, *, navs=(), server_up=None
     elif reached:
         lines.append("The victim's page reached the IoT device through www.attacker32.com, but never sent it a POST /temperature.")
     else:
-        lines.append(f"The victim stayed on the attacker's page for the whole visit ({VISIT_S:g} s), but none of its requests to "
-                     "www.attacker32.com reached the IoT device: they all went to the attacker's server (10.9.0.180).")
+        lines.append(f"The victim stayed on the attacker's page for the whole visit ({VISIT_S:g} s), but none of its requests to www.attacker32.com reached the IoT device: "
+                     "they all went to the attacker's server (10.9.0.180).")
         lines.append(WATCH_DNS)
     for e in entries:
         if set_88(e) and not from_firefox(e, ff_pid):

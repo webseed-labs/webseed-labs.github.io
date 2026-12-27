@@ -97,14 +97,22 @@ async function serveDisk(event, request, id) {
   const queue = [];
   let next = from;
   const fill = () => {
-    while (next <= to && queue.length < AHEAD) queue.push(part(next++));
+    while (next <= to && queue.length < AHEAD) {
+      const p = part(next++);
+      p.catch(() => {}); // a failure is met when its turn comes
+      queue.push(p);
+    }
+  };
+  /** Gives up the pieces asked for and not used. */
+  const drop = () => {
+    for (const p of queue) p.then((b) => b.cancel(), () => {});
   };
   fill();
-  for (const p of queue) p.catch(() => {});
   let body;
   try {
     body = await queue.shift();
   } catch (e) {
+    drop();
     if (e instanceof HttpError) return new Response(null, { status: e.status });
     throw e;
   }
@@ -117,12 +125,11 @@ async function serveDisk(event, request, id) {
         fill();
         const p = queue.shift();
         if (!p) break;
-        p.catch(() => {});
         body = await p;
       }
       await writable.close();
     } catch (e) {
-      for (const p of queue) p.then((b) => b.cancel(), () => {});
+      drop();
       await writable.abort(e).catch(() => {});
     }
   })();

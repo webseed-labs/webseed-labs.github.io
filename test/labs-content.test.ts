@@ -26,6 +26,18 @@ test("the CSRF and XSS labs read their request logs with the same code", () => {
   assert.equal(block("csrf", "csrf.py"), block("xss", "xss.py"));
 });
 
+test("a hint that tells the student to run setup.sh again gives a command that works: with sudo, in the seed@VM tab", async () => {
+  const bad: string[] = [];
+  for (const lab of await loadLabs()) {
+    for (const f of lab.files.filter((f) => /^(checks|lib|zh\/checks\.json)/.test(f.path))) {
+      new TextDecoder().decode(f.data).split("\n").forEach((line, i) => {
+        if (/^[^#]*bash \/opt\/seed\/lab\/setup\.sh/.test(line) && !/seed@VM.*sudo bash \/opt\/seed\/lab\/setup\.sh/.test(line)) bad.push(`${lab.manifest.id}/${f.path}:${i + 1}`);
+      });
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
 test("every lab is guided: a Concepts step and a goal for every task", async () => {
   for (const lab of await loadLabs()) assert.ok(isGuided(lab), `${lab.manifest.id} has a Concepts step (learn.md)`);
 });

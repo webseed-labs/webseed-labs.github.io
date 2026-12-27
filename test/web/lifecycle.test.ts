@@ -4,7 +4,7 @@ import type { Page } from "playwright-core";
 import type { SiteServer } from "../../site/serve.ts";
 import { MSG } from "../../site/client/messages.ts";
 import { LATER } from "../../site/client/messages-later.ts";
-import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, waitForText, withoutDisk, type Chrome } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -133,4 +133,52 @@ test("work typed just before the tab is hidden and closed is there on the next v
   await typeLine(again, 0, "echo LEN-$(wc -c < ~/lab/late.txt)-END");
   await waitForText(again, "#pane-0", /LEN-30000-END/);
   await again.close();
+});
+
+/** A lab page without its machine, once Reset can be pressed. */
+async function pageOnly(): Promise<Page> {
+  const page = await chrome.context.newPage();
+  await withoutDisk(page);
+  await page.goto(`${server.url}/labs/hello/`);
+  await page.locator("#reset:enabled").waitFor({ timeout: 60_000 });
+  return page;
+}
+
+test("a double click on Reset lab asks once", { timeout: 120_000 }, async () => {
+  const page = await pageOnly();
+  await page.evaluate(() => {
+    const b = document.getElementById("reset")!;
+    b.click();
+    b.click();
+  });
+  await page.locator("dialog.ask").first().waitFor();
+  await page.waitForTimeout(300);
+  assert.equal(await page.locator("dialog.ask").count(), 1);
+  await page.keyboard.press("Escape");
+  await page.locator("dialog.ask").waitFor({ state: "detached" });
+  // Cancelled, it can be asked again.
+  await page.locator("#reset").click();
+  await page.locator("dialog.ask").waitFor();
+  await page.close();
+});
+
+test("a deploy that replaces the disk while the page is open is told in a notice", { timeout: 120_000 }, async () => {
+  const page = await pageOnly();
+  const shown = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  const notice = page.locator(".notice", { hasText: MSG.updated(true) });
+  const asked = page.waitForResponse(/\/build\.json$/);
+  await shown();
+  await asked;
+  await page.waitForTimeout(200);
+  assert.equal(await notice.count(), 0, "the site still has this page's files");
+  await page.route("**/build.json", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replaceAll("/disk/seed-", "/disk/seed-f") });
+  });
+  await shown();
+  await notice.waitFor();
+  await shown();
+  await page.waitForTimeout(200);
+  assert.equal(await notice.count(), 1);
+  await page.close();
 });

@@ -43,7 +43,7 @@ export interface SiteManifest {
   style: string;
   /** Liquid Glass's refraction (site/client/glass.ts), which every page loads. */
   glass: string;
-  labs: Record<string, { page: string; bundle: string; help?: string; film?: string; zh: { page: string; help?: string; film?: string } }>;
+  labs: Record<string, { page: string; bundle: string; help?: string; film?: string; zh: { page: string; help?: string; checks?: string; film?: string } }>;
   /** The Chinese pages' client, built as `app` is with the Chinese words (site/client/*.zh.ts). */
   zh: Pick<SiteManifest, "app" | "appChunks" | "browserChunks">;
 }
@@ -406,7 +406,7 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
       const n = next.get(id);
       const nextLab = n ? { id: n.id, title: inLang.get(n.id)?.manifest.title ?? n.title } : undefined;
       const page = emit(out, `${dir}labs/${id}/index.html`, renderLabPage(shown, config, assets, downloads[id], nextLab, film, lang === "en" ? {} : { lang, en: lab }));
-      const entry = { page, ...(help ? { help } : {}), ...(film ? { film: film.video } : {}) };
+      const entry = { page, ...(help ? { help } : {}), ...(checkText ? { checks: checkText } : {}), ...(film ? { film: film.video } : {}) };
       if (lang === "en") pages[id] = { ...entry, bundle, zh: { page: "" } };
       else pages[id][lang] = entry;
     }

@@ -28,6 +28,8 @@ export class Help {
   #o: HelpOptions;
   /** The help, fetched once for the whole page (null until the first request; reset on a failure, to retry). */
   #data: Promise<Record<string, Parts>> | null = null;
+  /** The rows whose next part is on its way: a second click before it shows is the same request. */
+  #busy = new Set<HTMLElement>();
 
   static start(o: HelpOptions): Help {
     return new Help(o);
@@ -48,8 +50,10 @@ export class Help {
 
   /** Shows the row's next part: a hint, or the question before the answer. */
   async advance(row: HTMLElement): Promise<void> {
-    if (row.querySelector(".help-confirm") || row.querySelector<HTMLElement>(".help-body")!.hidden) return;
+    if (row.querySelector(".help-confirm") || row.querySelector<HTMLElement>(".help-body")!.hidden || this.#busy.has(row)) return;
+    this.#busy.add(row);
     const parts = await this.#parts(row);
+    this.#busy.delete(row);
     if (!parts) return;
     const level = this.#level(row) + 1;
     if (level > parts.hints.length + 1) return;

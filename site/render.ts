@@ -262,7 +262,6 @@ export function nextLabs(labs: Lab[]): Map<string, NextLab> {
 
 /** The lab whose words the home page's sketch shows, which it suggests to start with and gives as a link for teaching (if the site has it). */
 const SKETCH_LAB = "secret-key-encryption";
-const REPO = "https://github.com/webseed-labs/webseed-labs.github.io";
 
 /** The mark (site/logo.svg) inline, for the home page's heading, so that front.css colours it from the style's tokens, and grows it as the page opens. */
 export function inlineMark(svg: string): string {

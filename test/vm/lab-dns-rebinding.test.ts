@@ -214,13 +214,13 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 * SLACK }, () => {
     try {
       assert.equal(
         await check("02", "with the attacker's server down"),
-        "The attacker's web server (www.attacker32.com, 10.9.0.180) does not answer.\nRun: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)",
+        "The attacker's web server (www.attacker32.com, 10.9.0.180) does not answer.\nIn the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)",
       );
       // The visit ends at once (after one more try): the first run says it has started, or already how it went.
       const phase1 = await timed("03", "with the attacker's server down");
       const down = phase1.hint === VISITING ? await visitResult("with the attacker's server down") : phase1;
       assert.equal(down.passed, false);
-      assert.match(down.hint, /^The victim could not open http:\/\/www\.attacker32\.com\/ \(Firefox: NS_ERROR_[A-Z_]+\): the attacker's web server \(10\.9\.0\.180\) does not answer\.\nRun: sudo bash \/opt\/seed\/lab\/setup\.sh /);
+      assert.match(down.hint, /^The victim could not open http:\/\/www\.attacker32\.com\/ \(Firefox: NS_ERROR_[A-Z_]+\): the attacker's web server \(10\.9\.0\.180\) does not answer\.\nIn the seed@VM tab, run: sudo bash \/opt\/seed\/lab\/setup\.sh /);
     } finally {
       const r = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
       assert.equal(r.exitCode, 0, r.stdout + r.stderr);

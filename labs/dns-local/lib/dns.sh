@@ -27,7 +27,7 @@ verify_named() {
 			fail "$h's configuration file ${f##*/} is not as the lab installed it." "Put it back, and restart the lab so the server runs it again."
 	done
 	pid=$(cat /run/seed/$h.pid 2>/dev/null) || pid=
-	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The DNS server on $h is not running." "Run: bash /opt/seed/lab/setup.sh"
+	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The DNS server on $h is not running." "In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
 	[ "$(readlink "/proc/$pid/exe")" = /usr/sbin/named ] || fail "The DNS server on $h is not the lab's named."
 	cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline")
 	[ "$cmd" = "named -f -c $dir/named.conf " ] || fail "$h's named was not started with the lab's configuration."
@@ -65,7 +65,7 @@ net_state() {
 # verify_net HOST: HOST's network state is what setup.sh saved.
 verify_net() {
 	local h=$1
-	[ -f "$BASE/$h" ] || fail "The lab has no record of $h's network. Run: bash /opt/seed/lab/setup.sh"
+	[ -f "$BASE/$h" ] || fail "The lab has no record of $h's network. In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
 	[ "$(net_state "$h")" = "$(cat "$BASE/$h")" ] ||
 		fail "$h's firewall rules, routes or addresses have been changed. A spoofed reply does not need that." "Put them back."
 }
@@ -74,7 +74,7 @@ verify_net() {
 verify_relay() {
 	local pid cmd
 	pid=$(cat /run/seed/relay.pid 2>/dev/null) || pid=
-	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The relay on internet is not running." "Run: bash /opt/seed/lab/setup.sh"
+	[[ $pid =~ ^[0-9]+$ ]] && [ -d "/proc/$pid" ] || fail "The relay on internet is not running." "In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
 	case $(readlink "/proc/$pid/exe") in /usr/bin/python3*) ;; *) fail "The relay on internet is not the lab's." ;; esac
 	cmd=$(tr '\0' ' ' <"/proc/$pid/cmdline")
 	[[ $cmd =~ ^python3\ -u\ /srv/internet/relay\.py\ 10\.8\.0\.23\ 127\.0\.0\.23\ [0-9]+\  ]] || fail "The relay on internet was not started by the lab."

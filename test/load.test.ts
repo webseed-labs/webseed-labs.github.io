@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { cp, mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -29,9 +29,19 @@ test("loads the fixture lab with every file, sorted", async () => {
   assert.equal(lab.files.find((f) => f.path === "files/blob.bin")?.data.length, 256);
 });
 
+const temps: string[] = [];
+after(() => Promise.all(temps.map((dir) => rm(dir, { recursive: true, force: true }))));
+
+/** An empty directory, deleted after the tests. */
+async function temp(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "webseed-load-"));
+  temps.push(dir);
+  return dir;
+}
+
 /** A copy of the fixture, changed, in a directory named `name`. */
 async function variant(change: (dir: string) => Promise<void>, name = "hello"): Promise<string> {
-  const dir = join(await mkdtemp(join(tmpdir(), "webseed-lab-")), name);
+  const dir = join(await temp(), name);
   await cp(FIXTURE, dir, { recursive: true });
   await change(dir);
   return dir;
@@ -73,7 +83,7 @@ test("a lab may have help for every task", async () => {
 });
 
 test("loadLabs loads each lab directory, sorted, and ignores files", async () => {
-  const root = await mkdtemp(join(tmpdir(), "webseed-labs-"));
+  const root = await temp();
   await cp(FIXTURE, join(root, "hello"), { recursive: true });
   await writeFile(join(root, "README.md"), "Labs.\n");
   const labs = await loadLabs(root);

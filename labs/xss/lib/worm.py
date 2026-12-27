@@ -94,7 +94,7 @@ def _idle(left) -> None:
 def _victims(visiting) -> dict:
     """Alice's visit, then Boby's (checks/06.sh); calls visiting() once the
     resets are done. Raises VictimError or RuntimeError with a hint."""
-    alice_guid, boby_guid = xss.USERS["alice"][0], xss.USERS["boby"][0]
+    boby_guid = xss.USERS["boby"][0]
     logins = {u: xss.login_soon(u, timeout=LOGIN_S) for u in ("alice", "boby")}
     r = {"step": 1, "loaded": True, "alice_changed": False, "friend": False, "boby_changed": False, "boby_copy": False, "by_visit": False}
     with Victim(deadline=VISIT_S) as v:

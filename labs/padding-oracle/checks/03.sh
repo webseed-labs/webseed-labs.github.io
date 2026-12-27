@@ -1,8 +1,8 @@
 #!/bin/bash
 # Task 3: passes when ~/lab/level2.txt holds Level 2's plaintext, as text. The
 # file's SHA-256 (without trailing newlines) is compared with
-# prebuilt/level2.sha256, which build.sh wrote when it made the secret. The
-# check never holds the secret.
+# prebuilt/level2.sha256 (service/make-secret.sh). The check never holds the
+# secret.
 set -u
 file=/home/seed/lab/level2.txt
 want=$(cat /opt/seed/lab/prebuilt/level2.sha256 2>/dev/null) || want=

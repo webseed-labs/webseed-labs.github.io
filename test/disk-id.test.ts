@@ -60,7 +60,7 @@ for (const name of ["images.sh", "images.json", "elgg/php84.diff"]) {
 }
 
 // Boot 2's own inputs: how the image is packed and laid out.
-for (const name of ["pack.sh", "erofs-utils.sh", "erofs-utils.patch", "sources.json", "order/boot.txt", "order/web.txt", "order/labs.txt"]) {
+for (const name of ["pack.sh", "erofs-utils.sh", "erofs-utils.patch", "sources.json", "order/boot.txt", "order/web.txt", "order/labs.txt", "header.ts", "build.ts"]) {
   test(`${name} changes the disk id but not the provisioning stamp`, () => {
     withDiskCopy((dir) => {
       const before = { id: diskId(dir), provision: provisionStamp(dir) };

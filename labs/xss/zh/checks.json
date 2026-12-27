@@ -39,6 +39,8 @@
   ["{url} no longer sends SEED's page (index.html).", "{url} 发送的已不是 SEED 的网页（index.html）。"],
   ["Run the Check again. If it fails the same way, sudo apache2ctl configtest shows what is wrong with Apache's configuration.", "再运行一次检查。如果还是同样失败，sudo apache2ctl configtest 会告诉你 Apache 的配置哪里有错。"],
   ["Task 7 asks you to change only the policies. SEED's files are in /home/seed/lab/csp.", "任务 7 只要求你修改策略。SEED 的文件在 /home/seed/lab/csp。"],
-  ["{site} ({item}): Areas {names} should show OK; ", "{site}（{item}）：区域 {names} 应显示 OK；"],
+  ["{site} ({item}): Areas {names} should show OK.", "{site}（{item}）：区域 {names} 应显示 OK。"],
+  ["Area {i} shows {shown[i - 1] or 'nothing'}.", "区域 {i} 显示 {shown[i - 1] or 'nothing'}。"],
+  ["{site}: Area 3 shows {shown[2] or 'nothing'}: the page no longer blocks inline code without a nonce. Keep a policy that does.", "{site}：区域 3 显示 {shown[2] or 'nothing'}：页面不再拦截没有 nonce 的内联代码。策略要保留这种拦截。"],
   ["the page no longer blocks inline code without a nonce. Keep a policy that does.", "网页不再拦截没有 nonce 的内联代码。保留一个能拦截它的策略。"]
 ]

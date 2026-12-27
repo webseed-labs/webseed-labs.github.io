@@ -10,7 +10,7 @@ fail() {
 JS=/js/change.js
 out=$(curl -s -m 3 -o - -w '\n%{http_code}' --resolve www.attacker32.com:80:10.9.0.180 "http://www.attacker32.com$JS" 2>/dev/null) ||
 	fail "The attacker's web server (www.attacker32.com, 10.9.0.180) does not answer." \
-		"Run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)"
+		"In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh   (it starts the server again; its output is in /var/log/seed/attacker-www.log)"
 code=${out##*$'\n'}
 [ "$code" = 200 ] || fail "The attacker's web server answered $code for $JS, not the file ~/lab/volumes/rebind_server/templates$JS."
 # The first line that sets url_prefix (let, var or const), once /* */ comments are taken out (a line

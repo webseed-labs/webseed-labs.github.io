@@ -108,8 +108,8 @@ for site, (item, want) in SITES.items():
     not_ok = [i for i in want if shown[i - 1] != "OK"]
     if not_ok:
         names = ", ".join(str(i) for i in want[:-1]) + " and " + str(want[-1])
-        problems.append(f"{site} ({item}): Areas {names} should show OK; " +
-                        ", ".join(f"Area {i} shows {shown[i - 1] or 'nothing'}" for i in not_ok) + ".")
+        problems.append(f"{site} ({item}): Areas {names} should show OK.")
+        problems += [f"  Area {i} shows {shown[i - 1] or 'nothing'}." for i in not_ok]
     if shown[2] != "Failed":
         problems.append(f"{site}: Area 3 shows {shown[2] or 'nothing'}: the page no longer blocks inline code without a nonce. Keep a policy that does.")
 if problems:

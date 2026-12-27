@@ -3,7 +3,7 @@
 # 10.9.0.0/24, with the main namespace as the victim's VM and gateway (10.9.0.1).
 # The real web sites the handout visits are stand-ins in the main namespace, at
 # 10.8.0.11 to 10.8.0.13 (www.example.com, .org and .net), with certificates
-# from two root CAs made at build time. Both roots go into the system's trust
+# from two root CAs (service/certs). Both roots go into the system's trust
 # store. The proxy has its own name table, /etc/netns/proxy/hosts.
 set -euo pipefail
 . /usr/local/lib/seed/lab.sh

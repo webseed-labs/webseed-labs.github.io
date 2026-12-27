@@ -1,7 +1,7 @@
 #!/bin/bash
 # RSA: the student's files, and a stand-in for www.example.org (Task 6): an
 # openssl s_server at 10.9.0.80:443 with a local three-level chain. The chain
-# was made at build time. The root certificate is added to the guest's trust
+# is service/'s. The root certificate is added to the guest's trust
 # store, so s_client verifies the chain.
 set -euo pipefail
 . /usr/local/lib/seed/lab.sh

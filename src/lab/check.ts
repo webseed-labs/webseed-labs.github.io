@@ -25,8 +25,10 @@ export function checkCommand(id: string): [string, string[]] {
   return ["bash", [`/opt/seed/lab/checks/${id}.sh`]];
 }
 
-// CSI (ESC [ ... final byte), OSC (ESC ] ... BEL or ESC \), and other two-byte ESC sequences.
-const ESCAPES = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
+// CSI (ESC [ ... final byte), OSC (ESC ] ... BEL or ESC \), device and other strings (ESC P, X, ^ or _
+// ... ESC \, if they end), and the short ones (ESC, perhaps some of space to /, then one character:
+// tput sgr0's ESC ( B, ESC =, ESC 7, ESC c).
+const ESCAPES = /\x1b(?:\[[0-?]*[ -/]*(?:[@-~]|$)|\][^\x07\x1b]*(?:\x07|\x1b\\)?|[PX^_][^\x1b]*\x1b\\|[ -/]*[0-~])/g;
 // C0 controls except tab and newline, DEL, and C1 controls.
 const CONTROLS = /[\x00-\x08\x0b-\x1f\x7f-\x9f]/g;
 

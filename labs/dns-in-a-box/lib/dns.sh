@@ -20,7 +20,7 @@ verify_hosts() {
 	for pair in root-server:$A_ROOT edu-server:$A_TLD example-edu:$A_DOM local-dns:$A_LOCAL; do
 		h=${pair%%:*}
 		a=${pair#*:}
-		[ -e "/run/netns/$h" ] || fail "The host $h is missing." "Run: bash /opt/seed/lab/setup.sh"
+		[ -e "/run/netns/$h" ] || fail "The host $h is missing." "In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh"
 		ip -n "$h" -4 -o addr show | awk -v a="$a/24" '$4 == a { f = 1 } END { exit !f }' || fail "The host $h does not have the address $a."
 		ip -4 -o addr show | awk -v a="$a/" 'index($4, a) == 1 { f = 1 } END { exit !f }' && fail "The address $a is on the VM, not on $h."
 		ip netns exec "$h" ss -Hlun | awk -v a="$a:53" '$4 == a { f = 1 } END { exit !f }' || fail "Nothing answers DNS queries at $a ($h)."

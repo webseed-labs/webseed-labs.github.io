@@ -31,7 +31,7 @@ if [ ! -e /var/lib/seed/xss/elgg-files ]; then
 	install -m 0644 "$L/elgg/dropdown.php" "$L/elgg/text.php" "$L/elgg/url.php" "$E/views/default/output/"
 	install -m 0644 "$L/elgg/input.php" "$E/engine/lib/"
 	install -m 0644 "$L/elgg/ajax.js" "$E/views/default/core/js/"
-	touch /var/lib/seed/xss/elgg-files
+	seed_done /var/lib/seed/xss/elgg-files
 fi
 # SEED's CSP sites (Task 7): the student edits them with sudo.
 if [ ! -e /var/www/csp ]; then
@@ -39,7 +39,7 @@ if [ ! -e /var/www/csp ]; then
 	cp -R "$L/csp/." "$tmp/"
 	chmod 755 "$tmp"
 	chmod 644 "$tmp"/*
-	mv "$tmp" /var/www/csp
+	seed_keep "$tmp" /var/www/csp
 fi
 [ -e /etc/apache2/sites-available/apache_csp.conf ] || install -m 0644 "$L/apache_csp.conf" /etc/apache2/sites-available/apache_csp.conf
 seed_a2en site apache_csp

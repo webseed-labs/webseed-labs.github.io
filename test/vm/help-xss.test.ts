@@ -66,10 +66,11 @@ describe("Cross-Site Scripting Attack lab: the answers", { timeout: 1_800_000 * 
 
   /**
    * Stores PAYLOAD in one field of Samy's profile, the way the student's save does: a POST to
-   * Elgg's own profile-edit form, logged in as Samy. FIELD is briefdescription or description.
+   * Elgg's own profile-edit form, logged in as Samy, its line ends as a browser sends them (CRLF).
+   * FIELD is briefdescription or description.
    */
   const storeOnSamy = async (field: string, payload: string) => {
-    await run(m.vm, "cat > /tmp/xss-payload", { user: "seed", input: payload });
+    await run(m.vm, "cat > /tmp/xss-payload", { user: "seed", input: payload.replaceAll("\n", "\r\n") });
     const script = `set -u
 U=${URL}
 j=$(mktemp)

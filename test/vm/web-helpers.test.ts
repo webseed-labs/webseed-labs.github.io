@@ -319,6 +319,24 @@ attempt(lambda: sql("select nonsense from nowhere", db="t"))
     assert.match(badSql[0], /^The site's database did not answer the Check's question\. Check that the site is running, then run the Check again\.\nDetails: ERROR 1146 \(42S02\) at line 1: Table 't\.nowhere' doesn't exist$/);
   });
 
+  // A browser sends a form's text with CRLF line ends, and mariadb -B prints a carriage return as it is (only \\, tab,
+  // newline and NUL are escaped): a row ends at a newline, and nothing else a value may hold ends one.
+  test("elgg.sql gives a value back whole, whatever line breaks it holds", async () => {
+    const out = await py(m, `
+from elgg import sql
+q = "select 1, concat('one', char(13), char(10), 'two', char(13), 'three', char(9), char(92), 'n', char(0), '.'), 'end'"
+q += " union all select 2, concat('a', char(11), char(12), char(28), 'b', convert(0xC285 using utf8mb4), 'c', convert(0xE280A8 using utf8mb4), 'd'), null"
+print(json.dumps(sql(q, db="t")))
+print(json.dumps(sql("select v from t where false", db="t")))
+`);
+    const [rows, none] = out.trim().split("\n").map((l) => JSON.parse(l) as string[][]);
+    assert.deepEqual(rows, [
+      ["1", "one\r\ntwo\rthree\t\\n\0.", "end"],
+      ["2", "a\v\f\x1cb\u0085c\u2028d", "NULL"],
+    ]);
+    assert.deepEqual(none, []);
+  });
+
   test("seed-browser starts Firefox once, with WebSeed's and the lab's preferences, and marks it ready", async () => {
     const bad = await run(m.vm, "seed-browser start --window");
     assert.deepEqual([bad.exitCode, bad.stderr], [2, "usage: seed-browser start [--headless] | stop | restart | wait [SECONDS] | status\n"]);

@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import * as english from "../site/client/lang.ts";
+import * as chinese from "../site/client/lang.zh.ts";
+import { MSG as ZH } from "../site/client/messages.zh.ts";
 import { welcomeBanner } from "../site/client/welcome.ts";
 
 const ANSI = /\x1b\[[0-9;]*m/g;
@@ -94,4 +97,17 @@ test("in English, the build leaves out the code that measures Chinese", async ()
   const { build } = await import("esbuild");
   const out = await build({ entryPoints: [new URL("../site/client/welcome.ts", import.meta.url).pathname], bundle: true, minify: true, format: "esm", write: false, logLevel: "silent" });
   assert.doesNotMatch(out.outputFiles[0].text, /tight/);
+});
+
+test("a line's rows on the screen: a wide character that does not fit moves to the next row", () => {
+  assert.equal(english.lineRows("a".repeat(80), 80), 1);
+  assert.equal(english.lineRows("a".repeat(81), 80), 2);
+  assert.equal(english.lineRows("a", 0), 1, "a terminal not laid out yet");
+  assert.equal(chinese.lineRows("实".repeat(40), 80), 1);
+  assert.equal(chinese.lineRows("实".repeat(41), 80), 2);
+  // 9 columns hold four wide characters.
+  assert.equal(chinese.lineRows("实".repeat(8), 9), 2);
+  assert.equal(chinese.lineRows("实".repeat(9), 9), 3);
+  // The line a host's tab shows until the setup ends: more columns than characters.
+  assert.equal(chinese.lineRows(ZH.waitingForSetup, ZH.waitingForSetup.length), 2);
 });
