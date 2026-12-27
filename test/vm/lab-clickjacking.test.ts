@@ -134,7 +134,7 @@ _goto = Tab.goto
 def _goto_then_defender(self, url, wait="complete"):
     _goto(self, url, wait)
     if url.endswith("/webseed-check/frame.html"):
-        self._v._call("browsingContext.navigate", {"context": self._ctx, "url": "${DEFENDER}/", "wait": "complete"}, "navigate")
+        self._v.call("browsingContext.navigate", {"context": self.ctx, "url": "${DEFENDER}/", "wait": "complete"}, "navigate")
 
 
 Tab.goto = _goto_then_defender
@@ -309,7 +309,7 @@ sys.path.insert(0, "/opt/seed/lab/lib")
 import clickjacking as cj
 from victim import VictimError
 class Firefox:
-    def _commands(self, commands):
+    def commands(self, commands):
         return [{"type": "success", "id": 1, "result": {}},
                 {"type": "error", "id": 2, "error": "unknown error", "message": "x" * 300 + " the end", "stacktrace": "chrome://remote/content/webdriver-bidi/modules/root/browsingContext.sys.mjs:42"}]
 try:

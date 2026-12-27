@@ -12,8 +12,8 @@ click would stop at the frame's element).
 
 victim.py wraps the BiDi commands its own Checks need; the few more these
 Checks need (the frame tree, a fixed viewport, a screenshot, evaluation in a
-sandbox and in a frame) go through its Victim._call and Victim._commands,
-with Tab._ctx.
+sandbox and in a frame) go through its Victim.call() and Victim.commands(),
+with Tab.ctx, and the events they subscribe to come through Victim.watch().
 """
 import base64
 import json
@@ -26,7 +26,7 @@ import zlib
 
 START = time.monotonic()
 sys.path.insert(0, "/usr/local/lib/seed")
-from victim import VictimError, _value  # noqa: E402
+from victim import VictimError, value  # noqa: E402
 
 # A victim Check's whole time (spec 10's 40 s, less a margin for Python's start
 # and the Check's last lines); the page stops a Check at 45 s.
@@ -95,14 +95,14 @@ def same_page(url: str, page: str) -> bool:
 
 
 def together(v, commands: list, hint: str) -> list:
-    """Sends BiDi commands to the Victim v's Firefox at once (Victim._commands),
+    """Sends BiDi commands to the Victim v's Firefox at once (Victim.commands()),
     so it works on them side by side (a tab, a navigation or a viewport change
     takes it 0.4 to 1.6 s), and returns their results in order; an error
     raises `hint`, with the start of the error (the whole of it goes to
     ERRORS). As for every Victim call: at the calls' end, or if Firefox
     has gone, the Victim cleans up and raises."""
     results = []
-    for m in v._commands(commands):
+    for m in v.commands(commands):
         if m.get("type") == "error":
             log_error(m)
             raise VictimError(hint + f"\nDetails: {m.get('error')}: {str(m.get('message', ''))[:150]}")
@@ -147,7 +147,7 @@ class View:
     def __init__(self, v, tab=None):
         self.v = v
         self.tab = tab or v.tab()
-        self.ctx = self.tab._ctx
+        self.ctx = self.tab.ctx
 
     def open(self, url: str) -> None:
         """Starts opening url; load() waits for it."""
@@ -156,7 +156,7 @@ class View:
     def tree(self) -> dict:
         """The tab's context, with its frames ("children", each a context with
         its "url" and "children")."""
-        r = self.v._call("browsingContext.getTree", {"root": self.ctx}, GONE)
+        r = self.v.call("browsingContext.getTree", {"root": self.ctx}, GONE)
         return r["contexts"][0]
 
     def url(self) -> str:
@@ -165,7 +165,7 @@ class View:
     def eval(self, js: str, ctx: str = None):
         """js's value, in the sandbox of the tab (or of its frame ctx); None if
         that document has gone meanwhile (the page navigated)."""
-        m = self.v._command("script.evaluate", {"expression": js, "target": {"context": ctx or self.ctx, "sandbox": SANDBOX},
+        m = self.v.command("script.evaluate", {"expression": js, "target": {"context": ctx or self.ctx, "sandbox": SANDBOX},
                                                  "awaitPromise": False, "resultOwnership": "none"})
         if m.get("type") == "error":
             if m.get("error") in ("no such frame", "no such handle"):
@@ -174,7 +174,7 @@ class View:
         r = m.get("result") or {}
         if r.get("type") == "exception":
             return None
-        return _value(r.get("result"))
+        return value(r.get("result"))
 
     def state(self, ctx: str = None):
         """(URL, time origin, readyState, error) of the tab's document (or of
@@ -210,7 +210,7 @@ class View:
         """The pixels of box (x, y, width, height; whole CSS pixels) of the tab's
         viewport: (width, height, rows of R, G, B bytes)."""
         x, y, w, h = box
-        r = self.v._call("browsingContext.captureScreenshot",
+        r = self.v.call("browsingContext.captureScreenshot",
                          {"context": self.ctx, "origin": "viewport", "clip": {"type": "box", "x": x, "y": y, "width": w, "height": h}},
                          "The Check could not see the victim's page. Run the Check again.")
         return rgb(base64.b64decode(r["data"]))
@@ -340,7 +340,6 @@ def listen(v, test, others=(), console: bool = False) -> list:
     lines = []
     for view in (test, *others):
         view.console = lines
-    handle = v._event
 
     def event(m):
         p = m.get("params") or {}
@@ -354,10 +353,8 @@ def listen(v, test, others=(), console: bool = False) -> list:
                 pass
         elif m.get("method") == "log.entryAdded" and console:
             lines.append(str(p.get("text", ""))[:500])
-        else:
-            handle(m)
 
-    v._event = event
+    v.watch(event)
     commands = [("script.addPreloadScript", {"functionDeclaration": CLICKS_JS, "arguments": [{"type": "channel", "value": {"channel": CHANNEL}}],
                                              "contexts": [test.ctx], "sandbox": SANDBOX}),
                 ("session.subscribe", {"events": ["script.message"], "contexts": [test.ctx]})]
@@ -376,13 +373,11 @@ def watch_navs(v, views) -> list:
     for view in views:
         view.navs = []
         by_ctx[view.ctx] = view
-    handle = v._event
 
     def event(m):
         p = m.get("params") or {}
         view = by_ctx.get(p.get("context"))
         if m.get("method") != "network.beforeRequestSent" or view is None:
-            handle(m)  # (another watch_navs() of the same Victim may want it)
             return
         if p.get("navigation") is not None:
             r = p.get("request") or {}
@@ -390,7 +385,7 @@ def watch_navs(v, views) -> list:
                             if str(h.get("name", "")).lower() == "referer"), "")
             view.navs.append((str(r.get("url", "")), referer))
 
-    v._event = event
+    v.watch(event)
     return [("session.subscribe", {"events": ["network.beforeRequestSent"], "contexts": list(by_ctx)})]
 
 
@@ -686,15 +681,12 @@ def framing(v):
     opening the page in it. Returns the View."""
     view = View(v)
     view.console = []
-    handle = v._event
 
     def event(m):
         if m.get("method") == "log.entryAdded":
             view.console.append(str((m.get("params") or {}).get("text", ""))[:500])
-        else:
-            handle(m)
 
-    v._event = event
+    v.watch(event)
     together(v, [("session.subscribe", {"events": ["log.entryAdded"], "contexts": [view.ctx]})] + watch_navs(v, [view]), HINT)
     view.open(FRAMING)
     return view
