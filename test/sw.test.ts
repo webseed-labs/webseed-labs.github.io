@@ -22,6 +22,8 @@ interface Server {
   fail?: (path: string) => number | undefined;
   /** Send whole pieces, whatever the Range header says. */
   ignoreRange?: boolean;
+  /** Called when a piece's body is given up on. */
+  onCancel?: (path: string) => void;
 }
 
 function worker(server: Server = {}) {
@@ -41,6 +43,7 @@ function worker(server: Server = {}) {
     const r = /^bytes=(\d+)-(\d+)$/.exec(range ?? "");
     if (!r || server.ignoreRange) return new Response(bytes.slice());
     const a = Number(r[1]), b = Math.min(Number(r[2]), bytes.length - 1);
+    if (server.onCancel) return new Response(new ReadableStream({ cancel: () => server.onCancel!(url.pathname) }), { status: 206, headers: { "content-range": `bytes ${a}-${b}/${bytes.length}` } });
     return new Response(bytes.slice(a, b + 1), { status: 206, headers: { "content-range": `bytes ${a}-${b}/${bytes.length}` } });
   };
   const self = {
@@ -157,4 +160,15 @@ test("/.sw says which worker this is; other requests pass through; pages get the
   assert.equal(page.response.headers.get("cross-origin-opener-policy"), "same-origin");
   assert.equal(page.response.headers.get("cross-origin-embedder-policy"), "require-corp");
   assert.equal(await page.response.text(), "page");
+});
+
+test("when the first piece fails, the pieces already asked for after it are given up", async () => {
+  const given: string[] = [];
+  const w = worker({ fail: (p) => (p === `/disk/${ID}/0` ? 503 : undefined), onCancel: (p) => given.push(p) });
+  const r = (await w.ask(disk, { range: "bytes=0-34" }))!;
+  assert.equal(r.response.status, 503);
+  await new Promise((done) => setImmediate(done));
+  const asked = w.fetched.map((f) => f.split(" ")[0]).filter((p) => /\/[1-9]$/.test(p));
+  assert.ok(asked.length > 0);
+  assert.deepEqual(given.sort(), asked.sort());
 });
