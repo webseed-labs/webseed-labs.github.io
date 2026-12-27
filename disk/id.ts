@@ -31,7 +31,16 @@ export function stamp(names: string[], { rootfs, dir = DISK }: { rootfs: boolean
 }
 
 const PROVISION_INPUTS = ["packages.txt", "provision.sh", "images.sh", "images.json", "elgg/php84.diff"];
-const DISK_INPUTS = [...PROVISION_INPUTS, "pack.sh"];
+const DISK_INPUTS = [
+  ...PROVISION_INPUTS,
+  "pack.sh",
+  "erofs-utils.sh",
+  "erofs-utils.patch",
+  "sources.json",
+  "order/boot.txt",
+  "order/web.txt",
+  "order/labs.txt",
+];
 
 /** Boot 1's inputs: provisioning reruns when this changes. WebSeed's helpers are not among them: boot 2 installs them. `dir` is a copy of disk/, for tests. */
 export const provisionStamp = (dir = DISK) => stamp(PROVISION_INPUTS, { rootfs: false, dir });

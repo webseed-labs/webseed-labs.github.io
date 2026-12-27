@@ -1,9 +1,13 @@
 import { describe, test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { readDistroHeader } from "unkernel/node";
 import { ROOT, diskPath } from "../../src/paths.ts";
-import { bootVm, run, sh, type Vm } from "../../src/vm/boot.ts";
+import { bootVm, newDataDisk, run, sh, type Vm } from "../../src/vm/boot.ts";
+import { tracedDisk } from "../../src/vm/traced.ts";
 
 /** A w x h 24-bit BMP; pixels[y][x] = [r, g, b], top row first. */
 function bmp24(pixels: number[][][]): Uint8Array {
@@ -279,5 +283,52 @@ describe("web labs", { timeout: 900_000 }, () => {
     const meta = JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8"));
     const images = JSON.parse(readFileSync(join(ROOT, "disk", "images.json"), "utf8")).map(({ patch: _, ...image }: Record<string, unknown>) => image);
     assert.deepEqual(meta.images, images);
+  });
+});
+
+describe("the disk's layout (spec 5.5)", { timeout: 900_000 }, () => {
+  const meta = () => JSON.parse(readFileSync(join(dirname(diskPath()), "disk.json"), "utf8"));
+
+  test("starts with unkernel's distro header, whose prefetch is a boot's part of the image", () => {
+    const { id, layout, size } = meta();
+    const head = Buffer.alloc(65536);
+    const fd = openSync(diskPath(), "r");
+    try {
+      readSync(fd, head, 0, head.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+    assert.deepEqual(readDistroHeader(head, size), { size, prefetch: layout.boot, background: 0, distro: "seed", image: id });
+    console.log(`layout: metadata ${layout.metadata}, boot ${layout.boot}, web ${layout.web} of ${size} bytes; files ${JSON.stringify(layout.files)}`);
+    assert.ok(layout.metadata <= layout.boot && layout.boot <= layout.web && layout.web <= size, JSON.stringify(layout));
+  });
+
+  test("a boot to a terminal's prompt reads almost only what the header's prefetch fetches", async () => {
+    const { layout } = meta();
+    const t = tracedDisk(diskPath());
+    const dir = await mkdtemp(join(tmpdir(), "webseed-layout-"));
+    try {
+      const data = join(dir, "data.img");
+      await newDataDisk(data);
+      const vm = await bootVm({ distro: t.device, dataDisk: data });
+      try {
+        await sh(vm.vm, "bash -lic 'ls >/dev/null' 2>/dev/null", { user: "seed" });
+      } finally {
+        await vm.stop();
+      }
+    } finally {
+      t.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+    let inside = 0;
+    let outside = 0;
+    for (const [off, len] of t.reads) {
+      const a = Math.min(len, Math.max(0, layout.boot - off));
+      inside += a;
+      outside += len - a;
+    }
+    console.log(`a boot read ${inside} bytes inside the prefetch (${layout.boot}) and ${outside} outside, in ${t.reads.length} reads`);
+    // What disk/order/boot.txt left out (a list made for an older disk) is fetched lazily: slower, still right.
+    assert.ok(outside <= (inside + outside) / 10, `${outside} of ${inside + outside} bytes outside the prefetch: record disk/order again (node disk/trace.ts)`);
   });
 });

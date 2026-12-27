@@ -7,6 +7,10 @@
 // runs on an emulated 50 Mbit/s down, 20 Mbit/s up, 40 ms connection (CDP
 // Network.emulateNetworkConditions, which also covers the machine's worker),
 // and a local run's results go to out/measurements/browser-throttled.json.
+// It does not cover the service worker's own fetches of the disk's pieces
+// (site/sw.js, since 2026-12-26), so the disk comes at the local server's
+// speed: an XSS first visit fetched 132 MB before its prompt at 5.5 s
+// (2026-12-27). A proxy that limits the server is the test for the disk.
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Request } from "playwright-core";

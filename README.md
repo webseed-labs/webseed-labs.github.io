@@ -10,6 +10,7 @@ Design: [docs/superpowers/specs/2026-12-17-webseed-design.md](docs/superpowers/s
 npm test              fast tests
 npm run typecheck     TypeScript check
 npm run disk:build    builds out/disk/seed.erofs inside unkernel (network, about 75 minutes)
+npm run disk:trace    records disk/order, the files a lab's start reads, for the disk's layout (about an hour)
 npm run labs:build    compiles the labs' servers inside unkernel into out/prebuilt/
 npm run test:vm       boots the disk and tests the labs (slow)
 npm run site:build    builds the static site into out/site (needs the disk and the lab programs)
@@ -20,7 +21,7 @@ npm run test:web      builds both sites, then runs the Chrome tests (needs Googl
 ## Layout
 
 - `src/` is the host-side SDK: `paths.ts`, `budgets.ts` (spec section 10), `measure.ts`, `lab/` (the lab package contract and bundles) and `vm/` (boots the disk under Node and runs setup and Checks).
-- `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing, and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`; for the web labs `seed-browser`, `web.sh`, `victim.py`, `elgg.py`, `twophase.py` and Firefox's policy and preferences).
+- `disk/` builds `out/disk/seed.erofs`: package list, provisioning, packing (with a patched `mkfs.erofs` that lays the image out in `disk/order`'s order, which `disk/trace.ts` records), and the helpers installed in the guest (`seedsh`, `seedhosts`, `seedview`, `lab.sh`; for the web labs `seed-browser`, `web.sh`, `victim.py`, `elgg.py`, `twophase.py` and Firefox's policy and preferences).
 - `labs/` holds the lab packages: the crypto, software, network and web labs (30 in all). See `labs/README.md`.
 - `videos/` holds each lab's film, shown at the top of its Concepts step, and the films' source. See `videos/README.md`.
 - `scripts/` holds `build-labs.ts`, which compiles each lab's programs inside unkernel into `out/prebuilt/`.
