@@ -1,6 +1,6 @@
 [
   ["The host $h is missing.", "主机 $h 不存在。"],
-  ["Run: bash /opt/seed/lab/setup.sh", "运行：bash /opt/seed/lab/setup.sh"],
+  ["In the seed@VM tab, run: sudo bash /opt/seed/lab/setup.sh", "在 seed@VM 标签页里运行：sudo bash /opt/seed/lab/setup.sh"],
   ["The host $h does not have the address $a.", "主机 $h 没有地址 $a。"],
   ["The address $a is on the VM, not on $h.", "地址 $a 在虚拟机上，而不在 $h 上。"],
   ["Nothing answers DNS queries at $a ($h).", "$a（$h）上没有程序回答 DNS 查询。"],

@@ -1,12 +1,16 @@
 // A Check's English message in another language (src/lab/locale.ts, a lab's zh/checks.json). The
-// English is as the script has it, between its quotes: its placeholders ($name, ${name}, $1,
-// $(...), {name}, %s) match whatever the script filled in, and the translation puts the same text
-// where it names the same placeholder. Shared by the page (site/client/lang.zh.ts) and the tests.
+// English is as the script has it, between its quotes: its placeholders ($name, ${name##*/}, $1,
+// $(...), {name}, {name['key']:g}, %s) match whatever the script filled in, and the translation puts
+// the same text where it names the same placeholder. A line that the script joins from several
+// strings has an entry for each. Shared by the page (site/client/lang.zh.ts) and the tests.
 
 export type CheckText = [en: string, translated: string];
 
 interface Pattern {
+  /** The message as a whole line. */
   re: RegExp;
+  /** The message as the start of a line that goes on. */
+  start: RegExp;
   /** The placeholders, in the order of the pattern's groups (the first time each appears). */
   names: string[];
   /** Whether the message has words of its own: one of placeholders only would match any line. */
@@ -26,7 +30,7 @@ function placeholder(s: string, i: number): string | null {
     }
     return null;
   }
-  return /^(\$\{[A-Za-z_][A-Za-z0-9_#:%/.-]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9]|\{[A-Za-z_][A-Za-z0-9_.]*\}|%[sd])/.exec(rest)?.[0] ?? null;
+  return /^(\$\{[A-Za-z_][^{}\n]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\$[0-9]|\{(?:[A-Za-z_]|'[^'{}]*'\.)[^{}\n]*\}|%[sd])/.exec(rest)?.[0] ?? null;
 }
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -70,7 +74,7 @@ function pattern(en: string): Pattern {
       } else re += `\\${n + 1}`;
     }
   }
-  const made = { re: new RegExp(`^${re}$`), names, words: /[A-Za-z]{2}/.test(text) };
+  const made = { re: new RegExp(`^${re}$`), start: new RegExp(`^${re.trimStart().replace(/\s+$/, "(?:\\s+|$)")}`), names, words: /[A-Za-z]{2}/.test(text) };
   patterns.set(en, made);
   return made;
 }
@@ -84,29 +88,50 @@ function translateText(text: string, texts: readonly CheckText[], depth: number)
   for (const [en, tr] of texts) {
     const { re, names, words } = pattern(en);
     const m = words ? re.exec(text) : null;
-    if (!m) continue;
-    let out = "";
-    for (let i = 0; i < tr.length; ) {
-      const p = placeholder(tr, i);
-      const n = p ? names.indexOf(p) : -1;
-      if (p && n >= 0) {
-        const got = m[n + 1];
-        out += (depth < 2 && /[A-Za-z]{2}/.test(got) && translateText(got, texts, depth + 1)) || got;
-        i += p.length;
-      } else {
-        out += tr[i];
-        i++;
-      }
-    }
-    return out;
+    if (m) return fill(tr, names, m, texts, depth);
   }
   return null;
 }
 
-/** One line of a Check's hint in the translation's language, or as it is if no message matches it. */
+/** The translation `tr`, with what its message's placeholders matched (`names`, in `m`) in their places. */
+function fill(tr: string, names: string[], m: RegExpExecArray, texts: readonly CheckText[], depth: number): string {
+  let out = "";
+  for (let i = 0; i < tr.length; ) {
+    const p = placeholder(tr, i);
+    const n = p ? names.indexOf(p) : -1;
+    if (p && n >= 0) {
+      const got = m[n + 1];
+      out += (depth < 2 && /[A-Za-z]{2}/.test(got) && translateText(got, texts, depth + 1)) || got;
+      i += p.length;
+    } else {
+      out += tr[i];
+      i++;
+    }
+  }
+  return out;
+}
+
+/** The strings that a script joins into one line, at most. */
+const MOST_JOINED = 6;
+
+/** `text` as messages one after another, each translated, or null if they do not make up all of it. */
+function translateJoined(text: string, texts: readonly CheckText[], left = MOST_JOINED): string | null {
+  const whole = translateText(text, texts, 0);
+  if (whole !== null || left === 1) return whole;
+  for (const [en, tr] of texts) {
+    const { start, names, words } = pattern(en);
+    const m = words ? start.exec(text) : null;
+    if (!m) continue;
+    const rest = translateJoined(text.slice(m[0].length).trimStart(), texts, left - 1);
+    if (rest !== null) return fill(tr, names, m, texts, 0) + rest;
+  }
+  return null;
+}
+
+/** One line of a Check's hint in the translation's language, or as it is if no messages make it up. */
 export function translateLine(line: string, texts: readonly CheckText[]): string {
   const text = line.trim();
   if (!text) return line;
-  const out = translateText(text, texts, 0);
+  const out = translateJoined(text, texts);
   return out === null ? line : line.slice(0, line.indexOf(text)) + out;
 }

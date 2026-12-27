@@ -35,7 +35,7 @@ const STILL = /^Alice and Boby are still visiting Elgg \(about \d+ s more\): do 
 const CSP_CONF = "/etc/apache2/sites-available/apache_csp.conf";
 const BROKEN = `When the lab last started, Apache could not read your edited apache_csp.conf: WebSeed put SEED's file back and kept yours as ${CSP_CONF}.broken.`;
 const FRESH_07 =
-  "www.example32b.com (item 3): Areas 5 and 6 should show OK; Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK; Area 2 shows Failed, Area 5 shows Failed.";
+  "www.example32b.com (item 3): Areas 5 and 6 should show OK.\n  Area 5 shows Failed.\nwww.example32c.com (item 4): Areas 1, 2, 4, 5 and 6 should show OK.\n  Area 2 shows Failed.\n  Area 5 shows Failed.";
 const BUSY =
   "The lab's web server was still busy with another request when the Check started (for example, a page still loading in your Firefox, or a form still being sent), so the Check could not tell what that request would change.\nLet your own pages finish loading, do not use the lab's sites while the Check runs, and run the Check again.";
 

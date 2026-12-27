@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
 import { LABS_DIR, loadLabs, type Lab } from "../src/lab/load.ts";
+import { translateLine } from "../src/lab/hint.ts";
 import { checkTexts, hasLang, localeProblems, localize } from "../src/lab/locale.ts";
 import { renderInstructions } from "../site/instructions.ts";
 import { renderHelp } from "../site/help.ts";
@@ -54,6 +57,20 @@ test("each Check message translated is one a script of the lab prints", () => {
     const scripts = lab.files.filter((f) => /^(checks|lib)\//.test(f.path)).map((f) => text(lab, f.path)).join("\n");
     for (const [en] of checkTexts(lab, "zh")) assert.ok(scripts.includes(en), `${lab.manifest.id}: ${en}`);
   }
+});
+
+test("every message of a lab's Python Checks shows in Chinese, however many strings the script joins it from", () => {
+  const english: string[] = [];
+  let read = 0;
+  for (const lab of labs) {
+    const out = execFileSync("python3", ["-I", join(import.meta.dirname, "check-messages.py"), lab.dir], { encoding: "utf8" });
+    for (const [script, line, text] of JSON.parse(out) as [string, number, string][]) {
+      read++;
+      if (translateLine(text, checkTexts(lab, "zh")) === text) english.push(`${lab.manifest.id}/${script}:${line}: ${text}`);
+    }
+  }
+  assert.ok(read > 100, `the scan found ${read} messages`);
+  assert.deepEqual(english, []);
 });
 
 test("a translation that changes a command, drops a heading, or adds a placeholder is refused", () => {
