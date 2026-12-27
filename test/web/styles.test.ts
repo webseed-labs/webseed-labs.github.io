@@ -47,6 +47,8 @@ const state = (page: Page) =>
 async function pick(page: Page, name: string): Promise<void> {
   await page.click(".style-button");
   await page.getByRole("radio", { name }).check();
+  // With motion, the page crossfades to the style (a view transition), which applies it a frame later.
+  await page.waitForFunction((id) => document.documentElement.dataset.style === id, name.toLowerCase());
 }
 
 test("a first visit is Classic, and downloads no fonts, even with the picker open", async () => {
@@ -109,6 +111,7 @@ test("the keyboard opens the menu, moves through the styles and closes it, back 
   await page.keyboard.press("Tab");
   assert.deepEqual(await where(), { focus: "classic", open: true, style: "classic" });
   await page.keyboard.press("ArrowDown");
+  await page.waitForFunction(() => document.documentElement.dataset.style === "cyberpunk");
   assert.deepEqual(await where(), { focus: "cyberpunk", open: true, style: "cyberpunk" });
   await page.keyboard.press("Escape");
   assert.deepEqual(await where(), { focus: "style-button", open: false, style: "cyberpunk" });

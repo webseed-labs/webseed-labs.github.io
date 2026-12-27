@@ -147,6 +147,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 .style-menu :is(label, a):hover { background: var(--g-lens); }
 .style-menu :is(label:has(:checked), [aria-current]) { background: var(--accent-soft); font-weight: 600; }
 .style-menu input { margin: 0; accent-color: var(--accent); }
+/* A menu grows from its button and fades, and goes a little faster (its display and top layer wait for the fade). */
+.style-menu { transform-origin: top right; transition: opacity 0.2s, scale 0.2s cubic-bezier(0.16, 1, 0.3, 1), overlay 0.2s allow-discrete, display 0.2s allow-discrete; }
+.style-menu:not(:popover-open) { opacity: 0; scale: 0.95; transition-duration: 0.12s; }
+@starting-style { .style-menu:popover-open { opacity: 0; scale: 0.95; } }
 .style-menu label:has(> input:focus-visible) { outline-offset: -3px; }
 .style-menu input:focus-visible { outline: none; }
 
@@ -170,8 +174,10 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 /* A control on the glass has no fill of its own: the lens marks the one under the pointer, or the selected tab. */
 .bar .actions button, .site-bar .style-button, .tabs button { border-color: transparent; background: none; border-radius: min(var(--g-r), 1.1rem); }
 .bar .actions button:hover:not(:disabled), .site-bar .style-button:hover, .tabs .tab:hover, .tabs .add:hover { background: var(--g-lens); }
-/* Pressed, the lens deepens and the control gives a little (Apple: without a press state a control feels unresponsive). */
-.bar .actions button, .site-bar .style-button, .tabs :is(.tab, .add), .steps a, .style-menu :is(label, a) { transition: scale 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+/* Pressed, the lens deepens and the control gives a little (Apple: without a press state a control feels unresponsive);
+   a button off the glass only gives. Hover's lens and the current step's fill ease in and out. */
+button, .button, .tabs .tab, .steps a, .style-menu :is(label, a) { transition: background-color 0.15s, border-color 0.15s, color 0.15s, opacity 0.2s, scale 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+:is(button, .button):not(:disabled, .tabs *, .bar *, .site-bar *):active { scale: 0.97; }
 :is(.bar .actions button:not(:disabled), .site-bar .style-button, .tabs :is(.tab, .add), .steps a:not([aria-current]), .style-menu :is(label, a)):active { background: color-mix(in srgb, currentColor 16%, transparent); scale: 0.96; }
 @media (prefers-reduced-motion: reduce) { :active { scale: none !important; } }
 
@@ -296,7 +302,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
    The column's own width, not the screen's, sets its margins: the divider can make it narrow on a wide screen.
    position: relative: the pane, which scrolls, holds what is placed absolutely in it (the task lists' screen-reader
    texts), which would otherwise stretch the page itself and let it scroll past a blank space. */
-.instructions { position: relative; container: instructions / inline-size; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
+.instructions { position: relative; container: instructions / inline-size; min-width: 0; min-height: 0; overflow: hidden auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
 .instructions [id] { scroll-margin-top: 5rem; } /* clear of the sticky step bar */
@@ -539,6 +545,25 @@ details.differs[open] { padding-bottom: 0.85rem; }
 @keyframes wave { 30% { background-color: color-mix(in srgb, var(--ok) 35%, transparent); } }
 @keyframes sprout { 35% { scale: 1.4; rotate: -14deg; } }
 @keyframes fade { from { opacity: 0; } }
+/* Motion's other work is feedback and continuity, never a show (only the boot bar loops). A step comes in from the side
+   the student moved to (steps.ts); a Check's answer, a hint or an answer rises into place; the Reset question, a notice
+   and a terminal as it opens fade in; a details section opens to its height; another page, or another style
+   (styles.ts), crossfades with the last. */
+.step[data-enter] { animation: enter 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.step[data-enter="back"] { --from: -1rem; }
+.result [data-fresh], .help-part, .help-confirm { animation: rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.result .hint[data-fresh] { animation-delay: 0.08s; }
+.ask[open] { animation: pop 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.ask[open]::backdrop, .banner, .notice { animation: fade 0.25s ease-out; }
+.pane { animation: fade 0.4s ease-out; }
+@starting-style { .tabs .tab { opacity: 0; } }
+details { interpolate-size: allow-keywords; }
+details::details-content { block-size: 0; overflow-y: clip; transition: block-size 0.3s cubic-bezier(0.16, 1, 0.3, 1), content-visibility 0.3s allow-discrete; }
+details[open]::details-content { block-size: auto; }
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+@keyframes enter { from { opacity: 0; translate: var(--from, 1rem) 0; } }
+@keyframes rise { from { opacity: 0; translate: 0 0.4rem; } }
+@keyframes pop { from { opacity: 0; scale: 0.96; } }
 /* A step's goal carries the style's ornament in its corner, beneath the words. */
 .step .goal { position: relative; isolation: isolate; padding-right: 4rem; }
 .step .goal::after { content: ""; position: absolute; z-index: -1; top: 0.5rem; right: 0.5rem; width: 3rem; aspect-ratio: 1; background: var(--accent); opacity: 0.2; mask: var(--orn) center / contain no-repeat; pointer-events: none; }
@@ -602,9 +627,12 @@ details.differs[open] { padding-bottom: 0.85rem; }
 @keyframes glitch { from { opacity: 0; translate: -0.4em 0; clip-path: inset(0 0 55% 0); } 20% { opacity: 1; translate: 0.3em 0; clip-path: inset(45% 0 0 0); } 40% { translate: -0.15em 0; clip-path: inset(0 0 25% 0); } 60% { translate: 0; clip-path: inset(0); } }
 @keyframes stamp { from { opacity: 0; scale: 2.4; filter: blur(3px); } 55% { opacity: 1; scale: 0.92; filter: none; } }
 @keyframes burst { from { opacity: 1; scale: 0.2; rotate: -40deg; } to { opacity: 0; scale: 1.5; } }
-/* Fewer moves with reduced motion: a pass fades in, the frame still rings and the wave still runs, nothing travels. */
+/* Fewer moves with reduced motion: a pass, a step, a hint and the Reset question fade in, the frame still rings and the
+   wave still runs, nothing travels, grows or unrolls. */
 @media (prefers-reduced-motion: reduce) {
-  .result .fresh, .steps a[data-fresh]::after, .steps[data-complete] a[data-result]::after { animation-name: fade; }
+  .result .fresh, .steps a[data-fresh]::after, .steps[data-complete] a[data-result]::after, .step[data-enter], .result [data-fresh], .help-part, .help-confirm, .ask[open] { animation-name: fade; }
+  .style-menu { transition-property: opacity, overlay, display; }
+  details::details-content { transition: none; }
   .result .fresh::after, .bar .home img, .check:has(.fresh), .steps[data-complete] a[data-result] { animation: none !important; }
   .boot progress:indeterminate { background-position: 50% 0, 0 0; animation: fade 1.2s ease-in-out infinite alternate; }
 }
