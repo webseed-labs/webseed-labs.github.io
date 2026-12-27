@@ -47,6 +47,14 @@ describe("ARP Cache Poisoning help answers", { timeout: 1_800_000 }, () => {
   const cacheA = () => sh(m.vm, "ip -n hosta neigh show 10.9.0.6 dev eth0 || true");
   const cacheB = () => sh(m.vm, "ip -n hostb neigh show 10.9.0.5 dev eth0 || true");
   const flushAll = () => sh(m.vm, "ip -n hosta neigh flush all; ip -n hostb neigh flush all");
+  /** Waits for task2-poison.py's rounds to land in both caches: Scapy takes about five seconds to start, longer on a
+   *  slow runner, and then poisons every few seconds, so a fixed wait can look before the first round. */
+  const poisoned = async () => {
+    for (let i = 0; i < 40; i++) {
+      if ((await cacheA()).includes(MAC_M) && (await cacheB()).includes(MAC_M)) return;
+      await sh(m.vm, "sleep 1");
+    }
+  };
   const seedCaches = async () => {
     // Make A and B hold each other's real MACs, then wait out the neighbour locktime so a forged
     // reply can overwrite them. This stands in for the hosts having already talked.
@@ -97,7 +105,7 @@ describe("ARP Cache Poisoning help answers", { timeout: 1_800_000 }, () => {
       await flushAll();
       await seedCaches();
       await sh(m.vm, "(ip netns exec hostm timeout 180 python3 /home/seed/lab/answers/task2-poison.py >/tmp/poison2.out 2>&1 &)");
-      await sh(m.vm, "sleep 10"); // Scapy needs about five seconds to start, then a round or two must land.
+      await poisoned();
       assert.match(await cacheA(), new RegExp(`lladdr ${MAC_M}`), "hosta's entry for B should be M's MAC");
       assert.match(await cacheB(), new RegExp(`lladdr ${MAC_M}`), "hostb's entry for A should be M's MAC");
       assert.equal((await runCheck(m, "02")).passed, true, "Check 02 should pass while both caches are poisoned");
@@ -122,7 +130,7 @@ describe("ARP Cache Poisoning help answers", { timeout: 1_800_000 }, () => {
       await flushAll();
       await seedCaches();
       await sh(m.vm, "(ip netns exec hostm timeout 120 python3 /home/seed/lab/answers/task2-poison.py >/tmp/poison3.out 2>&1 &)");
-      await sh(m.vm, "sleep 10");
+      await poisoned();
       assert.match(await cacheA(), new RegExp(`lladdr ${MAC_M}`), "hosta's entry for B should be M's MAC");
       assert.match(await cacheB(), new RegExp(`lladdr ${MAC_M}`), "hostb's entry for A should be M's MAC");
 
