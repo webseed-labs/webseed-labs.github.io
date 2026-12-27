@@ -29,7 +29,7 @@ if [ ! -e /var/lib/seed/csrf/elgg-files ]; then
 	E=/var/www/elgg/vendor/elgg/elgg
 	install -m 0644 "$L/elgg/Csrf.php" "$E/engine/classes/Elgg/Security/Csrf.php"
 	install -m 0644 "$L/elgg/ajax.js" "$E/views/default/core/js/ajax.js"
-	touch /var/lib/seed/csrf/elgg-files
+	seed_done /var/lib/seed/csrf/elgg-files
 fi
 # SEED's defence site (Task 5).
 if [ ! -e /var/www/defense ]; then
@@ -37,7 +37,7 @@ if [ ! -e /var/www/defense ]; then
 	cp -R "$L/defense/." "$tmp/"
 	chmod 755 "$tmp"
 	chmod 644 "$tmp"/*
-	mv "$tmp" /var/www/defense
+	seed_keep "$tmp" /var/www/defense
 fi
 install -m 0644 "$L/apache_defense.conf" /etc/apache2/sites-available/apache_defense.conf
 # The attacker's site serves the student's folder: Apache (www-data) may pass

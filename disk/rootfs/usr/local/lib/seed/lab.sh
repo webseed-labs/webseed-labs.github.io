@@ -6,6 +6,20 @@
 SEED_LAB=/opt/seed/lab       # the lab's bundle (read-only)
 SEED_HOME=/home/seed/lab     # the student's copy of the lab's files
 
+# A step that setup takes only once (the student's copy of the files, a
+# database) is known by a name: a folder, or a marker. The disk is written back
+# lazily, so a machine that stops during setup (a tab that crashed) can keep
+# the name and lose what the files held, and no later setup would repair them.
+# These two put what was written on the disk first.
+# seed_keep TMP DST: the finished file or folder TMP, renamed to DST.
+seed_keep() {
+	sync -f "$1" && mv -f "$1" "$2"
+}
+# seed_done MARKER: the marker, once what was written before it is kept.
+seed_done() {
+	sync -f "${1%/*}" && touch "$1"
+}
+
 # seed_lab_files: copy the bundle's files/ to /home/seed/lab, the first time
 # only. A bundle carries no file modes: directories become 755, files 644, and
 # files that start with "#!" 755.
@@ -20,7 +34,7 @@ seed_lab_files() {
 		[ "$(head -c 2 "$f")" != '#!' ] || chmod 755 "$f"
 	done
 	chown -R seed:seed "$tmp"
-	mv "$tmp" "$SEED_HOME"
+	seed_keep "$tmp" "$SEED_HOME"
 }
 
 # seed_install SRC DST: install a program (mode 755), unless DST already has

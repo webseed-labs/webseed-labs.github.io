@@ -8,5 +8,5 @@ sysctl -q -w fs.protected_symlinks=0 fs.protected_regular=0
 install -d -m 755 /var/lib/seed
 if [ ! -e /var/lib/seed/passwd.orig ]; then
 	cp -p /etc/passwd /var/lib/seed/passwd.orig.tmp
-	mv /var/lib/seed/passwd.orig.tmp /var/lib/seed/passwd.orig
+	seed_keep /var/lib/seed/passwd.orig.tmp /var/lib/seed/passwd.orig
 fi

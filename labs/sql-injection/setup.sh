@@ -22,7 +22,7 @@ if [ ! -e /var/www/SQL_Injection ]; then
 	find "$tmp" -type d -exec chmod 755 {} +
 	find "$tmp" -type f -exec chmod 644 {} +
 	chown -R root:root "$tmp"
-	mv "$tmp" /var/www/SQL_Injection
+	seed_keep "$tmp" /var/www/SQL_Injection
 fi
 install -m 0644 "$L/apache_sql_injection.conf" /etc/apache2/sites-available/apache_sql_injection.conf
 install -D -m 0644 "$L/sqli-prepend.php" /usr/local/lib/seed-sqli/prepend.php

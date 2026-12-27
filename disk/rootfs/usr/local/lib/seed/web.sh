@@ -21,8 +21,8 @@ seed_mariadb() {
 			return 1
 		fi
 		chown mysql:mysql "$d/webseed-key.pem.new" "$d/webseed-cert.pem.new" || return 1
-		mv -f "$d/webseed-key.pem.new" "$d/webseed-key.pem" || return 1
-		mv -f "$d/webseed-cert.pem.new" "$d/webseed-cert.pem" || return 1
+		seed_keep "$d/webseed-key.pem.new" "$d/webseed-key.pem" || return 1
+		seed_keep "$d/webseed-cert.pem.new" "$d/webseed-cert.pem" || return 1
 	fi
 	cat >/etc/mysql/webseed.cnf <<CNF
 [mysqld]
@@ -79,7 +79,7 @@ GRANT ALL ON *.* TO 'seed'@'localhost';
 ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('dees');
 FLUSH PRIVILEGES;
 SQL
-	touch /var/lib/mysql/.webseed-users
+	seed_done /var/lib/mysql/.webseed-users
 }
 
 # seed_mariadb_db NAME FILE: database NAME from the SQL in FILE, the first
@@ -89,7 +89,7 @@ seed_mariadb_db() {
 	[ ! -e "/var/lib/mysql/.webseed-db-$name" ] || return 0
 	mariadb -u root -pdees -e "DROP DATABASE IF EXISTS \`$name\`; CREATE DATABASE \`$name\`" || return 1
 	mariadb -u root -pdees "$name" <"$file" || return 1
-	touch "/var/lib/mysql/.webseed-db-$name"
+	seed_done "/var/lib/mysql/.webseed-db-$name"
 }
 
 # seed_apache_php: Apache with PHP 8.4 on the prefork MPM (the disk's Apache
@@ -155,7 +155,7 @@ seed_elgg_site() {
 	[ ! -e /var/elgg-data ] || return 0
 	tmp=$(mktemp -d /var/elgg-data.XXXXXX) || return 1
 	if ! python3 -I -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$lib/elgg_data.zip" "$tmp" ||
-		! chown -R www-data:www-data "$tmp" || ! chmod 0755 "$tmp" || ! mv "$tmp" /var/elgg-data; then
+		! chown -R www-data:www-data "$tmp" || ! chmod 0755 "$tmp" || ! seed_keep "$tmp" /var/elgg-data; then
 		rm -rf "$tmp"
 		echo "seed: cannot unpack $lib/elgg_data.zip into /var/elgg-data" >&2
 		return 1

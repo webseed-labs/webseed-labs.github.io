@@ -31,8 +31,11 @@ export function stamp(names: string[], { rootfs, dir = DISK }: { rootfs: boolean
 }
 
 const PROVISION_INPUTS = ["packages.txt", "provision.sh", "images.sh", "images.json", "elgg/php84.diff"];
+/** What boot 2 packs, and what Node writes into the image (build.ts, with header.ts). */
 const DISK_INPUTS = [
   ...PROVISION_INPUTS,
+  "build.ts",
+  "header.ts",
   "pack.sh",
   "erofs-utils.sh",
   "erofs-utils.patch",

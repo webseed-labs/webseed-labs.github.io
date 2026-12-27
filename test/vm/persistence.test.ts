@@ -4,10 +4,11 @@ import { cpSync, readdirSync, readFileSync, statSync, writeFileSync } from "node
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { bundleToTree, makeBundle } from "../../src/lab/bundle.ts";
 import { LABS_DIR, loadLab } from "../../src/lab/load.ts";
 import { saveDataDisk } from "../../src/lab/persist.ts";
 import { bootVm, newDataDisk, sh } from "../../src/vm/boot.ts";
-import { PREBUILT_DIR, runCheck, startLab } from "../../src/vm/lab.ts";
+import { PREBUILT_DIR, runCheck, runSetup, startLab } from "../../src/vm/lab.ts";
 
 // Spec 8.7: the student's latest work survives a hidden or closed tab. The page saves
 // (site/client/boot.ts) and the harness closes a lab (src/vm/lab.ts) with a sync and then
@@ -100,4 +101,42 @@ describe("the data disk keeps what the guest wrote before the save", { timeout: 
       await again.stop();
     }
   });
+
+  // A tab that dies while setup still runs (a crash, a killed browser) gets no save at all. What setup
+  // makes only once must be whole on the disk before its name, or its marker, says that it is there.
+  const once: { lab: string; from: string; to: string }[] = [
+    { lab: "hash-length-extension", from: "files", to: "/home/seed/lab" },
+    { lab: "sql-injection", from: "lib/Code", to: "/var/www/SQL_Injection" },
+    { lab: "xss", from: "lib/csp", to: "/var/www/csp" },
+    { lab: "csrf", from: "lib/defense", to: "/var/www/defense" },
+  ];
+  for (const { lab: id, from, to } of once) {
+    test(`a stop as soon as ${id}'s ${to} is there, with setup still running, loses none of it`, async () => {
+      const lab = await loadLab(join(LABS_DIR, id));
+      const data = join(dir, `${id}-mid.img`);
+      await newDataDisk(data);
+      const boot = () => bootVm({ memoryMiB: lab.manifest.vm.memoryMiB, cpus: lab.manifest.vm.cpus, dataDisk: data, mounts: { "/opt/seed/lab": { fs: bundleToTree(makeBundle(lab)), readOnly: true } } });
+      const m = await boot();
+      try {
+        runSetup(m).catch(() => {}); // the stop cuts it short
+        // Another program's fsync (MariaDB's, in a web lab) commits the file system's journal, and with it the
+        // new names, but not the contents still waiting to be written.
+        await sh(m.vm, `until [ -e ${to} ]; do sleep 0.02; done; dd if=/dev/zero of=/var/tmp/other bs=1 count=1 conv=fsync status=none`, { timeoutMs: 120_000 });
+      } finally {
+        await m.stop();
+      }
+      const again = await boot();
+      try {
+        // Every file of the bundle's folder is there with its bytes (nobody has edited one).
+        const compare = `diff -rq /opt/seed/lab/${from} ${to} && echo same || true`;
+        assert.equal(await sh(again.vm, compare), "same\n");
+        const setup = await runSetup(again);
+        assert.equal(setup.exitCode, 0, `the next visit's setup: ${setup.stdout}${setup.stderr}`);
+        assert.equal(await sh(again.vm, compare), "same\n");
+      } finally {
+        await again.stop();
+      }
+      await rm(data, { force: true });
+    });
+  }
 });
