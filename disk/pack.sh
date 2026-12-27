@@ -30,10 +30,11 @@ mkdir -p "$upper/usr/lib"
 printf 'seed\n' >"$upper/usr/lib/kw-distro"
 printf '%s\n' "$id" >"$upper/usr/lib/kw-image"
 
-# 2. Drop the build's run-time state, so the image's own versions show through.
+# 2. Drop the build's run-time state, so the image's own versions show through,
+#    and the mount points of boot 1's shares (disk/build.ts).
 for p in etc/apt/sources.list.d var/lib/apt/lists var/cache/apt var/log/apt var/log/dpkg.log \
 	var/log/alternatives.log var/tmp etc/machine-id var/lib/dbus/machine-id etc/resolv.conf \
-	etc/hostname var/lib/dhcp root/.bash_history root/.cache opt/build; do
+	etc/hostname var/lib/dhcp root/.bash_history root/.cache opt/build opt/sources; do
 	rm -rf "${upper:?}/$p"
 done
 
