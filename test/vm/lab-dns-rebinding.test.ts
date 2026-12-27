@@ -220,7 +220,7 @@ describe("DNS Rebinding Attack lab", { timeout: 2_400_000 * SLACK }, () => {
       const phase1 = await timed("03", "with the attacker's server down");
       const down = phase1.hint === VISITING ? await visitResult("with the attacker's server down") : phase1;
       assert.equal(down.passed, false);
-      assert.match(down.hint, /^The victim could not open http:\/\/www\.attacker32\.com\/ \(Firefox: NS_ERROR_[A-Z_]+\): the attacker's web server \(10\.9\.0\.180\) does not answer\.\nRun: sudo bash \/opt\/seed\/lab\/setup\.sh /);
+      assert.match(down.hint, /^The victim could not open http:\/\/www\.attacker32\.com\/ \(Firefox: NS_ERROR_[A-Z_]+\): the attacker's web server \(10\.9\.0\.180\) does not answer\.\nIn the seed@VM tab, run: sudo bash \/opt\/seed\/lab\/setup\.sh /);
     } finally {
       const r = await run(m.vm, "bash /opt/seed/lab/setup.sh", { timeoutMs: 120_000 });
       assert.equal(r.exitCode, 0, r.stdout + r.stderr);
