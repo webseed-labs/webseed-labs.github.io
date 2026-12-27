@@ -26,6 +26,7 @@ import { Checks } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { Ui, type BannerAction } from "./ui.ts";
 import type { ResetChoice } from "./reset-ask.ts";
+import { watchForUpdate } from "./update.ts";
 
 type Sdk = typeof import("unkernel/web");
 
@@ -43,6 +44,8 @@ let terms: Terminals | null = null;
 let stopped = false;
 const started = new Date();
 let resetting = false;
+/** Reset lab's question is on the page. */
+let asking = false;
 // The skip link: to the terminal shown last, or, while the machine starts, to the workspace.
 document.querySelector("a.skip:not(.back)")?.addEventListener("click", (e) => {
   e.preventDefault();
@@ -65,11 +68,17 @@ const CREATE_WAIT_MS = 30_000;
 // Hints and answers (hints and answers spec 4): the rows show at once; the help code and the
 // hints load on the first click, or at once when the student revealed a part on a past visit.
 let help: Promise<import("./help.ts").Help> | null = null;
+/** help.ts runs, and answers the buttons itself. */
+let helping = false;
 if (config.help) {
   const url = config.help;
   const load = () =>
     (help ??= import("./help.ts")
-      .then(({ Help }) => Help.start({ doc: document, url, labId: config.id, store: pageStore, commands }))
+      .then(({ Help }) => {
+        const started = Help.start({ doc: document, url, labId: config.id, store: pageStore, commands });
+        helping = true;
+        return started;
+      })
       .catch((e: unknown) => {
         help = null;
         throw e;
@@ -77,9 +86,9 @@ if (config.help) {
   for (const row of document.querySelectorAll<HTMLElement>(".help[data-help]")) {
     row.hidden = false;
     const status = row.querySelector(".help-status");
-    // The first click loads help.ts, which then answers later clicks itself (this guard steps aside once it is loaded).
+    // A click before help.ts runs loads it (or waits for it, if a past visit's help did) and then counts; later ones are its own.
     row.querySelector(".help-next")?.addEventListener("click", () => {
-      if (help) return;
+      if (helping) return;
       void load().then(
         (h) => h.advance(row),
         () => status && (status.textContent = MSG.help.failed),
@@ -184,13 +193,16 @@ function settled(p: Promise<WorkerKernel> | null, ms: number): Promise<WorkerKer
 /** Reset lab (spec 8.7), after a question (reset-ask.ts) that offers Export first. */
 async function reset(sdk: Sdk, opfs: boolean): Promise<void> {
   const { DiskInUseError, resetDataDisk } = sdk;
-  if (resetting) return;
+  if (resetting || asking) return;
+  asking = true;
   let choice: ResetChoice;
   try {
     choice = await (await import("./reset-ask.ts")).askReset(document, exportNow !== null && !ui.button("export").disabled);
   } catch {
     // The dialog's code did not load: the browser's own question instead.
     choice = confirm(MSG.reset.ask) ? "reset" : null;
+  } finally {
+    asking = false;
   }
   if (!choice || resetting) return;
   if (choice === "export") {
@@ -274,6 +286,11 @@ async function main(): Promise<void> {
   const resetButton = ui.button("reset");
   resetButton.disabled = false;
   resetButton.addEventListener("click", () => void reset(sdk, storage.opfs));
+  // Export's code comes now if it is all that keeps the work: a deploy would take it away.
+  if (!storage.dataDisk) void import("./export-run.ts").catch(() => {});
+  watchForUpdate([config.disk.url, new URL(import.meta.url).pathname, config.help, config.checkText].filter((url) => url !== undefined), () => {
+    if (!stopped && !aborted) ui.notice(MSG.updated(storage.dataDisk));
+  });
   if (diskChanged(pageStore, config.id, config.disk.sha256)) void rare().then((t) => ui.notice(t.diskChanged), () => {});
 
   ui.state(MSG.state.starting);

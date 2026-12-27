@@ -31,3 +31,10 @@ test("a help row folded away says what was opened", () => {
   assert.equal(LATER.help.before(3, 2), "You opened the hints and the answer.");
   assert.equal(LATER.help.before(2, 1), "You opened the hints and the answer.");
 });
+
+test("the update message says to reload, and to Export first when the files are not kept", () => {
+  assert.match(MSG.updated(true), /reload/i);
+  assert.match(MSG.updated(true), /files are kept/);
+  assert.doesNotMatch(MSG.updated(false), /files are kept/);
+  assert.match(MSG.updated(false), /Export[\s\S]*reload/);
+});

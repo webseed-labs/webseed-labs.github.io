@@ -22,6 +22,8 @@ export const MSG: Widen<typeof import("./messages.ts").MSG> = {
     resetting: "正在重置实验",
   },
   notPersisted: "存储空间不足时，浏览器可能会清除这个实验的文件。请不时用导出保存一份你的工作。",
+  updated: (saved) =>
+    `WebSeed 更新了，这个页面的某些部分可能会无法加载。${saved ? "方便时请重新加载页面：你的文件会保留。" : "请先用导出保存一份你的工作，然后重新加载页面。"}`,
   reset: {
     ask: "要重置这个实验吗？这会删除你在这个实验里的文件、检查结果和打开过的帮助，并启动一台新机器。",
   },
@@ -60,7 +62,6 @@ export const MSG: Widen<typeof import("./messages.ts").MSG> = {
     busy: "不在提示符下",
     notPasted: (label) => `没有粘贴：${label} 正在运行一个程序。等它显示提示符后再粘贴。`,
     copyFailedText: "无法复制：请手动选中文本",
-    answersDir: "~/lab/answers/",
     save: "保存到实验",
     savedShort: "已保存",
     saved: (name) => `已保存到 ~/lab/answers/${name}`,

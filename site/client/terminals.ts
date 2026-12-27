@@ -9,6 +9,7 @@ import type { WTerm } from "@wterm/dom";
 import type { Pty, WorkerKernel } from "unkernel/web";
 import { cleanText } from "../../src/lab/check.ts";
 import type { Terminal } from "../../src/lab/manifest.ts";
+import { lineRows } from "./lang.ts";
 import { MARK } from "./marks.ts";
 import { MSG } from "./messages.ts";
 import { Transcript } from "./transcript.ts";
@@ -182,8 +183,7 @@ export class Terminals {
         this.write(i, `${MSG.waitingForSetup}\n`);
         await this.#setup;
         // The line is out of date now: off the screen with it (the transcript keeps it).
-        const rows = Math.max(1, Math.ceil(MSG.waitingForSetup.length / Math.max(1, term.cols)));
-        if (!tab.closed) term.write(new TextEncoder().encode(`\x1b[${rows}A\r\x1b[J`));
+        if (!tab.closed) term.write(new TextEncoder().encode(`\x1b[${lineRows(MSG.waitingForSetup, term.cols)}A\r\x1b[J`));
       }
       if (tab.closed) return;
       const { cols, rows } = term;

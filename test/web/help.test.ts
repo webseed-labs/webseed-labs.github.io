@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 import { MSG } from "../../site/client/messages.ts";
 import { LATER } from "../../site/client/messages-later.ts";
 import type { SiteServer } from "../../site/serve.ts";
-import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, type Chrome, withoutDisk } from "./support.ts";
+import { FIXTURE_SITE, openChrome, startServer, typeLine, waitForReady, waitForText, type Chrome, withoutDisk } from "./support.ts";
 
 let server: SiteServer;
 let chrome: Chrome;
@@ -99,6 +99,63 @@ test("hints open in order, then the answer asks first, and Keep trying closes th
   assert.equal(await r.locator(".help-part.answer").isVisible(), true);
   assert.equal(await page.evaluate((text) => document.activeElement?.textContent === text, LATER.help.hint(1)), true);
   assert.equal(await toggle.textContent(), LATER.help.hide);
+  await page.close();
+});
+
+/** Holds back the first answer to a request for `pattern` until the returned function is called. */
+async function hold(page: Page, pattern: RegExp): Promise<() => void> {
+  let release = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  await page.route(pattern, async (route) => {
+    await gate;
+    await route.continue();
+  });
+  return release;
+}
+
+test("a double click on the hint button opens one hint, while the hints download and after", async () => {
+  const page = await open("/labs/guided/#task-01", false);
+  const release = await hold(page, /\/help-[0-9a-f]+\.json$/);
+  await next(page, "01").dblclick();
+  await waitForText(page, '.help[data-help="01"] .help-status', new RegExp(LATER.help.loading));
+  await next(page, "01").dblclick();
+  release();
+  await row(page, "01").locator(".help-part").first().waitFor();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await row(page, "01").locator(".help-label").allTextContents(), [LATER.help.hint(1)]);
+  assert.equal(await levels(page), '{"01":1}');
+  await page.close();
+});
+
+test("a returning student's click counts while the help code is still on its way", async () => {
+  // Task 1's hint was opened on a past visit, so the page loads the help code by itself; the click is for Task 2.
+  const page = await chrome.context.newPage();
+  await withoutDisk(page);
+  await page.addInitScript(() => localStorage.setItem("webseed:guided:help", '{"01":1}'));
+  let help = "";
+  const release = await (async () => {
+    let done = () => {};
+    const gate = new Promise<void>((r) => (done = r));
+    // help.ts's chunk, known by its words: held back until the click.
+    await page.route(/\/chunk-[\w-]+\.js$/, async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      if (body.includes("help-confirm")) {
+        help = route.request().url();
+        await gate;
+      }
+      await route.fulfill({ response, body });
+    });
+    return done;
+  })();
+  await page.goto(`${server.url}/labs/guided/#task-02`);
+  await page.waitForFunction(() => crossOriginIsolated && document.querySelector('.help[data-help="02"]:not([hidden])') !== null, null, { timeout: 30_000 });
+  await next(page, "02").click();
+  assert.notEqual(help, "", "the help code is asked for before the click");
+  assert.equal(await row(page, "02").locator(".help-part").count(), 0);
+  release();
+  await row(page, "02").locator(".help-part.hint").waitFor({ timeout: 10_000 });
+  assert.deepEqual(await row(page, "02").locator(".help-label").allTextContents(), [LATER.help.hint(1)]);
   await page.close();
 });
 

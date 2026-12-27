@@ -13,6 +13,16 @@ export const CJK: boolean = true;
 /** Chinese takes two columns a character. */
 export const charCols = (ch: string): number => (WIDE.test(ch) ? 2 : 1);
 
+/** A wide character that does not fit moves to the next row. */
+export const lineRows = (text: string, cols: number): number => {
+  let n = 1, at = 0;
+  for (const ch of text) {
+    if (at && at + charCols(ch) > cols) n++, (at = 0);
+    at += charCols(ch);
+  }
+  return n;
+};
+
 /** A line breaks between any two characters, one of them Chinese, but before closing punctuation or after opening. */
 export const breaks = (a: string, b: string): boolean => (WIDE.test(a) || WIDE.test(b)) && !NO_START.test(b) && !NO_END.test(a);
 

@@ -11,6 +11,9 @@ export const CJK: boolean = false;
 /** The columns a character takes in the terminal. */
 export const charCols = (_ch: string): number => 1;
 
+/** The rows a line takes on a terminal `cols` wide. */
+export const lineRows = (text: string, cols: number): number => Math.max(1, Math.ceil(text.length / Math.max(1, cols)));
+
 /** Whether a line may break between two characters with no space between them. */
 export const breaks = (_before: string, _after: string): boolean => false;
 

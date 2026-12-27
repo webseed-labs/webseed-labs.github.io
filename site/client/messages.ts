@@ -21,6 +21,9 @@ export const MSG = {
     resetting: "Resetting the lab",
   },
   notPersisted: "Your browser may clear this lab's files if it runs short of space. Use Export now and then to keep a copy of your work.",
+  /** A deploy has replaced files this page still loads (site/client/update.ts); `saved`: the lab's files are on its data disk. Here, not in messages-later.ts, which the deploy may have replaced too. */
+  updated: (saved: boolean) =>
+    `WebSeed has been updated, so parts of this page may stop loading. ${saved ? "Reload the page when you can: your files are kept." : "Use Export to keep a copy of your work, then reload the page."}`,
   /** Reset lab's question (site/client/reset-ask.ts; boot.ts asks it with the browser's confirm() if that cannot load). Its answers are messages-later.ts. */
   reset: {
     ask: "Reset this lab? This deletes your files, Check results and the help you opened for this lab, and starts a fresh machine.",
@@ -70,8 +73,6 @@ export const MSG = {
     notPasted: (label: string) => `Not pasted: ${label} is running a program. Paste once it shows a prompt.`,
     /** An answer's other code blocks (hints and answers spec 4.4): files, Firefox payloads and plain code. */
     copyFailedText: "Could not copy: select the text instead",
-    /** Where Save to the lab puts a file: before its name, in the block's bar. */
-    answersDir: "~/lab/answers/",
     save: "Save to the lab",
     savedShort: "Saved",
     saved: (name: string) => `Saved to ~/lab/answers/${name}`,
