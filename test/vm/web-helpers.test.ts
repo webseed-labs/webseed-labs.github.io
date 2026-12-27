@@ -549,7 +549,12 @@ with Victim() as v:
     t.eval("document.open(); window.addEventListener('visibilitychange', e => e.stopImmediatePropagation(), true); document.write('<title>w</title>'); document.close(); 1")
     t.wait(0.2)
     v._bidi.send("browsingContext.activate", {"context": t.ctx})
-    t.wait(0.6)
+    # In front, as the page itself reads it, for longer than the Victim's reads take to come round (every 0.5 s):
+    # on a slow runner the switch lands late, and a shorter stay can fall between two reads (spec 5.4's known gap).
+    t1 = time.monotonic()
+    while t.eval("document.visibilityState") != "visible" and time.monotonic() - t1 < 5:
+        time.sleep(0.1)
+    t.wait(${0.6 * SLACK})
     v._bidi.send("browsingContext.activate", {"context": students_tab(v)})
     # Back in the background before untouched() (the page's own reading, which the Victim does not see).
     t1 = time.monotonic()

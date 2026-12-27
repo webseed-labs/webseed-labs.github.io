@@ -613,7 +613,7 @@ Reference solutions stay private because the site's repo must be public to be se
 | S2 Namespaces | In unkernel: bridge plus three namespaces. Ping works. `tcpdump` on the bridge in the main namespace sees A↔B traffic. A scapy spoofed ICMP echo request makes A reply to the spoofed source. ARP poisoning changes A's cache. |
 | S3 Firefox | On the reference laptop with 2048 MiB of guest memory, Firefox meets its budget and pages of the local Elgg site respond within 5 s. If not, XSS, CSRF and Clickjacking are dropped and SQL Injection becomes curl-only. |
 | S4 Exploit path | SEED's ARM64 Buffer Overflow level 1 works end to end, and fails with the non-executable stack and with ASLR on, as the handout expects |
-| S5 Compute | `md5collgen` finishes in under 5 minutes, and compiling a lab program takes under 10 s. Also record scapy's import time. |
+| S5 Compute | `md5collgen` finishes in under 5 minutes as a rule (the middle of three runs: its search is random, with a long tail), and compiling a lab program takes under 10 s. Also record scapy's import time. |
 
 **Results (2026-12-18, Plan 1).**
 
