@@ -38,6 +38,7 @@ export class Steps {
   #store: Pick<Storage, "getItem" | "setItem">;
   #article: HTMLElement;
   #sections: HTMLElement[];
+  #current: string | null = null;
 
   /** Starts the steps of the page's instructions; null when the page has none. */
   static start(doc: Document, win: Window, labId: string, store: Pick<Storage, "getItem" | "setItem">): Steps | null {
@@ -139,11 +140,19 @@ export class Steps {
     }
   }
 
+  /** A step shown after the first comes in from the side the student moved to (style.css); the first, as the page opens, is simply there. */
   #show(id: string, save = true): void {
-    for (const s of this.#sections) {
-      if (s.id === id) s.removeAttribute("hidden");
-      else s.setAttribute("hidden", "until-found");
-    }
+    const was = this.#sections.findIndex((s) => s.id === this.#current);
+    this.#sections.forEach((s, i) => {
+      if (s.id === id) {
+        s.removeAttribute("hidden");
+        if (was >= 0 && i !== was) s.setAttribute("data-enter", i > was ? "next" : "back");
+      } else {
+        s.setAttribute("hidden", "until-found");
+        s.removeAttribute("data-enter");
+      }
+    });
+    this.#current = id;
     for (const a of this.#doc.querySelectorAll<HTMLAnchorElement>("nav.steps a")) {
       if (a.getAttribute("href") === `#${id}`) {
         a.setAttribute("aria-current", "step");

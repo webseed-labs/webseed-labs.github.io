@@ -157,6 +157,8 @@ export class Checks {
     if (!result) return;
     const status = this.#doc.createElement("span");
     if (passed !== null) status.className = passed ? (fresh ? "passed fresh" : "passed") : "notyet";
+    // Just now and not there yet, the result and its hint rise in (style.css); a pass has its style's moment.
+    if (fresh && !passed) status.setAttribute("data-fresh", "");
     status.textContent = label;
     const nodes: Node[] = [status];
     if (at) {
@@ -169,6 +171,7 @@ export class Checks {
       // Guest text, as text, in the page's own type: its paragraphs and list lines stay (style.css).
       const p = this.#doc.createElement("p");
       p.className = "hint";
+      if (fresh) p.setAttribute("data-fresh", "");
       p.textContent = reflow(localHint(hint, (h) => (p.textContent = reflow(h))));
       nodes.push(p);
     }

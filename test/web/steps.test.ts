@@ -86,6 +86,25 @@ test("one step shows at a time; Next, Back, the step bar and the browser's Back 
   await page.close();
 });
 
+test("a step shown after the first comes in from the side the student moved to; the one the page opens at is simply there", async () => {
+  const page = await open("/labs/guided/#task-02");
+  await expectShown(page, ["task-02"]);
+  const entering = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll<HTMLElement>("section.step[data-enter]")].map((s) => [s.id, s.dataset.enter])));
+  const motion = () => page.evaluate(() => getComputedStyle(document.querySelector("section.step:not([hidden])")!).animationName);
+  assert.deepEqual(await entering(), {});
+  await page.locator('nav.steps a[href="#concepts"]').click();
+  await expectShown(page, ["concepts"]);
+  assert.deepEqual(await entering(), { concepts: "back" });
+  await page.locator("#concepts .pager a.next").click();
+  await expectShown(page, ["environment"]);
+  assert.deepEqual(await entering(), { environment: "next" }, "a step left behind is unmarked, so it comes in again next time");
+  assert.equal(await motion(), "enter");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.equal(await motion(), "fade", "with reduced motion it only fades in");
+  await page.evaluate(() => localStorage.removeItem("webseed:guided:step")); // the next test's first visit opens the first step
+  await page.close();
+});
+
 test("the first step is named in the URL, so the browser's Back returns to it", async () => {
   const page = await open("/labs/guided/");
   await page.evaluate(() => localStorage.removeItem("webseed:guided:step"));
@@ -250,6 +269,7 @@ test("a self-check answer opens in place, and Differs from SEED starts folded", 
   const q = page.locator("#concepts details.selfcheck").first();
   assert.equal(await q.locator(".answer").isVisible(), false);
   await q.locator("summary").click();
+  await q.locator(".answer").waitFor({ timeout: 2_000 }); // it unrolls to its height (style.css), there from the next frame
   assert.ok(await q.locator(".answer").isVisible());
   assert.equal(await q.locator(".reveal .show").isVisible(), false, "the toggle says Hide answer once open");
   assert.ok(await q.locator(".reveal .hide").isVisible());
