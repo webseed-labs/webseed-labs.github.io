@@ -276,8 +276,10 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 
 /* The instructions (guided instructions spec 4): a step bar, one step at a time, a calm reading column.
    min-width: 0, so a wide figure or pre scrolls in its own frame instead of widening the column.
-   The column's own width, not the screen's, sets its margins: the divider can make it narrow on a wide screen. */
-.instructions { container: instructions / inline-size; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
+   The column's own width, not the screen's, sets its margins: the divider can make it narrow on a wide screen.
+   position: relative: the pane, which scrolls, holds what is placed absolutely in it (the task lists' screen-reader
+   texts), which would otherwise stretch the page itself and let it scroll past a blank space. */
+.instructions { position: relative; container: instructions / inline-size; min-width: 0; min-height: 0; overflow-y: auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
 .instructions [id] { scroll-margin-top: 5rem; } /* clear of the sticky step bar */
