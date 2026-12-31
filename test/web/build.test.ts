@@ -61,7 +61,7 @@ test("every lab has a Chinese page under /zh/, with its Chinese film and the Chi
     const zh = m.labs[id].zh;
     assert.equal(zh.page, `/zh/labs/${id}/index.html`);
     const html = readFileSync(file(SITE, zh.page), "utf8");
-    assert.match(html, /^<!doctype html>\n<html lang="zh-CN">/, id);
+    assert.match(html, /^<!doctype html>\n<html lang="zh-CN" data-area="(crypto|software|network|web)">/, id);
     assert.ok(html.includes(`<script type="module" src="${m.zh.app}"></script>`), `${id} loads the Chinese client`);
     assert.ok(zh.film, `${id} has a Chinese film`);
     assert.ok(readFileSync(file(SITE, zh.film)).equals(readFileSync(join(ROOT, "videos", "zh", `${id}.mp4`))), `${id}: the film is videos/zh/${id}.mp4`);
@@ -72,7 +72,7 @@ test("every lab has a Chinese page under /zh/, with its Chinese film and the Chi
   }
   for (const page of ["/zh/index.html", "/zh/licenses.html"]) assert.match(readFileSync(file(SITE, page), "utf8"), /<html lang="zh-CN">/, page);
   const fixture = manifest(FIXTURE_SITE);
-  assert.match(readFileSync(file(FIXTURE_SITE, fixture.labs.hello.zh.page), "utf8"), /<html lang="zh-CN">/);
+  assert.match(readFileSync(file(FIXTURE_SITE, fixture.labs.hello.zh.page), "utf8"), /<html lang="zh-CN" data-area="[a-z]+">/);
 });
 
 test("the disk is in 4 MiB pieces, named by its sha256, that make up the disk in disk.json (the service worker serves its URL)", () => {
@@ -115,6 +115,8 @@ test("the home and licences pages alone carry their own rules (site/pages.css, s
     assert.doesNotMatch(licences, /\.sketch\{/);
     assert.doesNotMatch(readFileSync(file(dir, m.style), "utf8"), /\.sketch|\.hero|\.prose|\.site-bar nav|\/\*/);
     for (const { page } of Object.values(m.labs)) assert.doesNotMatch(readFileSync(file(dir, page), "utf8"), /\.sketch/);
+    // Nor does the lab pages' code carry the home page's line on the browser (messages.ts, SUPPORT).
+    for (const url of [m.app, ...m.appChunks]) assert.ok(!readFileSync(file(dir, url), "utf8").includes("This browser has the WebAssembly features"), url);
   }
 });
 

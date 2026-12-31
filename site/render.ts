@@ -8,8 +8,8 @@ import { LANGS, type Lang } from "../src/lab/locale.ts";
 import type { Category } from "../src/lab/manifest.ts";
 import { CONFIG_ID, scriptJson, type PageConfig } from "./client/config.ts";
 import { LANG_HEAD } from "./client/langs.ts";
-import { MSG } from "./client/messages.ts";
-import { MSG as MSG_ZH } from "./client/messages.zh.ts";
+import { MSG, SUPPORT } from "./client/messages.ts";
+import { MSG as MSG_ZH, SUPPORT as SUPPORT_ZH } from "./client/messages.zh.ts";
 import { SPLIT_HEAD } from "./client/split.ts";
 import { STYLE_HEAD, STYLES } from "./client/styles.ts";
 import { supportCheck } from "./client/support.ts";
@@ -57,13 +57,16 @@ const LANG_NAMES: Record<Lang, string> = { en: "English", zh: "中文" };
 /** `path`, a page's address in English (such as "/labs/arp/"), in `lang`. */
 export const pathIn = (lang: Lang, path: string): string => langBase(lang) + path.slice(1);
 
-/** A page in `lang`; `path` is its address in English, given when the page is in every language, which LANG_HEAD then switches between. */
-function page(o: { title: string; styles: string[]; glass?: string; head?: string; bodyClass: string; body: string; lang: Lang; path: string }): string {
+/**
+ * A page in `lang`; `path` is its address in English, given when the page is in every language, which LANG_HEAD then switches between.
+ * `area` is a lab's, whose colour the page takes (style.css, [data-area]).
+ */
+function page(o: { title: string; styles: string[]; glass?: string; head?: string; bodyClass: string; body: string; lang: Lang; path: string; area?: Category }): string {
   const links = o.styles.map((href) => `<link rel="stylesheet" href="${esc(href)}">`).join("\n");
   // Last, after a lab page's import map, which must come before any module script.
   const glass = o.glass ? `\n<script type="module" src="${esc(o.glass)}"></script>` : "";
   return `<!doctype html>
-<html lang="${HTML_LANG[o.lang]}">
+<html lang="${HTML_LANG[o.lang]}"${o.area ? ` data-area="${o.area}"` : ""}>
 <head>
 <meta charset="utf-8">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -236,7 +239,7 @@ ${renderInstructions(lab, next, film, { lang, en: o.en })}
 <a class="skip back" href="#instructions">${esc(w.back)}</a>
 </section>
 </main>`;
-  return page({ title: `${m.title} · WebSeed`, styles: assets.styles, glass: assets.glass, head, bodyClass: "lab", body, lang, path: `/labs/${m.id}/` });
+  return page({ title: `${m.title} · WebSeed`, styles: assets.styles, glass: assets.glass, head, bodyClass: "lab", body, lang, path: `/labs/${m.id}/`, area: m.category });
 }
 
 const CATEGORIES: Category[] = ["crypto", "software", "network", "web"];
@@ -263,6 +266,12 @@ export function nextLabs(labs: Lab[]): Map<string, NextLab> {
 
 /** The lab whose words the home page's sketch shows, which it suggests to start with and gives as a link for teaching (if the site has it). */
 const SKETCH_LAB = "secret-key-encryption";
+
+/**
+ * What the sketch's terminal does as the page opens (front.css): a command of its lab's Task 3, and what it prints there,
+ * `new.bmp` being pic_original.bmp encrypted with AES-128-CBC (site/ornaments/cbc.png: seedview's own sampling, 34 columns wide).
+ */
+const SKETCH_RUN = "seedview new.bmp";
 
 /** The mark (site/logo.svg) inline, for the home page's heading, so that front.css colours it from the style's tokens, and grows it as the page opens. */
 export function inlineMark(svg: string): string {
@@ -299,7 +308,7 @@ function ansiHtml(text: string): string {
 /**
  * A lab page in miniature, for the home page's opening, in one lab's own words: its step bar at the first
  * task with a Check, that task's heading and goal, and its first terminal's welcome box (its first line, as the
- * terminal draws it 34 columns wide) above the prompt. Drawn in the page's own style; hidden from assistive
+ * terminal draws it 34 columns wide) above the prompt, where one of the task's commands runs. Drawn in the page's own style; hidden from assistive
  * technology, as it repeats what the lab page says.
  */
 export function labSketch(labs: Lab[], lang: Lang = "en", banner = welcomeBanner): string {
@@ -315,10 +324,11 @@ export function labSketch(labs: Lab[], lang: Lang = "en", banner = welcomeBanner
   const box = banner({ title: m.title, label: term.label, lines: (term.welcome ?? []).slice(0, 1), cols: 34 });
   const goal = task.goal ? `<p>${esc(task.goal)}</p>` : "";
   const check = task.check ? `\n<div class="sketch-check"><span>${esc(w.checkTask(n))}</span></div>` : "";
+  const run = m.id === SKETCH_LAB ? `seed@VM:~/lab$ <span class="typed">${esc(SKETCH_RUN)}</span>\n<span class="pic"></span>\n<span class="then">seed@VM:~/lab$ </span>` : "seed@VM:~$ ";
   return `<div class="sketch" aria-hidden="true">
 <div class="sketch-steps">${steps}</div>
 <div class="sketch-text"><p class="sketch-title">${esc(w.task(n, task.title))}</p>${goal}</div>${check}
-<pre class="sketch-term">${ansiHtml(box)}seed@VM:~$ <span class="cursor"></span></pre>
+<pre class="sketch-term">${ansiHtml(box)}${run}<span class="cursor"></span></pre>
 </div>`;
 }
 
@@ -386,7 +396,7 @@ export function renderHome(labs: Lab[], styles: string[], extras: HomeExtras = {
           return `<li><a href="${base}labs/${esc(m.id)}/">${esc(m.title)}</a> <span class="status">${text(pw.status[m.status === "faithful" ? "faithful" : "adapted"])}</span><span class="counts">${esc(labFacts(l, lang))}</span></li>`;
         })
         .join("\n");
-      return `<section class="category" aria-labelledby="cat-${c}">
+      return `<section class="category" data-area="${c}" aria-labelledby="cat-${c}">
 <h3 id="cat-${c}">${text(pw.categories[c])}</h3>
 <ul class="labs">
 ${items}
@@ -394,7 +404,7 @@ ${items}
 </section>`;
     })
     .join("\n");
-  const jump = byCategory.map(({ c, labs: l }) => `<a href="#cat-${c}">${text(pw.categories[c])} <span>${l.length}</span></a>`).join("");
+  const jump = byCategory.map(({ c, labs: l }) => `<a href="#cat-${c}" data-area="${c}">${text(pw.categories[c])} <span>${l.length}</span></a>`).join("");
   const absent = pw.notHere.map(([name, why]) => `<li><strong>${esc(name)}</strong>${pw.notHereJoin}${esc(why)}</li>`).join("\n");
   const size = firstVisit(downloads, lang);
   const first = labs.find((l) => l.manifest.id === SKETCH_LAB) ?? labs[0];
@@ -413,7 +423,7 @@ ${items}
 <p class="cta"><a class="button" href="#labs">${text(pw.choose)}</a> <a href="#need">${text(pw.links.need)}</a></p>
 <p class="req">${text(pw.req)}</p>
 <p class="support" id="support" hidden></p>
-<script>${supportCheck((lang === "zh" ? MSG_ZH : MSG).support)}</script>
+<script>${supportCheck(lang === "zh" ? SUPPORT_ZH : SUPPORT)}</script>
 </div>
 ${labSketch(labs, lang, extras.banner)}
 </section>

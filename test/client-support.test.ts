@@ -1,9 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MSG } from "../site/client/messages.ts";
+import { SUPPORT as SUPPORT_MSG } from "../site/client/messages.ts";
 import { SUPPORT_CHECK } from "../site/client/support.ts";
-
-const SUPPORT_MSG = MSG.support;
 
 /** Runs the home page's support script against a fake browser: its WebAssembly, BigInt and pointer. */
 function run(o: { wasm?: object; bigint?: boolean; phone?: boolean; line?: boolean }) {

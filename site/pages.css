@@ -39,3 +39,8 @@ body.licences .site-foot p { margin: 0; }
 :root[data-style="cyberpunk"] {
   & body.front, & body.licences { background-image: linear-gradient(color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 5%, transparent) 1px, transparent 1px); background-size: 2rem 2rem; }
 }
+/* A picked style opens out from the Style button, at --pick (styles.ts); a lab page, whose terminals and Firefox may be
+   at work, crossfades. */
+:root[style*="--pick"]::view-transition-old(root) { animation: none; }
+:root[style*="--pick"]::view-transition-new(root) { animation: open 0.7s cubic-bezier(0.3, 0, 0.2, 1); mix-blend-mode: normal; }
+@keyframes open { from { clip-path: circle(0 at var(--pick)); } to { clip-path: circle(150vmax at var(--pick)); } }

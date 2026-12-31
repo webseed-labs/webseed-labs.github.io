@@ -94,9 +94,10 @@ export const MSG: Widen<typeof import("./messages.ts").MSG> = {
     if (p.stage === "compile" || p.stage === "compiled") return "正在准备实验机器";
     return "正在启动实验机器";
   },
-  support: {
-    ok: "这个浏览器具备实验需要的 WebAssembly 功能。",
-    phone: "这个浏览器具备实验需要的 WebAssembly 功能，但你似乎在用手机或平板：实验需要笔记本或台式机。",
-    no: "这个浏览器缺少实验需要的一项 WebAssembly 功能（JavaScript Promise Integration）。请使用上面列出的浏览器。",
-  },
+};
+
+export const SUPPORT: Widen<typeof import("./messages.ts").SUPPORT> = {
+  ok: "这个浏览器具备实验需要的 WebAssembly 功能。",
+  phone: "这个浏览器具备实验需要的 WebAssembly 功能，但你似乎在用手机或平板：实验需要笔记本或台式机。",
+  no: "这个浏览器缺少实验需要的一项 WebAssembly 功能（JavaScript Promise Integration）。请使用上面列出的浏览器。",
 };

@@ -1,12 +1,18 @@
 /* The home page's own rules, after site/style.css and in its tokens. The build inlines them into the
    home page alone (site/build.ts), so the lab pages, which need none of them, do not fetch them. */
 .front { --gutter: clamp(1.25rem, 5vw, 3rem); }
+/* The page's grounds: the opening on the style's soft accent, up behind the bar; How a lab works and the foot on the
+   terminal's colour; the labs on the panel's; the rest on the page's. Cyberpunk's grid and Steampunk's parchment show through. */
+body.front { background-image: linear-gradient(var(--accent-soft) 0 0); }
+main.front > section + section { background: var(--bg); }
+.site-bar { --g: var(--g-menu); } /* text of every ground passes beneath it: the menus' fuller fill */
+@media (prefers-reduced-motion: no-preference) { :root { scroll-behavior: smooth; } } /* a jump to an area shows the way there */
 /* Past a phone's width the glass bar stays in reach as the page scrolls; the page blurs and fades beneath it
    (Apple's scroll edge effect), and a link's target stops clear of it. */
 @media (width > 40rem) {
   :root { scroll-padding-top: 4.75rem; }
   .site-bar { position: sticky; top: 0.75rem; z-index: 5; }
-  main.front::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 4; height: 4.5rem; background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), transparent); backdrop-filter: blur(6px); mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; }
+  main.front::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 4; height: 4.5rem; backdrop-filter: blur(6px); mask-image: linear-gradient(#000 40%, transparent); pointer-events: none; }
 }
 main.front > section, .site-foot { padding: clamp(2.75rem, 7vw, 5rem) max(var(--gutter), (100% - 72rem) / 2); }
 main.front > section + section { position: relative; border-top: 1px solid var(--line); }
@@ -25,22 +31,28 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 }
 .hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1rem + 2.6vw, 3.35rem); line-height: 1.04; text-wrap: balance; }
 .mark { flex: none; width: clamp(2.75rem, 1.15em, 4.25rem); height: auto; }
-/* The page's one authored moment: as it opens, the mark's web is spun thread by thread, then the seed sprouts at its
-   hub; behind the sketch, the style's own emblem settles in (a web, a neon web, a gear, an atom); then the sketch's
-   Check is pressed and passes, with a tick on its step and beside it, as on a lab page. Once, and still with reduced
-   motion. */
+/* The page's one authored moment, over in five seconds: as it opens, the mark's web is spun thread by thread, then the
+   seed sprouts at its hub; behind the sketch, the style's own emblem settles in (a web, a neon web, a gear, an atom);
+   the sketch's terminal runs a command of the task, which prints an encrypted picture; its Check is pressed and passes,
+   with a tick on its step and beside it, as on a lab page, and the pass goes out through the emblem as a wave of the
+   four areas' colours. Once, and still with reduced motion. */
 .hero .mark-g { transform-box: view-box; transform-origin: 32px 32px; }
 @media (prefers-reduced-motion: no-preference) {
   .hero .mark-w { stroke-dasharray: 180; animation: spin 1.5s cubic-bezier(0.45, 0, 0.55, 1) 0.1s backwards; } /* each thread from its start: the radii first, then the rings, inner to outer */
   .hero .mark-g { animation: grow 0.8s cubic-bezier(0.34, 1.5, 0.64, 1) 1.15s backwards; }
-  .hero::before { animation: settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.5s backwards; }
-  .sketch-check span { animation: press 0.35s ease-in-out 2.1s; }
+  .hero::before, .hero::after { animation: settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.5s backwards, signal 1.7s cubic-bezier(0.3, 0.6, 0.5, 1) 3.2s backwards; }
+  .sketch-term .typed { animation: type 0.8s steps(16) 1.4s backwards; }
+  .sketch-term .pic { animation: print 0.4s steps(5) 2.3s backwards; }
+  .sketch-term .then { animation: fade 1ms 2.75s backwards; }
+  .sketch-check span { animation: press 0.35s ease-in-out 2.9s; }
   .sketch-steps .on { position: relative; }
-  .sketch-steps .on::after, .sketch-check::after { content: ""; display: inline-block; width: 1.1rem; height: 1.1rem; background: var(--ok); mask: var(--tick) center / contain no-repeat; vertical-align: middle; animation: pass 0.6s cubic-bezier(0.16, 1, 0.3, 1) 2.35s backwards; }
+  .sketch-steps .on::after, .sketch-check::after { content: ""; display: inline-block; width: 1.1rem; height: 1.1rem; background: var(--ok); mask: var(--tick) center / contain no-repeat; vertical-align: middle; animation: pass 0.6s cubic-bezier(0.16, 1, 0.3, 1) 3.15s backwards; }
   .sketch-steps .on::after { position: absolute; top: -0.2rem; right: -0.25rem; width: 0.8rem; height: 0.8rem; }
   .sketch-check::after { margin-left: 0.6rem; }
 }
 @keyframes press { 40% { scale: 0.92; } }
+@keyframes type { from { width: 0; } }
+@keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes spin { from { stroke-dashoffset: 180; } }
 @keyframes grow { from { scale: 0; } }
 @keyframes settle { from { opacity: 0; rotate: -25deg; scale: 0.9; } }
@@ -69,6 +81,8 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 .sketch-term .t8 { color: var(--t8); }
 .sketch-term .b { font-weight: 700; }
 .sketch-term .dim { opacity: 0.7; }
+.sketch-term .typed { display: inline-block; width: 16ch; overflow: hidden; vertical-align: bottom; }
+.sketch-term .pic { display: inline-block; width: 34ch; max-width: 100%; height: 5lh; vertical-align: bottom; background: url(/ornaments/cbc.png) 0 0 / 100% 100%; image-rendering: pixelated; }
 .sketch-term .cursor { display: inline-block; width: 0.6em; height: 1.15em; vertical-align: text-bottom; background: var(--t-cursor); animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sketch-term .cursor { animation: none; } }
@@ -78,33 +92,59 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
   .sketch-term { font-size: min(0.8rem, calc((100cqi - 1.7rem) / 21)); }
 }
 
-.how dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 2rem 2.5rem; margin: 2rem 0 0; }
-.how dl > div { padding-top: 1rem; border-top: 2px solid var(--accent); }
-.how dt { margin-bottom: 0.4rem; font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.35rem; letter-spacing: var(--display-tracking); }
-.how dd { margin: 0; color: var(--muted); }
+/* One thread runs through the four parts, in the terminal's own colours; it is drawn from each to the next as they
+   come up the screen, and whole once they are a quarter of the way up. */
+main.front > .how { overflow-x: clip; background: var(--t-bg); color: var(--t-fg); }
+main.front > .how h2 { color: inherit; }
+.how dl { view-timeline: --how; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 2rem 2.5rem; margin: 2rem 0 0; }
+.how dl > div { --c: var(--t6); --d: var(--t2); position: relative; padding-top: 1.9rem; }
+.how dl > div:nth-child(2) { --c: var(--t2); --d: var(--t3); --n: 1; }
+.how dl > div:nth-child(3) { --c: var(--t3); --d: var(--t5); --n: 2; }
+.how dl > div:nth-child(4) { --c: var(--t5); --d: var(--t5); --n: 3; }
+.how dl > div::before { content: ""; position: absolute; top: 0.4rem; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--c), var(--d)); transform-origin: 0 50%; }
+.how dl > div::after { content: ""; position: absolute; top: calc(0.4rem + 1.5px); left: 0; width: 1rem; height: 1rem; border: 3px solid var(--t-bg); outline: 3px solid var(--c); outline-offset: -3px; border-radius: 50%; background: var(--c); translate: 0 -50%; }
+@media (min-width: 66rem) { .how dl > div:not(:last-child)::before { right: -2.5rem; } } /* all four in one row: across the gap */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .how dl > div::before { animation: draw linear backwards; animation-timeline: --how; animation-range: cover calc(3% + var(--n, 0) * 5%) cover calc(9% + var(--n, 0) * 5%); }
+    .how dl > div::after { animation: light linear backwards; animation-timeline: --how; animation-range: cover calc(1% + var(--n, 0) * 5%) cover calc(4% + var(--n, 0) * 5%); }
+  }
+}
+@keyframes draw { from { scale: 0 1; } }
+@keyframes light { from { scale: 0; } }
+.how dt { margin-bottom: 0.4rem; color: var(--c); font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.35rem; letter-spacing: var(--display-tracking); }
+.how dd { margin: 0; color: color-mix(in srgb, var(--t-fg) 86%, var(--t-bg)); }
 
-/* The labs: the page's destination, on the panel's colour, the areas in two balanced columns. */
+/* The labs: the page's destination, on the panel's colour, the areas in two balanced columns, each in its own colour
+   (style.css, [data-area]). */
 main.front > .catalogue { background: var(--panel); }
 .catalogue > p { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.1rem; }
 .catalogue > .start { margin-top: -0.75rem; color: var(--fg); font-size: 1rem; }
 .jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 2.5rem; }
-.jump a { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 0.9rem; text-decoration: none; }
-.jump a, .labs li { transition: background-color 0.15s, border-color 0.15s; }
-.jump a:hover { border-color: var(--accent); }
-.jump span { margin-left: 0.2rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.jump a { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 0.9rem; text-decoration: none; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.jump a { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.jump a:hover { background: var(--accent); color: var(--on-accent); }
+.jump span { margin-left: 0.2rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .categories { columns: 2 26rem; column-gap: 4rem; }
 .category { break-inside: avoid; padding-bottom: 2.75rem; }
-.category h3 { margin: 0 0 0.5rem; font-size: 1.25rem; scroll-margin-top: 1rem; }
+.category h3 { width: fit-content; margin: 0 0 0.6rem; padding: 0.3rem 0.85rem; border-radius: var(--pill); background: var(--accent); color: var(--on-accent); font-size: 1.1rem; scroll-margin-top: 1rem; }
+.category h3:target { animation: ping 0.9s ease-out 0.35s 2; } /* where a jump landed */
+@keyframes ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } to { box-shadow: 0 0 0 1rem transparent; } }
 .labs { margin: 0; padding: 0; list-style: none; }
-.labs li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.1rem 1rem; max-width: none; margin-inline: -0.6rem; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); }
+.labs li { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0.1rem 1rem; max-width: none; margin-inline: -0.6rem; padding: 0.7rem 0.6rem; border-bottom: 1px solid var(--line); }
 .labs a { font-weight: 600; text-decoration: none; text-underline-offset: 0.2em; }
 .labs a::after { content: ""; position: absolute; inset: 0; } /* the whole row is the link */
-.labs li:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+/* The row under the pointer fills with its area's colour, from its start; followed, its title goes ahead to the lab's bar
+   (style.css). */
+.labs li::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 16%, transparent); scale: 0 1; transform-origin: 0 50%; transition: scale 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.labs li:is(:hover, :focus-within)::before { scale: 1; }
 .labs li:hover a { text-decoration: underline; }
+.labs a:focus { view-transition-name: lab; }
 .labs a:focus-visible { outline: none; }
 .labs li:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: -1px; }
 .labs .status { font-size: 0.875rem; white-space: nowrap; }
 .labs .counts { grid-column: 1; color: var(--muted); font-family: var(--font-ui); font-size: 0.8rem; }
+@media (prefers-reduced-motion: reduce) { .labs li::before { transition: none; } .category h3:target { animation: none; } }
 @media (max-width: 40rem) { .labs li { grid-template-columns: minmax(0, 1fr); } } /* the status under the title, every time */
 .absent { max-width: 62ch; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .absent summary { color: var(--accent); font-family: var(--font-ui); font-weight: 600; cursor: pointer; }
@@ -122,12 +162,16 @@ main.front > .catalogue { background: var(--panel); }
 .yours p, .teach p { margin: 0; font-size: 1.05rem; }
 .teach ul + p { margin-top: 1.25rem; color: var(--muted); }
 .teach .cta { margin-top: 2rem; }
-.site-foot { padding-block: 2rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+.site-foot { padding-block: 2rem; background: var(--t-bg); color: color-mix(in srgb, var(--t-fg) 86%, var(--t-bg)); font-size: 0.9rem; }
+.site-foot a { color: inherit; }
 .site-foot p { max-width: 72ch; margin: 0; }
 .front :not(pre) > code { overflow-wrap: anywhere; }
 
 /* Each style's details on the home page (site/style.css has the rest). */
 :root[data-style="cyberpunk"] {
+  & body.front { background-image: linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px); }
+  & main.front > section:not(.hero, .how, .catalogue) { background: none; }
+  & .how dl > div::before { box-shadow: 0 0 14px var(--c); }
   & main.front > section + section::before { content: ""; width: 7rem; height: 2px; translate: 0 -1.5px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
   & .sketch-term { background-image: var(--scan); }
   & .sketch-check span { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
@@ -139,10 +183,11 @@ main.front > .catalogue { background: var(--panel); }
 }
 :root[data-style="steampunk"] {
   & .cta .button, & .sketch-check span { background: linear-gradient(#a04d1e, #7a3410); border-color: #5e270b; color: var(--on-accent); }
+  & body.front { background-image: none; }
+  & main.front > section:not(.hero, .how, .catalogue) { background: none; }
   & main.front > section + section, & .site-foot { border-top: 3px double var(--line); }
   & main.front > section + section::before { content: ""; left: 50%; width: 3.5rem; height: 1.75rem; translate: -50% calc(-50% - 1.5px); background: var(--accent-2); mask: var(--fleuron) center / contain no-repeat; }
   & .sketch { background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet); background-size: 8px 8px; background-repeat: no-repeat; background-position: left 5px top 5px, right 5px top 5px, left 5px bottom 5px, right 5px bottom 5px; }
-  & .how dl > div { border-top: 3px double var(--accent-2); }
   & .labs .status, & .hero .lede { font-style: italic; }
   & .hero .support, & .labs .counts { font-family: var(--font-body); } /* Cinzel's capitals are for headings and buttons */
 }
@@ -150,7 +195,9 @@ main.front > .catalogue { background: var(--panel); }
 :root[data-style="atompunk"] {
   & .sketch-check span { border-radius: 999px; }
   & main.front > section + section::before { content: ""; width: 2rem; aspect-ratio: 1; translate: -50% -50%; background: var(--accent-2); mask: var(--star) center / contain no-repeat; }
-  & .how dl > div { padding: 1.25rem 1.25rem 1.4rem; border: none; border-radius: var(--radius-lg); background: var(--panel); }
+  & .how dl > div { padding: 1.25rem 1.25rem 1.4rem; border-radius: var(--radius-lg); background: var(--panel); }
+  & .how dl > div::before, & .how dl > div::after { content: none; }
+  & .how dd { color: var(--muted); }
   & .how dl > div:nth-child(4n+1) dt { color: var(--accent); }
   & .how dl > div:nth-child(4n+2) dt { color: var(--bad); }
   & .how dl > div:nth-child(4n+3) dt { color: var(--ok); }
@@ -159,10 +206,21 @@ main.front > .catalogue { background: var(--panel); }
 /* The emblem behind the sketch, centred where Atompunk's sun stands. */
 @media (min-width: 60rem) {
   .hero { position: relative; isolation: isolate; overflow-x: clip; }
-  .hero::before { content: ""; position: absolute; z-index: -1; top: 34%; left: calc(100% - 4rem); width: 40rem; aspect-ratio: 1; translate: -50% -50%; background: var(--accent); opacity: 0.1; mask: url(/ornaments/web-full.svg) center / contain no-repeat; pointer-events: none; }
-  :root[data-style="cyberpunk"] .hero::before { opacity: 0.28; }
-  :root[data-style="steampunk"] .hero::before { width: 26rem; background: linear-gradient(135deg, #e7bf6a, #a8762a 50%, #6e4f1f); opacity: 0.3; mask-image: url(/ornaments/gear.svg); }
-  :root[data-style="atompunk"] .hero::before { width: 34rem; background: var(--accent); opacity: 0.55; mask-image: url(/ornaments/atom.svg); rotate: -18deg; }
+  .hero::before { content: ""; position: absolute; z-index: -1; top: 34%; left: calc(100% - 4rem); width: 46rem; aspect-ratio: 1; translate: -50% -50%; background: conic-gradient(from 180deg, var(--software), var(--accent), var(--network), var(--web-area), var(--software)); mask: var(--emblem) center / contain no-repeat intersect, radial-gradient(closest-side, rgb(0 0 0 / var(--lit)) calc(var(--r) - 40%), #000 var(--r), rgb(0 0 0 / var(--lit)) calc(var(--r) + 4%)); --lit: 0.4; pointer-events: none; }
+  .hero { view-timeline: --hero; }
+  /* Leaving the opening sends a wave out through the web; the gears and the atom turn as the page scrolls. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      .hero::before { animation: settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) 0.5s backwards, signal 1.7s cubic-bezier(0.3, 0.6, 0.5, 1) 3.2s backwards, signal linear; animation-timeline: auto, auto, --hero; animation-range: normal, normal, exit 5% exit 85%; }
+      :root:is([data-style="steampunk"], [data-style="atompunk"]) .hero::before { animation-name: settle, signal, turn; animation-range: normal; animation-timeline: auto, auto, scroll(); }
+      :root[data-style="steampunk"] .hero::after { animation-name: settle, signal, turn; animation-duration: 1.6s, 1.7s, auto; animation-direction: normal, normal, reverse; animation-timing-function: ease-out, ease-out, linear; animation-timeline: auto, auto, scroll(); }
+    }
+  }
+  :root[data-style="steampunk"] .hero { overflow: clip; }
+  :root[data-style="steampunk"] .hero::before, :root[data-style="steampunk"] .hero::after { --lit: 0.45; width: 26rem; background: linear-gradient(135deg, #e7bf6a, #a8762a 50%, #6e4f1f); }
+  /* The second gear, in mesh with the first (twelve teeth each), turns against it. */
+  :root[data-style="steampunk"] .hero::after { content: ""; position: absolute; z-index: -1; top: calc(34% + 11.4rem); left: calc(100% - 4rem - 19.75rem); aspect-ratio: 1; translate: -50% -50%; mask: var(--emblem) center / contain no-repeat intersect, radial-gradient(closest-side, rgb(0 0 0 / var(--lit)) calc(var(--r) - 40%), #000 var(--r), rgb(0 0 0 / var(--lit)) calc(var(--r) + 4%)); pointer-events: none; }
+  :root[data-style="atompunk"] .hero::before { --lit: 0.7; width: 34rem; background: var(--accent); rotate: -18deg; }
   :root[data-style="atompunk"] .hero { background: radial-gradient(circle at calc(100% - 4rem) 34%, var(--accent-3) 0 7.5rem, transparent calc(7.5rem + 1px)), radial-gradient(circle at calc(100% - 4rem) 34%, transparent 0 9rem, var(--accent-2) calc(9rem + 1px) calc(9rem + 3px), transparent calc(9rem + 4px)); }
 }
 @media print { .sketch, .support, .jump { display: none; } }

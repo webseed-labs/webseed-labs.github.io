@@ -143,24 +143,84 @@ test("every style's text meets WCAG AA contrast (4.5:1) on its page, panel and a
     ["--fg", "--panel"], ["--muted", "--panel"], ["--accent", "--panel"], ["--ok", "--panel"], ["--bad", "--panel"],
     ["--note-fg", "--note"], ["--on-accent", "--accent"], ["--fg", "--accent-soft"], ["--accent", "--accent-soft"],
     ["--t-fg", "--t-bg"],
+    // The home page's opening, on the soft accent, and its dark parts, in the terminal's colours.
+    ["--muted", "--accent-soft"], ["--ok", "--accent-soft"],
+    ["--t2", "--t-bg"], ["--t3", "--t-bg"], ["--t5", "--t-bg"], ["--t6", "--t-bg"],
   ];
+  // An area's colour stands for the accent on its labs' pages and rows (style.css, [data-area]).
+  const areaPairs = pairs.filter((p) => p.some((n) => n.startsWith("--accent")));
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
-    for (const { id } of STYLES) {
+    for (const [{ id }, area] of STYLES.flatMap((s) => ["", "crypto", "software", "network", "web"].map((a) => [s, a] as const))) {
       const colours = await page.evaluate(
-        ([id, names]) => {
+        ([id, area, names]) => {
           document.documentElement.dataset.style = id;
-          const s = getComputedStyle(document.documentElement);
-          return Object.fromEntries(names.map((n) => [n, s.getPropertyValue(n).trim()]));
+          if (area) document.documentElement.dataset.area = area;
+          else delete document.documentElement.dataset.area;
+          // As painted: a tint is a color-mix().
+          const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+          const probe = document.body.appendChild(document.createElement("i"));
+          const hex = (name: string) => {
+            probe.style.color = `var(${name})`;
+            ctx.fillStyle = getComputedStyle(probe).color;
+            ctx.fillRect(0, 0, 1, 1);
+            return `#${[...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+          };
+          const out = Object.fromEntries(names.map((n) => [n, hex(n)]));
+          probe.remove();
+          return out;
         },
-        [id, [...new Set(pairs.flat())]] as const,
+        [id, area, [...new Set(pairs.flat())]] as const,
       );
-      for (const [fg, bg] of pairs) {
+      for (const [fg, bg] of area ? areaPairs : pairs) {
         const ratio = contrast(colours[fg]!, colours[bg]!);
-        assert.ok(ratio >= 4.5, `${id} (${scheme}): ${fg} ${colours[fg]} on ${bg} ${colours[bg]} is ${ratio.toFixed(2)}:1`);
+        assert.ok(ratio >= 4.5, `${id} ${area} (${scheme}): ${fg} ${colours[fg]} on ${bg} ${colours[bg]} is ${ratio.toFixed(2)}:1`);
       }
     }
   }
+  await page.close();
+});
+
+test("the home page's opening is over in five seconds and leaves everything in place; with reduced motion none of it moves", async () => {
+  const { page } = await open("/");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const opening = () =>
+    page.evaluate(() =>
+      document
+        .querySelector(".hero")!
+        .getAnimations({ subtree: true })
+        .filter((a) => a.timeline === document.timeline && a.effect!.getComputedTiming().iterations !== Infinity)
+        .map((a) => ({ name: (a as CSSAnimation).animationName, end: Number(a.effect!.getComputedTiming().endTime) })),
+    );
+  const all = await opening();
+  assert.ok(all.some((a) => a.name === "signal") && all.some((a) => a.name === "settle"), JSON.stringify(all));
+  for (const a of all) assert.ok(a.end <= 5000, `${a.name} ends at ${a.end} ms`);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  assert.deepEqual(await opening(), []);
+  await page.close();
+});
+
+test("a lab page wears its area's colour, and the step bar's mark moves to the step shown", async () => {
+  const { page } = await open("/labs/guided/");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const mark = () =>
+    page.evaluate(() => {
+      const ol = document.querySelector(".steps ol")!;
+      const s = getComputedStyle(ol, "::before");
+      const now = document.querySelector(".steps a[aria-current]") as HTMLElement;
+      const box = now.getBoundingClientRect();
+      const left = ol.getBoundingClientRect().left + ol.clientLeft + parseFloat(s.left) - ol.scrollLeft;
+      return { off: Math.abs(left - box.left) + Math.abs(parseFloat(s.width) - box.width), step: now.getAttribute("href") };
+    });
+  const settled = () => page.waitForFunction(() => document.querySelector(".steps ol")!.getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
+  await settled();
+  const first = await mark();
+  assert.ok(first.off < 1, JSON.stringify(first));
+  await page.locator(".steps a").nth(2).click();
+  await settled();
+  const third = await mark();
+  assert.notEqual(third.step, first.step);
+  assert.ok(third.off < 1, JSON.stringify(third));
   await page.close();
 });
 

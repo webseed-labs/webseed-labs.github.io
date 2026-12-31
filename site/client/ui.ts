@@ -35,6 +35,7 @@ export class Ui {
     label.textContent = detail;
     progress.hidden = bar === "none";
     if (typeof bar === "number") {
+      progress.parentElement?.style.setProperty("--r", `${bar * 100}%`); // the web above it lights as far (style.css)
       progress.max = 1;
       progress.value = Math.min(1, Math.max(0, bar));
     } else {

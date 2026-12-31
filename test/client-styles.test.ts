@@ -9,8 +9,10 @@ test("four styles, Classic first: the one a page has until a student picks anoth
 
 /** Runs the head script against a fake page: its root, its style radios and its storage. */
 function page(stored: string | null | Error) {
-  const root = { dataset: {} as Record<string, string> };
-  const radios = STYLES.map((s) => ({ name: "style", value: s.id, checked: false }));
+  const css: Record<string, string> = {};
+  const root = { dataset: {} as Record<string, string>, style: { setProperty: (k: string, v: string) => (css[k] = v) } };
+  const closest = () => ({ getBoundingClientRect: () => ({ x: 900, y: 20 }), hidePopover: () => {} });
+  const radios = STYLES.map((s) => ({ name: "style", value: s.id, checked: false, closest }));
   const saved: Record<string, string> = {};
   const listeners: Record<string, (e: unknown) => void> = {};
   const document = {
@@ -28,7 +30,7 @@ function page(stored: string | null | Error) {
   const addEventListener = (type: string, fn: (e: unknown) => void) => (listeners[`window:${type}`] = fn);
   new Function("document", "localStorage", "addEventListener", STYLE_HEAD)(document, localStorage, addEventListener);
   const checked = () => radios.filter((r) => r.checked).map((r) => r.value);
-  return { root, radios, saved, listeners, checked };
+  return { root, css, radios, saved, listeners, checked };
 }
 
 test("the head script applies the stored style before the page is drawn", () => {
@@ -47,8 +49,9 @@ test("once the page is parsed, the picker shows the style in use", () => {
 
 test("picking a style applies it at once and remembers it", () => {
   const p = page(null);
-  p.listeners.change({ target: { name: "style", value: "cyberpunk" } });
+  p.listeners.change({ target: p.radios[1] });
   assert.equal(p.root.dataset.style, "cyberpunk");
+  assert.deepEqual(p.css, { "--pick": "900px 20px" }, "where the picker is, for the style to open out from");
   assert.deepEqual(p.saved, { [STYLE_KEY]: "cyberpunk" });
   assert.deepEqual(p.checked(), ["cyberpunk"]);
   p.listeners.change({ target: { name: "other", value: "steampunk" } });

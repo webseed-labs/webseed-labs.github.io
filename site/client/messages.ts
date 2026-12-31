@@ -110,10 +110,11 @@ export const MSG = {
     if (p.stage === "compile" || p.stage === "compiled") return "Preparing the lab machine";
     return "Starting the lab machine";
   },
-  /** The home page's line on this browser, under the requirements (site/client/support.ts). */
-  support: {
-    ok: "This browser has the WebAssembly features the labs need.",
-    phone: "This browser has the WebAssembly features the labs need, but this looks like a phone or tablet: a lab needs a laptop or desktop.",
-    no: "This browser lacks a WebAssembly feature the labs need (JavaScript Promise Integration). Use one of the browsers above.",
-  },
+};
+
+/** The home page's line on this browser, under the requirements (site/client/support.ts): apart from MSG, so the lab pages do not carry it. */
+export const SUPPORT = {
+  ok: "This browser has the WebAssembly features the labs need.",
+  phone: "This browser has the WebAssembly features the labs need, but this looks like a phone or tablet: a lab needs a laptop or desktop.",
+  no: "This browser lacks a WebAssembly feature the labs need (JavaScript Promise Integration). Use one of the browsers above.",
 };

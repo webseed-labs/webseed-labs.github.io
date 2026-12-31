@@ -281,7 +281,9 @@ test("the home page lists the labs by category with their status and counts, and
   assert.match(html, /<h3 id="cat-crypto">Cryptography<\/h3>/);
   assert.match(html, /<h3 id="cat-network">Network security<\/h3>/);
   assert.match(html, /<h3 id="cat-web">Web security<\/h3>/);
-  assert.match(html, /<nav class="jump" aria-label="Lab areas"><a href="#cat-crypto">Cryptography <span>\d+<\/span><\/a>/);
+  assert.match(html, /<nav class="jump" aria-label="Lab areas"><a href="#cat-crypto" data-area="crypto">Cryptography <span>\d+<\/span><\/a>/);
+  // Each area's part, whose colour its labs' pages share.
+  for (const c of ["crypto", "software", "network", "web"]) assert.ok(html.includes(`<section class="category" data-area="${c}" aria-labelledby="cat-${c}">`), c);
   // The requirements in the opening, before the sketch, and in full, with the download, before the list.
   const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf('<div class="sketch"'));
   assert.match(hero, /<p class="req">For a laptop or desktop with 8 GB of memory and a recent Chrome, Edge, Firefox or Safari\.<\/p>/);
@@ -335,13 +337,17 @@ test("the home page's sketch is a lab page in that lab's own words, hidden from 
   assert.match(sketch, /<div class="sketch-steps"><span>Concepts<\/span><span>Environment<\/span><span>1<\/span><span>2<\/span><span class="on">3<\/span><span>4<\/span>/);
   assert.match(sketch, /<p class="sketch-title">Task 3: Encryption mode: ECB vs\. CBC<\/p><p>Encrypt a picture with ECB and with CBC, and compare what each leaves visible\.<\/p>/);
   assert.match(sketch, /<div class="sketch-check"><span>Check task 3<\/span><\/div>/);
-  // The terminal's own welcome box, its colours as spans, then the prompt.
+  // The terminal's own welcome box, its colours as spans, then one of Task 3's commands, what it prints, and the prompt.
   const term = /<pre class="sketch-term">([\s\S]*)<\/pre>/.exec(sketch)![1]!;
   const text = term.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
   assert.match(text, /^│ WebSeed · Secret-Key/);
   const inside = text.split("\n").filter((r) => r.startsWith("│")).map((r) => r.slice(1).trim()).join(" ").replace(/\s+/g, " ");
   assert.equal(inside, "WebSeed · Secret-Key Encryption Lab · seed@VM › Your files are in ~/lab: the ciphertext, freq.py, the pictures and words.txt.");
-  assert.match(text, /words\.txt\.\n\nseed@VM:~\$ $/);
+  assert.match(text, /words\.txt\.\n\nseed@VM:~\/lab\$ seedview new\.bmp\n\nseed@VM:~\/lab\$ $/);
+  assert.match(readFileSync(join(LABS_DIR, "secret-key-encryption", "tasks", "03-ecb-vs-cbc.md"), "utf8"), /^ +\$ seedview new\.bmp$/m, "the command is the task's own");
+  assert.match(term, /<span class="pic"><\/span>/);
+  // Another lab's sketch claims nothing of the kind.
+  assert.match(labSketch(labs.filter((l) => l.manifest.id === "rsa")), /seed@VM:~\$ <span class="cursor"><\/span><\/pre>/);
   assert.match(term, /<span class="t2 b">WebSeed<\/span>/);
   assert.match(term, /<span class="t6">~\/lab<\/span>/);
   assert.doesNotMatch(term, /\x1b/);
@@ -363,7 +369,8 @@ test("every page, in each language, sets its style and language before it paints
     ["Chinese licences", licences("zh"), "zh", "/licenses.html"],
   ];
   for (const [name, html, lang, path] of pages) {
-    assert.match(html, new RegExp(`^<!doctype html>\n<html lang="${HTML_LANG[lang]}">`), name);
+    const area = path.startsWith("/labs/") ? ` data-area="${lab.manifest.category}"` : "";
+    assert.match(html, new RegExp(`^<!doctype html>\n<html lang="${HTML_LANG[lang]}"${area}>`), name);
     const head = html.slice(0, html.indexOf("</head>"));
     // Before the stylesheet, so the first paint is already in the picked style, and the page in the picked language.
     const script = `<script>${STYLE_HEAD};${LANG_HEAD}</script>`;

@@ -327,8 +327,8 @@ export async function buildSite(o: { labsDir: string; out: string; videos?: stri
   copy(join(SITE, "favicon.svg"), out, "favicon.svg");
   // The licence of the code glass.ts adapts, which the licences page links.
   copy(join(SITE, "licenses", "liquid-glass-skill.txt"), out, "licenses/liquid-glass-skill.txt");
-  // The styles' ornaments (style.css's masks and border image), fetched only where a style shows one.
-  for (const file of readdirSync(join(SITE, "ornaments")).filter((f) => f.endsWith(".svg"))) copy(join(SITE, "ornaments", file), out, `ornaments/${file}`);
+  // The styles' ornaments (style.css's masks and border image), fetched only where a style shows one, and the home page's picture.
+  for (const file of readdirSync(join(SITE, "ornaments")).filter((f) => /\.(svg|png)$/.test(f))) copy(join(SITE, "ornaments", file), out, `ornaments/${file}`);
   // The styles' fonts and their licences (style.css's @font-face rules, the licences page).
   for (const dir of readdirSync(join(SITE, "fonts"), { withFileTypes: true }).filter((e) => e.isDirectory())) {
     for (const file of readdirSync(join(SITE, "fonts", dir.name)).filter((f) => /\.(woff2|txt)$/.test(f))) copy(join(SITE, "fonts", dir.name, file), out, `fonts/${dir.name}/${file}`);
