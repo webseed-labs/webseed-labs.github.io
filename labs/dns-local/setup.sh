@@ -15,14 +15,16 @@
 # kernel has no netem. Instead example.com's server address (10.8.0.23) is not named's: it is a small
 # UDP relay (service/internet/relay.py) that asks named at 127.0.0.23 and sends each answer back only
 # after DELAY_MS since the query arrived. Only example.com's answers are delayed; the root's and
-# com's are not. DELAY_MS was measured so that the reference spoofer wins (see the lab's report).
+# com's are not. DELAY_MS is generous (well under a second) so that a student's Scapy spoofer, slower
+# than the reference, still beats the real answer once its sniffer is running; the lab-dns-local delay
+# test bounds it to [400, 1200) ms, and the task text quotes this value, so keep the three in step.
 # Each name server has its configuration, zone files, pid file and session key in /srv/<host>/ and is
 # started by seed_daemon in its host's namespace. A local-server shell sees /srv/local-server as
 # /etc/bind (per-host mount in /etc/netns/local-server), and attacker-ns's shell its own.
 set -euo pipefail
 . /usr/local/lib/seed/lab.sh
 seed_lab_files
-DELAY_MS=400
+DELAY_MS=700
 SRC=/opt/seed/lab/prebuilt
 
 # The guest has no network: name the machines in /etc/hosts so tools do not wait for reverse lookups.

@@ -33,7 +33,7 @@ pkt=sniff(iface='seednet', filter=myFilter, prn=spoof_dns)
 
 > **Questions:** 攻击后的应答和攻击前的有什么不同？为了让用户机器接受，你的应答必须照抄用户查询中的哪些字段？和[伪造应答](#concepts-forging-a-reply)对照一下。
 
-> **Differs from SEED:** SEED 的 `iface` 是 `br-43d947d991eb`；这里是 `seednet`。SEED 提到一个“潜在问题”：在容器里嗅探和伪造可能很慢，伪造的数据包会比真实的晚到。于是 SEED 用 `tc qdisc add dev eth0 root netem delay 100ms` 让路由器的出站流量变慢。这个内核没有 `tc netem`，所以没有这条命令。作为替代，`example.com` 的替身服务器（`10.8.0.23`）会把每个回答推迟 400 ms 再发出，让你的程序（在这台模拟的机器上大约需要 150 ms）能赢得这场竞赛。其他替身服务器（根服务器和 `com`）会立即应答。
+> **Differs from SEED:** SEED 的 `iface` 是 `br-43d947d991eb`；这里是 `seednet`。SEED 提到一个“潜在问题”：在容器里嗅探和伪造可能很慢，伪造的数据包会比真实的晚到。于是 SEED 用 `tc qdisc add dev eth0 root netem delay 100ms` 让路由器的出站流量变慢。这个内核没有 `tc netem`，所以没有这条命令。作为替代，`example.com` 的替身服务器（`10.8.0.23`）会把每个回答推迟 700 ms 再发出，让你的程序（在这台模拟的机器上大约需要 150 ms）能赢得这场竞赛。其他替身服务器（根服务器和 `com`）会立即应答。
 
 ### 指南
 
