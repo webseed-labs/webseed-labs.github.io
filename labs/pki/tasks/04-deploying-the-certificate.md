@@ -45,11 +45,12 @@ When Apache starts, it loads the private key of each HTTPS site. `bank32`'s key 
 
 ### Your own HTTPS site
 
-Using the example as a guide, set up an HTTPS server for your website:
+Your certificate is for `www.bank32.com`, the name the site above already uses. So make that site serve your certificate in place of the example one:
 
-1. Add a `VirtualHost` entry for your site to the site file, with your server's name, two `ServerAlias` entries, and your certificate and private key.
-2. Start or restart Apache, and type the passphrases it asks for.
-3. Visit your web server, with `https` at the start of the URL, not `http`.
+1. Copy your `server.crt` and `server.key` into `/certs` with `sudo`.
+2. In the site file `/etc/apache2/sites-available/bank32_apache_ssl.conf`, change the `SSLCertificateFile` and `SSLCertificateKeyFile` lines to point to your `server.crt` and `server.key` (edit it with `sudo nano`).
+3. Restart Apache, and type your key's passphrase when it asks (`dees`).
+4. Visit your web server, with `https` at the start of the URL, not `http`.
 
 > **Questions:** What happens when you visit your site? You will most likely not succeed: why not? (SEED leaves the reasons for you to work out.)
 

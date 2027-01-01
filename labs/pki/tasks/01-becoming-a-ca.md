@@ -21,6 +21,15 @@ OpenSSL's `ca`, `req` and `x509` commands use a configuration file, usually with
    serial          = $dir/serial      # The current serial number
    ```
 
+   The paths are relative to `./demoCA`. Make them in `~/lab/volumes`:
+
+   ```
+   $ cd ~/lab/volumes
+   $ mkdir -p demoCA/certs demoCA/crl demoCA/newcerts
+   $ touch demoCA/index.txt
+   $ echo 1000 > demoCA/serial
+   ```
+
 3. Uncomment the `unique_subject` line, to allow several certificates with the same subject: you will very likely make some in this lab.
 
 ### The Certificate Authority

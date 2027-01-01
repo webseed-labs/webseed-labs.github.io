@@ -7,13 +7,13 @@ echo + + > .rhosts
 ```
 
 1. 把任务 2 里的 `touch` 命令换成上面的 `echo` 命令，重复这次攻击。
-2. 如果攻击成功，攻击者就能在攻击者的机器上用下面的命令登录 X-Terminal，不需要密码：
+2. 如果攻击成功，攻击者就能在攻击者的机器上运行 X-Terminal 上的命令，不需要密码。在 `seed@VM` 标签页里运行：
 
    ```
-   $ rsh [X-Terminal's IP]
+   $ rsh 10.9.0.5 date
    ```
 
-> **Note:** 不带命令的 `rsh` 会请求一个 `rlogin` 会话，而这里的 X-Terminal 只运行 `rsh` 服务器，所以那条命令会显示 `Could not make a connection`。改为给 `rsh` 一条命令，例如 `rsh [X-Terminal's IP] date`：在 `seed@VM` 标签页里运行 `rsh 10.9.0.5 date`。
+> **Note:** 完全不带命令的 `rsh`（`rsh 10.9.0.5`）会请求一个 `rlogin` 会话，而这里的 X-Terminal 只运行 `rsh` 服务器，所以它会显示 `Could not make a connection`。总是像上面那样给 `rsh` 一条命令。
 
 > **Questions:** 现在还有谁能以 `seed` 身份在 X-Terminal 上运行命令？从哪里？什么本可以让这个后门失效？参见[按地址信任：rsh 和 .rhosts](#concepts-trust-by-address-rsh-and-rhosts)。
 

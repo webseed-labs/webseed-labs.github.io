@@ -10,9 +10,9 @@ Linux 有一个基于 Netfilter 的内置防火墙，叫作 `iptables`。严格�
 | nat | `PREROUTING`、`INPUT`、`OUTPUT`、`POSTROUTING` | 修改源或目的网络地址 |
 | mangle | `PREROUTING`、`INPUT`、`FORWARD`、`OUTPUT`、`POSTROUTING` | 修改数据包内容 |
 
-每个表包含若干条链，每条链对应一个 Netfilter 钩子：链说明了其中的规则在哪里生效。例如，`FORWARD` 链上的规则在 `NF_INET_FORWARD` 钩子上生效，`INPUT` 链上的规则在 `NF_INET_LOCAL_IN` 钩子上生效（[Netfilter 钩子](#concepts-netfilter-hooks)给出了每个钩子的位置）。要搭建防火墙，就往这些链里添加规则。例如，要阻止所有进来的 telnet 流量，就在 `filter` 表的 `INPUT` 链里添加一条规则。端口转发则必须修改数据包：要把所有进来的 telnet 流量重定向到另一台主机的另一个端口，可以在 `mangle` 表的 `INPUT` 链里添加一条规则。
+每个表包含若干条链，每条链对应一个 Netfilter 钩子：链说明了其中的规则在哪里生效。例如，`FORWARD` 链上的规则在 `NF_INET_FORWARD` 钩子上生效，`INPUT` 链上的规则在 `NF_INET_LOCAL_IN` 钩子上生效（[Netfilter 钩子](#concepts-netfilter-hooks)给出了每个钩子的位置）。要搭建防火墙，就往这些链里添加规则。例如，要阻止所有进来的 telnet 流量，就在 `filter` 表的 `INPUT` 链里添加一条规则。端口转发则必须修改数据包的目的地址：要把所有进来的 telnet 流量重定向到另一台主机的另一个端口，就在 `nat` 表的 `PREROUTING` 链里添加一条规则。
 
-`iptables` 命令向各个表的链里添加规则。它的命令行参数很多，看起来复杂，但结构很简单。一条典型的命令在一个表的一条链里添加或删除一条规则。你给出表名（默认是 `filter`）、链名和操作。然后给出规则：一个模式，用来匹配经过的每个数据包。如果数据包匹配，就对它执行一个动作。`man iptables` 可以查看手册。
+`iptables` 命令向各个表的链里添加规则。它的命令行参数很多，看起来复杂，但结构很简单。一条典型的命令在一个表的一条链里添加或删除一条规则。你给出表名（默认是 `filter`）、链名和操作。然后给出规则：一个模式，用来匹配经过的每个数据包。如果数据包匹配，就对它执行一个动作。手册见 [iptables(8)](https://man7.org/linux/man-pages/man8/iptables.8.html)。
 
 ```
 iptables -t <table> -<operation> <chain>  <rule>   -j <target>
@@ -29,6 +29,9 @@ iptables -t nat -L -n
 // List all the rules in a table (with line number)
 iptables -t filter -L -n --line-numbers
 
+// List the rules with their interfaces, and how many packets each one matched
+iptables -L -n -v
+
 // Delete rule No. 2 in the INPUT chain of the filter table
 iptables -t filter -D INPUT 2
 
@@ -38,7 +41,7 @@ iptables -t filter -A INPUT <rule>  -j DROP
 
 > **Note:** 这里只有你会添加规则，所以 `iptables -t nat -F` 是安全的：它清空 `nat` 表。不要清空 `raw` 表（`iptables -t raw -F`）：其中唯一的规则让连接跟踪保持开启，任务 3.A 需要它。
 
-> **Differs from SEED:** SEED 提醒说 Docker 会往 `nat` 表里添加很多规则，因此 `iptables -t nat -F` 很危险。这里除了你，没有别的程序添加规则，所以这条警告不适用。
+> **Differs from SEED:** SEED 提醒说 Docker 会往 `nat` 表里添加很多规则，因此 `iptables -t nat -F` 很危险。这里除了你，没有别的程序添加规则，所以这条警告不适用。SEED 的原文把端口转发规则放在 `mangle` 表的 `INPUT` 链里；修改目的地址要在 `nat` 表里做。
 
 ### 任务 2.A：保护路由器
 
@@ -46,24 +49,25 @@ iptables -t filter -A INPUT <rule>  -j DROP
 
 1. 在 `router` 标签页里运行下面这些 `iptables` 命令：
 
-   ```
-   iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
-   iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
-   iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
-   iptables -P INPUT  DROP     <- Set default rule for INPUT
+   ```console
+   # iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
+   # iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
+   # iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
+   # iptables -P INPUT  DROP     <- Set default rule for INPUT
    ```
 
-2. 在 `10.9.0.5` 上，也就是 `hosta` 标签页里，ping 路由器：`ping 10.9.0.11`。
-3. 在 `hosta` 标签页里 telnet 登录路由器：`telnet 10.9.0.11`。每台机器上都运行着 telnet 服务器，账户都是 `seed`，密码 `dees`。
+2. 在 `10.9.0.5` 上，也就是 `hosta` 标签页里，ping 路由器：`ping 10.9.0.11`。如果 ping 被拦下，就不会显示任何应答。按 Ctrl+C 停止 `ping`。
+3. 在 `hosta` 标签页里 telnet 登录路由器：`telnet 10.9.0.11`。每台机器上都运行着 telnet 服务器，账户都是 `seed`，密码 `dees`。连接被拦下时，画面会一直停在 `Trying ...`，按 Ctrl+C 停止。连接成功时，会提示你登录：要离开，先按 Ctrl+]，再输入 `quit`。
 
 > **Questions:** 你能 ping 通路由器吗？能 telnet 登录它吗？这四条规则各有什么作用？
 
-**清理**。进入下一个任务之前，用下面的命令把 `filter` 表恢复到初始状态：
+**清理**。进入下一个任务之前，在 `router` 标签页里用下面的命令把 `filter` 表恢复到初始状态。`-F` 只删除规则，不改动策略，所以还要把每条链的策略改回来：
 
-```
-iptables -F
-iptables -P OUTPUT ACCEPT
-iptables -P INPUT  ACCEPT
+```console
+# iptables -F
+# iptables -P OUTPUT ACCEPT
+# iptables -P INPUT  ACCEPT
+# iptables -P FORWARD ACCEPT
 ```
 
 > **Note:** 如果你在 `nat` 表里放过规则，也用 `iptables -t nat -F` 把它清空。
@@ -109,7 +113,8 @@ iptables -A FORWARD -p icmp --icmp-type echo-request -j DROP
 iptables -A FORWARD -i eth0 -p tcp --sport 5000  -j ACCEPT
 ```
 
-从两侧测试你的规则：在 `hosta` 标签页里运行 `telnet 192.168.60.5` 和 `telnet 192.168.60.6`，在 `host1` 标签页里运行 `telnet 10.9.0.5`。做完这个任务并点过检查按钮之后，先清空表，再继续。
+从两侧测试你的规则：在 `hosta` 标签页里运行 `telnet 192.168.60.5` 和 `telnet 192.168.60.6`，在 `host1` 标签页里运行 `telnet 10.9.0.5`。做完这个任务并点过检查按钮之后，先清空表，把 `FORWARD` 的策略也改回来，再继续：任务 3 开始时不能有规则。
+
 
 > **Questions:** 没有连接跟踪，你的规则怎样让允许的 telnet 连接的回复通过？还有什么流量也能通过同样的规则？
 

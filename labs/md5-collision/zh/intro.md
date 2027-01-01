@@ -1,6 +1,6 @@
 ### 文件和工具
 
-你的工作文件夹是 `~/lab`（`/home/seed/lab`），一开始是空的。机器上装有 `md5collgen`、`gcc`、`xxd`、`hexedit`、`head`、`tail`、`cat`、`diff` 和 `md5sum`。`md5collgen` 是 SEED 为 arm64 自己编译的版本。这台机器不能上网。
+你的工作文件夹是 `~/lab`（`/home/seed/lab`），一开始是空的。机器上装有 `md5collgen`、`gcc`、`xxd`、`hexedit`、`head`、`tail`、`cat`、`diff`、`cmp`、`md5sum` 和 `python3`。`md5collgen` 是 SEED 为 arm64 自己编译的版本。这台机器不能上网。
 
 ### 二进制文件
 
@@ -8,7 +8,7 @@
 
 ### 一次碰撞要多久
 
-在浏览器里，`md5collgen` 比在普通电脑上慢得多：一次碰撞要大约 7 秒到大约 3 分钟，取决于前缀。耐心等待，不要中断它。
+在浏览器里，`md5collgen` 比在普通电脑上慢得多：一次碰撞要大约 7 秒到大约 3 分钟，取决于前缀。它可能有一两分钟什么也不打印。耐心等待，不要中断它。
 
 ### 检查
 

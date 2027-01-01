@@ -27,7 +27,7 @@ For many schemes, IVs must also be unpredictable. Bob has just sent an encrypted
 
 A good cipher must also withstand a chosen-plaintext attack, where the attacker can get the ciphertext of any plaintext they choose. Bob will encrypt any plaintext Eve gives him, with a new IV each time, but his IVs are predictable. Construct a message, have Bob encrypt it, and use the result to find out whether Bob's message is Yes or No.
 
-An encryption oracle plays Bob, with 128-bit AES in CBC mode:
+An encryption oracle plays Bob, with 128-bit AES in CBC mode and the padding of Task 4. Talk to it in the second terminal tab, `seed@VM (2)`:
 
 ```
 $ nc 10.9.0.80 3000

@@ -21,7 +21,17 @@ IV:         09080706050403020100A2B2C2D2E2F2
    1523818800
    ```
 
-2. 编写一个程序，尝试所有可能的密钥，找出 Alice 的那个。
+2. 编写一个程序，尝试所有可能的密钥，找出 Alice 的那个。要像 `keygen.c` 那样用 C 的 `rand()` 生成密钥：Python 的 `random` 模块是另一种生成器。做 AES 可以在 C 里用 OpenSSL，也可以在 Python 里用 `Crypto` 模块。两种语言可以配合：C 程序把密钥打印到文件里，Python 程序再去读。下面的 Python 程序加密一个分组，用的不是 Alice 的值：
+
+   ```python
+   from Crypto.Cipher import AES
+   key = bytes.fromhex("00112233445566778899aabbccddeeff")
+   iv  = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
+   msg = bytes.fromhex("48656c6c6f2c20576f726c642121210a")
+   print(AES.new(key, AES.MODE_CBC, iv).encrypt(msg).hex())
+   # prints 68120faa5076899ff1585351512b4290
+   ```
+
 3. 把你找到的密钥写成 32 个十六进制数字，存进 `~/lab/key.txt`。
 
 > **Note:** 这台机器的时区是纽约（`America/New_York`），所以 `date` 命令会给出上面例子里的数字，任务中的时间也都是纽约时间。

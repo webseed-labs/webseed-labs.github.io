@@ -61,17 +61,17 @@ public function validate(Request $request) {
 
 ### Task: turn on the countermeasure
 
-> **Note:** When the edit-profile attack fails, Elgg sends the browser back to the page the request came from. On SEED's VM that is the attacker's page, which sends the forged POST request again, fails again, and so on: an endless loop that slows your computer down. So once you have seen the attack fail, close the tab. Firefox ESR 153 tells Elgg only the site's address (`http://www.attacker32.com/`), not the page, so here the failed attempt opens the attacker's home page instead, and there is no loop. Close the tab anyway if one starts.
+> **Note:** When the edit-profile attack fails, Elgg sends the browser back to the page the request came from. On SEED's VM that is the attacker's page, which sends the forged request again, in an endless loop. Firefox ESR 153 tells Elgg only the site's address (`http://www.attacker32.com/`), not the page, so here the failed attempt opens the attacker's home page instead. Close the tab if a loop starts.
 
-1. Remove the `return` statement from `Csrf.php`, in the `/var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security` folder. The editor `nano` is installed:
+1. Remove the `return` statement from `Csrf.php`. This opens the file at its line, 69:
 
    ```
-   $ sudo nano /var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security/Csrf.php
+   $ sudo nano +69 /var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security/Csrf.php
    ```
 
    PHP uses the changed file within two seconds; you do not need to restart anything.
 
-2. Repeat your attacks from Tasks 2 and 3. Do they still work?
+2. Undo what your attacks did: as Alice, remove Samy as a friend, and empty her brief description. Then repeat the attacks from Tasks 2 and 3. Do they still work? Elgg's message is on the next Elgg page you open.
 3. With the Network tool (Task 1), find the secret tokens in the requests that Elgg's own pages send.
 
 > **Questions:** Why can the attacker not put the secret tokens in a forged request? Elgg's pages hold them: what stops the attacker from reading them there? Compare your answer with [Defences](#concepts-defences).

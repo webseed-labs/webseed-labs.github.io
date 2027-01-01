@@ -17,7 +17,7 @@ BIND 9 根据配置文件 `named.conf` 里的区域条目，知道自己负责�
 
 ### 步骤 2：创建区域文件
 
-区域文件 `example.edu.db` 已经在 `/etc/bind` 里了。它有一些记录供你起步，但所有必要的修改都要你自己完成。[资源记录](#concepts-resource-records)介绍了记录的种类，以及区域文件里怎样写它们。
+区域文件 `example.edu.db` 已经在 `/etc/bind` 里了，就是下面这些记录。它的域名服务器地址记录 `ns.example.edu` 里放的是占位地址 `1.2.3.4`：把它改成这台服务器的真实地址 `10.9.0.65`，让 `NS` 记录指向正在运行的服务器。下面那些主机地址（`1.2.3.5` 等）是本实验用的虚构地址，保持原样即可。[资源记录](#concepts-resource-records)介绍了记录的种类，以及区域文件里怎样写它们。
 
 ```
 $TTL 3D
@@ -33,7 +33,7 @@ $TTL 3D
 ns.example.edu  IN   A     1.2.3.4
 
 
-; IP addresses for the hostnames in the example.du domain
+; IP addresses for the hostnames in the example.edu domain
 @       IN      A     1.2.3.5
 www     IN      A     1.2.3.5
 xyz     IN      A     1.2.3.6

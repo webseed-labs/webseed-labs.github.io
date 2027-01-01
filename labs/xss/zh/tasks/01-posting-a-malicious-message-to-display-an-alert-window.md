@@ -1,6 +1,6 @@
 Elgg 向查看者显示个人资料时不做编码，所以 Samy 个人资料里的 JavaScript 会在每个查看者的浏览器里运行。这里它弹出一个警告窗口：JavaScript 的 `alert()` 函数能做到。以 `samy` 登录（密码 `seedsamy`），把你的脚本放进 Samy 的个人资料，比如放在 Brief description 字段里。
 
-这个脚本很短，放得进 Brief description 字段。更长的脚本可能放不进表单，那就把它放进扩展名为 `.js` 的单独文件，再用 `<script>` 标签的 `src` 属性加载：
+短脚本放得进 Brief description 字段。更长的放不进时，就放进 `.js` 文件，用 `<script>` 标签的 `src` 属性加载：
 
 ```html
 <script type="text/javascript"

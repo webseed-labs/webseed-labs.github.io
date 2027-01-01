@@ -20,7 +20,7 @@ int main()
 
 > **Note:** line (1) is the line with `execve("/usr/bin/env", argv, NULL);`. `~/lab/myenv.c` has no comment on it.
 
-1. Compile and run the program.
+1. Compile and run the program. No output is a result too, not a mistake.
 2. Change the `execve()` call in line (1) to this one, then compile and run the program again:
 
    ```c

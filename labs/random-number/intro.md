@@ -1,6 +1,6 @@
 ### Files
 
-Your work folder is `~/lab` (`/home/seed/lab`). It holds SEED's key generator `keygen.c` (Task 1), the `/dev/urandom` reader `urandom.c` (Task 5) and a `Makefile` that builds both: run `cd ~/lab && make`. `gcc`, `make`, `openssl`, `python3`, `watch` and `ent` are installed. The machine has no mouse and no Internet access.
+Your work folder is `~/lab` (`/home/seed/lab`). It holds SEED's key generator `keygen.c` (Task 1), the `/dev/urandom` reader `urandom.c` (Task 5) and a `Makefile` that builds both: run `cd ~/lab && make`. `gcc`, `make`, `openssl`, `python3` (with PyCryptodome, its `Crypto` module), `watch` and `ent` are installed. The machine has no mouse and no Internet access.
 
 ### Time zone
 

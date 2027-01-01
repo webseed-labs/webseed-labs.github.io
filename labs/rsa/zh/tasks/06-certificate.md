@@ -6,17 +6,18 @@ X.509 证书包含关于一个公钥的数据，以及颁发者对这些数据�
 
 ### 步骤 1：从 Web 服务器获取证书
 
-1. 下载服务器的证书：
+1. 把服务器的证书下载到文件 `certs.txt`：
 
    ```
-   $ openssl s_client -connect www.example.org:443 -showcerts
+   $ cd ~/lab
+   $ openssl s_client -connect www.example.org:443 -showcerts < /dev/null > certs.txt
    ```
 
-   这条命令连接后会等待输入。按 Ctrl+C 退出，或者在命令后面加上 `< /dev/null`。
+   这条命令连接后会等待输入，`< /dev/null` 让它读不到输入，于是自己结束。终端里仍会出现几行关于连接的信息。
 
-2. 在输出里找到这两张证书。在“Certificate chain”部分，第一张证书的使用者字段（subject，即以 `s:` 开头的那一行）是 `www.example.org`：这是服务器的证书。它的颁发者字段（issuer，即以 `i:` 开头的那一行）说明了它由谁颁发。第二张证书的使用者就是第一张的颁发者，所以第二张属于一个中间 CA。你要用这个 CA 的证书来验证服务器的证书。
+2. 用 `less certs.txt` 查看这个文件（方向键移动，`q` 退出），找到这两张证书。在“Certificate chain”部分，第一张证书的使用者字段（subject，即以 `s:` 开头的那一行）是 `www.example.org`：这是服务器的证书。它的颁发者字段（issuer，即以 `i:` 开头的那一行）说明了它由谁颁发。第二张证书的使用者就是第一张的颁发者，所以第二张属于一个中间 CA。你要用这个 CA 的证书来验证服务器的证书。
 
-3. 把每张证书复制到一个文件里，从含有 `BEGIN CERTIFICATE` 的那一行到含有 `END CERTIFICATE` 的那一行，包括这两行。第一张命名为 `c0.pem`，第二张命名为 `c1.pem`。
+3. 把每张证书复制到一个文件里，从含有 `BEGIN CERTIFICATE` 的那一行到含有 `END CERTIFICATE` 的那一行，包括这两行。第一张命名为 `c0.pem`，第二张命名为 `c1.pem`。不必手工复制：`grep -n CERTIFICATE certs.txt` 会打印这些行的行号；再用 `sed -n '5,9p' certs.txt > c0.pem` 这样的命令，就能把第 5 到 9 行复制到 `c0.pem`（行号换成你的）。
 
 如果你只拿到一张证书，那么服务器的证书就是由根 CA 签名的，你需要根 CA 的证书。这里根 CA 的证书在这台机器上已经受信任。
 
@@ -34,24 +35,33 @@ $ openssl x509 -in c1.pem -text -noout
 
 ### 步骤 3：从服务器的证书中提取签名
 
-没有 OpenSSL 命令能提取签名字段。打印所有字段，把签名块复制到一个文件里。
+没有 OpenSSL 命令能提取签名字段。打印所有字段：签名就是末尾 `Signature Value:` 之后的那一块数字。
 
 ```
 $ openssl x509 -in c0.pem -text -noout
 ...
-Signature Algorithm: sha256WithRSAEncryption
-  84:a8:9a:11:a7:d8:bd:0b:26:7e:52:24:7b:b2:55:9d:ea:30:
-  89:51:08:87:6f:a9:ed:10:ea:5b:3e:0b:c7:2d:47:04:4e:dd:
-  ......
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        84:a8:9a:11:a7:d8:bd:0b:26:7e:52:24:7b:b2:55:9d:ea:30:
+        89:51:08:87:6f:a9:ed:10:ea:5b:3e:0b:c7:2d:47:04:4e:dd:
+        ......
 ```
 
 上面的数字是 SEED 的例子，你的会不同。如果签名算法不是基于 RSA 的，就不能用那张证书做这个任务。
 
-然后去掉空格和冒号，得到给你的程序用的十六进制字符串。`tr -d` 会删除你指定的字符：
+把这一块复制到文件 `signature` 里。这里 `sed` 删除到 `Signature Value:` 为止的所有行，剩下的写进文件：
 
 ```
-$ cat signature | tr -d '[:space:]:'
+$ openssl x509 -in c0.pem -text -noout | sed '1,/Signature Value/d' > signature
 ```
+
+然后去掉空格和冒号，得到给你的程序用的十六进制字符串。`tr -d` 会删除你指定的字符，`echo` 用来换行：
+
+```
+$ cat signature | tr -d '[:space:]:'; echo
+```
+
+> **Note:** 这个字符串和模数都比终端的一行长，而从终端复制的文本会在折行处多出换行。更省事的办法是让你的程序从参数（`argv`）里读这些数。shell 会把 `$(COMMAND)` 换成命令打印的内容：`./verify $(cat signature | tr -d '[:space:]:')`。至于模数，在步骤 2 的命令后面加上 `| cut -d= -f2`，就能去掉 `Modulus=`。
 
 ### 步骤 4：提取服务器证书的主体
 
@@ -87,6 +97,12 @@ $ openssl asn1parse -i -in c0.pem
 
 ### 步骤 5：验证签名
 
-现在你有了 CA 的公钥、CA 的签名和服务器证书的主体。用你自己的程序验证签名。OpenSSL 有一条命令能替你验证证书，但这个任务要求用你自己的程序；之后你可以用 `openssl verify` 检验你的答案。
+现在你有了 CA 的公钥、CA 的签名和服务器证书的主体。用你自己的程序验证签名。CA 签的是前面加了填充的哈希，格式是 PKCS#1 v1.5（[数字签名](#concepts-digital-signatures)）：依次是字节 `00 01`、许多 `FF` 字节、`00`、几个表明哈希算法的固定字节，最后是哈希。`BN_bn2hex` 不打印开头的 `00`。
+
+OpenSSL 有一条命令能替你验证证书，但这个任务要求用你自己的程序。之后再用它检验你的答案。`-untrusted` 用来给出中间 CA 的证书：
+
+```
+$ openssl verify -untrusted c1.pem c0.pem
+```
 
 > **Questions:** 你的程序从签名算出了什么？它怎样判断签名是否有效？

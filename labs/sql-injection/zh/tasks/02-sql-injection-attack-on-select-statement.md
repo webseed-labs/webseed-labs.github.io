@@ -54,7 +54,7 @@ WHERE name='$name' and password='$pwd';
 $ curl 'www.seed-server.com/unsafe_home.php?username=alice&Password=11'
 ```
 
-把 `username` 和 `Password` 字段里的特殊字符编码，否则它们可能改变请求的含义：单引号是 `%27`，空格是 `%20`。这个任务确实需要这种编码。
+把 `username` 和 `Password` 字段里的特殊字符编码，否则它们可能改变请求的含义：单引号是 `%27`，`#` 是 `%23`。这个任务确实需要这种编码。
 
 ### 任务 2.3：附加一条新的 SQL 语句
 

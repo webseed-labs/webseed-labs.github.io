@@ -1,6 +1,6 @@
 The attack worked because the server makes its MAC by hashing the key joined to the message. Now fix the server: make it use HMAC, the standard way to calculate a MAC, and work out why the attack then fails.
 
-1. In `~/lab/image_flask/app/www/lab.py`, change the `verify_mac()` function to calculate the MAC with Python's `hmac` module. Given a key and a message (both strings), this calculates the HMAC. If you copy and paste the code, check that the `'` characters are plain quotes:
+1. In `~/lab/image_flask/app/www/lab.py`, change the `verify_mac()` function to calculate the MAC with Python's `hmac` module, which the file already imports. Given a key and a message (both strings), the code below calculates the HMAC. Put it in place of the statement that sets `real_mac` now, indented like the lines around it:
 
    ```python
    real_mac = hmac.new(bytearray(key.encode('utf-8')),
@@ -14,7 +14,7 @@ The attack worked because the server makes its MAC by hashing the key joined to 
    $ sudo restart-server
    ```
 
-3. Repeat Task 1: send a request to list files, with an HMAC as its MAC. This program calculates an HMAC with the key `123456`. Set `key` and `message` to your request's key and arguments (`R` in Task 1):
+3. Repeat Task 1: send a request to list files, with an HMAC as its MAC. This program calculates an HMAC with the key `123456`. Set `key` and `message` to your request's key and arguments (`R` in Task 1), and run it with `python3`. Save it as `mac.py`, say, but not as `hmac.py`: `import hmac` would then load your own file:
 
    ```python
    #!/bin/env python3
@@ -30,7 +30,7 @@ The attack worked because the server makes its MAC by hashing the key joined to 
    print(mac)
    ```
 
-> **Note:** `restart-server` restarts the server on this machine with your edited code. If your code has an error, it prints the error.
+> **Note:** `restart-server` restarts the server on this machine with your edited code. If your code has an error, it prints the error. Python finds some errors only when a request comes: `curl` then shows `Internal Server Error`, and `tail /var/log/seed/hashlen-server.log` shows what went wrong.
 
 > **Questions:** A malicious request uses length extension to add extra commands. Why does it fail the MAC check when the client and the server use HMAC? Compare your answer with [HMAC](#concepts-hmac).
 

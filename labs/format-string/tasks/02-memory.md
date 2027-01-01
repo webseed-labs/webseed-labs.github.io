@@ -5,8 +5,8 @@ Here you make the server print data from its memory, on `10.9.0.5` again. The se
 Print data from the stack, and find out how many `%x` format specifiers it takes for the server to print the first four bytes of your input.
 
 1. Start your input with some unique numbers (4 bytes), so that you can tell them at once when they are printed.
-2. Follow them with `%x` specifiers, and send the input to the server.
-3. Find your numbers in the log, and count the `%x` specifiers it took to reach them.
+2. Follow them with `%x` specifiers, separated by a marker such as a dot (`.%x.%x…`) so the printed values do not run together, and send the input to the server.
+3. Find your numbers in the log, and count the `%x` specifiers (the dots) it took to reach them.
 
 Most of the later tasks need this number, so make sure you get it right.
 

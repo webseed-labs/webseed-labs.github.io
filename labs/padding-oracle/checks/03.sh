@@ -7,7 +7,7 @@ set -u
 file=/home/seed/lab/level2.txt
 want=$(cat /opt/seed/lab/prebuilt/level2.sha256 2>/dev/null) || want=
 if [ -z "$want" ]; then
-	echo "Check cannot find the expected answer. Tell your tutor."
+	echo "Check's own file is missing from this machine, so it cannot tell. Export your work, then press Reset lab."
 	exit 1
 fi
 if [ -L "$file" ]; then

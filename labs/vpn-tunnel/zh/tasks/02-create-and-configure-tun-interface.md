@@ -37,15 +37,18 @@ while True:
 
 1. 在主机 U（`client`）上，让程序可执行，再以 root 权限运行它（`client` 标签页就是 root shell）：
 
-   ```
+   ```console
+   // Go to the folder of the programs
+   # cd /home/seed/lab/volumes
+
    // Make the Python program executable
-   root@client:/home/seed/lab/volumes# chmod a+x tun.py
+   # chmod a+x tun.py
 
    // Run the program using the root privilege
-   root@client:/home/seed/lab/volumes# ./tun.py
+   # ./tun.py
    ```
 
-2. 程序会阻塞。在 `client` 上再打开一个 shell（在另一个标签页中运行 `seedsh client`），列出所有接口：
+2. 几秒后，程序打印接口的名字，然后阻塞。在 `client` 上再打开一个 shell（点 **+**，再运行 `seedsh client`），列出所有接口：
 
    ```console
    # ip address
@@ -60,13 +63,14 @@ while True:
 
 TUN 接口还不能用，因为它还没有配置。它需要两样东西：一个 IP 地址；还要启用它，因为它现在是停用的。下面两条命令完成这两件事（把 `tun0` 换成你的接口名）：
 
-```console
+```
 // Assign IP address to the interface
-# ip addr add 192.168.53.99/24 dev tun0
+ip addr add 192.168.53.99/24 dev tun0
 
 // Bring up the interface
-# ip link set dev tun0 up
+ip link set dev tun0 up
 ```
+
 
 为了省事，把这两行加进 `tun.py`，让程序自己配置接口：
 
@@ -113,7 +117,10 @@ newpkt = newip/ip.payload
 os.write(tun, bytes(newpkt))
 ```
 
-1. 如果从 TUN 接口拿到的是 ICMP 回显请求，就构造对应的回显应答，写进 TUN 接口。在主机 U 上用 `ping` 测试，确认代码按预期工作。
+在 Scapy 中，`ICMP in ip` 判断数据包有没有 ICMP 头部。`ip[ICMP].type` 在回显请求中是 `8`，在回显应答中是 `0`。应答要重复请求的 `id`、`seq` 和数据，数据就是 `ip[ICMP].payload`。`ip.show()` 打印数据包的所有字段。新构造的头部，由 Scapy 填写校验和；如果复制一个头部再修改，旧的校验和会留下来，它是错的。
+
+1. 如果从 TUN 接口拿到的是 ICMP 回显请求，
+就构造对应的回显应答，写进 TUN 接口。在主机 U 上用 `ping` 测试，确认代码按预期工作。
 2. 不写 IP 数据包，而是向接口写一些任意数据。
 
 > **Questions:** 你的应答回来时，`ping` 显示什么？写入不是 IP 数据包的数据时，会发生什么？

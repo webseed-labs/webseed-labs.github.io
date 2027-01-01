@@ -26,11 +26,11 @@ int main(int argc, char *argv[])
 }
 ```
 
-> **Note:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/catall.c` has them, so build that file. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
+> **Note:** the listing above leaves out the `#include` lines, as SEED's handout does. `~/lab/catall.c` has them, so build that file. `/bin/sh` must still be the `zsh` of Task 6 (`ls -l /bin/sh` shows it): `dash` would drop the privilege first. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit on this machine.
 
-1. Compile the program, and make it a root-owned Set-UID program. As it stands, it uses `system()` to run the command.
-2. If you were Bob, could you compromise the integrity of the system? Try it: for example, remove a file that is not writable to you.
+1. Compile the program as `catall`, and make it a root-owned Set-UID program, as in Task 5. As it stands, it uses `system()` to run the command.
+2. If you were Bob, could you compromise the integrity of the system? Try it: for example, remove a file that is not writable to you. Make one for this with `sudo touch /etc/bob.txt`.
 3. Comment out the `system(command)` statement, and uncomment the `execve()` statement, so that the program uses `execve()` to run the command. Compile the program, and make it a root-owned Set-UID program again.
-4. Try your attacks from step 2 again.
+4. Try your attacks from step 2 again. If the file is gone, make it again first.
 
 > **Questions:** Does your attack work when the program uses `system()`? Does it still work with `execve()`? Explain the difference.

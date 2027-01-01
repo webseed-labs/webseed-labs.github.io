@@ -144,9 +144,11 @@ Build and run it, and see that the command runs. As before, your shellcode must 
 
 `execve()`'s third argument is a pointer to the environment variable array: through it, a program is given its environment variables. The sample passes a null pointer, so the program it runs gets none. If you change the command in `mysh64.s` from `"/bin/sh"` to `"/usr/bin/env"`, which prints the environment variables, the shellcode prints nothing, because its process has no environment variable.
 
-Write shellcode, `~/lab/myenv64.s`, that runs the `"/usr/bin/env"` command and prints these environment variables:
+Write shellcode, `~/lab/myenv64.s`, that runs the `"/usr/bin/env"` command and prints these environment variables. Build it with `--omagic`, as you built `mysh64`; the `Makefile` has no rule for this new file, so give the commands yourself:
 
 ```
+$ as -g -o myenv64.o myenv64.s
+$ ld --omagic -o myenv64 myenv64.o
 $ ./myenv64
 aaa=hello
 bbb=world

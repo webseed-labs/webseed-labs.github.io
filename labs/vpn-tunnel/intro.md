@@ -1,6 +1,6 @@
 ### Hosts
 
-The machines are hosts (network namespaces, WebSeed's stand-in for containers), each with a root shell in its own tab. The network `10.9.0.0/24` plays the Internet. Its gateway is the VM itself, `10.9.0.1`.
+The machines are hosts (network namespaces, WebSeed's stand-in for containers), each with a root shell. The network `10.9.0.0/24` plays the Internet. Its gateway is the VM itself, `10.9.0.1`.
 
 - `client` at `10.9.0.5`: the VPN client, also Host U.
 - `router` at `10.9.0.11` and `192.168.60.11`: the VPN server and the gateway of the private network `192.168.60.0/24`. IP forwarding is on.
@@ -11,7 +11,8 @@ For Task 8 there is a second private network, `192.168.50.0/24`. It is already r
 - `crouter` at `10.9.0.12` and `192.168.50.12`: its gateway, and Task 8's VPN client. IP forwarding is on.
 - `hosta` at `192.168.50.5` and `hostb` at `192.168.50.6`: telnet servers. Their default route is `crouter`.
 
-Inside the hosts, the interfaces are `eth0`, and `eth1` on the private side of `router` and `crouter`. `seedsh HOST` opens a shell in any host from any terminal, and `seedhosts` lists them. To watch packets, use `tcpdump` (Task 1 shows how).
+Inside the hosts, the interfaces are `eth0`, and `eth1` on the private side of `router` and `crouter`. `seedsh HOST` opens a shell in any host from any terminal, and `seedhosts` lists them. `host2` and `hostb` have no tab: to use them, or to have a second shell on another host, press **+** and run, for example, `seedsh host2`.
+ To watch packets, use `tcpdump` (Task 1 shows how).
 
 ### Files
 

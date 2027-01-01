@@ -15,6 +15,8 @@
    $ ent output.bin
    ```
 
+   For most results `ent` prints the ideal value too. For the chi square test, look at the percentage: below 1 or above 99, the bytes are almost certainly not random.
+
 3. Make a key. In theory `/dev/random` is more secure, but in practice there is not much difference. The seed `/dev/urandom` uses is random and unpredictable, and it reseeds whenever new random data becomes available. A big problem with `/dev/random` is that its blocking can lead to denial-of-service attacks. So use `/dev/urandom` for random numbers. A program just reads from the device file, as this snippet does:
 
    ```c

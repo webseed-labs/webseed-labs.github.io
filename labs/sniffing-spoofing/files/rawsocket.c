@@ -29,7 +29,9 @@ if(sd < 0) {
 /* This data structure is needed when sending the packets
  * using sockets. Normally, we need to fill out several
  * fields, but for raw sockets, we only need to fill out
- * this one field */
+ * two: this one and sin.sin_addr, the destination address,
+ * which the kernel uses to route the packet
+ * (WebSeed: SEED's comment names only this one) */
 sin.sin_family = AF_INET;
 
 // Here you can construct the IP packet using buffer[]

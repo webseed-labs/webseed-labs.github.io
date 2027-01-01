@@ -1,6 +1,6 @@
 In these tasks you sniff and spoof packets with Scapy, on the attacker, in the `seed@VM` tab. Most sniffing and spoofing tools do one fixed job. Scapy is a Python library: a tool on its own, and a building block for tools you write.
 
-A Scapy program is a Python program that imports all of Scapy's modules at its start. Run it as root, because spoofing packets needs root. Scapy takes about five seconds to start here.
+A Scapy program is a Python program that imports all of Scapy's modules at its start. Run it as root, because spoofing packets needs root. Scapy takes about five seconds to start here. Go to your files with `cd ~/lab`, and save this program there as `mycode.py`, with `nano mycode.py`:
 
 ```python
 #!/usr/bin/env python3
@@ -10,6 +10,8 @@ from scapy.all import *
 a = IP()
 a.show()
 ```
+
+Then run it, in either of these ways:
 
 ```
 $ sudo python3 mycode.py
@@ -59,29 +61,25 @@ iface=['seednet', 'seed0']
 
 Scapy calls the callback function `print_pkt()` for each packet it captures, and `print_pkt()` prints the packet. Run the sniffer with root privilege, then without, in the `seed@VM` tab, from `~/lab`:
 
-```
-$ chmod a+x sniffer.py
+1. Start the sniffer with root privilege:
 
-// Run the program with root privilege
-$ sudo ./sniffer.py
+   ```
+   $ chmod a+x sniffer.py
+   $ sudo ./sniffer.py
+   ```
 
-// Run the program without root privilege
-$ ./sniffer.py
-```
-
-1. Start the sniffer with `sudo ./sniffer.py`.
-2. In the `hosta` tab, run `ping 10.9.0.6` to make some ICMP traffic, and watch what the sniffer prints. Stop both with Ctrl-C.
-3. Start the sniffer again without root, with `./sniffer.py`, and ping again.
+2. In the `hosta` tab, run `ping 10.9.0.6` to make some ICMP traffic, and watch what the sniffer prints. Stop both with Ctrl+C.
+3. Start the sniffer again without root: `./sniffer.py`.
 
 > **Questions:** What happens when you run the sniffer without root? Why?
 
 #### Task 1.1B
 
-A sniffer usually wants only some kinds of packet, and a filter picks them. Scapy's filters use the BPF (Berkeley Packet Filter) syntax: [Capture filters](#concepts-capture-filters) sums it up, and the BPF manual is on the Internet. Set each of these filters in turn, in `sniffer.py`'s `filter`, and run the sniffer with it:
+A sniffer usually wants only some kinds of packet, and a filter picks them. Scapy's filters use the BPF (Berkeley Packet Filter) syntax: [Capture filters](#concepts-capture-filters) sums it up, and [its manual](https://www.tcpdump.org/manpages/pcap-filter.7.html) lists every word. Set each of these filters in turn, in `sniffer.py`'s `filter`, and run the sniffer with it:
 
 - Only ICMP packets.
 - Any TCP packet from a particular IP address with destination port 23. `telnet 10.9.0.6`, in the `hosta` tab, makes such traffic.
-- Packets from or to a particular subnet. Pick any subnet, such as `128.230.0.0/16`, but not the one the VM is on, `10.9.0.0/24`.
+- Packets from or to a particular subnet. Pick any subnet, such as `128.230.0.0/16`, but not the one the VM is on, `10.9.0.0/24`. `ping 128.230.0.1`, in the `hosta` tab, makes such traffic: no machine answers, but the requests cross the LAN.
 
 ### Task 1.2: Spoofing ICMP packets
 
@@ -145,7 +143,10 @@ b = ICMP()
 send(a/b)
 ```
 
-If you know Python well, write your tool to run every round itself. If you are new to Python, change the TTL by hand each round, and note each IP address from what `tcpdump` shows. Either way is fine, as long as you get the result.
+There are two ways to do the rounds, and either is fine:
+
+- By hand: open another terminal with **+** and run `sudo tcpdump -i seednet -n icmp` in it. Change the TTL each round, and note each IP address from what `tcpdump` shows.
+- In a loop, if you know Python well. `r = sr1(a/b, timeout=2)` sends a packet as `send()` does and returns the first answer, or `None` if none comes. `r.src` is the address the answer came from.
 
 > **Note:** `192.168.60.5` is the host `remote`, behind the host `router`.
 
@@ -159,6 +160,8 @@ Now combine sniffing and spoofing in one sniff-and-then-spoof program, written w
 
 From `hosta`, you `ping` an IP address X, which sends an ICMP echo request. If X is alive, `ping` gets an echo reply and prints it. Your program runs on the VM and watches the LAN by sniffing. Whenever it sees an ICMP echo request, whatever the target IP address, it sends an echo reply at once, by spoofing. So `ping` always gets a reply, and X seems alive whether it is or not.
 
+An echo reply carries the same identifier (`id`), sequence number (`seq`) and data as its request: that is how `ping` matches them. Your callback function can read any field that `pkt.show()` prints: `pkt[IP].src`, `pkt[ICMP].type`, and `pkt[Raw].load` for the data.
+
 1. Write the program, start it in the `seed@VM` tab, and leave it running.
 2. In the `hosta` tab, `ping` each of these three IP addresses in turn:
 
@@ -168,7 +171,7 @@ From `hosta`, you `ping` an IP address X, which sends an ICMP echo request. If X
    root@hosta:~# ping 8.8.8.8     # an existing host on the Internet
    ```
 
-To explain what you see, you need to know how ARP works, and a little about routing. This command shows the router `hosta` uses for a destination:
+To explain what you see, you need a little about routing and ARP. `hosta` sends a packet straight to a machine on its own LAN, and gives any other packet to a router. Either way, it first needs the MAC address of the machine it hands the packet to. It asks for it with a broadcast ARP request, which only that machine answers. This command shows the router `hosta` uses for a destination, after `via`:
 
 ```
 root@hosta:~# ip route get 1.2.3.4
@@ -178,4 +181,4 @@ root@hosta:~# ip route get 1.2.3.4
 
 > **Differs from SEED:** SEED's `8.8.8.8` is a host on the real Internet. Here it is an address of the attacker, which answers pings as that host does.
 
-> **Check:** the Check tests Task 1.4. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is Scapy or C, and it only tests `1.2.3.4`: do all three pings for your report. Start your program before you press Check, and leave it running.
+> **Check:** the Check tests Task 1.4. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is Scapy or C, and it only tests `1.2.3.4`: do all three pings yourself. Start your program before you press Check, and leave it running.

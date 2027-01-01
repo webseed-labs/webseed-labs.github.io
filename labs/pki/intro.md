@@ -10,15 +10,16 @@ There is no browser, so you visit sites with `curl` (`curl https://<name>`), and
 
 ### DNS setup
 
-SEED uses `www.bank32.com` as the example, and tells you to use a different name for your own server. Unless your instructor gives you a name, use your last name and the year, such as `www.smith2020.com`. You do not need to own the domain. You map it to the server's address by adding it to `/etc/hosts` (the `www.bank32.com` entry is already there):
+This machine has no DNS server: a name is mapped to an address in `/etc/hosts`. The name you work with, `www.bank32.com`, is already mapped to the server:
 
 ```
 10.9.0.80   www.bank32.com
-10.9.0.80   www.smith2020.com
 ```
+
+Task 5 asks you to map a second name there yourself, with `sudo nano /etc/hosts`.
 
 ### The Checks
 
 Tasks 1 to 4 and 6 have a Check button. Each Check looks for your files by name (`ca.crt`, `server.csr`, `server.crt`) anywhere under `~/lab`, and changes nothing. Checks 4 and 6 also connect to Apache on `10.9.0.80:443`, so Apache must be running. The Check box at the end of each task says what its Check looks for.
 
-> **Differs from SEED:** there are no containers and no browser. The web server runs on this machine, so you edit its files in place with `sudo` instead of copying them through the shared folder. You use `curl` and `openssl s_client` where SEED uses Firefox. Task 5 uses `www.example.com`, mapped in `/etc/hosts`, because there is no real site to impersonate. SEED does not ask for the file names and places that the Checks look for. The Check buttons are an extra: SEED has none.
+> **Differs from SEED:** there are no containers and no browser. The web server runs on this machine, so you edit its files in place with `sudo` instead of copying them through the shared folder. You use `curl` and `openssl s_client` where SEED uses Firefox. SEED has you pick your own server name; here you use `www.bank32.com` throughout, the name this machine is set up for, so in Task 4 you point its existing site at your own certificate. Task 5 uses `www.example.com`, mapped in `/etc/hosts`, because there is no real site to impersonate. SEED does not ask for the file names and places that the Checks look for. The Check buttons are an extra: SEED has none.

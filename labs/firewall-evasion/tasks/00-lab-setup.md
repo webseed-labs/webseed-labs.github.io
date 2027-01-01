@@ -34,11 +34,14 @@ iptables -A FORWARD -i eth1 -d 93.184.216.0/24 -j DROP
 - The third rule drops every other TCP packet that comes in: those that satisfy neither the first rule nor the second.
 - The fourth rule is an egress rule. It stops the internal hosts from sending packets to `93.184.216.0/24`, the network of `www.example.com`.
 
+In each command, `-A FORWARD` adds a rule at the end of the `FORWARD` chain, the list for packets that pass through the router. Then come the conditions: `-i` is the interface a packet comes in from, `-p` its protocol, `--dport` its destination port, and `-d` its destination address. `-j` says what to do with a packet that meets them all.
+
 ### Lab task
 
-1. Block two more websites: add firewall rules for them on `router` itself. The two sites are the stand-ins `www.example.net` and `www.example.org`; their addresses are in `/etc/hosts`. Later tasks use them. (Most popular real websites have several IP addresses, which can change from time to time; each stand-in has one.)
-2. Check that each site is blocked: `curl` it from `hostb1`.
-3. Check that all the ingress and egress rules work as expected. For example, from `hosta1` (`seedsh hosta1`), run `telnet 192.168.20.5`, `hostb1`'s telnet server. From `hosta`, run `ssh root@192.168.20.99` (password `dees`). From `hostb1`, run `curl www.example.com`.
+1. Block two more websites: add firewall rules for them on `router` itself, in the `router` tab. The two sites are the stand-ins `www.example.net` and `www.example.org`; their addresses are in `/etc/hosts`. Later tasks use them. (Most popular real websites have several IP addresses, which can change from time to time; each stand-in has one.) If you get a rule wrong, `iptables -L FORWARD -n --line-numbers` numbers the rules, and `iptables -D FORWARD 5` deletes number 5.
+2. Check that each site is blocked: `curl` it from `hostb1`. A blocked connection waits and prints nothing more: stop it with Ctrl+C.
+3. Check that all the ingress and egress rules work as expected. For example, from `hosta1` (run `seedsh hosta1` in the `seed@VM` tab), run `telnet 192.168.20.5`, `hostb1`'s telnet server. From `hosta`, run `ssh root@192.168.20.99` (password `dees`). From `hostb1`, run `curl www.example.com`. To leave a `telnet` that connects, press Ctrl+], then type `quit`; `exit` leaves `ssh`.
+
 
 > **Questions:** Which of these connections get through, and which rule decides each? Can `hostb1` telnet out to `hosta`, `10.8.0.99`? Why?
 

@@ -8,7 +8,7 @@ First select a target website. This handout uses `www.example.com`. SEED suggest
 
 You want a user who tries to visit `www.example.com` to land on your server, which hosts a fake website for `www.example.com`. If it were a social network, the fake site could show a login page like the real site's. Users who cannot tell the difference may type their credentials into the fake page, and so give them to the attacker.
 
-Use the same Apache server as in Task 4 to impersonate `www.example.com` (or the site you chose). As in Task 4, add a `VirtualHost` entry to Apache's SSL configuration file, with `www.example.com` as its `ServerName`. The rest of the configuration can be the same as in Task 4. In the real world you cannot get a valid certificate for `www.example.com`, so use the certificate of your own server.
+Use the same Apache server as in Task 4 to impersonate `www.example.com` (or the site you chose). Add a second `VirtualHost` entry to Apache's SSL configuration file, with `www.example.com` as its `ServerName`, built like the `www.bank32.com` one. In the real world you cannot get a valid certificate for `www.example.com`, so use the certificate of your own server.
 
 ### Step 2: Becoming the man in the middle
 

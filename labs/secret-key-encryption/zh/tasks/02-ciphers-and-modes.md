@@ -1,12 +1,13 @@
-`openssl enc` 用来加密和解密文件。它的一般形式是：
+`openssl enc` 用来加密和解密文件。在 `~/lab` 里新建一个文件，用 CBC 模式的 AES 加密它：
 
 ```
-$ openssl enc -ciphertype -e -in plain.txt -out cipher.bin \
+$ echo "Any text you like" > plain.txt
+$ openssl enc -aes-128-cbc -e -in plain.txt -out cipher.bin \
       -K 00112233445566778889aabbccddeeff \
       -iv 0102030405060708
 ```
 
-把 `-ciphertype` 换成一种密码算法和模式，例如 `-aes-128-cbc`、`-bf-cbc` 或 `-aes-128-cfb`。至少试三种。`openssl enc -list` 列出密码算法，`openssl enc -help` 列出选项。常用选项：
+要用别的密码算法和模式，把 `-aes-128-cbc` 换掉，例如换成 `-aes-128-cfb` 或 `-bf-cbc`。至少试三种，并把每个结果解密，确认能得到原来的文件。`openssl enc -list` 列出密码算法，`openssl enc -help` 列出选项。常用选项：
 
 - `-in FILE`、`-out FILE`：输入文件和输出文件
 - `-e`、`-d`：加密、解密

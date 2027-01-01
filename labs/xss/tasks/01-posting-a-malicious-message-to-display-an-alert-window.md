@@ -1,6 +1,6 @@
 Elgg shows a profile to its viewers without encoding it, so JavaScript in Samy's profile runs in the browser of each user who views it. Here it opens an alert window: JavaScript's `alert()` function does that. Log in as `samy` (password `seedsamy`) and put your script in Samy's profile, in the brief description field for example.
 
-This script is short enough for the brief description field. A longer one may not fit in the form. Put that one in a file of its own, with the `.js` extension, and load it with the `src` attribute of the `<script>` tag:
+A short script fits the brief description field. A longer one may not; put it in a `.js` file and load it with the `src` attribute of a `<script>` tag:
 
 ```html
 <script type="text/javascript"

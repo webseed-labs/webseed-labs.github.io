@@ -16,7 +16,7 @@ http://www.seedlab-hashlen.com/?myname=<name>&uid=<need-to-fill>&lstcmd=1&mac=<n
    Key:R = 123456:myname=JohnDoe&uid=1001&lstcmd=1
    ```
 
-2. 对结果做哈希，得到 MAC：
+2. 对结果做哈希，得到 MAC。`-n` 让 `echo` 不在末尾加换行，否则哈希会变：
 
    ```
    $ echo -n "123456:myname=JohnDoe&uid=1001&lstcmd=1" | sha256sum

@@ -1,6 +1,6 @@
 ### Files and tools
 
-Your work folder is `~/lab` (`/home/seed/lab`). It starts empty. `md5collgen`, `gcc`, `xxd`, `hexedit`, `head`, `tail`, `cat`, `diff` and `md5sum` are installed. `md5collgen` is SEED's own build for arm64. The machine has no Internet access.
+Your work folder is `~/lab` (`/home/seed/lab`). It starts empty. `md5collgen`, `gcc`, `xxd`, `hexedit`, `head`, `tail`, `cat`, `diff`, `cmp`, `md5sum` and `python3` are installed. `md5collgen` is SEED's own build for arm64. The machine has no Internet access.
 
 ### Binary files
 
@@ -8,7 +8,7 @@ This machine has no desktop. View and edit binary files in the terminal with `he
 
 ### How long a collision takes
 
-In the browser `md5collgen` takes much longer than on a normal computer: from about 7 seconds to about 3 minutes for one collision, depending on the prefix. Be patient, and do not interrupt it.
+In the browser `md5collgen` takes much longer than on a normal computer: from about 7 seconds to about 3 minutes for one collision, depending on the prefix. It may print nothing for a minute or two. Be patient, and do not interrupt it.
 
 ### The Checks
 

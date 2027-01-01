@@ -116,6 +116,7 @@ describe("Environment Variable and Set-UID Program lab", { timeout: 900_000 }, (
       await setuid("sys");
       const dash = await runCheck(m, "06");
       assert.equal(dash.passed, false, dash.hint);
+      assert.match(dash.hint, /ran a program from your PATH, but without root's user ID/);
       assert.deepEqual((await sh(m.vm, "ls -d /tmp/seed-check06.* 2>/dev/null; true")).trim(), "");
     } finally {
       await cleanup();

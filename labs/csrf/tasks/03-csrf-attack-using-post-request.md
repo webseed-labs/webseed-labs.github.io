@@ -1,8 +1,8 @@
-Next, Samy wants Alice's profile to say "Samy is my Hero", for everybody to see. Alice would never write that, so you forge the request that does. Samy can post Alice a message in Elgg with a link to his site, `www.attacker32.com`; when she opens it, his page launches the attack.
+Next, Samy wants Alice's profile to say "Samy is my Hero", for everybody to see. Alice would never write that, so you forge the request that does. As before, she only has to open a link to Samy's page.
 
 To change their profile, a user fills in the form on Elgg's profile page and submits it. That sends a POST request to the server-side script `/profile/edit.php`, which makes the change. `edit.php` accepts GET requests too, so Task 2's trick would work, but in this task you must forge a POST request, from Alice's browser, while she visits your page.
 
-1. See what the request holds: edit your own profile as Samy with the Network tool open (Task 1), and look at the request. A GET request carries its parameters in the URL, but a POST request carries them in its message body. You may see something like this, with the parameters between the two ✰ symbols:
+1. See what the request holds: as Samy, with the Network tool open (Task 1), click **Edit profile** on your profile, change something and save it. The request is `edit`. A GET request carries its parameters in the URL, but a POST request carries them in its message body. SEED shows it like this, with the parameters between the two ✰ symbols; Firefox's **Request** tab gives each parameter a block of lines, its `name` first, then its value:
 
    ```
    http://www.seed-server.com/action/profile/edit
@@ -41,8 +41,7 @@ To change their profile, a user fills in the form on Elgg's profile page and sub
        // The entries are made hidden, so the victim won't be able to see them.
        fields += "<input type='hidden' name='name' value='****'>";
        fields += "<input type='hidden' name='briefdescription' value='****'>";
-       fields += "<input type='hidden' name='accesslevel[briefdescription]'
-                                       value='2'>";                         // ①
+       fields += "<input type='hidden' name='accesslevel[briefdescription]' value='2'>"; // ①
        fields += "<input type='hidden' name='guid' value='****'>";
 
        // Create a <form> element.
@@ -70,15 +69,11 @@ To change their profile, a user fills in the form on Elgg's profile page and sub
 
    In Line ①, the value `2` makes a field's access level public. Without it, the access level is private by default, and others cannot see the field.
 
-3. Try it as Alice: log in to Elgg as `alice`, then open your page.
-
-> **Note:** In `~/lab/attacker/editprofile.html`, the sample code's Line ① is on one line.
+3. Try it as Alice: log in to Elgg as `alice`, then open your page. When the attack works, the browser ends up on her profile: look at what it says.
 
 > **Questions:**
 >
 > - **Question 1:** The forged request needs Alice's user id (guid). Boby targets Alice in particular, and needs her guid before the attack. He does not know her Elgg password, so he cannot log in as her to find it. How can he get it?
 > - **Question 2:** Boby wants to attack anybody who visits his page, without knowing beforehand who they are. Can he still use CSRF to change the visitor's Elgg profile? Explain.
-
-> **Differs from SEED:** SEED's handout uses the "HTTP Header Live" add-on to look at the request; this text names Firefox's Network tool instead.
 
 > **Check:** the Check empties Alice's profile (every field, and her display name back to Alice) and puts a made-up text in her brief description, then logs in as Alice in a hidden tab of your Firefox and opens `http://www.attacker32.com/editprofile.html`. It passes when her brief description says "Samy is my Hero" afterwards (in any mix of capitals), where everybody can see it, changed from that visit. Do not use Elgg while it runs: if anyone else uses it meanwhile, the Check cannot tell what its visit did, and fails.

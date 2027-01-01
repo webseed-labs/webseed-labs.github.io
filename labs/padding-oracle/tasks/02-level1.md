@@ -2,7 +2,7 @@ Some systems check, when they decrypt a ciphertext, whether its padding is valid
 
 ### 2.1 The oracle setup
 
-The Level 1 oracle holds a secret message, encrypted with AES-CBC under a key `K` that you do not know. Connect to it with `nc 10.9.0.80 5000`. It first sends you hexadecimal data like this:
+The Level 1 oracle holds a secret message, encrypted with AES-CBC under a key `K` that you do not know. Connect to it with `nc 10.9.0.80 5000`: `nc` opens a TCP connection, shows what arrives, and sends each line you type. Ctrl+C ends it. The oracle first sends you hexadecimal data like this:
 
 ```
 $ nc 10.9.0.80 5000
@@ -48,6 +48,8 @@ print("C2:  " + C2.hex())
 In CBC decryption, D1 and D2 are the outputs of the AES block cipher. XOR each with the previous ciphertext block (or the IV, for the first block) and you have the plaintext. So if you find D2, you can calculate P2 = C1 ⊕ D2 ([CBC decryption](#concepts-cbc-decryption)).
 
 SEED's handout does not explain the details of the attack; online resources such as Wikipedia do. The idea is to send the oracle a modified C1, called CC1, in front of C2. The oracle does not tell you D2 ⊕ CC1, but it does tell you whether that result has valid padding, and from that you can find D2.
+
+Before each round, ask yourself which padding D2 ⊕ CC1 should end with when the oracle says `Valid`. Task 1 shows what valid padding looks like, and [Steering the plaintext](#concepts-steering-the-plaintext) how a byte of CC1 changes the same byte of the result.
 
 D2 has 16 bytes, and you find them one at a time. The skeleton holds D2 and CC1 in two arrays, whose starting values do not matter:
 

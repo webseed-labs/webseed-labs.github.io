@@ -23,6 +23,8 @@ int main()
 }
 ```
 
+> **Note:** `~/lab/vulp.c` has the same logic, plus the `#include` lines and a check that `fopen` succeeded. The (1) and (2) above mark the `access()` and `fopen()` lines; the file has no such comments.
+
 It is a root-owned Set-UID program. It appends a string of user input to the end of a temporary file, `/tmp/XYZ`. It runs with root privilege (its effective user ID is zero), so it can overwrite any file. To avoid overwriting other people's files by accident, it first checks whether the real user ID may write to `/tmp/XYZ`: that is the purpose of the `access()` call at (1). If it may, the program opens the file at (2) and appends the user input to it.
 
 At first glance the program looks fine. But there is a time window between the check (`access`) and the use (`fopen`). So the file `access()` checks may not be the file `fopen()` opens, though both have the name `/tmp/XYZ` ([Check, then use](#concepts-check-then-use)). Suppose an attacker can make `/tmp/XYZ` a symbolic link to a protected file, such as `/etc/passwd`, inside that window. Then the program appends the user input to `/etc/passwd`, and the attacker gains root privilege. That critical step, making `/tmp/XYZ` point to the password file, must happen between the `access` and `fopen` calls.
@@ -78,7 +80,7 @@ unlink("/tmp/XYZ");
 symlink("/etc/passwd","/tmp/XYZ");
 ```
 
-Write your attack program.
+Write your attack program. It should repeat this step in a loop, so it keeps racing while the target program runs.
 
 #### Running the vulnerable program and monitoring results
 
@@ -142,6 +144,6 @@ int main()
 }
 ```
 
-Revise your attack program to use this strategy, and try your attack again. If everything is done correctly, it succeeds.
+Revise your attack program to use this strategy: run the swap in a loop, as `target_process.sh` runs `vulp` in a loop. Try your attack again. If everything is done correctly, it succeeds.
 
 > **Check:** the Check passes when `/etc/passwd` has a line with user ID 0, other than `root`'s, that was not in the original copy at `/var/lib/seed/passwd.orig`. It reads the two files and changes nothing. Remove Task 1's `test` line first, as SEED asks, so it is not counted. Press Check while your new line is still in `/etc/passwd`: restoring the file removes it.

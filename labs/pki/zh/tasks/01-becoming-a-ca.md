@@ -21,6 +21,15 @@ OpenSSL 的 `ca`、`req` 和 `x509` 命令使用一个配置文件，扩展名�
    serial          = $dir/serial      # The current serial number
    ```
 
+   这些路径都相对于 `./demoCA`。在 `~/lab/volumes` 里创建它们：
+
+   ```
+   $ cd ~/lab/volumes
+   $ mkdir -p demoCA/certs demoCA/crl demoCA/newcerts
+   $ touch demoCA/index.txt
+   $ echo 1000 > demoCA/serial
+   ```
+
 3. 取消注释 `unique_subject` 那一行，允许多张证书有相同的主体：在这个实验里，你很可能会生成好几张这样的证书。
 
 ### 证书颁发机构

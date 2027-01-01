@@ -13,6 +13,8 @@
    $ openssl enc -aes-128-cbc -d -nopad -in C -out P_new
    ```
 
+   `openssl` 用密码生成密钥，会问你三次密码：加密时两次，解密时一次。输入什么密码都行，但三次要相同；输入时屏幕上不显示。它关于 `deprecated key derivation` 的警告在这里不要紧。
+
 3. 填充可能无法打印，所以用十六进制显示每个解密出的文件：
 
    ```

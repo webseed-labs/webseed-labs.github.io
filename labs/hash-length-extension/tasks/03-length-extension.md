@@ -9,7 +9,7 @@ $ echo -n "This is a test message" | sha256sum
 6f3438001129a90c5b1637928bf38bf26e39e57c6e9511005682048bedbef906
 ```
 
-This program computes the MAC of the new message. It loads `M`'s MAC into SHA-256's state (`c.h[0]` to `c.h[7]`), then hashes `Extra message`. The 64 `*` bytes before that only make it count 64 bytes, the length of padded `M`.
+This program computes the MAC of the new message. It loads `M`'s MAC into SHA-256's state (`c.h[0]` to `c.h[7]`), then hashes `Extra message`. The 64 `*` bytes before that only make it count 64 bytes, the length of padded `M`; for a longer `M`, that is a larger multiple of 64. Save the program as `length_ext.c` in `~/lab`.
 
 ```c
 /* length_ext.c */
@@ -49,10 +49,20 @@ int main(int argc, const char *argv[])
 }
 ```
 
-Compile it like this:
+Compile it and run it like this:
 
 ```
+$ cd ~/lab
 $ gcc length_ext.c -o length_ext -lcrypto
+$ ./length_ext
+eb71f88b08909fa9fe582c994a6f620b739045287104bf44fad9a2d0e28d6bf3
+```
+
+This is the hash of the whole new message: padded `M` (Task 2), then `Extra message`. You can compute that directly, to see that the two agree:
+
+```
+$ printf 'This is a test message\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xB0Extra message' | sha256sum
+eb71f88b08909fa9fe582c994a6f620b739045287104bf44fad9a2d0e28d6bf3  -
 ```
 
 > **Note:** With GCC 14 and OpenSSL 3.5, `length_ext.c` compiles with deprecation warnings, because the low-level `SHA256_*` functions are deprecated. The program still works.
@@ -73,7 +83,7 @@ $ gcc length_ext.c -o length_ext -lcrypto
 
 3. Send the new request, and check that you get the content of `secret.txt`.
 
-> **Note:** Send it with `curl`, and put the whole URL in single quotes.
+> **Note:** Send it with `curl`, and put the whole URL in single quotes. If the server says that your MAC is not valid, find out which part is wrong: you do have the key, so compute the hash of the whole new message directly, as in the example (an attacker cannot do that), and compare.
 
 > **Questions:** What did you need to know about the key, and what did you never learn? Why does `<padding>` go between `lstcmd=1` and `&download=secret.txt`, and not at the end?
 

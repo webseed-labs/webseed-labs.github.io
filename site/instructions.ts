@@ -41,14 +41,17 @@ function outline(sections: Section[], w: Words): string {
 /**
  * The lab environment's sections as cards. Each ### section is one; what comes before the first
  * stays as it is, and a "Differs from SEED" note at the end follows the cards, then `after`.
+ * The last card is the same in every lab: how to use the terminals.
  */
-function factCards(html: string, after: string): string {
+function factCards(html: string, after: string, w: Words): string {
   const parts = html.split(/(?=<h3 id=")/);
   const lead = parts[0].startsWith("<h3 ") ? "" : (parts.shift() ?? "");
   if (parts.length === 0) return html + after;
   const last = parts.length - 1;
   const differs = /<details class="differs">[\s\S]*<\/details>\n?$/.exec(parts[last]);
   if (differs) parts[last] = parts[last].slice(0, differs.index);
+  const id = "environment-using-the-terminals";
+  parts.push(`<h3 id="${id}" tabindex="-1">${esc(w.terminals101.heading)}</h3>\n<ul>\n${w.terminals101.items.map((i) => `<li>${i}</li>`).join("\n")}\n</ul>\n`);
   const cards = parts.map((p) => `<section class="fact" aria-labelledby="${/^<h3 id="([^"]+)"/.exec(p)![1]}">\n${p}</section>`).join("\n");
   return `${lead}<div class="facts">\n${cards}\n</div>\n${after}${differs ? differs[0] : ""}`;
 }
@@ -175,7 +178,7 @@ export function renderInstructions(lab: Lab, next?: NextLab, film?: Film, o: { l
     // A task 0 prepares for the others (SEED numbers it so): the step bar says so in words.
     steps.push({ id, label: n === 0 ? w.prep : String(n), heading: w.task(n, t.title), body: goal + r.html + help + check, task: t });
   }
-  if (environment !== null) steps[1].body = factCards(environment, taskList(steps, "environment-task-list", w.taskList.heading, w));
+  if (environment !== null) steps[1].body = factCards(environment, taskList(steps, "environment-task-list", w.taskList.heading, w), w);
   for (const path of ctx.figures.keys()) {
     if (!ctx.used.has(path)) throw new Error(`${m.id}/${path}: no lab Markdown shows this figure`);
   }

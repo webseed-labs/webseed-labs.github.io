@@ -11,6 +11,17 @@ A user-space program sits behind the interface. Packets the operating system sen
 
 > **Note:** Write your own `vpnclient` and `vpnserver`, as `vpnclient.c` and `vpnserver.c` or in any form you like, and run them as root in the `client` and `server` tabs. `ifconfig` and `route` are installed. Host V is `host-v`, at `192.168.60.5`.
 
+Start from `tun.c`, in your folder. It makes a TUN interface, and prints the packets that come out of it. Read it, and compile it in the `seed@VM` tab:
+
+```
+$ cd ~/lab/volumes
+$ gcc -o tun tun.c
+```
+
+Your two programs need two things more: a socket to the other end of the tunnel, and a loop that waits for the socket and the TUN interface at the same time. [The Guidelines](#task-06-guidelines) in Task 6 show such a loop, with `select()`. The client knows the server's address. The server does not know the client's until the first packet comes: `recvfrom()` tells it who sent the packet.
+
+In the host tabs, go to the folder first: `cd /home/seed/lab/volumes`.
+
 ### Step 1: Run the VPN server
 
 Run your VPN server on `server`. A TUN interface appears: `ifconfig -a` shows it. It is `tun0` in most cases, but it can be `tunX`, where `X` is a number. The interface is not configured yet, so give it the address `192.168.53.1`. The server blocks, so run the second command in another shell on `server` (`seedsh server` in another tab):
@@ -44,11 +55,14 @@ The tunnel is now up, but no traffic uses it until routes on both machines send 
 1. On `client`, route all packets for the private network, `192.168.60.0/24`, to `tun0`, which passes them through the tunnel. Without this route the private network cannot be reached at all. The `route` command adds the route. This example routes packets for `10.20.30.0/24` to the interface `eth0`:
 
    ```
-   $ sudo route add -net 10.20.30.0/24 eth0
+   route add -net 10.20.30.0/24 eth0
    ```
+
 
    So in the `client` tab, run `route add -net 192.168.60.0/24 tun0` (with your interface's name, if it is not `tun0`).
 2. On both `client` and `server`, packets for the `192.168.53.0/24` network must also go to `tun0`. Assigning the `192.168.53.X` address to `tun0` usually adds this route. If it does not, add it with `route`.
+
+When a program stops, its interface goes, and the address and routes with it. To save typing, let your programs run these commands themselves, with `system()`.
 
 ### Step 4: Set up routing on Host V
 
@@ -73,10 +87,11 @@ SEED's hint: when Host V receives a packet from Host U through the tunnel, find 
 1. On Host U, `telnet` to Host V, and log in.
 2. Keep the `telnet` connection open, and break the VPN tunnel: for example, stop your `vpnclient`.
 3. Type something in the `telnet` window.
-4. Reconnect the VPN tunnel: start the program again, and redo its configuration from Steps 2 and 3 if it is gone.
+4. Reconnect the VPN tunnel: start the program again, and redo its configuration from Steps 2 and 3 if it is gone. Then give the `telnet` window up to a minute.
 
 > **Questions:** What happens when you type while the tunnel is down? Once the tunnel is back, is the `telnet` connection broken, or does it resume? Explain why.
 
-> **Differs from SEED:** SEED's `vpnclient` and `vpnserver` samples are not in its repository (see the Lab environment step), so they are not here. SEED's commands use `192.168.60.101` for Host V; here it is `192.168.60.5`. SEED suggests Wireshark; here you use `tcpdump`.
+> **Differs from SEED:** SEED's `vpnclient` and `vpnserver` samples are not in its repository (see the Lab environment step), so they are not here; `tun.c` is WebSeed's.
+ SEED's commands use `192.168.60.101` for Host V; here it is `192.168.60.5`. SEED suggests Wireshark; here you use `tcpdump`.
 
 > **Check:** Check 02 passes when `client` can `ping 192.168.60.5`, the route to `192.168.60.5` on `client` leaves through a TUN interface, and `host-v` itself receives the request. Start your client and server first. While the Check runs, `server` drops packets it would forward directly between `10.9.0.0/24` and `192.168.60.0/24`, so a plain route does not pass. The tunnel may be UDP or TCP, encrypted or not: Task 3 is where the encryption is tested. Leave your client and server running, and do not run your own `ping` until the Check finishes.

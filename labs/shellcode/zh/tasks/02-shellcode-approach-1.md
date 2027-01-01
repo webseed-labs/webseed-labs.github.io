@@ -144,9 +144,11 @@ argv[3] = 0
 
 `execve()` 的第三个参数是指向环境变量数组的指针：程序的环境变量就是从这里传进去的。示例传的是空指针，所以它运行的程序没有任何环境变量。如果把 `mysh64.s` 里的命令从 `"/bin/sh"` 换成会打印环境变量的 `"/usr/bin/env"`，shellcode 什么也不会打印：它的进程没有环境变量。
 
-编写 shellcode `~/lab/myenv64.s`，让它运行 `"/usr/bin/env"` 命令，并打印出下面这些环境变量：
+编写 shellcode `~/lab/myenv64.s`，让它运行 `"/usr/bin/env"` 命令，并打印出下面这些环境变量。像构建 `mysh64` 那样，用 `--omagic` 构建它；`Makefile` 里没有这个新文件的规则，所以自己敲这些命令：
 
 ```
+$ as -g -o myenv64.o myenv64.s
+$ ld --omagic -o myenv64 myenv64.o
 $ ./myenv64
 aaa=hello
 bbb=world

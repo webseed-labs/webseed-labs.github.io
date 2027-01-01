@@ -19,6 +19,8 @@
    root@local-server:/# cat /var/cache/bind/dump.db
    ```
 
+> **Note:** 你伪造的应答和真实的应答在赛跑，真实的有时会赢，最常见的是在你启动程序后的第一次查询。如果回答或缓存里仍是真实地址，让你的程序继续运行，在 `local-server` 标签页里运行 `rndc flush`，再查一次这个名字。通常第一次之后就会成功。
+
 > **Questions:** 停止你的程序，在 `user` 标签页里再运行一次 `dig www.example.com`。用户得到的是什么回答？它从哪里来？这个回答会持续多久？参见[缓存投毒](#concepts-cache-poisoning)。
 
 > **Check:** 如果本地 DNS 服务器的缓存里，`www.example.com` 对应的地址不是真实地址（`93.184.216.34`），检查就通过。检查会自己转储缓存，但从不清空缓存。它还要求 `local-server` 的配置和正在运行的 DNS 服务器保持实验设置的样子：靠改动服务器填进缓存的记录不算数。

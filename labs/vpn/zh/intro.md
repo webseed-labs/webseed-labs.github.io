@@ -13,10 +13,11 @@
 
 你的文件在 `seed@VM` 标签页的 `~/lab/volumes` 中，在每台主机上则是 `/home/seed/lab/volumes`，因为这些主机共用一个文件系统。在 `seed@VM` 中编辑和编译（已装好 `gcc` 和 OpenSSL 头文件，链接时加 `-lssl -lcrypto`）。然后在各主机的标签页里，以 root 身份运行你的程序。这个文件夹里有 SEED 指南中的示例程序（`hostname.c`、`login.c` 和 `pipe.c`）。
 
-VPN 客户端和服务器，连同它们的 TLS 部分，都要你从零写起。SEED 教材中讲 OpenSSL 和 TUN/TAP 的章节会有帮助。用 `tcpdump` 观察流量。
+VPN 客户端和服务器由你自己编写。文件夹里有三个小程序，演示了你需要的调用：`tun.c`（任务 2），以及 `tlsserver.c` 和 `tlsclient.c`（任务 3）。SEED 教材中讲 OpenSSL 和 TUN/TAP 的章节会有帮助。用 `tcpdump` 观察流量。
 
 ### 检查
 
 任务 2 和任务 3 有检查按钮。普通路由不是 VPN，所以这两个检查都会测试你的流量是否经过隧道。检查运行期间，`server` 会丢弃它本该在 `10.9.0.0/24` 和 `192.168.60.0/24` 之间直接转发的数据包，之后再恢复转发。你的隧道流量不受影响。检查还要求 `client` 去往 `192.168.60.5` 的路由从一个 TUN 接口出去，并且 `host-v` 必须亲自看到这个 ping。每个任务末尾的检查框写明了该任务的检查看什么。任务 1、4、5 和 6 没有检查。
 
-> **Differs from SEED:** 这些主机是网络命名空间，不是 VirtualBox 虚拟机，而且它们共用一个文件系统。不需要做任何配置：实验已经在运行。SEED 的示例程序 `vpnclient`、`vpnserver`、`tlsclient` 和 `tlsserver` 放在 SEED 的实验网站上，不在它的代码仓库里，所以这里没有。SEED 建议用 Wireshark 观察流量，这里用 `tcpdump`。SEED 的提交与演示部分及其检查清单都略去了。检查按钮是额外加的：SEED 没有。
+> **Differs from SEED:** 这些主机是网络命名空间，不是 VirtualBox 虚拟机，而且它们共用一个文件系统。不需要做任何配置：实验已经在运行。SEED 的示例程序 `vpnclient`、`vpnserver`、`tlsclient` 和 `tlsserver` 放在 SEED 的实验网站上，不在它的代码仓库里，所以这里没有。`tun.c`、`tlsclient.c` 和 `tlsserver.c` 是 WebSeed 自己写的示例，更小一些。
+SEED 建议用 Wireshark 观察流量，这里用 `tcpdump`。SEED 的提交与演示部分及其检查清单都略去了。检查按钮是额外加的：SEED 没有。

@@ -15,6 +15,8 @@ Use three different approaches, that is, three different HTTP header fields, to 
 - **Task 3.C:** Get the server to create a file inside the `/tmp` folder. To see whether it did, look in `/tmp` on this machine, or list the `/tmp` folder with another Shellshock attack.
 - **Task 3.D:** Get the server to delete the file that you just created inside the `/tmp` folder. Press Check before you do: it looks for that file.
 
+> **Note:** a command that only makes or deletes a file sends nothing back, so if you leave out the `Content-type` line above, the server answers with an error page. That is expected: the command still ran. Confirm it by looking in `/tmp`.
+
 > **Differs from SEED:** SEED has you get into the server's container to look at its `/tmp`. Here the server's `/tmp` is this machine's `/tmp`.
 
 > **Questions:**

@@ -16,13 +16,14 @@ Each child process must watch its pipe and read any data from it. It must also w
 To build this design:
 
 1. Make the server create a child process for each client that connects.
-2. Make the parent pass each packet from the TUN interface, through a pipe, to the child process of the right tunnel.
+2. Make the parent pass each packet from the TUN interface, through a pipe, to the child process of the right tunnel. A pipe is a stream of bytes, like a TCP connection, so mark where each packet ends here too.
 3. Make each child process watch both its socket and its pipe.
-4. Connect from `client` and from `client2`, and reach Host V, `192.168.60.5`, from both while both tunnels are up.
+4. Connect from `client` and from `client2`, and reach Host V, `192.168.60.5`, from both while both tunnels are up. Give `client2`'s TUN interface an address of its own, such as `192.168.53.6`.
 
 ### Guidelines
 
-These are SEED's notes for Tasks 3 to 6. The sample programs are in `~/lab/volumes`.
+These are SEED's notes for Tasks 2 to 6.
+ The sample programs are in `~/lab/volumes`.
 
 #### Authentication using the shadow file
 

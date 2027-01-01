@@ -37,15 +37,18 @@ while True:
 
 1. On Host U, `client`, make the program executable, and run it with root privilege (the `client` tab is a root shell):
 
-   ```
+   ```console
+   // Go to the folder of the programs
+   # cd /home/seed/lab/volumes
+
    // Make the Python program executable
-   root@client:/home/seed/lab/volumes# chmod a+x tun.py
+   # chmod a+x tun.py
 
    // Run the program using the root privilege
-   root@client:/home/seed/lab/volumes# ./tun.py
+   # ./tun.py
    ```
 
-2. The program blocks. Open another shell on `client` (`seedsh client` in another tab), and list all the interfaces:
+2. After a few seconds the program prints the interface's name, and blocks. Open another shell on `client` (press **+**, then run `seedsh client`), and list all the interfaces:
 
    ```console
    # ip address
@@ -60,13 +63,14 @@ while True:
 
 The TUN interface is not usable yet, because it is not configured. It needs two things: an IP address, and to be brought up, because it is still down. These two commands do both (use your interface's name in place of `tun0`):
 
-```console
+```
 // Assign IP address to the interface
-# ip addr add 192.168.53.99/24 dev tun0
+ip addr add 192.168.53.99/24 dev tun0
 
 // Bring up the interface
-# ip link set dev tun0 up
+ip link set dev tun0 up
 ```
+
 
 To make life easier, add these two lines to `tun.py`, so that the program configures the interface itself:
 
@@ -113,7 +117,10 @@ newpkt = newip/ip.payload
 os.write(tun, bytes(newpkt))
 ```
 
-1. If the packet you get from the TUN interface is an ICMP echo request, build the matching echo reply, and write it to the TUN interface. Test it with `ping` from Host U, and check that the code works as expected.
+In Scapy, `ICMP in ip` tells whether the packet has an ICMP header. `ip[ICMP].type` is `8` in an echo request and `0` in an echo reply. A reply repeats the request's `id`, its `seq` and its data, which is `ip[ICMP].payload`. `ip.show()` prints all the fields of a packet. Build new headers, and Scapy fills in their checksums; in a header that you copy and change, the old checksum stays, and is wrong.
+
+1. If the packet you get from the TUN interface is an ICMP echo request,
+ build the matching echo reply, and write it to the TUN interface. Test it with `ping` from Host U, and check that the code works as expected.
 2. Instead of an IP packet, write some arbitrary data to the interface.
 
 > **Questions:** What does `ping` show when your reply comes back? What happens when you write data that is not an IP packet?

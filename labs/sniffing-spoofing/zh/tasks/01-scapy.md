@@ -1,6 +1,6 @@
 这组任务里，你在攻击者上、在 `seed@VM` 标签页里用 Scapy 嗅探和伪造数据包。大多数嗅探和伪造工具只做一件固定的事。Scapy 是 Python 库：它本身就是工具，也可以作为你写工具时的组件。
 
-Scapy 程序就是在开头导入 Scapy 全部模块的 Python 程序。用 root 运行它，因为伪造数据包需要 root 权限。在这里 Scapy 启动要大约 5 秒。
+Scapy 程序就是在开头导入 Scapy 全部模块的 Python 程序。用 root 运行它，因为伪造数据包需要 root 权限。在这里 Scapy 启动要大约 5 秒。先用 `cd ~/lab` 进入放文件的目录，再用 `nano mycode.py` 把下面的程序存成 `mycode.py`：
 
 ```python
 #!/usr/bin/env python3
@@ -10,6 +10,8 @@ from scapy.all import *
 a = IP()
 a.show()
 ```
+
+然后运行它，下面两种方式都可以：
 
 ```
 $ sudo python3 mycode.py
@@ -57,31 +59,27 @@ iface=['seednet', 'seed0']
 
 #### 任务 1.1A
 
-Scapy 每捕获一个数据包，就调用一次回调函数 `print_pkt()`，由 `print_pkt()` 把数据包打印出来。在 `seed@VM` 标签页里、在 `~/lab` 下，先用 root 权限运行嗅探器，再不用 root 运行：
+Scapy 每捕获一个数据包，就调用一次回调函数 `print_pkt()`，由 `print_pkt()` 把数据包打印出来。在 `seed@VM` 标签页里、在 `~/lab` 下，先用 root 权限运行嗅探器，再不用 root 运行。
 
-```
-$ chmod a+x sniffer.py
+1. 用 root 权限启动嗅探器：
 
-// Run the program with root privilege
-$ sudo ./sniffer.py
+   ```
+   $ chmod a+x sniffer.py
+   $ sudo ./sniffer.py
+   ```
 
-// Run the program without root privilege
-$ ./sniffer.py
-```
-
-1. 用 `sudo ./sniffer.py` 启动嗅探器。
-2. 在 `hosta` 标签页里运行 `ping 10.9.0.6`，制造一些 ICMP 流量，看嗅探器打印什么。用 Ctrl-C 把两个都停下。
-3. 不用 root，用 `./sniffer.py` 再次启动嗅探器，然后再 ping 一次。
+2. 在 `hosta` 标签页里运行 `ping 10.9.0.6`，制造一些 ICMP 流量，看嗅探器打印什么。用 Ctrl+C 把两个都停下。
+3. 不用 root 再次启动嗅探器：`./sniffer.py`。
 
 > **Questions:** 不用 root 运行嗅探器时会发生什么？为什么？
 
 #### 任务 1.1B
 
-嗅探器通常只要某几类数据包，由过滤器把它们挑出来。Scapy 的过滤器用的是 BPF（伯克利包过滤器）语法：[捕获过滤器](#concepts-capture-filters)做了概括，BPF 的手册在网上可以找到。依次把下面每个过滤器写进 `sniffer.py` 的 `filter`，并用它运行嗅探器：
+嗅探器通常只要某几类数据包，由过滤器把它们挑出来。Scapy 的过滤器用的是 BPF（伯克利包过滤器）语法：[捕获过滤器](#concepts-capture-filters)做了概括，[它的手册](https://www.tcpdump.org/manpages/pcap-filter.7.html)列出了所有可用的词。依次把下面每个过滤器写进 `sniffer.py` 的 `filter`，并用它运行嗅探器：
 
 - 只要 ICMP 数据包。
 - 来自某个特定 IP 地址、目的端口为 23 的任意 TCP 数据包。在 `hosta` 标签页里运行 `telnet 10.9.0.6` 会产生这样的流量。
-- 来自或发往某个特定子网的数据包。子网任选，比如 `128.230.0.0/16`，但不要选虚拟机所在的 `10.9.0.0/24`。
+- 来自或发往某个特定子网的数据包。子网任选，比如 `128.230.0.0/16`，但不要选虚拟机所在的 `10.9.0.0/24`。在 `hosta` 标签页里运行 `ping 128.230.0.1` 会产生这样的流量：没有机器回应，但请求会经过局域网。
 
 ### 任务 1.2：伪造 ICMP 数据包
 
@@ -145,7 +143,10 @@ b = ICMP()
 send(a/b)
 ```
 
-如果你熟悉 Python，就让你的工具自己跑完每一轮。如果你刚接触 Python，就每一轮手动修改 TTL，并根据 `tcpdump` 的显示记下每个 IP 地址。两种做法都可以，只要得出结果就行。
+完成这些轮次有两种做法，哪种都可以：
+
+- 手动：用 **+** 再打开一个终端，在里面运行 `sudo tcpdump -i seednet -n icmp`。每一轮修改 TTL，并根据 `tcpdump` 的显示记下每个 IP 地址。
+- 用循环：适合熟悉 Python 的人。`r = sr1(a/b, timeout=2)` 像 `send()` 一样发送数据包，并返回第一个回应；没有回应时返回 `None`。`r.src` 是回应来自的地址。
 
 > **Note:** `192.168.60.5` 是主机 `remote`，它在主机 `router` 后面。
 
@@ -159,6 +160,8 @@ send(a/b)
 
 你从 `hosta` 用 `ping` 去 ping IP 地址 X，这会发出 ICMP 回显请求。如果 X 存活，`ping` 会收到回显应答并打印出来。你的程序运行在虚拟机上，通过嗅探监视局域网。每当它看到 ICMP 回显请求，不管目标 IP 地址是什么，都立刻伪造回显应答发出去。所以 `ping` 总能收到应答，X 无论是否存活，看起来都是活的。
 
+回显应答带着和请求相同的标识符（`id`）、序列号（`seq`）和数据：`ping` 就是这样把它们对应起来的。`pkt.show()` 打印的任何字段，你的回调函数都能读到：`pkt[IP].src`、`pkt[ICMP].type`，数据则是 `pkt[Raw].load`。
+
 1. 写好程序，在 `seed@VM` 标签页里启动它，并让它一直运行。
 2. 在 `hosta` 标签页里，依次 `ping` 下面三个 IP 地址：
 
@@ -168,7 +171,7 @@ send(a/b)
    root@hosta:~# ping 8.8.8.8     # an existing host on the Internet
    ```
 
-要解释看到的结果，你需要了解 ARP 的工作原理，再懂一点路由。下面的命令显示 `hosta` 去往某个目的地时用哪个路由器：
+要解释看到的结果，你需要懂一点路由和 ARP。目的地在自己的局域网上时，`hosta` 把数据包直接发给那台机器；其他数据包都交给路由器。无论哪种情况，它都要先知道接手数据包的那台机器的 MAC 地址。它用广播的 ARP 请求来问，只有那台机器会回答。下面的命令显示 `hosta` 去往某个目的地时用哪个路由器，就在 `via` 后面：
 
 ```
 root@hosta:~# ip route get 1.2.3.4
@@ -178,4 +181,4 @@ root@hosta:~# ip route get 1.2.3.4
 
 > **Differs from SEED:** SEED 的 `8.8.8.8` 是真正互联网上的一台主机。这里它是攻击者的一个地址，会像那台主机一样回应 ping。
 
-> **Check:** 检查测试的是任务 1.4。它在你的程序运行时，从 `hosta` 向 `1.2.3.4` 运行 `ping -c 2`，ping 收到应答就通过。它先确认只有伪造的应答才能通过。以下情况它都不通过：`1.2.3.4` 是任何一台机器的地址；攻击者转发数据包；任何机器有防火墙或 NAT 规则；`hosta` 有固定的邻居条目，或者去往 `1.2.3.4` 的路由被改过。它分不出你的程序是 Scapy 还是 C 写的，而且只测试 `1.2.3.4`：三次 ping 都要做，写进你的报告。点 **检查任务 1** 之前先启动你的程序，并让它一直运行。
+> **Check:** 检查测试的是任务 1.4。它在你的程序运行时，从 `hosta` 向 `1.2.3.4` 运行 `ping -c 2`，ping 收到应答就通过。它先确认只有伪造的应答才能通过。以下情况它都不通过：`1.2.3.4` 是任何一台机器的地址；攻击者转发数据包；任何机器有防火墙或 NAT 规则；`hosta` 有固定的邻居条目，或者去往 `1.2.3.4` 的路由被改过。它分不出你的程序是 Scapy 还是 C 写的，而且只测试 `1.2.3.4`：三次 ping 你都要自己做。点 **检查任务 1** 之前先启动你的程序，并让它一直运行。

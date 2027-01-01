@@ -50,17 +50,19 @@
 
 ### 步骤 2：四种运行方式
 
-> **Note:** “另一个用户账户”就是 `user1`，密码是 `dees`。用 `su user1` 切换过去，用 `exit` 切回来。要用 root 账户，运行 `sudo -i`。在 `~/lab` 里工作：这台机器上的 `/tmp` 会忽略 Set-UID 位。
+> **Note:** 和任务 5 一样，先改属主，再设置 Set-UID 位：`chown` 会清除 Set-UID 位。要用 root 账户，运行 `sudo -i`，再运行 `cd /home/seed/lab`，因为 `LD_PRELOAD` 里的 `./` 指当前目录；用 `exit` 离开这个账户。`time ./myprog` 显示程序用了多长时间。在 `~/lab` 里工作：这台机器上的 `/tmp` 会忽略 Set-UID 位。
 
 在下面每种条件下运行 `myprog`，看看会发生什么：
 
 1. 把 `myprog` 设为普通程序，以普通用户的身份运行它。
 2. 把 `myprog` 设为 Set-UID root 程序，以普通用户的身份运行它。
 3. 把 `myprog` 设为 Set-UID root 程序，在 root 账户里重新 export `LD_PRELOAD` 环境变量，然后运行它。
-4. 把 `myprog` 设为 Set-UID `user1` 程序（它的属主是另一个用户账户 `user1`）。在另一个用户（不是 root）的账户里重新 export `LD_PRELOAD` 环境变量，然后运行它。
+4. 把 `myprog` 设为 Set-UID `user1` 程序（它的属主是另一个用户账户 `user1`）。在另一个用户的账户里（不是 root，也不是 `user1`：用你自己的 `seed` 就行）重新 export `LD_PRELOAD` 环境变量，然后运行它。
 
 ### 步骤 3：找出原因
 
-同一个程序在步骤 2 的各种条件下表现不同。找出造成这种差异的原因。环境变量在这里起了作用：设计一个实验，找出主要原因。（提示：子进程可能不会继承 `LD_*` 环境变量。）
+同一个程序在步骤 2 的各种条件下表现不同。找出造成这种差异的原因。环境变量在这里起了作用：设计一个实验，找出主要原因。（提示：子进程可能不会继承 `LD_*` 环境变量。）你也可以用 `su user1`（密码 `dees`）切换到 `user1`，用 `exit` 切回来。
+
+做完后运行 `unset LD_PRELOAD`。否则你在 `~/lab` 之外运行的每条命令都会打印一条 `ld.so` 错误。
 
 > **Questions:** 在哪些条件下 `myprog` 会睡眠，在哪些条件下它运行的是你的 `sleep()`？你的实验说明了什么？步骤 2 中的行为为什么不同？

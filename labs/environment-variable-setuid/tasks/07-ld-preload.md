@@ -50,17 +50,19 @@ First see how `LD_PRELOAD` changes what the dynamic loader/linker does when it r
 
 ### Step 2: four ways to run it
 
-> **Note:** the "another user account" is `user1`, with the password `dees`. Switch to it with `su user1`, and back with `exit`. For the root account, run `sudo -i`. Do your work in `~/lab`: `/tmp` does not honour the Set-UID bit on this machine.
+> **Note:** set the owner first, then the bit, as in Task 5: `chown` clears the Set-UID bit. For the root account, run `sudo -i`, then `cd /home/seed/lab`, because the `./` in `LD_PRELOAD` means the current folder; `exit` leaves the account. `time ./myprog` shows how long the program takes. Do your work in `~/lab`: `/tmp` does not honour the Set-UID bit on this machine.
 
 Run `myprog` in each of these conditions, and see what happens:
 
 1. Make `myprog` a regular program, and run it as a normal user.
 2. Make `myprog` a Set-UID root program, and run it as a normal user.
 3. Make `myprog` a Set-UID root program, export the `LD_PRELOAD` environment variable again in the root account, and run it.
-4. Make `myprog` a Set-UID `user1` program (its owner is `user1`, another user account), export the `LD_PRELOAD` environment variable again in a different user's account (not root), and run it.
+4. Make `myprog` a Set-UID `user1` program (its owner is `user1`, another user account), export the `LD_PRELOAD` environment variable again in a different user's account (not root, and not `user1`: your own, `seed`, will do), and run it.
 
 ### Step 3: find the cause
 
-The same program behaves differently in the conditions of Step 2. Find out what causes the difference. Environment variables play a role here: design an experiment to find the main causes. (Hint: the child process may not inherit the `LD_*` environment variables.)
+The same program behaves differently in the conditions of Step 2. Find out what causes the difference. Environment variables play a role here: design an experiment to find the main causes. (Hint: the child process may not inherit the `LD_*` environment variables.) You can also switch to `user1` with `su user1` (password `dees`), and back with `exit`.
+
+When you have finished, run `unset LD_PRELOAD`. Otherwise every command you run outside `~/lab` prints an `ld.so` error.
 
 > **Questions:** In which conditions does `myprog` sleep, and in which does it run your `sleep()`? What does your experiment show, and why do the behaviors in Step 2 differ?

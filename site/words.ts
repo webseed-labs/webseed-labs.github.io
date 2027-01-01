@@ -9,6 +9,15 @@ export const WORDS = {
   /** The step bar's label for a task 0, which prepares for the others. */
   prep: "Prep",
   taskList: { heading: "The tasks", check: "Check" },
+  /** The Lab environment step's last card, the same in every lab: what a newcomer to a terminal needs (HTML). */
+  terminals101: {
+    heading: "Using the terminals",
+    items: [
+      "To write or change a file, run <code>nano FILE</code>. Ctrl+X, then Y and Enter, saves it and leaves.",
+      "In a command, the <code>$</code> or <code>#</code> at the start is the prompt, not something you type. <code>#</code> means a root shell.",
+      "Ctrl+C stops a running program. <strong>+</strong> opens another terminal.",
+    ],
+  },
   /** A task's help row's first button (site/client/help.ts names the later ones). */
   helpFirst: "Stuck? Show a hint",
   /** A task without a Check: the student marks it done themselves (site/client/tasks.ts). */
@@ -78,6 +87,14 @@ export const WORDS_ZH: Words = {
   goal: "目标",
   prep: "准备",
   taskList: { heading: "实验任务", check: "检查" },
+  terminals101: {
+    heading: "使用终端",
+    items: [
+      "要新建或修改文件，运行 <code>nano 文件名</code>。按 Ctrl+X，再按 Y 和 Enter，就会保存并退出。",
+      "命令开头的 <code>$</code> 或 <code>#</code> 是提示符，不用输入。<code>#</code> 表示 root 的 shell。",
+      "Ctrl+C 停止正在运行的程序。<strong>+</strong> 打开另一个终端。",
+    ],
+  },
   helpFirst: "卡住了？显示提示",
   mark: {
     note: "这个任务没有检查。对结果满意后，把它标记为已完成，步骤栏会打上勾。",

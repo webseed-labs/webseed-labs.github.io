@@ -2,21 +2,31 @@
 
 Shimomura 经常从受信任的服务器在 X-Terminal 上运行远程命令。为了不用输密码，他在 X-Terminal 上建了一个 `.rhosts` 文件，里面写着受信任服务器的 IP 地址。`.rhosts` 文件必须放在用户主目录的顶层，并且**只有属主**能写。
 
-1. 在 X-Terminal 上设置 `.rhosts` 文件。在 `x-terminal` 标签页里你是 root：下面的命令切换到 `seed` 账户并创建这个文件。把 `[Server's IP address]` 换成受信任服务器的 IP 地址 `10.9.0.6`。
+1. 在 X-Terminal 上设置 `.rhosts` 文件。在 `x-terminal` 标签页里你是 root。先切换到 `seed` 账户：
 
    ```console
-   # su seed          <- 切换到 seed 账户
+   # su seed
+   ```
+
+   然后以 `seed` 身份在 seed 的主目录里创建这个文件。这会把受信任服务器的 IP 地址 `10.9.0.6` 写进文件：
+
+   ```console
    $ cd               <- 进入 seed 的主目录
    $ touch .rhosts    <- 创建一个空文件
-   $ echo [Server's IP address] > .rhosts
+   $ echo 10.9.0.6 > .rhosts
    $ chmod 644 .rhosts
    ```
 
-2. 在 `trusted` 标签页里，从受信任的服务器检查你的设置。把 `[X-Terminal's IP]` 换成 X-Terminal 的 IP 地址 `10.9.0.5`。
+2. 在 `trusted` 标签页里，从受信任的服务器检查你的设置。在那里也切换到 `seed` 账户：
 
    ```console
-   # su seed          <- 切换到 seed 账户
-   $ rsh [X-Terminal's IP] date
+   # su seed
+   ```
+
+   然后通过 `rsh` 在 X-Terminal（`10.9.0.5`）上运行 `date`：
+
+   ```console
+   $ rsh 10.9.0.5 date
    ```
 
 如果命令打印出日期和时间，你的配置就成功了。如果看到 `Authentication Failure`，说明设置有问题。常见的错误是 `.rhosts` 的权限：确保只有它的属主能写它。

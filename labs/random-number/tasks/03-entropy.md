@@ -29,8 +29,8 @@ The kernel measures randomness as *entropy*. This differs from entropy in inform
 3. While it runs, try some activities in another terminal (open one with **+**). SEED suggests moving and clicking the mouse, typing something, reading a large file and visiting a website. This machine has no mouse and no Internet, so try the ones you can.
 4. Stop `watch` with Ctrl+C.
 
-> **Note:** This machine's kernel is newer than the one SEED's handout describes (the Differs from SEED note says how). The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes how the kernel's random number generator works today.
+> **Note:** This machine's kernel is newer than the one SEED's handout describes (the Differs from SEED note says how), so a number that does not move is not a fault. The kernel's manual page [`random(4)`](https://man7.org/linux/man-pages/man4/random.4.html) describes how the kernel's random number generator works today.
 
 > **Questions:** What number does `entropy_avail` show, and does any activity change it? On the kernel SEED's handout describes, which activities would you expect to raise it most, and why?
 
-> **Differs from SEED:** SEED's VM has a mouse and Internet access; this machine has neither. Its kernel is also newer than the one SEED's handout describes: Linux 5.18 changed how the kernel counts entropy, so what `entropy_avail` shows here can differ from the handout. `random(4)` describes the current behaviour.
+> **Differs from SEED:** SEED's VM has a mouse and Internet access; this machine has neither. Its kernel is also newer than the one SEED's handout describes: Linux 5.18 changed how the kernel counts entropy, so what `entropy_avail` shows here differs from the handout. Once the kernel has collected 256 bits, the estimate stays at 256, and giving out random numbers does not lower it. `random(4)` describes the current behaviour.

@@ -5,7 +5,10 @@ So far your tunnel joins one computer to a private network. In this task it join
 
 The VPN tunnel joins the two gateways, so the two private networks can reach each other through it. The machines of the second network are already running: `hosta` is `192.168.50.5`, `hostb` is `192.168.50.6`, and their default route is `crouter`.
 
-1. Run your VPN client on `crouter` and your server on `router`. You can reuse the code you wrote earlier.
+> **Note:** Task 7 left `host1` with no default route. Before you start, put it back, in the `host1` tab: `ip route add default via 192.168.60.11`.
+
+1. Stop the VPN client on `client`. Run your VPN client on `crouter` and your server on `router`. You can reuse the code you wrote earlier.
+
 2. Work out the routing that sends packets between the two private networks into the tunnel, and set it up.
 3. In the `hosta` tab, run `ping 192.168.60.5`. Check with `tcpdump` that the packets between the two private networks go through the VPN tunnel.
 

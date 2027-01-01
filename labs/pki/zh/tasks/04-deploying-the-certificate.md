@@ -45,11 +45,12 @@ Apache 启动时，会加载每个 HTTPS 网站的私钥。`bank32` 的密钥是
 
 ### 你自己的 HTTPS 网站
 
-以这个例子为参照，为你的网站建立一个 HTTPS 服务器：
+你的证书是给 `www.bank32.com` 的，也就是上面那个站点已经使用的名称。所以让那个站点改用你的证书，替掉示例证书：
 
-1. 在站点文件里为你的网站加一个 `VirtualHost` 条目，写上你的服务器名、两个 `ServerAlias` 条目，以及你的证书和私钥。
-2. 启动或重启 Apache，输入它询问的口令。
-3. 访问你的 Web 服务器，URL 以 `https` 开头，不是 `http`。
+1. 用 `sudo` 把你的 `server.crt` 和 `server.key` 复制到 `/certs`。
+2. 在站点文件 `/etc/apache2/sites-available/bank32_apache_ssl.conf` 里，把 `SSLCertificateFile` 和 `SSLCertificateKeyFile` 两行改成指向你的 `server.crt` 和 `server.key`（用 `sudo nano` 编辑）。
+3. 重启 Apache，在它询问时输入你私钥的口令（`dees`）。
+4. 访问你的 Web 服务器，URL 以 `https` 开头，不是 `http`。
 
 > **Questions:** 访问你的网站时会发生什么？你很可能不会成功：为什么？（SEED 把原因留给你自己去找。）
 

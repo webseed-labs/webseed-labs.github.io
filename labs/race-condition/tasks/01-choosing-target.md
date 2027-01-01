@@ -14,14 +14,14 @@ The password field does not hold the actual password, but its one-way hash value
 
 > **Note:** an attack can empty `/etc/passwd` by accident: some of SEED's students have done so, perhaps through race condition problems inside the OS kernel. Without the password file, you cannot log in again. The copy SEED asks you to make is already at `/var/lib/seed/passwd.orig`. To restore `/etc/passwd` from it, run `sudo cp /var/lib/seed/passwd.orig /etc/passwd`.
 
-1. As a superuser, add this entry to the end of `/etc/passwd`:
+1. As a superuser, add this entry to the end of `/etc/passwd`. Open the file with `sudo nano /etc/passwd`, add the line at the end, and save it (Ctrl+X, then Y and Enter):
 
    ```
    test:U6aMy0wojraho:0:0:test:/root:/bin/bash
    ```
 
 2. Log into the `test` account: run `su test`. It asks for a password: press Return at the prompt.
-3. Check whether you have root privilege.
+3. Check whether you have root privilege: run `id`. It prints your user IDs, and `uid=0(root)` means you are root.
 4. Leave the `test` account, and remove the entry from the password file.
 
 > **Questions:** Can you log into the `test` account without typing a password? Do you have root privilege?

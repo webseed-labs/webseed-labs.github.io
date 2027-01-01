@@ -18,4 +18,4 @@ Linux keeps the random data it collects from physical sources in a random pool. 
 > - A server on an older kernel, where `/dev/random` blocks when the entropy runs out, uses `/dev/random` to generate the random session key with each client. How could you launch a denial-of-service (DoS) attack on it?
 > - Would the same attack work on this machine? Why?
 
-> **Differs from SEED:** the handout describes `/dev/random` as it behaved in older kernels. Linux 5.6 changed when `/dev/random` blocks, and this machine's kernel is newer than that, so what you see can differ from the handout. `random(4)` describes the current behaviour.
+> **Differs from SEED:** the handout describes `/dev/random` as it behaved in older kernels. Since Linux 5.6, `/dev/random` blocks only until the kernel has collected enough randomness once, after it starts. This machine's kernel is newer than that, so what you see differs from the handout. `random(4)` describes the current behaviour.

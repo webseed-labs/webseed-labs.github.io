@@ -49,14 +49,14 @@ Elgg has these user accounts:
 | charlie | seedcharlie |
 | samy | seedsamy |
 
-You are the attacker, Samy: put your code in Samy's profile. The Checks play the victims, Alice and Boby.
+You are the attacker, Samy: put your code in Samy's profile. The Checks play the victims, Alice and Boby. To reach your profile or change user, open Elgg's own menu, the ☰ in its blue bar: **Profile**, then **Edit profile**, and **Log out**.
 
 ### The Checks
 
 Tasks 1 to 7 have a Check button. Each Check of Tasks 1 to 6 logs a victim in and opens a profile in a hidden tab of your Firefox, with its own cookies: your own tabs and logins are left alone. It takes 10 to 20 seconds; Check 6, whose two visits take longer, takes two runs about a minute apart (the first one says so). Check 7 opens the CSP sites in a hidden tab, without logging in.
 
-Checks 4 to 6 first undo the change they look for (a friendship; a profile, which they empty). So an earlier attack does not count: only a change made from the Check's own visit does. While one of them runs (or Check 6's visits), do not use Elgg: if anyone else uses it meanwhile (for example, saves a profile), the Check cannot tell what its visit did, and fails. To tell, the lab logs every request to its sites, with the cookies it came with, as soon as it arrives, in logs only root can read.
+Checks 4 to 6 first undo the change they look for (a friendship; a profile, which they empty). So an earlier attack does not count: only a change made from the Check's own visit does. While one of them runs (or Check 6's visits), do not use Elgg: if anyone else uses it meanwhile (for example, saves a profile), the Check cannot tell what its visit did, and fails. The lab logs each request, for the Checks.
 
 The Check box at the end of each task says what its Check looks for.
 
-> **Differs from SEED:** SEED runs Elgg and the database in two Docker containers. Here they run on this machine, with the containers' addresses: there is nothing to build or start, and no container to get a shell on. The database is MariaDB 11.8, not MySQL 8.0. Elgg is SEED's Elgg 3.3.3 with SEED's changes. It runs on PHP 8.4, not 7.4, with three small fixes to Elgg's and its database library's code that PHP 8.4 needs; you see the same site. SEED's VM has the "HTTP Header Live" add-on; here the machine has no Internet, so no add-on can be installed. SEED does not log the requests; WebSeed does, for the Checks. The Check buttons are an extra: SEED has none.
+> **Differs from SEED:** SEED runs Elgg and the database in two Docker containers. Here they run on this machine, with the containers' addresses: there is nothing to build or start, and no container to get a shell on. The database is MariaDB 11.8, not MySQL 8.0. Elgg is SEED's Elgg 3.3.3 with SEED's changes. It runs on PHP 8.4, not 7.4, with three small fixes PHP 8.4 needs; you see the same site. SEED does not log the requests; WebSeed does, for the Checks. The Check buttons are an extra: SEED has none.

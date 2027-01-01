@@ -1,6 +1,6 @@
 ### 文件
 
-你的工作文件夹是 `~/lab`（`/home/seed/lab`）。里面有 SEED 的密钥生成程序 `keygen.c`（任务 1）、读取 `/dev/urandom` 的程序 `urandom.c`（任务 5），以及一个能编译这两个程序的 `Makefile`：运行 `cd ~/lab && make`。系统已装好 `gcc`、`make`、`openssl`、`python3`、`watch` 和 `ent`。这台机器没有鼠标，也不能访问互联网。
+你的工作文件夹是 `~/lab`（`/home/seed/lab`）。里面有 SEED 的密钥生成程序 `keygen.c`（任务 1）、读取 `/dev/urandom` 的程序 `urandom.c`（任务 5），以及一个能编译这两个程序的 `Makefile`：运行 `cd ~/lab && make`。系统已装好 `gcc`、`make`、`openssl`、`python3`（带 PyCryptodome，即 `Crypto` 模块）、`watch` 和 `ent`。这台机器没有鼠标，也不能访问互联网。
 
 ### 时区
 

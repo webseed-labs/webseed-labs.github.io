@@ -1,7 +1,7 @@
-`iptables` has many uses besides firewalls. Here you try one of them, load balancing: you use it to balance the load of three UDP servers in the internal network. First, start a server on each of the hosts `192.168.60.5`, `192.168.60.6` and `192.168.60.7`. `host1` has a tab, and `seedsh host2` and `seedsh host3` open shells on the other two. The `-k` option lets the server receive UDP datagrams from multiple hosts:
+`iptables` has many uses besides firewalls. Here you try one of them, load balancing: you use it to balance the load of three UDP servers in the internal network. First, start a server on each of the hosts `192.168.60.5`, `192.168.60.6` and `192.168.60.7`. `host1` has a tab. For the other two, open two more terminals with **+**, and run `seedsh host2` in one and `seedsh host3` in the other. The `-k` option lets the server receive UDP datagrams from multiple hosts:
 
-```
-nc -luk 8080
+```console
+# nc -luk 8080
 ```
 
 The `statistic` module does load balancing. This command shows its manual. It has two modes, `random` and `nth`, and you try both:
@@ -21,19 +21,19 @@ statistic match options:
 
 In the `router` tab, set this rule, for all the UDP packets going to port `8080`. It uses the `nth` mode of the `statistic` module, which implements a round-robin load balancing policy. Of every three packets, it picks packet 0 (the first one), and changes its destination IP address and port number to `192.168.60.5` and `8080`. The changed packet continues on its journey.
 
-```
-iptables -t nat -A PREROUTING -p udp --dport 8080      \
+```console
+# iptables -t nat -A PREROUTING -p udp --dport 8080      \
          -m statistic --mode nth --every 3 --packet 0  \
          -j DNAT --to-destination 192.168.60.5:8080
 ```
 
-Packets that do not match the rule continue on their journeys, neither changed nor blocked. With this rule in place, one out of three UDP packets that you send to the router's port `8080` gets to `192.168.60.5`. Send some from `10.9.0.5`, in the `hosta` tab:
+Packets that do not match the rule continue on their journeys, neither changed nor blocked. With this rule in place, one out of three UDP packets that you send to the router's port `8080` gets to `192.168.60.5`. Send some from `10.9.0.5`, in the `hosta` tab. Each run of this command sends one packet; press Ctrl+C if it does not end by itself. The server that gets the packet prints `hello`:
 
-```
+```console
 // On 10.9.0.5
-echo hello | nc -u 10.9.0.11 8080
-<hit Ctrl-C>
+# echo hello | nc -u 10.9.0.11 8080
 ```
+
 
 Add more rules to the router, so that all three internal hosts get an equal number of packets.
 

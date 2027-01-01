@@ -26,11 +26,11 @@ int main(int argc, char *argv[])
 }
 ```
 
-> **Note:** 上面的代码省略了 `#include` 行，SEED 的讲义也是这样。`~/lab/catall.c` 里有这些行，所以构建那个文件。在 `~/lab` 里构建程序并设为 Set-UID，因为这台机器上的 `/tmp` 会忽略 Set-UID 位。
+> **Note:** 上面的代码省略了 `#include` 行，SEED 的讲义也是这样。`~/lab/catall.c` 里有这些行，所以构建那个文件。`/bin/sh` 必须仍然是任务 6 中的 `zsh`（`ls -l /bin/sh` 会显示）：`dash` 会先放弃权限。在 `~/lab` 里构建程序并设为 Set-UID，因为这台机器上的 `/tmp` 会忽略 Set-UID 位。
 
-1. 编译程序，把它设为属于 root 的 Set-UID 程序。按现在的写法，它用 `system()` 运行命令。
-2. 如果你是 Bob，你能破坏系统的完整性吗？试一试：例如，删除一个你不能写的文件。
+1. 把程序编译为 `catall`，再设为属于 root 的 Set-UID 程序，和任务 5 一样。按现在的写法，它用 `system()` 运行命令。
+2. 如果你是 Bob，你能破坏系统的完整性吗？试一试：例如，删除一个你不能写的文件。用 `sudo touch /etc/bob.txt` 创建一个来试。
 3. 注释掉 `system(command)` 语句，并取消注释 `execve()` 语句，让程序用 `execve()` 运行命令。编译程序，再把它设为属于 root 的 Set-UID 程序。
-4. 再试一次第 2 步中的攻击。
+4. 再试一次第 2 步中的攻击。如果文件已经没了，先重新创建它。
 
 > **Questions:** 程序用 `system()` 时，你的攻击成功了吗？换成 `execve()` 后还能成功吗？解释其中的区别。

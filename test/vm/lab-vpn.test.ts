@@ -152,6 +152,25 @@ describe("VPN lab", { timeout: 1_200_000 }, () => {
     assert.match(r, /Result: -1/);
   });
 
+  test("WebSeed's samples build without a warning: tun.c shows a packet, and tlsclient and tlsserver talk over TLS", async () => {
+    const dir = "/tmp/samples";
+    const build = await sh(
+      m.vm,
+      `mkdir ${dir} && cd ${dir} && cp /home/seed/lab/volumes/{tun,tlsclient,tlsserver}.c . && gcc -Wall -o tun tun.c 2>&1 && gcc -Wall -o tlsserver tlsserver.c -lssl -lcrypto 2>&1 && gcc -Wall -o tlsclient tlsclient.c -lssl -lcrypto 2>&1`,
+      { timeoutMs: 120_000 },
+    );
+    assert.equal(build.trim(), "");
+    await sh(m.vm, `cd ${dir} && openssl req -x509 -newkey rsa:2048 -nodes -days 365 -subj /CN=test -keyout server.key -out server.crt 2>/dev/null`, { timeoutMs: 60_000 });
+    const tls = await sh(m.vm, `cd ${dir}; ip netns exec server timeout 10 ./tlsserver >server.log 2>&1 & sleep 2; cd ${dir}; ${ns("client", "./tlsclient 10.9.0.11")} 2>&1`, { timeoutMs: 30_000 });
+    assert.match(tls, /Connected with TLS_\S+\nReceived: Hello/, tls);
+    const tun = await sh(
+      m.vm,
+      `cd ${dir}; ip netns exec client timeout 6 stdbuf -oL ./tun >tun.log 2>&1 & sleep 1; ip netns exec client ifconfig tun0 192.168.53.5/24 up; ip netns exec client ping -c 1 -W 1 192.168.53.1 >/dev/null; sleep 6; cat ${dir}/tun.log`,
+      { timeoutMs: 30_000 },
+    );
+    assert.match(tun, /^Interface: tun0\n84 bytes: 192\.168\.53\.5 --> 192\.168\.53\.1$/m, tun);
+  });
+
   test("the machines are as the lab says", async () => {
     const hosts = await sh(m.vm, "seedhosts");
     for (const re of [/main\s+10\.9\.0\.1/, /client\s+10\.9\.0\.5/, /client2\s+10\.9\.0\.6/, /server\s+10\.9\.0\.11 192\.168\.60\.11/, /host-v\s+192\.168\.60\.5/]) assert.match(hosts, re, hosts);

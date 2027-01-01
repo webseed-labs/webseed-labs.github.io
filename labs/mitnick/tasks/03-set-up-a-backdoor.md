@@ -7,13 +7,13 @@ echo + + > .rhosts
 ```
 
 1. Replace the `touch` command in Task 2 with the `echo` command above, and repeat the attack.
-2. If the attack works, the attacker can log in to X-Terminal from the attacker's machine with this command, and no password is needed:
+2. If the attack works, the attacker can run commands on X-Terminal from the attacker's machine without a password. In the `seed@VM` tab, run:
 
    ```
-   $ rsh [X-Terminal's IP]
+   $ rsh 10.9.0.5 date
    ```
 
-> **Note:** `rsh` with no command asks for an `rlogin` session, and X-Terminal runs only the `rsh` server here, so that command says `Could not make a connection`. Give `rsh` a command instead, for example `rsh [X-Terminal's IP] date`: in the `seed@VM` tab, run `rsh 10.9.0.5 date`.
+> **Note:** `rsh` with no command at all, `rsh 10.9.0.5`, asks for an `rlogin` session, and X-Terminal runs only the `rsh` server here, so it says `Could not make a connection`. Always give `rsh` a command, as above.
 
 > **Questions:** Who else can now run commands on X-Terminal as `seed`, and from where? What would have kept the backdoor from working? See [Trust by address: rsh and .rhosts](#concepts-trust-by-address-rsh-and-rhosts).
 

@@ -1,12 +1,14 @@
-`pic_original.bmp` is a simple picture. Encrypt it with ECB (Electronic Code Book) mode and with CBC (Cipher Block Chaining) mode, then:
+`pic_original.bmp` is a simple picture. Encrypt it as in Task 2, once with ECB (Electronic Code Book) mode and once with CBC (Cipher Block Chaining) mode, into two files. Then:
 
-1. Treat each encrypted file as a picture. The first 54 bytes of a BMP file are its header, which must be valid for the file to show as a picture, so put the original header in front of the encrypted body. These commands take the header from `p1.bmp` and the data after it from `p2.bmp`, and join them:
+1. Treat each encrypted file as a picture. The first 54 bytes of a BMP file are its header, which must be valid for the file to show as a picture, so put the original header in front of the encrypted body. If `ecb.bin` is the picture encrypted with ECB, these commands join the original's header and the data after byte 54 of `ecb.bin`:
 
    ```
-   $ head -c 54 p1.bmp > header
-   $ tail -c +55 p2.bmp > body
+   $ head -c 54 pic_original.bmp > header
+   $ tail -c +55 ecb.bin > body
    $ cat header body > new.bmp
    ```
+
+   Do the same for CBC, with another name for the result.
 
 2. Show each encrypted picture with `seedview` next to the original. A wider terminal shows more detail.
 

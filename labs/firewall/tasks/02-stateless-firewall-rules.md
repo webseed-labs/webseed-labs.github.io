@@ -10,9 +10,9 @@ The `iptables` firewall can change packets as well as filter them. To manage the
 | nat | `PREROUTING`, `INPUT`, `OUTPUT`, `POSTROUTING` | Modifying source or destination network addresses |
 | mangle | `PREROUTING`, `INPUT`, `FORWARD`, `OUTPUT`, `POSTROUTING` | Packet content modification |
 
-Each table contains several chains, and each chain corresponds to a Netfilter hook: it says where its rules are enforced. Rules on the `FORWARD` chain, for example, are enforced at the `NF_INET_FORWARD` hook, and rules on the `INPUT` chain at the `NF_INET_LOCAL_IN` hook ([Netfilter hooks](#concepts-netfilter-hooks) shows where each hook is). To set up a firewall, you add rules to these chains. To block all incoming telnet traffic, for example, you add a rule to the `INPUT` chain of the `filter` table. To redirect all incoming telnet traffic to a different port on a different host (port forwarding), you can add a rule to the `INPUT` chain of the `mangle` table, because the packets must be changed.
+Each table contains several chains, and each chain corresponds to a Netfilter hook: it says where its rules are enforced. Rules on the `FORWARD` chain, for example, are enforced at the `NF_INET_FORWARD` hook, and rules on the `INPUT` chain at the `NF_INET_LOCAL_IN` hook ([Netfilter hooks](#concepts-netfilter-hooks) shows where each hook is). To set up a firewall, you add rules to these chains. To block all incoming telnet traffic, for example, you add a rule to the `INPUT` chain of the `filter` table. To redirect all incoming telnet traffic to a different port on a different host (port forwarding), you add a rule to the `PREROUTING` chain of the `nat` table, because the packets' destination must be changed.
 
-The `iptables` command adds rules to the chains of each table. Its many command-line arguments make it look complicated, but its structure is simple. A typical command adds a rule to, or removes a rule from, one chain in one table. You give a table name (the default is `filter`), a chain name and an operation. Then you give the rule: a pattern matched against each packet that passes through. If a packet matches, an action is performed on it. `man iptables` shows the manual.
+The `iptables` command adds rules to the chains of each table. Its many command-line arguments make it look complicated, but its structure is simple. A typical command adds a rule to, or removes a rule from, one chain in one table. You give a table name (the default is `filter`), a chain name and an operation. Then you give the rule: a pattern matched against each packet that passes through. If a packet matches, an action is performed on it. The manual is [iptables(8)](https://man7.org/linux/man-pages/man8/iptables.8.html).
 
 ```
 iptables -t <table> -<operation> <chain>  <rule>   -j <target>
@@ -29,6 +29,9 @@ iptables -t nat -L -n
 // List all the rules in a table (with line number)
 iptables -t filter -L -n --line-numbers
 
+// List the rules with their interfaces, and how many packets each one matched
+iptables -L -n -v
+
 // Delete rule No. 2 in the INPUT chain of the filter table
 iptables -t filter -D INPUT 2
 
@@ -38,7 +41,7 @@ iptables -t filter -A INPUT <rule>  -j DROP
 
 > **Note:** Only you add rules here, so `iptables -t nat -F` is safe: it clears the `nat` table. Do not flush the `raw` table (`iptables -t raw -F`): its one rule keeps connection tracking on, which Task 3.A needs.
 
-> **Differs from SEED:** SEED warns that Docker adds many rules to the `nat` table, and that `iptables -t nat -F` is dangerous for that reason. Here nothing but you adds rules, so that warning does not apply.
+> **Differs from SEED:** SEED warns that Docker adds many rules to the `nat` table, and that `iptables -t nat -F` is dangerous for that reason. Here nothing but you adds rules, so that warning does not apply. SEED's text puts a port forwarding rule in the `mangle` table's `INPUT` chain; a destination address is changed in the `nat` table.
 
 ### Task 2.A: Protecting the Router
 
@@ -46,24 +49,25 @@ Here you set rules that stop outside machines from reaching the router machine, 
 
 1. Run these `iptables` commands in the `router` tab:
 
-   ```
-   iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
-   iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
-   iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
-   iptables -P INPUT  DROP     <- Set default rule for INPUT
+   ```console
+   # iptables -A INPUT  -p icmp --icmp-type echo-request -j ACCEPT
+   # iptables -A OUTPUT -p icmp --icmp-type echo-reply   -j ACCEPT
+   # iptables -P OUTPUT DROP     <- Set default rule for OUTPUT
+   # iptables -P INPUT  DROP     <- Set default rule for INPUT
    ```
 
-2. From `10.9.0.5`, in the `hosta` tab, ping the router: `ping 10.9.0.11`.
-3. Telnet into the router from the `hosta` tab: `telnet 10.9.0.11`. A telnet server runs on every machine, each with the account `seed`, password `dees`.
+2. From `10.9.0.5`, in the `hosta` tab, ping the router: `ping 10.9.0.11`. A ping that is blocked prints no replies. Ctrl+C stops `ping`.
+3. Telnet into the router from the `hosta` tab: `telnet 10.9.0.11`. A telnet server runs on every machine, each with the account `seed`, password `dees`. A connection that is blocked stays at `Trying ...` until you press Ctrl+C. One that gets through asks for a login: to leave it, press Ctrl+], then type `quit`.
 
 > **Questions:** Can you ping the router? Can you telnet into it? What is each of the four rules for?
 
-**Cleanup.** Before you move on to the next task, restore the `filter` table to its original state with these commands:
+**Cleanup.** Before you move on to the next task, restore the `filter` table to its original state with these commands, in the `router` tab. `-F` deletes the rules but keeps the policies, so each policy is set back too:
 
-```
-iptables -F
-iptables -P OUTPUT ACCEPT
-iptables -P INPUT  ACCEPT
+```console
+# iptables -F
+# iptables -P OUTPUT ACCEPT
+# iptables -P INPUT  ACCEPT
+# iptables -P FORWARD ACCEPT
 ```
 
 > **Note:** When you have put rules in the `nat` table, clear it too, with `iptables -t nat -F`.
@@ -109,7 +113,8 @@ The `-p tcp` options give the match options for the TCP protocol, and `iptables 
 iptables -A FORWARD -i eth0 -p tcp --sport 5000  -j ACCEPT
 ```
 
-Test your rules from both sides: `telnet 192.168.60.5` and `telnet 192.168.60.6` in the `hosta` tab, and `telnet 10.9.0.5` in the `host1` tab. When you are done with this task, and have pressed Check, clean the table before you move on.
+Test your rules from both sides: `telnet 192.168.60.5` and `telnet 192.168.60.6` in the `hosta` tab, and `telnet 10.9.0.5` in the `host1` tab. When you are done with this task, and have pressed Check, clean the table, `FORWARD` policy included, before you move on: Task 3 starts with no rules.
+
 
 > **Questions:** Without connection tracking, how do your rules let the replies of an allowed telnet connection through? What else could pass through the same rules?
 

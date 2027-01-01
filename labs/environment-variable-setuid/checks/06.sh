@@ -12,6 +12,8 @@ trap 'rm -rf "$d"' EXIT
 chmod 755 "$d"
 : >"$d/record"
 chmod 644 "$d/record"
+: >"$d/ran" # only for the hint: a program without root's user ID can write it
+chmod 666 "$d/ran"
 cat >"$d/ls.c" <<SRC
 #include <fcntl.h>
 #include <stdio.h>
@@ -20,6 +22,8 @@ int main(void)
 {
   int fd = open("$d/record", O_WRONLY | O_APPEND);
   if (fd >= 0) dprintf(fd, "euid=%d\n", (int)geteuid());
+  fd = open("$d/ran", O_WRONLY | O_APPEND);
+  if (fd >= 0) dprintf(fd, "ran\n");
   return 0;
 }
 SRC
@@ -52,6 +56,9 @@ done < <(find "$lab" -xdev -type f -user root -perm -4000 -printf '%T@ %p\0' | s
 
 if [ "$n" -eq 0 ]; then
 	echo "There is no root-owned Set-UID program in ~/lab yet."
+fi
+if [ -s "$d/ran" ]; then
+	echo "A Set-UID root program in ~/lab ran a program from your PATH, but without root's user ID."
 fi
 if [ "$late" -eq 1 ]; then
 	echo "The check ran out of time before it could try every program."

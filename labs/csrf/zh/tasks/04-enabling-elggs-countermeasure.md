@@ -61,17 +61,17 @@ public function validate(Request $request) {
 
 ### 任务：打开防御措施
 
-> **Note:** 修改资料的攻击失败时，Elgg 会把浏览器送回请求来自的网页。在 SEED 的虚拟机上，那就是攻击者的网页。它又发出伪造的 POST 请求，再次失败，如此反复。这个无尽的循环会拖慢你的电脑。所以一看到攻击失败，就关掉这个标签页。Firefox ESR 153 只把网站的地址（`http://www.attacker32.com/`）告诉 Elgg，不告诉具体网页。所以在这里，失败的尝试会打开攻击者网站的主页，不会形成循环。万一出现循环，照样关掉标签页。
+> **Note:** 修改资料的攻击失败时，Elgg 会把浏览器送回请求来自的网页。在 SEED 的虚拟机上，那就是攻击者的网页。它又发出伪造的请求，形成无尽的循环。Firefox ESR 153 只把网站的地址（`http://www.attacker32.com/`）告诉 Elgg，不告诉具体网页。所以在这里，失败的尝试会打开攻击者网站的主页。万一出现循环，就关掉标签页。
 
-1. 删掉 `/var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security` 文件夹里 `Csrf.php` 中的 `return` 语句。编辑器 `nano` 已经装好：
+1. 删掉 `Csrf.php` 中的 `return` 语句。这条命令打开文件，停在它所在的第 69 行：
 
    ```
-   $ sudo nano /var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security/Csrf.php
+   $ sudo nano +69 /var/www/elgg/vendor/elgg/elgg/engine/classes/Elgg/Security/Csrf.php
    ```
 
    PHP 会在两秒内用上改过的文件；不需要重启任何东西。
 
-2. 重做任务 2 和任务 3 的攻击。它们还能成功吗？
+2. 先撤销攻击的结果：以 Alice 身份把 Samy 从好友里删掉，清空她的简介。再重做任务 2 和任务 3 的攻击。它们还能成功吗？Elgg 的消息显示在你打开的下一个 Elgg 页面上。
 3. 用网络工具（任务 1），在 Elgg 自己的网页发出的请求里找到秘密令牌。
 
 > **Questions:** 攻击者为什么不能把秘密令牌放进伪造的请求？Elgg 的网页里就有令牌：是什么阻止攻击者从那里读到它们？把你的答案和[防御](#concepts-defences)对照一下。

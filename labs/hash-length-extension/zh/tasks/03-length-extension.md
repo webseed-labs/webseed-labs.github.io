@@ -9,7 +9,7 @@ $ echo -n "This is a test message" | sha256sum
 6f3438001129a90c5b1637928bf38bf26e39e57c6e9511005682048bedbef906
 ```
 
-下面的程序计算新消息的 MAC。它把 `M` 的 MAC 载入 SHA-256 的状态（`c.h[0]` 到 `c.h[7]`），再对 `Extra message` 做哈希。在这之前的 64 个 `*` 字节只是让它计入 64 字节，也就是填充后 `M` 的长度。
+下面的程序计算新消息的 MAC。它把 `M` 的 MAC 载入 SHA-256 的状态（`c.h[0]` 到 `c.h[7]`），再对 `Extra message` 做哈希。在这之前的 64 个 `*` 字节只是让它计入 64 字节，也就是填充后 `M` 的长度；`M` 更长时，这个数是 64 的更大的倍数。把程序保存为 `~/lab` 里的 `length_ext.c`。
 
 ```c
 /* length_ext.c */
@@ -49,10 +49,20 @@ int main(int argc, const char *argv[])
 }
 ```
 
-这样编译它：
+这样编译和运行它：
 
 ```
+$ cd ~/lab
 $ gcc length_ext.c -o length_ext -lcrypto
+$ ./length_ext
+eb71f88b08909fa9fe582c994a6f620b739045287104bf44fad9a2d0e28d6bf3
+```
+
+这是整条新消息的哈希：填充后的 `M`（任务 2），再加上 `Extra message`。你可以直接计算它，看看两者是否一致：
+
+```
+$ printf 'This is a test message\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xB0Extra message' | sha256sum
+eb71f88b08909fa9fe582c994a6f620b739045287104bf44fad9a2d0e28d6bf3  -
 ```
 
 > **Note:** 用 GCC 14 和 OpenSSL 3.5 编译 `length_ext.c` 时会有弃用警告，因为底层的 `SHA256_*` 函数已经弃用。程序照样能用。
@@ -73,7 +83,7 @@ $ gcc length_ext.c -o length_ext -lcrypto
 
 3. 发送新请求，确认你拿到了 `secret.txt` 的内容。
 
-> **Note:** 用 `curl` 发送，并把整个 URL 放在单引号里。
+> **Note:** 用 `curl` 发送，并把整个 URL 放在单引号里。如果服务器说你的 MAC 无效，就找出是哪一部分错了：你手里有密钥，所以可以像例子里那样直接计算整条新消息的哈希（攻击者做不到这一点），再比较。
 
 > **Questions:** 关于密钥，你需要知道什么？又始终不知道什么？为什么 `<padding>` 放在 `lstcmd=1` 和 `&download=secret.txt` 之间，而不放在末尾？
 

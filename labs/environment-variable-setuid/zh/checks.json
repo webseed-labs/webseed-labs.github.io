@@ -3,6 +3,7 @@
   ["~/lab is missing.", "~/lab 不存在。"],
   ["A Set-UID root program ran a program from your PATH as root.", "有一个 Set-UID root 程序以 root 身份运行了你 PATH 中的程序。"],
   ["There is no root-owned Set-UID program in ~/lab yet.", "~/lab 里还没有属于 root 的 Set-UID 程序。"],
+  ["A Set-UID root program in ~/lab ran a program from your PATH, but without root's user ID.", "~/lab 里有一个 Set-UID root 程序运行了你 PATH 中的程序，但没有 root 的用户 ID。"],
   ["The check ran out of time before it could try every program.", "检查还没试完所有程序，时间就用完了。"],
   ["No Set-UID root program in ~/lab runs a program from your PATH as root yet.", "~/lab 里还没有哪个 Set-UID root 程序会以 root 身份运行你 PATH 中的程序。"]
 ]

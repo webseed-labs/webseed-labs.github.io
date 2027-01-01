@@ -2,15 +2,18 @@
 
 在现实中，主机 V 可能离 VPN 服务器有好几跳，它的默认路由不一定能把返回的数据包带回 VPN 服务器。私有网络内的路由表必须设置好，让发往隧道另一端的数据包都去往 VPN 服务器（见[把流量路由进隧道](#concepts-routing-into-the-tunnel)）。
 
-为了模拟这种情况，删除主机 V 上的默认条目，再添加一个更具体的条目，让返回的数据包仍能到达 VPN 服务器。下面的命令删除默认条目，并添加一个新条目：
+为了模拟这种情况，删除主机 V 上的默认条目，再添加一个更具体的条目，让返回的数据包仍能到达 VPN 服务器。下面的命令删除默认条目：
 
 ```console
-// Delete the default entry
 # ip route del default
-
-// Add an entry
-# ip route add <network prefix> via <router ip>
 ```
+
+这条命令添加一个新条目：
+
+```
+ip route add <network prefix> via <router ip>
+```
+
 
 > **Note:** 在 `host1` 标签页中运行这些命令。和 SEED 一样，`<network prefix>` 和 `<router ip>` 由你来填。
 

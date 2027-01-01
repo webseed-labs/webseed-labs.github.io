@@ -9,7 +9,7 @@
 `ssh` 在 `B` 和 `A` 之间建立一条动态端口转发隧道。在主机 `B` 上运行下面的命令，在动态端口转发中，这台主机常被称为代理：
 
 ```
-$ ssh -4NT -D  <B's IP>:<B's port X>   <user id>@<A's IP>
+ssh -4NT -D  <B's IP>:<B's port X>   <user id>@<A's IP>
 ```
 
 B 的 IP 通常写 `0.0.0.0`：这样隧道会在 B 的所有接口上监听连接。
@@ -17,14 +17,14 @@ B 的 IP 通常写 `0.0.0.0`：这样隧道会在 B 的所有接口上监听连�
 用 `curl` 测试隧道。`curl` 的代理选项让它把 HTTP 请求发给在端口 `X` 上监听的代理 B。代理经隧道把数据转发到隧道的另一端主机 A，A 再把数据转发给目标网站。这种代理是 SOCKS 第 5 版，所以 URL 里写的是 `socks5h`：
 
 ```
-$ curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
+curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
 ```
 
 #### 实验任务
 
 这里 B 是 `hostb`（`192.168.20.99`），A 是 `hosta`（`10.8.0.99`，用户 `root`，密码 `dees`）。
 
-1. 在 `hostb` 上建立通往 `hosta` 的动态端口转发隧道。
+1. 在 `hostb` 上建立通往 `hosta` 的动态端口转发隧道。和任务 1 一样，命令会一直运行，不显示任何内容：不用管它，换其他终端继续。
 2. 在内部网络的主机 `B`、`B1` 和 `B2`（即 `hostb`、`hostb1` 和 `hostb2`）上，用 `curl` 经代理访问所有被屏蔽的网站。被屏蔽的网站是替身网站 `www.example.com`，以及你在任务 0 中屏蔽的两个网站。
 
 > **Questions:**
@@ -63,10 +63,11 @@ while response:
 
 #### 实验任务
 
-> **Note:** SEED 的文件是 `/home/seed/lab` 里的 `socks_client.py`。编辑之前先把它复制成另一个名字，而且不要把副本命名为 `socks.py`：否则 Python 会导入你的程序，而不是 `socks` 模块。
+> **Note:** SEED 的文件是 `/home/seed/lab` 里的 `socks_client.py`。编辑之前先把它复制成另一个名字（`cp socks_client.py my_client.py`），而且不要把副本命名为 `socks.py`：否则 Python 会导入你的程序，而不是 `socks` 模块。
 
 1. 把程序补充完整。
-2. 用它从主机 `B`、`B1` 和 `B2` 经任务 2.1 的代理访问 `http://www.example.com`。
+2. 用它从主机 `B`、`B1` 和 `B2` 经任务 2.1 的代理访问 `http://www.example.com`。每台主机看到的文件都一样，所以一份副本就够了：`python3 /home/seed/lab/my_client.py`。
+
 
 这个程序只发送 HTTP 请求，不发送 HTTPS 请求：因为有 TLS 握手，发送 HTTPS 请求要复杂得多。这个任务只需要 HTTP。
 

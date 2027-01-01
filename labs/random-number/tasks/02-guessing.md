@@ -21,7 +21,17 @@ Help Bob find Alice's key, so that he can decrypt the whole document.
    1523818800
    ```
 
-2. Write a program that tries all the possible keys, and finds Alice's.
+2. Write a program that tries all the possible keys, and finds Alice's. Make the keys as `keygen.c` does, with C's `rand()`: Python's `random` module is a different generator. For AES, use OpenSSL in C, or the `Crypto` module in Python. The two languages can work together: a C program prints the keys to a file, and a Python program reads them. This Python program encrypts one block, with values that are not Alice's:
+
+   ```python
+   from Crypto.Cipher import AES
+   key = bytes.fromhex("00112233445566778899aabbccddeeff")
+   iv  = bytes.fromhex("000102030405060708090a0b0c0d0e0f")
+   msg = bytes.fromhex("48656c6c6f2c20576f726c642121210a")
+   print(AES.new(key, AES.MODE_CBC, iv).encrypt(msg).hex())
+   # prints 68120faa5076899ff1585351512b4290
+   ```
+
 3. Write the key you find, as 32 hexadecimal digits, to `~/lab/key.txt`.
 
 > **Note:** This machine's time zone is New York (`America/New_York`), so the `date` command gives the number in the example above, and the times in this task are New York times.

@@ -6,9 +6,14 @@
 写一个程序找出密钥。可以用 `~/lab/words.txt`，它是一张英文单词表。
 
 ```
-Plaintext (21 characters): This is a top secret.
-Ciphertext (hex): 764aa26b55a4da654df6b19e4bce00f4ed05e09346fb0e762583cb7da2ac93a2
-IV (hex):         aabbccddeeff00998877665544332211
+Plaintext (21 characters):
+This is a top secret.
+
+Ciphertext (hex):
+764aa26b55a4da654df6b19e4bce00f4ed05e09346fb0e762583cb7da2ac93a2
+
+IV (hex):
+aabbccddeeff00998877665544332211
 ```
 
 几点说明：

@@ -1,6 +1,6 @@
 In this lab you build `miniVPN`, a simple VPN for Linux, in C. A Virtual Private Network (VPN) creates a private scope of communication, or a secure extension of a private network, across an insecure network such as the Internet. VPNs can be built on IPsec or on TLS; `miniVPN` uses TLS. It is simple, but it has the essential elements of a VPN.
 
-It is a good idea to finish the PKI and TLS labs first. If you only want the tunnelling half of a VPN, without the cryptography, use the VPN Tunneling Lab instead.
+This lab is a programming project: a few hundred lines of C. Finish the PKI and TLS labs first. If tunnels are new to you, do the VPN Tunneling Lab too: it builds the same tunnel in small steps, in Python. If you only want the tunnel, without the cryptography, that lab is enough.
 
 ### What a VPN provides
 

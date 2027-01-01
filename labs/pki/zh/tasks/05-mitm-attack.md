@@ -8,7 +8,7 @@
 
 你想让试图访问 `www.example.com` 的用户落到你的服务器上，而你的服务器上托管着一个假的 `www.example.com` 网站。如果目标是社交网络，假网站可以显示一个和真网站相似的登录页面。分辨不出差别的用户，可能会在假页面上输入他们的凭据，也就把凭据交给了攻击者。
 
-用任务 4 中的同一台 Apache 服务器冒充 `www.example.com`（或你选的网站）。和任务 4 一样，在 Apache 的 SSL 配置文件里加一个 `VirtualHost` 条目，把 `ServerName` 设为 `www.example.com`。其余配置可以和任务 4 相同。在现实中，你拿不到 `www.example.com` 的有效证书，所以用你自己服务器的证书。
+用任务 4 中的同一台 Apache 服务器冒充 `www.example.com`（或你选的网站）。在 Apache 的 SSL 配置文件里再加一个 `VirtualHost` 条目，把 `ServerName` 设为 `www.example.com`，结构和 `www.bank32.com` 那个相同。在现实中，你拿不到 `www.example.com` 的有效证书，所以用你自己服务器的证书。
 
 ### 步骤 2：成为中间人
 

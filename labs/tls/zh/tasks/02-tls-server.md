@@ -5,6 +5,8 @@
 
 > **Note:** 把你的 CA 的证书和密钥留在 `~/lab` 下：检查会在那里找。
 
+> **Note:** 生成两个密钥时都不要设口令（用 OpenSSL 的 `-nodes` 选项）。下面的示例服务器和签名命令都不会提示你输入口令，加密的密钥会让它们无法使用。
+
 > **Differs from SEED:** SEED 假定你从 PKI 实验带来这些文件。这里 PKI 实验运行在它自己的机器上，所以你要在本实验的机器上制作它们。
 
 ### 任务 2.a：实现一个简单的 TLS 服务器
@@ -45,6 +47,8 @@ while True:
 ```
 
 你的 CA 的证书不在 `/etc/ssl/certs` 里，你也不应该把它加进去，因为那会影响整个系统。把它放进 `./client-certs` 文件夹，并像任务 1.b 那样给它起哈希名。
+
+> **Note:** 这个示例服务器在一次连接失败时就会停止，比如客户端不信任它的证书时（它没有错误处理）。下面每做一次新的尝试之前，都用 `python3 server.py` 把它重新启动。
 
 1. 在 `server` 标签页里，进入 `/home/seed/lab/volumes`，用 `python3 server.py` 启动服务器。
 2. 在 `client` 标签页里，把 `cadir` 设为 `/etc/ssl/certs`，用任务 1 的客户端连接服务器的名字。
@@ -101,7 +105,7 @@ X.509 扩展可以给证书附加额外的字段，其中主题备用名称（SA
 
    ```
    openssl req -newkey rsa:2048 -config ./server_openssl.cnf -batch \
-               -sha256 -keyout server.key -out server.csr
+               -sha256 -nodes -keyout server.key -out server.csr
    ```
 
 3. 让你的 CA 复制这个扩展。出于安全考虑，CA 默认不会把请求里的扩展字段复制到它签发的证书中。允许复制的选项 `copy_extensions` 在 OpenSSL 的配置文件里是注释掉的，这个文件是 `/usr/lib/ssl` 里的 `openssl.cnf`。不要改这个全系统共用的文件。把它复制到你自己的文件夹，命名为 `myopenssl.cnf`，然后在副本里去掉这一行的注释：
@@ -114,7 +118,7 @@ X.509 扩展可以给证书附加额外的字段，其中主题备用名称（SA
 4. 用请求（`server.csr`）制作服务器的证书（`server.crt`）。这条命令把请求里的所有扩展字段都复制到证书中。和 PKI 实验里的命令一样，它需要配置文件 `[ CA_default ]` 部分列出的那些文件夹和文件。
 
    ```
-   openssl ca -md sha256 -days 3650 -config ./myopenssl.cnf -batch \
+   openssl ca -md sha256 -days 3650 -policy policy_anything -config ./myopenssl.cnf -batch \
               -in server.csr -out server.crt \
               -cert ca.crt -keyfile ca.key
    ```

@@ -6,17 +6,18 @@ An X.509 certificate holds data about a public key, and its issuer's signature o
 
 ### Step 1: Get a certificate from the web server
 
-1. Download the server's certificates:
+1. Download the server's certificates into a file, `certs.txt`:
 
    ```
-   $ openssl s_client -connect www.example.org:443 -showcerts
+   $ cd ~/lab
+   $ openssl s_client -connect www.example.org:443 -showcerts < /dev/null > certs.txt
    ```
 
-   The command waits for input after it connects. Press Ctrl+C to leave it, or add `< /dev/null` to the command.
+   The command waits for input after it connects, so `< /dev/null` gives it none and it ends. A few lines about the connection still appear in the terminal.
 
-2. Find the two certificates in the result. In the "Certificate chain" part, the subject field (the line that starts with `s:`) of the first certificate is `www.example.org`: this is the server's certificate. Its issuer field (the line that starts with `i:`) says who issued it. The second certificate's subject is the first one's issuer, so the second belongs to an intermediate CA. You use the CA's certificate to verify the server's.
+2. Read the file with `less certs.txt` (the arrow keys move, `q` leaves), and find the two certificates. In the "Certificate chain" part, the subject field (the line that starts with `s:`) of the first certificate is `www.example.org`: this is the server's certificate. Its issuer field (the line that starts with `i:`) says who issued it. The second certificate's subject is the first one's issuer, so the second belongs to an intermediate CA. You use the CA's certificate to verify the server's.
 
-3. Copy each certificate, from the line containing `BEGIN CERTIFICATE` to the line containing `END CERTIFICATE`, those two lines included, to a file. Call the first one `c0.pem` and the second one `c1.pem`.
+3. Copy each certificate, from the line containing `BEGIN CERTIFICATE` to the line containing `END CERTIFICATE`, those two lines included, to a file. Call the first one `c0.pem` and the second one `c1.pem`. You need not copy by hand: `grep -n CERTIFICATE certs.txt` prints the numbers of those lines, and a command such as `sed -n '5,9p' certs.txt > c0.pem` copies lines 5 to 9 into `c0.pem` (put your line numbers there).
 
 Had you got only one certificate, the server's certificate would be signed by a root CA, and you would need the root CA's certificate. Here the root CA's certificate is already trusted on this machine.
 
@@ -34,24 +35,33 @@ $ openssl x509 -in c1.pem -text -noout
 
 ### Step 3: Extract the signature from the server's certificate
 
-No OpenSSL command extracts the signature field. Print all the fields, and copy the signature block into a file.
+No OpenSSL command extracts the signature field. Print all the fields: the signature is the block of numbers at the end, after `Signature Value:`.
 
 ```
 $ openssl x509 -in c0.pem -text -noout
 ...
-Signature Algorithm: sha256WithRSAEncryption
-  84:a8:9a:11:a7:d8:bd:0b:26:7e:52:24:7b:b2:55:9d:ea:30:
-  89:51:08:87:6f:a9:ed:10:ea:5b:3e:0b:c7:2d:47:04:4e:dd:
-  ......
+    Signature Algorithm: sha256WithRSAEncryption
+    Signature Value:
+        84:a8:9a:11:a7:d8:bd:0b:26:7e:52:24:7b:b2:55:9d:ea:30:
+        89:51:08:87:6f:a9:ed:10:ea:5b:3e:0b:c7:2d:47:04:4e:dd:
+        ......
 ```
 
 The numbers above are SEED's example; yours differ. If the signature algorithm is not RSA-based, you cannot do this task with that certificate.
 
-Then remove the spaces and colons, to get a hex string for your program. `tr -d` deletes the characters you name:
+Copy that block into a file, `signature`. Here `sed` deletes every line down to `Signature Value:`, and the rest goes into the file:
 
 ```
-$ cat signature | tr -d '[:space:]:'
+$ openssl x509 -in c0.pem -text -noout | sed '1,/Signature Value/d' > signature
 ```
+
+Then remove the spaces and colons, to get a hex string for your program. `tr -d` deletes the characters you name, and `echo` ends the line:
+
+```
+$ cat signature | tr -d '[:space:]:'; echo
+```
+
+> **Note:** this string and the modulus are longer than a line of the terminal, and text copied from the terminal gets a line break where a line wraps. It is easier to let your program take its numbers as arguments (`argv`). The shell replaces `$(COMMAND)` with what the command prints: `./verify $(cat signature | tr -d '[:space:]:')`. For the modulus, `| cut -d= -f2` after the command of Step 2 leaves out `Modulus=`.
 
 ### Step 4: Extract the body of the server's certificate
 
@@ -87,6 +97,12 @@ The numbers are SEED's example; your offsets differ. The numbers at the start of
 
 ### Step 5: Verify the signature
 
-You now have the CA's public key, the CA's signature and the body of the server's certificate. Verify the signature with your own program. OpenSSL has a command that verifies a certificate for you, but this task asks for your own program; you can use `openssl verify` afterwards, to check your answer.
+You now have the CA's public key, the CA's signature and the body of the server's certificate. Verify the signature with your own program. What the CA signed is the hash with padding in front of it, in the PKCS#1 v1.5 format ([Digital signatures](#concepts-digital-signatures)): the bytes `00 01`, many `FF` bytes, `00`, a few fixed bytes that name the hash algorithm, and last the hash. `BN_bn2hex` does not print the first `00`.
+
+OpenSSL has a command that verifies a certificate for you, but this task asks for your own program. Use it afterwards, to check your answer. `-untrusted` gives it the intermediate CA's certificate:
+
+```
+$ openssl verify -untrusted c1.pem c0.pem
+```
 
 > **Questions:** What does your program compute from the signature, and how does it tell whether the signature is valid?

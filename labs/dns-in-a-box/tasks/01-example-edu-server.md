@@ -17,7 +17,7 @@ BIND 9 learns which zones it hosts from the zone entries in its configuration fi
 
 ### Step 2. Creating the zone file
 
-The zone file, `example.edu.db`, is in `/etc/bind` already. It has some records to get you started, but you need to make all the necessary changes. [Resource records](#concepts-resource-records) explains the kinds of record and how a zone file writes them.
+The zone file, `example.edu.db`, is in `/etc/bind` already, with the records below. Its name server address record, `ns.example.edu`, holds a placeholder, `1.2.3.4`: change it to this server's real address, `10.9.0.65`, so the `NS` record points to the server that is running. The host addresses (`1.2.3.5` and the rest) are made-up addresses for this lab; leave them as they are. [Resource records](#concepts-resource-records) explains the kinds of record and how a zone file writes them.
 
 ```
 $TTL 3D
@@ -33,7 +33,7 @@ $TTL 3D
 ns.example.edu  IN   A     1.2.3.4
 
 
-; IP addresses for the hostnames in the example.du domain
+; IP addresses for the hostnames in the example.edu domain
 @       IN      A     1.2.3.5
 www     IN      A     1.2.3.5
 xyz     IN      A     1.2.3.6

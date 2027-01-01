@@ -2,21 +2,31 @@ The `rsh` server uses two files to decide who may run commands: `/etc/hosts.equi
 
 Shimomura often ran remote commands on X-Terminal from the trusted server. To avoid typing a password, he created a `.rhosts` file on X-Terminal holding the trusted server's IP address. The `.rhosts` file must be at the top level of the user's home directory, and writable **only by the owner**.
 
-1. Set up the `.rhosts` file on X-Terminal. In the `x-terminal` tab you are root: these commands switch to the `seed` account and make the file. Put the trusted server's IP address, `10.9.0.6`, in place of `[Server's IP address]`.
+1. Set up the `.rhosts` file on X-Terminal. In the `x-terminal` tab you are root. Switch to the `seed` account:
 
    ```console
-   # su seed          <- switch to the seed account
+   # su seed
+   ```
+
+   Then, as `seed`, create the file in seed's home directory. This writes the trusted server's IP address, `10.9.0.6`, into it:
+
+   ```console
    $ cd               <- go to seed's home directory
    $ touch .rhosts    <- create an empty file
-   $ echo [Server's IP address] > .rhosts
+   $ echo 10.9.0.6 > .rhosts
    $ chmod 644 .rhosts
    ```
 
-2. Check your setup from the trusted server, in the `trusted` tab. Put X-Terminal's IP address, `10.9.0.5`, in place of `[X-Terminal's IP]`.
+2. Check your setup from the trusted server, in the `trusted` tab. Switch to the `seed` account there too:
 
    ```console
-   # su seed          <- switch to the seed account
-   $ rsh [X-Terminal's IP] date
+   # su seed
+   ```
+
+   Then run `date` on X-Terminal, `10.9.0.5`, through `rsh`:
+
+   ```console
+   $ rsh 10.9.0.5 date
    ```
 
 If the command prints the date and time, your configuration works. If you see `Authentication Failure`, something in your setup is wrong. A common mistake is the permission on `.rhosts`: make sure only its owner can write to it.

@@ -19,6 +19,8 @@ So if attackers spoof the response from the other DNS servers, the local DNS ser
    root@local-server:/# cat /var/cache/bind/dump.db
    ```
 
+> **Note:** your spoofed reply and the real one race, and the real one sometimes wins, most often on the first lookup after you start your program. If the answer, or the cache, still shows the real address, keep your program running, run `rndc flush` in the `local-server` tab, and look the name up again. It usually wins on the next try.
+
 > **Questions:** Stop your program, and run `dig www.example.com` in the `user` tab again. What answer does the user get, and where does it come from? How long will that answer last? See [Cache poisoning](#concepts-cache-poisoning).
 
 > **Check:** the Check passes when the local DNS server's cache holds `www.example.com` with an address that is not the real one (`93.184.216.34`). It dumps the cache itself and never flushes it. It also needs `local-server`'s configuration and its running DNS server to be as the lab made them: a cache that was filled by changing the server does not count.

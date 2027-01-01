@@ -31,11 +31,19 @@ unsigned char xyz[200] = {
 }
 ```
 
+This prints the 200 values, for you to copy into the program:
+
+```
+$ python3 -c 'print(("0x41, " * 10 + "\n") * 20)'
+```
+
+Save the program as `prog.c` in `~/lab`, and compile it with `gcc prog.c`. `gcc` calls the executable `a.out`; run it with `./a.out`.
+
 ### Guidelines
 
 1. Pick two locations inside the array. They split the executable into three parts: a prefix, a 128-byte region and a suffix. The prefix's length must be a multiple of 64 bytes.
 
-2. Run `md5collgen` on the prefix, to make two outputs with the same hash. Call the 128 bytes that follow the prefix in each output `P` and `Q`. Then:
+2. Run `md5collgen` on the prefix, to make two outputs with the same hash. This can take up to three minutes, and it may print nothing for most of them. Call the 128 bytes that follow the prefix in each output `P` and `Q`. Then:
 
    ```
    MD5 (prefix ‖ P) = MD5 (prefix ‖ Q)
@@ -47,21 +55,21 @@ unsigned char xyz[200] = {
    MD5 (prefix ‖ P ‖ suffix) = MD5 (prefix ‖ Q ‖ suffix)
    ```
 
-3. Replace the 128 bytes of the array between your two locations with `P` in one file and `Q` in the other. The two programs have the same hash, and each prints its own array.
+3. Replace the 128 bytes of the array between your two locations with `P` in one file and `Q` in the other. The two programs have the same hash, and each prints its own array. A file that you put together from pieces is not executable yet: `chmod +x FILE` makes it so.
 
 ### Tools
 
-Use `hexedit` or `xxd` to look at the executable and find the array. `head` and `tail` split a binary file at any place, and `cat` joins the pieces:
+Use `hexedit` or `xxd` to look at the executable and find the array: `xxd a.out | grep AAAA` prints only the lines that show your `A`s. `head` and `tail` split a binary file at any place, and `cat` joins the pieces. The numbers here are examples; work out your own:
 
 ```
-$ head -c 3200 a.out > prefix
-$ tail -c 100 a.out > suffix
-$ tail -c +3300 a.out > suffix
+head -c 3200 a.out > prefix
+tail -c 100 a.out > suffix
+tail -c +3300 a.out > suffix
 ```
 
-The first command saves the first 3200 bytes of `a.out` in `prefix`. The second saves the last 100 bytes in `suffix`. The third saves the data from the 3300th byte to the end of the file in `suffix`.
+The first command saves the first 3200 bytes of `a.out` in `prefix`. The second saves the last 100 bytes in `suffix`. The third saves the data from the 3300th byte to the end of the file in `suffix`. For bytes in the middle, join the two: `tail -c +3300 a.out | head -c 50 > middle` saves the 50 bytes from the 3300th on.
 
-> **Note:** For a range of bytes, `xxd -s OFFSET -l LENGTH` or `dd` are handy.
+> **Note:** `xxd` and `hexedit` show offsets in hexadecimal and count from 0. `head` and `tail` take decimal numbers, and `tail -c +N` counts from 1, so the 3300th byte is the one at offset 3299. The shell converts for you: `echo $((0xce3))` prints 3299.
 
 > **Differs from SEED:** SEED uses the bless hex editor, whose "Select Range" menu item picks a block of bytes. Here you use `hexedit` or `xxd`. The Check is an extra.
 

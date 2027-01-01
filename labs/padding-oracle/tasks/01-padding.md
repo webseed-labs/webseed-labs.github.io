@@ -13,6 +13,8 @@ The attack in the next tasks works on padding, so first look at the padding itse
    $ openssl enc -aes-128-cbc -d -nopad -in C -out P_new
    ```
 
+   `openssl` makes the key from a password, and asks for it three times: twice to encrypt, once to decrypt. Type any password, the same one each time; nothing appears as you type. Its warning about `deprecated key derivation` does not matter here.
+
 3. Padding may not be printable, so show each decrypted file in hexadecimal:
 
    ```

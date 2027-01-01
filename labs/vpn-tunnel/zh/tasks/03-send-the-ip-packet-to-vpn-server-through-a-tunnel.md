@@ -26,7 +26,7 @@ while True:
 
 ### 客户端程序 `tun_client.py`
 
-把你的 TUN 程序 `tun.py` 改名为 `tun_client.py`。通过 UDP 向另一台计算机发送数据，是标准的套接字编程。把程序中的 `while` 循环换成下面的代码。把 `SERVER_IP` 和 `SERVER_PORT` 换成 VPN 服务器上服务器程序的 IP 地址和端口：`10.9.0.11` 和 `9090`。
+把你的 TUN 程序 `tun.py` 改名为 `tun_client.py`（`mv tun.py tun_client.py`）。通过 UDP 向另一台计算机发送数据，是标准的套接字编程。把程序中的 `while` 循环换成下面的代码。把 `SERVER_IP` 和 `SERVER_PORT` 换成 VPN 服务器上服务器程序的 IP 地址和端口：`10.9.0.11` 和 `9090`。
 
 ```python
 # Create UDP socket
@@ -42,7 +42,7 @@ while True:
 
 ### 测试
 
-> **Note:** `client` 和 `router` 分别是 VPN 客户端和服务器，两个标签页都是 root shell。
+> **Note:** `client` 和 `router` 分别是 VPN 客户端和服务器，两个标签页都是 root shell。在每个标签页里，先进入程序所在的文件夹：`cd /home/seed/lab/volumes`。
 
 1. 在 `router` 标签页中运行 `./tun_server.py`。
 2. 在 `client` 标签页中运行 `./tun_client.py`。
@@ -53,8 +53,12 @@ while True:
 
 你的目标是通过隧道访问私有网络 `192.168.60.0/24` 中的主机，所以发往主机 V 的 ping 必须经过隧道。这是路由的工作：发往 `192.168.60.0/24` 网络的数据包必须路由到 TUN 接口，也就交给了 `tun_client.py`。下面的命令演示了如何向路由表添加一个条目：
 
-```console
-# ip route add <network> dev <interface> via <router ip>
+```
+ip route add <network> dev <interface> via <router ip>
 ```
 
-在 `client` 上添加这条路由。然后再 `ping` 一次 `192.168.60.0/24` 中的某个 IP 地址，确认 `tun_server.py` 经隧道收到了 ICMP 数据包。
+
+TUN 接口后面是你的程序，不是路由器，所以不要写 `via <router ip>`。
+
+在 `client` 上添加这条路由。它和接口一样，`tun_client.py` 一停止就会消失。所以命令成功之后，也把它加进程序，就像任务 2.b 那样。然后再
+ `ping` 一次 `192.168.60.0/24` 中的某个 IP 地址，确认 `tun_server.py` 经隧道收到了 ICMP 数据包。

@@ -5,6 +5,8 @@ Your TLS server runs on the `server` machine (`10.9.0.43`). First make a certifi
 
 > **Note:** keep your CA's certificate and key under `~/lab`: the Checks look there.
 
+> **Note:** make both keys without a passphrase (OpenSSL's `-nodes` option). The sample server and the signing command below do not prompt for one, so an encrypted key stops them.
+
 > **Differs from SEED:** SEED assumes you bring these files from the PKI lab. Here the PKI lab runs on its own machine, so you make them in this one.
 
 ### Task 2.a: Implement a simple TLS server
@@ -45,6 +47,8 @@ while True:
 ```
 
 Your CA's certificate is not in `/etc/ssl/certs`, and you should not add it there, because that affects the whole system. Put it in the `./client-certs` folder instead, and give it its hash name as in Task 1.b.
+
+> **Note:** this sample server stops when a connection fails, for example when a client does not trust its certificate (it has no error handling). Start it again with `python3 server.py` before each new attempt below.
 
 1. In the `server` tab, go to `/home/seed/lab/volumes` and start the server with `python3 server.py`.
 2. In the `client` tab, connect your Task 1 client to the server's name with `cadir` set to `/etc/ssl/certs`.
@@ -101,7 +105,7 @@ X.509 extensions attach extra fields to a certificate, and the Subject Alternati
 
    ```
    openssl req -newkey rsa:2048 -config ./server_openssl.cnf -batch \
-               -sha256 -keyout server.key -out server.csr
+               -sha256 -nodes -keyout server.key -out server.csr
    ```
 
 3. Let your CA copy the extension. By default a CA does not copy a request's extension fields into the certificate it signs, for security reasons. The option that allows it, `copy_extensions`, is commented out in OpenSSL's configuration file, `openssl.cnf` in `/usr/lib/ssl`. Do not change that system-wide file. Copy it to your own folder as `myopenssl.cnf`, and uncomment this line in the copy:
@@ -114,7 +118,7 @@ X.509 extensions attach extra fields to a certificate, and the Subject Alternati
 4. Make the server's certificate (`server.crt`) from the request (`server.csr`). This command copies all the request's extension fields into the certificate. Like the PKI lab's, it needs the folders and files that the `[ CA_default ]` section of the configuration names.
 
    ```
-   openssl ca -md sha256 -days 3650 -config ./myopenssl.cnf -batch \
+   openssl ca -md sha256 -days 3650 -policy policy_anything -config ./myopenssl.cnf -batch \
               -in server.csr -out server.crt \
               -cert ca.crt -keyfile ca.key
    ```

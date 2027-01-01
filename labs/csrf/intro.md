@@ -6,41 +6,21 @@ Three websites are already running on this machine: the vulnerable Elgg site, th
 - `www.example32.com`, at `10.9.0.5`: the defence site, from `/var/www/defense`.
 - `www.attacker32.com`, at `10.9.0.105`: the attacker's site, from `/home/seed/lab/attacker`.
 
-Elgg's MySQL database is at `10.9.0.6`. `/etc/hosts` already maps the three names, as SEED's DNS setup asks:
-
-```
-10.9.0.5        www.seed-server.com
-10.9.0.5        www.example32.com
-10.9.0.105      www.attacker32.com
-```
+Elgg's MySQL database is at `10.9.0.6`. `/etc/hosts` already maps the three names, as SEED's DNS setup asks.
 
 ### The Elgg site
 
-Apache's configuration for Elgg is SEED's `apache_elgg.conf`; it names the site's URL and the folder of its code:
-
-```
-<VirtualHost *:80>
-     DocumentRoot /var/www/elgg
-     ServerName   www.seed-server.com
-     <Directory /var/www/elgg>
-          Options FollowSymlinks
-          AllowOverride All
-          Require all granted
-     </Directory>
-</VirtualHost>
-```
-
-Elgg's files are on this machine: edit them with `sudo`. PHP uses a changed file within two seconds. After you change Apache's configuration, restart Apache with `sudo apache2ctl graceful`.
+Apache's configuration for Elgg is SEED's `/etc/apache2/sites-available/apache_elgg.conf`. Elgg's files are on this machine: edit them with `sudo`. PHP uses a changed file within two seconds. After you change Apache's configuration, restart Apache with `sudo apache2ctl graceful`.
 
 ### The attacker's site
 
-The attacker's website serves the folder `~/lab/attacker` (that is, `/home/seed/lab/attacker`), so the web pages you put in that folder are hosted by the attacker's website at once. It already holds SEED's code skeletons: `addfriend.html` and `editprofile.html` for Tasks 2 and 3, `index.html`, which links to both, and `testing.html` for Task 5.
+The attacker's site serves the folder `~/lab/attacker`: a web page you put there is online at once. It already holds SEED's code skeletons: `addfriend.html` and `editprofile.html` for Tasks 2 and 3, `index.html`, which links to both, and `testing.html` for Task 5.
 
-It serves the files there as they are (no PHP, and no symbolic links), which is all the tasks need. It also answers at `http://10.9.0.105/`.
+It serves the files as they are (no PHP, no symbolic links). It also answers at `http://10.9.0.105/`.
 
 ### Firefox
 
-Firefox is in the Browser tab, and its home page is Elgg. It is Firefox ESR 153, set to accept all cookies: Task 2 says why. To inspect HTTP requests and debug JavaScript, use Firefox's own Developer Tools, as SEED recommends: Task 1 shows how. Firefox's settings say "Your browser is being managed by your organization": that is WebSeed's policy, which also locks a few settings.
+Firefox is in the Browser tab, and its home page is Elgg. It is Firefox ESR 153, set to accept all cookies: Task 2 says why. To inspect HTTP requests and debug JavaScript, use its Developer Tools: Task 1 shows how. Its settings say "Your browser is being managed by your organization": that is WebSeed's policy, which also locks a few settings.
 
 ### MySQL database
 
@@ -62,7 +42,7 @@ Elgg has these user accounts:
 | charlie | seedcharlie |
 | samy | seedsamy |
 
-You are the attacker, Samy. The Checks play the victim, Alice.
+You are the attacker, Samy. The Checks play the victim, Alice. To change user, open Elgg's own menu, the ☰ in its blue bar, and choose **Log out**. The menu also has your **Profile** and, further down, **Members**: all the users.
 
 ### The Checks
 

@@ -34,11 +34,14 @@ iptables -A FORWARD -i eth1 -d 93.184.216.0/24 -j DROP
 - 第三条规则丢弃其他所有进来的 TCP 数据包，即既不满足第一条规则、也不满足第二条规则的数据包。
 - 第四条规则是出站规则。它阻止内部主机向 `93.184.216.0/24`（`www.example.com` 所在的网络）发送数据包。
 
+在每条命令里，`-A FORWARD` 把规则加到 `FORWARD` 链的末尾，这条链处理穿过路由器的数据包。后面是条件：`-i` 是数据包进来的接口，`-p` 是协议，`--dport` 是目的端口，`-d` 是目的地址。`-j` 说明怎样处理满足全部条件的数据包。
+
 ### 实验任务
 
-1. 再屏蔽两个网站：直接在 `router` 上为它们添加防火墙规则。这两个网站是替身网站 `www.example.net` 和 `www.example.org`，它们的地址在 `/etc/hosts` 里。后面的任务会用到它们。（大多数热门的真实网站有好几个 IP 地址，而且这些地址时常会变；每个替身网站只有一个。）
-2. 检查每个网站都被屏蔽了：从 `hostb1` 用 `curl` 访问它。
-3. 检查所有入站和出站规则都按预期工作。例如，在 `hosta1`（`seedsh hosta1`）上运行 `telnet 192.168.20.5`，连接 `hostb1` 的 telnet 服务器。在 `hosta` 上运行 `ssh root@192.168.20.99`（密码 `dees`）。在 `hostb1` 上运行 `curl www.example.com`。
+1. 再屏蔽两个网站：直接在 `router` 上（`router` 标签页里）为它们添加防火墙规则。这两个网站是替身网站 `www.example.net` 和 `www.example.org`，它们的地址在 `/etc/hosts` 里。后面的任务会用到它们。（大多数热门的真实网站有好几个 IP 地址，而且这些地址时常会变；每个替身网站只有一个。）如果某条规则写错了，`iptables -L FORWARD -n --line-numbers` 会给规则编号，`iptables -D FORWARD 5` 删除第 5 条。
+2. 检查每个网站都被屏蔽了：从 `hostb1` 用 `curl` 访问它。连接被拦下时，命令会一直等待，不再显示任何内容：按 Ctrl+C 停止。
+3. 检查所有入站和出站规则都按预期工作。例如，在 `hosta1`（在 `seed@VM` 标签页里运行 `seedsh hosta1`）上运行 `telnet 192.168.20.5`，连接 `hostb1` 的 telnet 服务器。在 `hosta` 上运行 `ssh root@192.168.20.99`（密码 `dees`）。在 `hostb1` 上运行 `curl www.example.com`。要离开已连上的 `telnet`，先按 Ctrl+]，再输入 `quit`；`exit` 离开 `ssh`。
+
 
 > **Questions:** 这些连接中哪些能通过？每个连接由哪条规则决定？`hostb1` 能向外 telnet 到 `hosta`（`10.8.0.99`）吗？为什么？
 

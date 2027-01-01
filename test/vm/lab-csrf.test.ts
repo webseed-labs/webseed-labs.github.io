@@ -128,6 +128,7 @@ describe("Cross-Site Request Forgery Attack lab", { timeout: 1_800_000 * SLACK }
     const prefs = await sh(m.vm, "cat /home/seed/.mozilla/webseed/user.js");
     assert.match(prefs, /browser\.startup\.homepage", "http:\/\/www\.seed-server\.com\/"/);
     assert.match(prefs, /^user_pref\("network\.cookie\.cookieBehavior", 0\);$/m);
+    assert.match(prefs, /^user_pref\("devtools\.netmonitor\.persistlog", true\);$/m); // Task 1: the login request stays in the list
     // What Checks 02 and 03 reset: SEED's database has no friendships and no profile data.
     assert.equal(await sql("SELECT (SELECT count(*) FROM elgg_annotations) + (SELECT count(*) FROM elgg_entity_relationships WHERE relationship = 'friend')"), "0\n");
   });

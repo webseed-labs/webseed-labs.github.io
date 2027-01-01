@@ -1,12 +1,13 @@
-`openssl enc` encrypts and decrypts files. Its general form is:
+`openssl enc` encrypts and decrypts files. In `~/lab`, make a file and encrypt it with AES in CBC mode:
 
 ```
-$ openssl enc -ciphertype -e -in plain.txt -out cipher.bin \
+$ echo "Any text you like" > plain.txt
+$ openssl enc -aes-128-cbc -e -in plain.txt -out cipher.bin \
       -K 00112233445566778889aabbccddeeff \
       -iv 0102030405060708
 ```
 
-Replace `-ciphertype` with a cipher and mode, such as `-aes-128-cbc`, `-bf-cbc` or `-aes-128-cfb`. Try at least three. `openssl enc -list` lists the ciphers, and `openssl enc -help` lists the options. Common options:
+For another cipher and mode, replace `-aes-128-cbc`, for example with `-aes-128-cfb` or `-bf-cbc`. Try at least three, and decrypt each result to check that you get your file back. `openssl enc -list` lists the ciphers, and `openssl enc -help` lists the options. Common options:
 
 - `-in FILE`, `-out FILE`: the input and output files
 - `-e`, `-d`: encrypt, decrypt

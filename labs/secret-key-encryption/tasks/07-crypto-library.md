@@ -6,9 +6,14 @@ You are given a plaintext and its ciphertext, and must find the key. You know th
 Write a program that finds the key. `~/lab/words.txt` is an English word list you can use.
 
 ```
-Plaintext (21 characters): This is a top secret.
-Ciphertext (hex): 764aa26b55a4da654df6b19e4bce00f4ed05e09346fb0e762583cb7da2ac93a2
-IV (hex):         aabbccddeeff00998877665544332211
+Plaintext (21 characters):
+This is a top secret.
+
+Ciphertext (hex):
+764aa26b55a4da654df6b19e4bce00f4ed05e09346fb0e762583cb7da2ac93a2
+
+IV (hex):
+aabbccddeeff00998877665544332211
 ```
 
 Notes:

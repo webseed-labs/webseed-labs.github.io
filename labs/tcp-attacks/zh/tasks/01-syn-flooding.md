@@ -50,6 +50,8 @@ root@victim:~# sysctl net.ipv4.tcp_max_syn_backlog
   root@victim:~# ss -n state syn-recv sport = :23 | wc -l
   ```
 
+  在这个内核上，`ss` 会先打印一行无害的 `RTNETLINK answers: Invalid argument`，再给出计数；`netstat` 不会。
+
 > **Note:** 这台机器是模拟出来的，所以 Python 在这里发包比在 SEED 的虚拟机上慢。你可能需要同时运行更多份程序。
 
 > **Questions:** 要达到不错的成功率，你需要同时运行几份程序？攻击进行时，你数到多少个半开连接？这个数和队列大小相比如何？

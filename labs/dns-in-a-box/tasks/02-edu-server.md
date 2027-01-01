@@ -9,7 +9,7 @@ zone "edu" {
 
 ### Creating the zone file
 
-The zone file `edu.db` exists, but it is incomplete: make all the necessary changes.
+The zone file `edu.db` exists, but it is incomplete. Its name server address record, `a.tld-edu-servers.edu`, holds a placeholder, `1.1.1.1`: change it to this server's real address, `10.9.0.60`.
 
 Every domain in `edu` must register its name servers with this TLD server, or nobody can find them. As an example, `edu.db` has two records for the `syr.edu` domain. Its `NS` record names the domain's name server, and its `A` record gives that name server's IP address. The records are real data: they stand for `syr.edu` having registered with your `edu` server. [Delegation and glue](#concepts-delegation-and-glue) explains what the two records do.
 

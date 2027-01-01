@@ -28,7 +28,16 @@ The length field is big-endian. For a message of `0x012345` bits, it is:
 
 2. Construct its padding: `\x80`, the `0` bytes, and the length field.
 
-3. Encode the padding for a URL: write every byte with `%` in place of `\x`, so `\x80` becomes `%80`. The server turns the encoded bytes back into binary bytes. For example:
+3. Check that you have the right number of bytes. The terminal's `printf` turns `\x80` into that one byte, and `wc -c` counts bytes. For the example above:
+
+   ```
+   $ printf 'This is a test message\x80\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xB0' | wc -c
+   64
+   ```
+
+   Your padded message must also give a multiple of 64.
+
+4. Encode the padding for a URL: write every byte with `%` in place of `\x`, so `\x80` becomes `%80`. The server turns the encoded bytes back into binary bytes. For example:
 
    ```
    "\x80\x00\x00\x99" should be encoded as "%80%00%00%99"

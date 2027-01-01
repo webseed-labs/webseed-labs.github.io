@@ -26,6 +26,8 @@ Say an office LAN has two routers: R1, the default gateway of every PC, and R2, 
 
 The PC then sends its later packets for that server straight to R2. On Linux, the routing table does not change: the kernel keeps the new first hop in its routing cache, which wins over the table until the entry expires, after about five minutes. `ip route show cache` lists these entries.
 
+A redirect is an ICMP message of type 5. Its code says which kind it is: code 1, a host redirect, names a better router for a single destination, which is the kind this lab uses.
+
 ### Forged redirects
 
 ICMP has no authentication. Nothing in a redirect proves who sent it, and its source address is just a field the sender fills in. So any machine on the LAN can send a host a redirect. If the host believes it, it sends its packets for that destination to the first hop the redirect names, such as a machine the attacker controls.

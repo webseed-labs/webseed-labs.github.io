@@ -1,6 +1,7 @@
 Packets now reach `tun_server.py` through the tunnel, but they stop there. In this task the server hands each one to its kernel, which routes it on towards its final destination. As in Task 2, a TUN interface does that. Change `tun_server.py` so that it does the following:
 
-- Create a TUN interface and configure it.
+- Create a TUN interface and configure it. Give it an address of its own in the same network, such as `192.168.53.1/24`. With the client's address, the server's kernel would drop the client's packets.
+
 - Get the data from the socket interface, and treat the received data as an IP packet.
 - Write the packet to the TUN interface.
 

@@ -14,14 +14,14 @@ root:x:0:0:root:/root:/bin/bash
 
 > **Note:** 攻击可能意外清空 `/etc/passwd`：SEED 的一些学生就遇到过，原因可能是操作系统内核内部的竞态条件问题。没有密码文件，你就再也无法登录。SEED 要你做的副本已经在 `/var/lib/seed/passwd.orig`。要用它恢复 `/etc/passwd`，运行 `sudo cp /var/lib/seed/passwd.orig /etc/passwd`。
 
-1. 以超级用户身份，把这个条目添加到 `/etc/passwd` 的末尾：
+1. 以超级用户身份，把这个条目添加到 `/etc/passwd` 的末尾。用 `sudo nano /etc/passwd` 打开文件，在末尾加上这一行，然后保存（Ctrl+X，再按 Y 和回车）：
 
    ```
    test:U6aMy0wojraho:0:0:test:/root:/bin/bash
    ```
 
 2. 登录 `test` 账户：运行 `su test`。它会要求输入密码：在提示处直接按回车。
-3. 检查你是否拥有 root 权限。
+3. 检查你是否拥有 root 权限：运行 `id`。它打印你的用户 ID，`uid=0(root)` 表示你是 root。
 4. 退出 `test` 账户，再从密码文件中删除这个条目。
 
 > **Questions:** 你能不输入密码就登录 `test` 账户吗？你有 root 权限吗？

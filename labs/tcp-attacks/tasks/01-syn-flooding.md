@@ -50,6 +50,8 @@ Your attack will very likely fail at first. Apart from the TCP cache, these are 
   root@victim:~# ss -n state syn-recv sport = :23 | wc -l
   ```
 
+  On this kernel `ss` prints a harmless `RTNETLINK answers: Invalid argument` before its count; `netstat` does not.
+
 > **Note:** this machine is emulated, so Python sends packets more slowly here than on SEED's virtual machine, and you may need more copies of your program running at once.
 
 > **Questions:** How many copies of your program do you need for a reasonable success rate? While the attack runs, how many half-open connections do you count, and how does that compare with the queue's size?

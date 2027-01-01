@@ -54,7 +54,7 @@ Repeat Task 2.1 without the webpage, with a command-line tool such as `curl`, wh
 $ curl 'www.seed-server.com/unsafe_home.php?username=alice&Password=11'
 ```
 
-Encode any special characters in the `username` and `Password` fields, or they can change the meaning of your request: a single quote is `%27`, and a space is `%20`. In this task you do need this encoding.
+Encode any special characters in the `username` and `Password` fields, or they can change the meaning of your request: a single quote is `%27`, and a `#` is `%23`. In this task you do need this encoding.
 
 ### Task 2.3: Append a new SQL statement
 

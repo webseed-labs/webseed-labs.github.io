@@ -26,9 +26,11 @@ $ sudo ln -sf /bin/zsh /bin/sh
 
 > **Note:** on this machine too, `/bin/sh` is `dash` at the start, and `zsh` is installed, so the commands above work as written. Build and Set-UID your program in `~/lab`, because `/tmp` does not honour the Set-UID bit here.
 
-1. Save the program above, with `#include <stdlib.h>` added at the top: the listing leaves it out, and GCC 14 needs it for `system()`. Compile it, change its owner to root, and make it a Set-UID program, as in Task 5.
+1. Save the program above as `myls.c`, with `#include <stdlib.h>` added at the top: the listing leaves it out, and GCC 14 needs it for `system()`. Compile it, change its owner to root, and make it a Set-UID program, as in Task 5.
 2. Link `/bin/sh` to `/bin/zsh` with the command above.
-3. Try to get the Set-UID program to run your own malicious code, instead of `/bin/ls`.
+3. Try to get the Set-UID program to run your own malicious code, instead of `/bin/ls`. The code only has to show whose privileges it has: the `id` command prints them, with `euid=0(root)` when the effective user ID is root's. If you write a script, start it with `#!/bin/sh`, not `#!/bin/bash`: Bash drops the privilege as `dash` does.
+
+Afterwards, close this terminal and open a new one with **+**: with your `PATH`, `ls` runs your code here too.
 
 > **Questions:** Does your code run in place of `/bin/ls`? If it does, does it run with root's privilege? Explain why.
 

@@ -1,10 +1,10 @@
-In Task 2 the user has to click the button to set the dangerously high temperature, and users are unlikely to do that. Here the attack does it by itself, from a page SEED has made for this:
+In Task 2 the user must click the button, which users are unlikely to do. Here the attack does it by itself, from a page SEED made for this:
 
 ```
 http://www.attacker32.com
 ```
 
-Load the page in Firefox: it shows a timer that counts down from 10 to 0. When the timer reaches 0, the page's JavaScript code sends the set-temperature request to `http://www.attacker32.com`, and sets the timer back to 10. Use DNS rebinding so that, once the timer reaches 0, the thermostat's temperature is set to 88 Celsius.
+Load the page in Firefox: it shows a timer counting down from 10 to 0. At 0, its JavaScript sends the set-temperature request to `http://www.attacker32.com`, then resets the timer to 10. Rebind as in Task 2: start with the name at the attacker's web server so the user loads this page, then remap it to the IoT device, so that at 0 the thermostat is set to 88 Celsius.
 
 > **Questions:** Which of the [Defences](#concepts-defences) would stop this attack on the thermostat, and why?
 

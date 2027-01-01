@@ -6,12 +6,14 @@ In the real attack, the trusted server's MAC address was already in X-Terminal's
 
 To simplify the task:
 
+> **Note:** these steps need the root shell. Task 0 left the `x-terminal` and `trusted` tabs in the `seed` account; type `exit` in each tab to return to root.
+
 1. Read the trusted server's MAC address, in the `trusted` tab: it is on the `link/ether` line of `ip link show eth0`. Do this before you mute the machine.
 2. Ping the trusted server once from X-Terminal, in the `x-terminal` tab: `ping -c 1 10.9.0.6`. Then make sure its MAC address is in the cache: `arp -n` shows the ARP cache.
-3. The operating system can delete a cache entry if it fails to reach a destination with the cached MAC address. So add a permanent entry to X-Terminal's ARP cache: run this as root in the `x-terminal` tab, with the trusted server's IP address, `10.9.0.6`, and its MAC address.
+3. The operating system can delete a cache entry if it fails to reach a destination with the cached MAC address. So add a permanent entry to X-Terminal's ARP cache. Run this as root in the `x-terminal` tab, with the trusted server's MAC address, the one you read in step 1, in place of `<Server's MAC>`:
 
-   ```console
-   # arp -s [Server's IP] [Server's MAC]
+   ```
+   arp -s 10.9.0.6 <Server's MAC>
    ```
 
 4. Stop the trusted server: mute it from its own tab (`trusted`) with `ip link set eth0 down`.

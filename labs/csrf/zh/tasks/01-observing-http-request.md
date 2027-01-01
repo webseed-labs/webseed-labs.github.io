@@ -1,16 +1,16 @@
-要伪造请求，你得知道真实的请求长什么样：它的 URL、方法和参数。Firefox 的开发者工具会显示网页发出的每个请求，也能帮你调试任务 3 里写的 JavaScript。这个任务让你熟悉它们。
+要伪造请求，你得知道真实的请求长什么样：它的 URL、方法和参数。Firefox 的开发者工具会显示网页发出的每个请求，也能帮你调试任务 3 里写的 JavaScript。
 
 ### 指南：用 Web 开发者工具查看 HTTP 头部
 
-在“浏览器”标签页里打开网络工具：
+在“浏览器”标签页里打开网络工具（第一次要等几秒）：
 
 ```
 Click Firefox's top right menu (☰) --> More tools --> Web Developer Tools --> Network
 ```
 
-1. 打开网络工具后，登录 Elgg。工具会列出让你登录的 POST 请求 `/action/login`。
+1. 打开网络工具后，登录 Elgg。工具会列出每个请求，一个页面就有 20 个以上：点列表上方的 **HTML** 和 **XHR**，去掉图片、样式和脚本。让你登录的 POST 请求 `/action/login` 在列表里叫 `login`。
 2. 点击这个请求，右侧窗格会打开它的详细信息。**Headers** 标签页显示 URL、方法、Cookie，以及请求头和响应头。**Request** 标签页显示它发送的参数，其中有 `username` 和 `password`。
-3. 用同样的方法捕获 GET 请求：在 Elgg 里点一个链接，看它发出的请求。
+3. 用同样的方法捕获 GET 请求：在 Elgg 里点一个链接，看它发出的请求。垃圾桶图标清空列表。
 
 要放大工具里的小字，先在工具里任意位置点一下，再按 `Ctrl` 和 `+`。
 
@@ -18,13 +18,7 @@ Click Firefox's top right menu (☰) --> More tools --> Web Developer Tools --> 
 
 ### 指南：调试 JavaScript
 
-Firefox 的控制台会显示你写的 JavaScript 有哪些错误、错在哪里。打开它：
-
-```
-Click Firefox's top right menu (☰) --> More tools --> Web Developer Tools --> Console
-```
-
-在顶部的过滤按钮里选 **Errors**，想看警告的话再选 **Warnings**。每条错误消息的右侧写着引起错误的那一行：点击行号就能跳到代码里的那个位置。
+同一组工具的 **Console**（控制台）标签页会显示你写的 JavaScript 有哪些错误、错在哪里。在顶部的过滤按钮里选 **Errors**，想看警告的话再选 **Warnings**。每条错误消息的右侧写着引起错误的那一行：点击行号就能跳到代码里的那个位置。
 
 > **Note:** 用 Firefox 的菜单打开这些工具。`Ctrl+Shift+K` 之类的快捷键可能先被你自己的浏览器截走，到不了“浏览器”标签页里的 Firefox。
 

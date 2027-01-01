@@ -1,13 +1,13 @@
 ### Networks and hosts
 
-The network `10.8.0.0/24` is the external network, and `192.168.20.0/24` is the internal network. A router with a firewall joins them. The machines are hosts (network namespaces, WebSeed's stand-in for containers), each with a root shell in its own tab.
+The network `10.8.0.0/24` is the external network, and `192.168.20.0/24` is the internal network. A router with a firewall joins them. The machines are hosts (network namespaces, WebSeed's stand-in for containers), each with a root shell.
 
 - `hosta` (host A) at `10.8.0.99`, `hosta1` (A1) at `10.8.0.5` and `hosta2` (A2) at `10.8.0.6`: external machines. `hosta` runs `sshd`, and its IP forwarding is on.
 - `hostb` (host B) at `192.168.20.99`, `hostb1` (B1) at `192.168.20.5` and `hostb2` (B2) at `192.168.20.6`: internal machines. Their default route is `router`. `hostb` runs `sshd`, and its IP forwarding is on.
 - `router` at `10.8.0.11` (`eth0`, external) and `192.168.20.11` (`eth1`, internal): the NAT and the firewall. It has SEED's rules from Task 0.
 - The VM itself, `10.8.0.1`, is the gateway to the Internet. Packets to the Internet from both networks are routed to it.
 
-`seedsh HOST` opens a shell in any host from any terminal, and `seedhosts` lists them.
+`router`, `hosta`, `hostb` and `hostb1` each have a tab. `seedsh HOST` opens a shell in any host from any terminal, and `seedhosts` lists them. For a machine with no tab, or a second shell on one that is busy, press **+** and run, for example, `seedsh hosta1`.
 
 ### Accounts and services
 
@@ -25,7 +25,8 @@ The guest has no Internet, so the blocked web sites are stand-ins served from th
 
 SEED's file for Task 2.3, `socks_client.py`, is in `~/lab` in the `seed@VM` tab, and in `/home/seed/lab` on every host, because the hosts share one file system.
 
-Capture packets with `tcpdump`, in any host's tab.
+Capture packets with `tcpdump`, in a shell on the host. For example, `tcpdump -i eth0 -n tcp` prints the TCP packets on `eth0`, with addresses as numbers.
+
 
 ### The Checks
 

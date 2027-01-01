@@ -4,11 +4,13 @@
 
 为了支持有状态防火墙，内核用它的 `conntrack` 机制跟踪连接。这里你要试验这个机制，弄清楚对它来说什么算一个连接。ICMP 和 UDP 最值得关注，因为它们和 TCP 不同，没有连接。在 `router` 标签页里运行下面的命令，可以显示路由器的连接跟踪信息：
 
-```
-root@router:~# conntrack -L
+```console
+# conntrack -L
 ```
 
-在下面的每个实验里，先运行给出的命令，然后在路由器上运行 `conntrack -L`，等流量停止一段时间后再运行一次。
+它显示的每一行是一个连接：先是协议的名字和编号，然后是剩余的秒数，如果不再有数据包，过了这段时间路由器就会忘掉这个连接。如果是 TCP，接着是连接的状态。最后是地址和端口：先是发起连接的数据包的，再是应答的。`[UNREPLIED]` 表示还没有收到应答。
+
+在下面的每个实验里，先运行给出的命令，然后在路由器上运行 `conntrack -L`。用 Ctrl+C 停止流量，再把它运行几次。
 
 **ICMP 实验**。在 `hosta` 标签页（`10.9.0.5`）里：
 
@@ -19,28 +21,34 @@ root@router:~# conntrack -L
 
 > **Questions:** 路由器为这次 ping 记录了什么？ICMP 连接状态保留多长时间？
 
-**UDP 实验**。先在 `host1` 标签页（`192.168.60.5`）里启动服务器，再从 `hosta` 标签页（`10.9.0.5`）向它发送数据：
+**UDP 实验**。Netcat（`nc`）把你输入的内容发给另一台机器，并显示对方发回的内容。先在 `host1` 标签页（`192.168.60.5`）里启动服务器：
 
 ```console
 // On 192.168.60.5, start a netcat UDP server
 # nc -lu 9090
+```
 
+再从 `hosta` 标签页（`10.9.0.5`）向它发送数据：运行下面的命令，输入一些内容，按回车。在 `host1` 标签页里也输入一行，看看路由器上有什么变化。
+
+```console
 // On 10.9.0.5, send out UDP packets
 # nc -u 192.168.60.5 9090
-<type something, then hit return>
 ```
 
 > **Questions:** UDP 没有连接，路由器却为这些 UDP 数据包记录了什么？UDP 连接状态保留多长时间？
 
-**TCP 实验**。同样，先在 `host1` 标签页里启动服务器，再从 `hosta` 标签页连接它：
+**TCP 实验**。用 Ctrl+C 停止两个 `nc` 程序。同样，先在 `host1` 标签页里启动服务器：
 
 ```console
 // On 192.168.60.5, start a netcat TCP server
 # nc -l 9090
+```
 
+再从 `hosta` 标签页连接它，输入一些内容，按回车：
+
+```console
 // On 10.9.0.5, send out TCP packets
 # nc 192.168.60.5 9090
-<type something, then hit return>
 ```
 
 > **Questions:** 路由器为这个 TCP 连接记录了什么？TCP 连接状态保留多长时间？
@@ -54,7 +62,7 @@ iptables -A FORWARD -p tcp -m conntrack          \
          --ctstate ESTABLISHED,RELATED -j ACCEPT
 ```
 
-这条规则不包括 SYN 数据包，它们不属于任何已建立的连接。如果没有针对它们的规则，连接根本就建立不起来。所以要添加一条规则，接受进来的 SYN 数据包：
+这条规则不包括 SYN 数据包，它们不属于任何已建立的连接。如果没有针对它们的规则，连接根本就建立不起来。所以要添加一条规则，接受进来的 SYN 数据包，这里以端口 `8080` 上的服务器为例：
 
 ```
 iptables -A FORWARD -p tcp -i eth0 --dport 8080 --syn  \
@@ -67,7 +75,8 @@ iptables -A FORWARD -p tcp -i eth0 --dport 8080 --syn  \
 iptables -P FORWARD DROP
 ```
 
-用连接跟踪改写任务 2.C 的防火墙规则，但这次**添加一条规则，允许内部主机访问任何外部服务器**（任务 2.C 不允许这样做）。像任务 2.C 那样测试这些规则。
+以上是例子。现在用连接跟踪改写任务 2.C 的防火墙规则
+，但这次**添加一条规则，允许内部主机访问任何外部服务器**（任务 2.C 不允许这样做）。像任务 2.C 那样测试这些规则。
 
 > **Questions:** 想一想，如果不用连接跟踪，你会怎样写出同样的规则（不必真的实现）。比较这两组规则：每种方法各有什么优点和缺点？
 

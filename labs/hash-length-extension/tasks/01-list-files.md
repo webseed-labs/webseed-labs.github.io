@@ -16,7 +16,7 @@ http://www.seedlab-hashlen.com/?myname=<name>&uid=<need-to-fill>&lstcmd=1&mac=<n
    Key:R = 123456:myname=JohnDoe&uid=1001&lstcmd=1
    ```
 
-2. Hash the result to get the MAC:
+2. Hash the result to get the MAC. `-n` keeps `echo` from adding a newline, which would change the hash:
 
    ```
    $ echo -n "123456:myname=JohnDoe&uid=1001&lstcmd=1" | sha256sum

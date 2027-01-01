@@ -9,7 +9,7 @@ The router already blocks `example.com`, so the hosts on the internal network ca
 `ssh` creates a dynamic port-forwarding tunnel between `B` and `A`. Run this command on host `B`, which in dynamic port forwarding is often called the proxy:
 
 ```
-$ ssh -4NT -D  <B's IP>:<B's port X>   <user id>@<A's IP>
+ssh -4NT -D  <B's IP>:<B's port X>   <user id>@<A's IP>
 ```
 
 For B's IP you usually give `0.0.0.0`: the tunnel then listens for connections on all of B's interfaces.
@@ -17,14 +17,14 @@ For B's IP you usually give `0.0.0.0`: the tunnel then listens for connections o
 Test the tunnel with `curl`. Its proxy option makes `curl` send its HTTP request to the proxy, B, which listens on port `X`. The proxy forwards the data through the tunnel to its other end, host A, and A forwards it to the target website. This type of proxy is SOCKS version 5, which is why the URL says `socks5h`:
 
 ```
-$ curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
+curl --proxy socks5h://<B's IP>:<B's port>  <blocked URL>
 ```
 
 #### Lab task
 
 Here B is `hostb` (`192.168.20.99`) and A is `hosta` (`10.8.0.99`, user `root`, password `dees`).
 
-1. On `hostb`, create the dynamic port-forwarding tunnel to `hosta`.
+1. On `hostb`, create the dynamic port-forwarding tunnel to `hosta`. As in Task 1, the command keeps running and prints nothing: leave it, and use other terminals.
 2. With `curl` through the proxy, visit all the blocked websites from hosts `B`, `B1` and `B2` on the internal network: `hostb`, `hostb1` and `hostb2`. The blocked websites are the stand-ins `www.example.com` and the two you blocked in Task 0.
 
 > **Questions:**
@@ -63,10 +63,11 @@ while response:
 
 #### Lab task
 
-> **Note:** SEED's file is `socks_client.py` in `/home/seed/lab`. Copy it to another name before you edit it, and do not name your copy `socks.py`: Python would then import your program instead of the `socks` module.
+> **Note:** SEED's file is `socks_client.py` in `/home/seed/lab`. Copy it to another name before you edit it (`cp socks_client.py my_client.py`), and do not name your copy `socks.py`: Python would then import your program instead of the `socks` module.
 
 1. Complete the program.
-2. Use it to visit `http://www.example.com` from hosts `B`, `B1` and `B2`, through the proxy from Task 2.1.
+2. Use it to visit `http://www.example.com` from hosts `B`, `B1` and `B2`, through the proxy from Task 2.1. Every host sees the same files, so one copy will do: `python3 /home/seed/lab/my_client.py`.
+
 
 The program sends only HTTP requests, not HTTPS requests: sending HTTPS requests is much more complicated, because of the TLS handshake. HTTP is all this task needs.
 

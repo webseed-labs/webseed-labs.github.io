@@ -1,6 +1,6 @@
 A signature uses the keys the other way round: the private key makes it ([Digital signatures](#concepts-digital-signatures)). The keys are the same as in Task 2.
 
-1. Generate a signature for this message. Sign the message itself, not its hash value:
+1. Generate a signature for this message. Sign the message itself, not its hash value, and turn it into a hex string first, as in Task 2:
 
    ```
    M = I owe you $2000.

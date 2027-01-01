@@ -6,41 +6,21 @@
 - `www.example32.com`，在 `10.9.0.5`：防御网站，文件在 `/var/www/defense`。
 - `www.attacker32.com`，在 `10.9.0.105`：攻击者网站，文件在 `/home/seed/lab/attacker`。
 
-Elgg 的 MySQL 数据库在 `10.9.0.6`。按 SEED 对 DNS 设置的要求，`/etc/hosts` 已经映射好这三个名字：
-
-```
-10.9.0.5        www.seed-server.com
-10.9.0.5        www.example32.com
-10.9.0.105      www.attacker32.com
-```
+Elgg 的 MySQL 数据库在 `10.9.0.6`。按 SEED 对 DNS 设置的要求，`/etc/hosts` 已经映射好这三个名字。
 
 ### Elgg 网站
 
-Apache 给 Elgg 的配置就是 SEED 的 `apache_elgg.conf`，里面写明了网站的 URL 和代码所在的文件夹：
-
-```
-<VirtualHost *:80>
-     DocumentRoot /var/www/elgg
-     ServerName   www.seed-server.com
-     <Directory /var/www/elgg>
-          Options FollowSymlinks
-          AllowOverride All
-          Require all granted
-     </Directory>
-</VirtualHost>
-```
-
-Elgg 的文件就在这台机器上：用 `sudo` 编辑。PHP 会在两秒内用上改过的文件。改了 Apache 的配置之后，用 `sudo apache2ctl graceful` 重启 Apache。
+Apache 给 Elgg 的配置就是 SEED 的 `/etc/apache2/sites-available/apache_elgg.conf`。Elgg 的文件就在这台机器上：用 `sudo` 编辑。PHP 会在两秒内用上改过的文件。改了 Apache 的配置之后，用 `sudo apache2ctl graceful` 重启 Apache。
 
 ### 攻击者网站
 
-攻击者网站提供文件夹 `~/lab/attacker`（即 `/home/seed/lab/attacker`）里的文件，所以你放进这个文件夹的网页会立刻由攻击者网站发布出去。里面已经有 SEED 的代码骨架：任务 2 和任务 3 用的 `addfriend.html` 和 `editprofile.html`，链接到这两个文件的 `index.html`，以及任务 5 用的 `testing.html`。
+攻击者网站提供文件夹 `~/lab/attacker` 里的文件：你放进去的网页立刻就能访问。里面已经有 SEED 的代码骨架：任务 2 和任务 3 用的 `addfriend.html` 和 `editprofile.html`，链接到这两个文件的 `index.html`，以及任务 5 用的 `testing.html`。
 
-它按原样提供这些文件（不运行 PHP，也不跟随符号链接），任务需要的也就是这些。访问 `http://10.9.0.105/` 也能打开它。
+它按原样提供这些文件（不运行 PHP，也不跟随符号链接）。访问 `http://10.9.0.105/` 也能打开它。
 
 ### Firefox
 
-Firefox 在“浏览器”标签页里，主页是 Elgg。它是 Firefox ESR 153，设置为接受所有 Cookie：原因见任务 2。要查看 HTTP 请求、调试 JavaScript，就按 SEED 的建议，用 Firefox 自带的开发者工具。任务 1 会教你怎么用。Firefox 的设置里写着“Your browser is being managed by your organization”：那是 WebSeed 的策略，它还锁定了几项设置。
+Firefox 在“浏览器”标签页里，主页是 Elgg。它是 Firefox ESR 153，设置为接受所有 Cookie：原因见任务 2。要查看 HTTP 请求、调试 JavaScript，就用它的开发者工具：任务 1 会教你怎么用。它的设置里写着“Your browser is being managed by your organization”：那是 WebSeed 的策略，它还锁定了几项设置。
 
 ### MySQL 数据库
 
@@ -62,7 +42,7 @@ Elgg 有这些用户账户：
 | charlie | seedcharlie |
 | samy | seedsamy |
 
-你是攻击者 Samy。检查扮演受害者 Alice。
+你是攻击者 Samy。检查扮演受害者 Alice。要换用户，就打开 Elgg 自己的菜单（蓝色栏里的 ☰），点 **Log out**。菜单里还有你的 **Profile**，再往下是 **Members**：所有用户。
 
 ### 检查
 

@@ -57,6 +57,8 @@ Tim Carstens's tutorial on writing a sniffer with the `pcap` library is at <http
 
 Write a sniffer that prints the source and destination IP addresses of each packet it captures. Type in the code above, or start from `~/lab/sniff.c`.
 
+A captured packet starts with its Ethernet header, which is 14 bytes long, and the IP header follows it. [Guidelines](#task-02-guidelines), at the end of this page, shows how to read a header's fields through a C structure.
+
 1. Change `got_packet()` to print the two addresses.
 2. Build the sniffer in the `seed@VM` tab: `cd ~/lab && gcc -o sniff sniff.c -lpcap`.
 3. Run it with `sudo ./sniff`, and in the `hosta` tab run `ping 10.9.0.6` to make some ICMP traffic.
@@ -64,17 +66,17 @@ Write a sniffer that prints the source and destination IP addresses of each pack
 > **Questions:**
 >
 > - **Question 1.** In your own words, describe the sequence of library calls a sniffer needs. A summary, not a detailed explanation like the tutorial's or the book's.
-> - **Question 2.** Why do you need root privilege to run a sniffer? Where does the program fail if you run it without root privilege?
-> - **Question 3.** Turn promiscuous mode on and off in your sniffer: `1` as the third argument of `pcap_open_live()` turns it on, and `0` turns it off. Can you show the difference between on and off? Describe how. [Sniffing and promiscuous mode](#concepts-sniffing-and-promiscuous-mode) explains the mode. This command shows whether an interface's promiscuous mode is on or off (look at the `promiscuity` value):
+> - **Question 2.** Why do you need root privilege to run a sniffer? Where does the program fail if you run it without root privilege? The sample does not test what its calls return, so it only crashes: add the tests that the tutorial has, and print the error.
+> - **Question 3.** Turn promiscuous mode on and off in your sniffer: `1` as the third argument of `pcap_open_live()` turns it on, and `0` turns it off. Can you show the difference between on and off? Describe how. [Sniffing and promiscuous mode](#concepts-sniffing-and-promiscuous-mode) explains the mode. While your sniffer runs, this command, in another terminal (**+**), shows whether the interface's promiscuous mode is on (`1`) or off (`0`):
 >
 >   ```
->   $ ip -d link show dev seednet
->   12: seednet: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 ... promiscuity 1 ...
+>   $ ip -d link show dev seednet | grep -o 'promiscuity [0-9]*'
+>   promiscuity 1
 >   ```
 
 #### Task 2.1B: Writing filters
 
-Write a filter expression for your sniffer to capture each of these, and run the sniffer with each one. The manuals for `pcap` filters are online.
+Write a filter expression for your sniffer to capture each of these, and run the sniffer with each one. The [manual for `pcap` filters](https://www.tcpdump.org/manpages/pcap-filter.7.html) lists every word they can use.
 
 - The ICMP packets between two particular hosts.
 - The TCP packets with a destination port number from 10 to 100.
@@ -84,6 +86,8 @@ To test a filter, make traffic it should catch and traffic it should not. From t
 #### Task 2.1C: Sniffing passwords
 
 Use your sniffer to capture the password of someone using `telnet` on the network you are watching.
+
+The data follows the Ethernet, IP and TCP headers. IP and TCP headers vary in length, and each says how long it is, in 4-byte words: `ihl` in the IP header, `doff` in the TCP header.
 
 1. Change your sniffer to capture `telnet`'s packets and print the data part of each one (`telnet` uses TCP).
 2. Start the sniffer. Then make some telnet traffic: in the `hosta` tab, log in to `hostb` as `seed` (password `dees`):
@@ -100,7 +104,7 @@ Use your sniffer to capture the password of someone using `telnet` on the networ
 
 When a normal user sends a packet, the operating system usually does not let them set every field of its headers (TCP, UDP, IP). The OS sets most fields, and lets the user set only a few, such as the destination IP address and port number. A user with root privilege can set any field to any value. This is packet spoofing, and a C program does it through *raw sockets*.
 
-A raw socket gives the programmer full control of the packet: every header field, and the payload. Using one takes four steps: (1) create a raw socket, (2) set a socket option, (3) build the packet, and (4) send it through the raw socket. Many online tutorials teach raw sockets in C: read one, and learn how to write a spoofing program. This simple skeleton of one is also in `~/lab/rawsocket.c`:
+A raw socket gives the programmer full control of the packet: every header field, and the payload. Using one takes four steps: (1) create a raw socket, (2) set a socket option, (3) build the packet, and (4) send it through the raw socket. With `IPPROTO_RAW`, as below, the option of step 2 is already set. Linux's manual page [raw(7)](https://man7.org/linux/man-pages/man7/raw.7.html) describes raw sockets, and [Guidelines](#task-02-guidelines), at the end of this page, shows how to build the packet and its checksum. This simple skeleton of one is also in `~/lab/rawsocket.c`:
 
 ```c
 int sd;
@@ -118,7 +122,8 @@ if(sd < 0) {
 /* This data structure is needed when sending the packets
  * using sockets. Normally, we need to fill out several
  * fields, but for raw sockets, we only need to fill out
- * this one field */
+ * two: this one and sin.sin_addr, the destination address,
+ * which the kernel uses to route the packet */
 sin.sin_family = AF_INET;
 
 // Here you can construct the IP packet using buffer[]
@@ -136,7 +141,7 @@ if(sendto(sd, buffer, ip_len, 0, (struct sockaddr *)&sin,
 }
 ```
 
-> **Differs from SEED:** in `~/lab/rawsocket.c` these statements are inside `main()`, with the headers they need, so that the file compiles.
+> **Differs from SEED:** in `~/lab/rawsocket.c` these statements are inside `main()`, with the headers they need, so that the file compiles. SEED's comment says that `sin_family` is the only field to fill in, but `sendto()` fails without `sin_addr`.
 
 #### Task 2.2A: Write a spoofing program
 
@@ -166,7 +171,7 @@ The guidelines below help with building packets in C. Run your program in the `s
 
 #### Filling in data in raw packets
 
-To send a packet through a raw socket, you build it in a buffer, and give the operating system the buffer and the size of the packet. Working on the buffer directly is not easy. A common way is to typecast the buffer, or part of it, to a structure such as an IP header structure, and refer to the bytes of the buffer by the structure's fields. Define the IP, ICMP, TCP, UDP and other header structures in your program. This example builds a UDP packet:
+To send a packet through a raw socket, you build it in a buffer, and give the operating system the buffer and the size of the packet. Working on the buffer directly is not easy. A common way is to typecast the buffer, or part of it, to a structure such as an IP header structure, and refer to the bytes of the buffer by the structure's fields. Define the IP, ICMP, TCP, UDP and other header structures in your program, or use the system's: `struct iphdr` (include `<netinet/ip.h>`), `struct icmphdr` (`<netinet/ip_icmp.h>`), `struct tcphdr` (`<netinet/tcp.h>`) and `struct udphdr` (`<netinet/udp.h>`). `less +/iphdr /usr/include/netinet/ip.h` shows the fields' names (`q` leaves it). This example builds a UDP packet:
 
 ```c
 struct ipheader {
@@ -194,6 +199,24 @@ ip->field = ...;
 udp->field = ...;
 ```
 
+#### Checksums
+
+An ICMP message has a checksum of its own, over the ICMP header and the data after it. With a raw socket the kernel does not compute it, and the receiver silently drops a message whose checksum is wrong. Build the message, set its checksum field to 0, then store there what this function returns, with no byte order conversion:
+
+```c
+/* The Internet checksum (RFC 1071) of the len bytes at data */
+unsigned short checksum(const void *data, int len)
+{
+  const unsigned short *p = data;
+  unsigned int sum = 0;
+
+  for (; len > 1; len -= 2) sum += *p++;
+  if (len == 1) sum += *(const unsigned char *)p;
+  while (sum >> 16) sum = (sum & 0xffff) + (sum >> 16);
+  return ~sum;
+}
+```
+
 #### Network and host byte order and the conversions
 
 Mind the network and host byte orders. On an x86 CPU the host byte order is little endian, and the network byte order is big endian. Data you put into the packet buffer must be in network byte order, or the packet is not correct. You need not know which byte order your machine uses, and a portable program should not depend on it. Just always convert data to network byte order when you place it in the buffer, and to host byte order when you copy it from the buffer to a data structure on your computer. A single byte needs no conversion. A `short`, `int`, `long`, or any other type of more than one byte does, with one of these functions:
@@ -205,6 +228,6 @@ htons(): convert unsigned short int from host to network byte order.
 ntohs(): reverse of htons().
 ```
 
-You may also need `inet_addr()`, `inet_network()`, `inet_ntoa()` and `inet_aton()`, to convert IP addresses between the dotted decimal form (a string) and a 32-bit integer in network or host byte order. Their manuals are on the Internet.
+You may also need `inet_addr()`, `inet_network()`, `inet_ntoa()` and `inet_aton()`, to convert IP addresses between the dotted decimal form (a string) and a 32-bit integer in network or host byte order. Their manual page is [inet(3)](https://man7.org/linux/man-pages/man3/inet.3.html).
 
 > **Check:** the Check tests Task 2.3. It runs `ping -c 2` from `hosta` to `1.2.3.4` while your program is running, and passes when the pings get replies. First it confirms that only a forged reply can pass: it fails if `1.2.3.4` is an address of any machine, if the attacker forwards packets, if any machine has firewall or NAT rules, or if `hosta` has fixed neighbour entries or a changed route to `1.2.3.4`. It cannot tell whether your program is C or Scapy, so write it in C, as the task asks. Start your program before you press Check, and leave it running.
