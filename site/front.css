@@ -18,8 +18,12 @@ main.front > section, .site-foot { padding: clamp(2.75rem, 7vw, 5rem) max(var(--
 main.front > section + section { position: relative; border-top: 1px solid var(--line); }
 /* Where one section meets the next, the style marks the seam: a neon segment, a fleuron on the double rule, an atomic star. */
 main.front > section + section::before { position: absolute; top: 0; left: max(var(--gutter), (100% - 72rem) / 2); pointer-events: none; }
-main.front h2 { margin: 0 0 1.25rem; font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.25rem); line-height: 1.15; text-wrap: balance; }
-main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
+main.front h2 { margin: 0 0 1.25rem; font-size: clamp(1.6rem, 1.1rem + 1.6vw, 2.25rem); line-height: var(--lh-display); text-wrap: balance; }
+main.front { line-height: var(--lh-read); }
+main.front p, main.front li { max-width: 34em; text-wrap: pretty; } /* about 75 characters in every face, and 34 in Chinese (a ch is a zero, whose width differs by face) */
+
+/* pretty leaves a Chinese line with one character on it; these are all short, so they balance. */
+:lang(zh) :is(main.front, .site-foot) :is(p, li, dd) { text-wrap: balance; }
 
 /* The opening: what WebSeed is, how to start, what a lab needs, and a lab page in miniature, in the style's colours. */
 .hero { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.5rem 4rem; align-items: center; }
@@ -29,7 +33,7 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 @media (min-width: 60rem) and (max-height: 52rem) { /* a laptop's short screen: the button and the requirements above the fold */
   main.front > .hero { min-height: 0; padding-block: 2.5rem 3rem; }
 }
-.hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1rem + 2.6vw, 3.35rem); line-height: 1.04; text-wrap: balance; }
+.hero h1 { display: flex; align-items: center; gap: 0.3em; margin: 0 0 1.25rem; font-size: clamp(2.2rem, 1rem + 2.6vw, 3.35rem); line-height: var(--lh-display); text-wrap: balance; }
 .mark { flex: none; width: clamp(2.75rem, 1.15em, 4.25rem); height: auto; }
 /* The page's one authored moment, over in five seconds: as it opens, the mark's web is spun thread by thread, then the
    seed sprouts at its hub; behind the sketch, the style's own emblem settles in (a web, a neon web, a gear, an atom);
@@ -56,13 +60,13 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 @keyframes spin { from { stroke-dashoffset: 180; } }
 @keyframes grow { from { scale: 0; } }
 @keyframes settle { from { opacity: 0; rotate: -25deg; scale: 0.9; } }
-.hero .lede { margin: 0 0 2rem; font-size: clamp(1.1rem, 1rem + 0.4vw, 1.3rem); line-height: 1.55; color: var(--muted); }
+.hero .lede { margin: 0 0 2rem; font-size: clamp(var(--lead), 1rem + 0.4vw, 1.3rem); color: var(--muted); }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin: 0; }
 .cta .button { display: inline-block; padding: 0.8rem 1.4rem; border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .cta .button:hover { background: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
 .cta a:not(.button) { font-family: var(--font-ui); font-weight: 600; text-underline-offset: 0.3em; }
-.hero .req { margin: 1.5rem 0 0; color: var(--muted); font-size: 0.95rem; }
-.hero .support { margin: 0.4rem 0 0; font-family: var(--font-ui); font-size: 0.95rem; font-weight: 600; }
+.hero .req { margin: 1.5rem 0 0; color: var(--muted); font-size: var(--small); }
+.hero .support { margin: 0.4rem 0 0; font-family: var(--font-ui); font-size: var(--small); font-weight: 600; }
 .support[data-ok="true"] { color: var(--ok); }
 .support[data-ok="false"] { color: var(--bad); }
 
@@ -71,10 +75,10 @@ main.front p, main.front li { max-width: 62ch; text-wrap: pretty; }
 .sketch-steps span { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.55rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--muted); font: 600 0.75rem/calc(1.75rem - 2px) var(--font-ui); text-align: center; }
 .sketch-steps .on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .sketch-text { grid-area: text; padding-top: 0.25rem; }
-.sketch-text p { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
-.sketch-text .sketch-title { color: var(--fg); font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.05rem; line-height: 1.25; letter-spacing: var(--display-tracking); }
+.sketch-text p { margin: 0 0 0.6rem; color: var(--muted); font-size: var(--label); line-height: 1.45; }
+.sketch-text .sketch-title { color: var(--fg); font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1rem; line-height: var(--lh-head); letter-spacing: var(--display-tracking); }
 .sketch-check { grid-area: check; padding: 0.75rem; border: var(--frame); border-radius: var(--radius); background: var(--panel); }
-.sketch-check span { display: inline-block; padding: 0.35rem 0.75rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 600 0.8rem var(--font-ui); }
+.sketch-check span { display: inline-block; padding: 0.35rem 0.75rem; border-radius: var(--radius); background: var(--accent); color: var(--on-accent); font: 600 var(--label) var(--font-ui); }
 .sketch-term { grid-area: term; align-self: stretch; margin: 0; padding: 0.85rem; border-radius: var(--radius); background: var(--t-bg); color: var(--t-fg); font-size: min(0.8rem, calc(((100cqi - 1.1rem) * 0.575 - 1.7rem) / 21)); line-height: 1.4; white-space: pre; overflow: hidden; }
 .sketch-term .t2 { color: var(--t2); }
 .sketch-term .t6 { color: var(--t6); }
@@ -112,22 +116,22 @@ main.front > .how h2 { color: inherit; }
 }
 @keyframes draw { from { scale: 0 1; } }
 @keyframes light { from { scale: 0; } }
-.how dt { margin-bottom: 0.4rem; color: var(--c); font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.35rem; letter-spacing: var(--display-tracking); }
+.how dt { margin-bottom: 0.4rem; color: var(--c); font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--h3); letter-spacing: var(--display-tracking); }
 .how dd { margin: 0; color: color-mix(in srgb, var(--t-fg) 86%, var(--t-bg)); }
 
 /* The labs: the page's destination, on the panel's colour, the areas in two balanced columns, each in its own colour
    (style.css, [data-area]). */
 main.front > .catalogue { background: var(--panel); }
-.catalogue > p { margin: 0 0 1.5rem; color: var(--muted); font-size: 1.1rem; }
+.catalogue > p { margin: 0 0 1.5rem; color: var(--muted); font-size: var(--lead); }
 .catalogue > .start { margin-top: -0.75rem; color: var(--fg); font-size: 1rem; }
 .jump { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 2.5rem; }
-.jump a { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 0.9rem; text-decoration: none; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.jump a { padding: 0.4rem 0.85rem; border: 1px solid var(--line); border-radius: var(--pill); background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: var(--small); text-decoration: none; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
 .jump a { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .jump a:hover { background: var(--accent); color: var(--on-accent); }
 .jump span { margin-left: 0.2rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .categories { columns: 2 26rem; column-gap: 4rem; }
 .category { break-inside: avoid; padding-bottom: 2.75rem; }
-.category h3 { width: fit-content; margin: 0 0 0.6rem; padding: 0.3rem 0.85rem; border-radius: var(--pill); background: var(--accent); color: var(--on-accent); font-size: 1.1rem; scroll-margin-top: 1rem; }
+.category h3 { width: fit-content; margin: 0 0 0.6rem; padding: 0.3rem 0.85rem; border-radius: var(--pill); background: var(--accent); color: var(--on-accent); font-size: var(--lead); line-height: var(--lh-head); scroll-margin-top: 1rem; }
 .category h3:target { animation: ping 0.9s ease-out 0.35s 2; } /* where a jump landed */
 @keyframes ping { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent); } to { box-shadow: 0 0 0 1rem transparent; } }
 .labs { margin: 0; padding: 0; list-style: none; }
@@ -142,11 +146,11 @@ main.front > .catalogue { background: var(--panel); }
 .labs a:focus { view-transition-name: lab; }
 .labs a:focus-visible { outline: none; }
 .labs li:has(a:focus-visible) { outline: 3px solid var(--accent); outline-offset: -1px; }
-.labs .status { font-size: 0.875rem; white-space: nowrap; }
-.labs .counts { grid-column: 1; color: var(--muted); font-family: var(--font-ui); font-size: 0.8rem; }
+.labs .status { white-space: nowrap; }
+.labs .counts { grid-column: 1; color: var(--muted); font-family: var(--font-ui); font-size: var(--label); }
 @media (prefers-reduced-motion: reduce) { .labs li::before { transition: none; } .category h3:target { animation: none; } }
 @media (max-width: 40rem) { .labs li { grid-template-columns: minmax(0, 1fr); } } /* the status under the title, every time */
-.absent { max-width: 62ch; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.absent { max-width: 34em; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .absent summary { color: var(--accent); font-family: var(--font-ui); font-weight: 600; cursor: pointer; }
 .absent ul { margin: 1rem 0 0; padding-left: 1.2rem; }
 .absent li + li { margin-top: 0.45rem; }
@@ -159,12 +163,12 @@ main.front > .catalogue { background: var(--panel); }
 }
 .need ul, .teach ul { margin: 0; padding-left: 1.2rem; }
 .need li + li, .teach li + li { margin-top: 0.6rem; }
-.yours p, .teach p { margin: 0; font-size: 1.05rem; }
+.yours p, .teach p { margin: 0; }
 .teach ul + p { margin-top: 1.25rem; color: var(--muted); }
 .teach .cta { margin-top: 2rem; }
-.site-foot { padding-block: 2rem; background: var(--t-bg); color: color-mix(in srgb, var(--t-fg) 86%, var(--t-bg)); font-size: 0.9rem; }
+.site-foot { padding-block: 2rem; background: var(--t-bg); color: color-mix(in srgb, var(--t-fg) 86%, var(--t-bg)); font-size: var(--small); }
 .site-foot a { color: inherit; }
-.site-foot p { max-width: 72ch; margin: 0; }
+.site-foot p { max-width: 34em; margin: 0; }
 .front :not(pre) > code { overflow-wrap: anywhere; }
 
 /* Each style's details on the home page (site/style.css has the rest). */
@@ -174,7 +178,7 @@ main.front > .catalogue { background: var(--panel); }
   & .how dl > div::before { box-shadow: 0 0 14px var(--c); }
   & main.front > section + section::before { content: ""; width: 7rem; height: 2px; translate: 0 -1.5px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
   & .sketch-term { background-image: var(--scan); }
-  & .sketch-check span { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
+  & .sketch-check span { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--small); }
   & .cta .button { font-size: 1rem; }
   & .hero h1 span { text-shadow: 0.04em 0 color-mix(in srgb, var(--accent-2) 55%, transparent), -0.04em 0 color-mix(in srgb, var(--accent) 45%, transparent); }
   & .sketch-steps .on { box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
@@ -188,7 +192,7 @@ main.front > .catalogue { background: var(--panel); }
   & main.front > section + section, & .site-foot { border-top: 3px double var(--line); }
   & main.front > section + section::before { content: ""; left: 50%; width: 3.5rem; height: 1.75rem; translate: -50% calc(-50% - 1.5px); background: var(--accent-2); mask: var(--fleuron) center / contain no-repeat; }
   & .sketch { background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet); background-size: 8px 8px; background-repeat: no-repeat; background-position: left 5px top 5px, right 5px top 5px, left 5px bottom 5px, right 5px bottom 5px; }
-  & .labs .status, & .hero .lede { font-style: italic; }
+  &:not(:lang(zh)) :is(.labs .status, .hero .lede) { font-style: italic; }
   & .hero .support, & .labs .counts { font-family: var(--font-body); } /* Cinzel's capitals are for headings and buttons */
 }
 /* Atompunk: a mustard sun behind the sketch; the steps' names in teal, coral, green and gold. */

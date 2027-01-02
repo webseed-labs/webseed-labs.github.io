@@ -2,11 +2,13 @@
    A style is a set of tokens on :root (site/client/styles.ts picks one before the page paints). Classic, the
    default, uses the computer's own fonts and follows its light or dark scheme; the others are fixed palettes
    whose fonts this site serves (site/fonts) and the browser downloads only once a page uses them, that is,
-   once the style is picked. The picker's swatches take each style's colours from the same rules ([data-for]). */
+   once the style is picked. The picker's swatches take each style's colours from the same rules ([data-for]).
+   size-adjust: Cinzel is a fifth wider than the serif beneath it and Jost's lowercase a tenth shorter than the
+   system font's, so each is set to look its size, and moves the lines less when it arrives. */
 @font-face { font-family: "Chakra Petch"; src: url("/fonts/chakra-petch/latin-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "Chakra Petch"; src: url("/fonts/chakra-petch/latin-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Cinzel"; src: url("/fonts/cinzel/latin-500-800.woff2") format("woff2"); font-weight: 500 800; font-display: swap; }
-@font-face { font-family: "Jost"; src: url("/fonts/jost/latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Cinzel"; src: url("/fonts/cinzel/latin-500-800.woff2") format("woff2"); font-weight: 500 800; font-display: swap; size-adjust: 90%; }
+@font-face { font-family: "Jost"; src: url("/fonts/jost/latin-400-700.woff2") format("woff2"); font-weight: 400 700; font-display: swap; size-adjust: 106%; }
 
 /* Classic, light: also the page without JavaScript. WebSeed's own colours, from the SEED VM a student
    knows: the terminal is its Ubuntu aubergine, with Tango's colours lifted to read on it; the accent is
@@ -19,9 +21,13 @@
   --ok: #2a6b12; --bad: #b3261e; --note: #fff4d1; --note-fg: #3d3000;
   --software: #b34700; --network: #1a5fd0; --web-area: #00756f;
   --font-sys: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-mono: Menlo, Consolas, "DejaVu Sans Mono", monospace; /* the terminal's too, so a command looks the same in both */
   --font-body: var(--font-sys); --font-display: var(--font-sys); --font-ui: var(--font-sys);
   --display-weight: 700; --display-tracking: -0.01em;
+  /* The sizes, by role; what is read is 1rem. label: labels, counts and code blocks; small: captions, notes and the
+     step bar; lead: opening text, a card's or the lab's title. Only the home and licences pages' titles are fluid. */
+  --label: 0.8125rem; --small: 0.875rem; --lead: 1.125rem; --h3: 1.25rem; --h2: 1.625rem;
+  --lh-read: 1.6; --lh-head: 1.25; --lh-display: 1.1;
   --radius: 4px; --radius-lg: 8px; --pill: 1rem;
   --frame: 1px solid var(--line);
   /* Liquid Glass, the controls' one material, tinted by each style: fill (more opaque in the style menu, which is
@@ -75,7 +81,7 @@
   --accent: #8a3a10; --accent-soft: #ead0a0; --on-accent: #fff3d6; --accent-2: #a8762a;
   --ok: #2f5a1c; --bad: #8e1c12; --note: #f3d68f; --note-fg: #3a2405;
   --software: #1f5f52; --network: #1f4f7a; --web-area: #7d1f4e;
-  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", serif; /* the last three for Chinese, or Windows draws SimSun */
   --font-display: "Cinzel", var(--font-body); --font-ui: "Cinzel", var(--font-body);
   --display-weight: 700; --display-tracking: 0.02em;
   --radius: 2px; --radius-lg: 3px; --pill: 1rem;
@@ -124,12 +130,20 @@
   [data-area]:not([data-area="crypto"], [data-style="steampunk"]) { --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--bg)); } /* parchment stays parchment: a blue in it goes grey */
 }
 
+/* Chinese fills its square and has no italic (a browser would slant it): more room between the lines, no tracking,
+   emphasis by weight. */
+:root:lang(zh) { --lh-read: 1.75; --lh-head: 1.4; --lh-display: 1.3; --display-tracking: 0; }
+:lang(zh) :is(.cmd .n, .step em) { font-style: normal; }
+:lang(zh) .step em { font-weight: 600; }
+
 :root { font-family: var(--font-body); line-height: 1.5; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 a { color: var(--accent); }
-h1, h2, h3 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
-code, pre { font-family: var(--font-mono); font-size: 0.92em; }
+h1, h2, h3, h4 { font-family: var(--font-display); font-weight: var(--display-weight); letter-spacing: var(--display-tracking); }
+code, pre { font-family: var(--font-mono); font-size: 0.875em; }
+pre { font-size: var(--label); }
+pre code { font-size: inherit; }
 pre { background: var(--panel); padding: 0.75rem; overflow-x: auto; border-radius: var(--radius); }
 blockquote { margin: 1rem 0; padding: 0 1rem; border-left: 2px solid var(--line); color: var(--muted); }
 button, .button { font: inherit; font-family: var(--font-ui); padding: 0.35rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); cursor: pointer; }
@@ -147,7 +161,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
 .style-button { display: inline-flex; align-items: center; gap: 0.45rem; anchor-name: --style; }
 .lang-pick .style-button { anchor-name: --lang; }
 /* As tall as the swatch, whatever font draws 文, so the two buttons match. */
-.lang-mark { display: grid; place-items: center; height: 1.05rem; font-size: 0.8125rem; font-weight: 700; line-height: 1; }
+.lang-mark { display: grid; place-items: center; height: 1.05rem; font-size: var(--label); font-weight: 700; line-height: 1; }
 .swatch { display: inline-block; flex: none; width: 1.05rem; height: 1.05rem; border: 1px solid var(--muted); border-radius: 50%; background: linear-gradient(135deg, var(--bg) 0 50%, var(--accent) 50% 75%, var(--accent-2) 75%); }
 .style-menu { position: fixed; inset: 3.25rem 0.75rem auto auto; margin: 0; padding: 0.4rem; color: var(--fg); }
 @supports (position-anchor: --style) {
@@ -155,7 +169,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible, label:has(> input:
   #lang-menu { position-anchor: --lang; }
 }
 .style-menu :is(fieldset, nav) { display: grid; gap: 0.15rem; margin: 0; padding: 0; border: none; min-width: 11rem; }
-.style-menu :is(legend, p) { margin: 0; padding: 0.3rem 0.6rem 0.4rem; color: var(--muted); font-size: 0.8125rem; }
+.style-menu :is(legend, p) { margin: 0; padding: 0.3rem 0.6rem 0.4rem; color: var(--muted); font-size: var(--label); }
 .style-menu :is(label, a) { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem; border-radius: calc(min(var(--g-r), 1rem) - 0.4rem); color: inherit; font-family: var(--font-ui); text-decoration: none; cursor: pointer; }
 .style-menu :is(label, a):hover { background: var(--g-lens); }
 .style-menu :is(label:has(:checked), [aria-current]) { background: var(--accent-soft); font-weight: 600; }
@@ -197,17 +211,18 @@ button, .button, .tabs .tab, .steps a, .style-menu :is(label, a) { transition: b
 /* The lab page's top bar: one row on a wide screen; on a narrower one the state goes under the title;
    on a phone's, the buttons go under the title too, and the logo stands for WebSeed's name. */
 .bar { display: grid; grid-template: "home title state actions" auto / auto minmax(0, 1fr) auto auto; align-items: center; gap: 0.25rem 1rem; padding: 0.3rem 0.5rem 0.3rem 1rem; background: var(--accent-soft); }
-.bar h1 { view-transition-name: lab; grid-area: title; font-size: 1.1rem; margin: 0; }
-.bar .home, .site-bar .home { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--accent); font-family: var(--font-ui); font-weight: 600; text-decoration: none; }
+.bar h1 { view-transition-name: lab; grid-area: title; font-size: var(--lead); margin: 0; }
+.bar .home, .site-bar .home { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--accent); font-family: var(--font-ui); font-size: var(--lead); font-weight: 600; text-decoration: none; }
 .bar .home { grid-area: home; }
 .bar .state { grid-area: state; }
 .bar .actions { grid-area: actions; }
 .state { margin: 0; color: var(--muted); }
+.state, .boot p { font-variant-numeric: tabular-nums; } /* the download's count changes in place */
 .actions { display: flex; gap: 0.15rem; padding: 0.2rem; }
 @media (max-width: 64rem) {
   .bar { grid-template: "home title actions" auto "home state actions" auto / auto minmax(0, 1fr) auto; row-gap: 0; }
   .bar h1 { align-self: end; }
-  .bar .state { align-self: start; font-size: 0.875rem; }
+  .bar .state { align-self: start; font-size: var(--small); }
 }
 @media (max-width: 36rem) {
   .bar { grid-template: "home title title" auto "state state actions" auto / auto minmax(0, 1fr) auto; gap: 0.4rem 0.75rem; padding: 0.4rem 0.5rem 0.4rem 0.75rem; }
@@ -264,7 +279,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .tabs button { height: 2rem; padding-block: 0; }
 .tabs .add { position: sticky; right: 0; background: var(--g-menu); } /* in reach when the tabs scroll */
 /* The keys that leave a terminal or Firefox, at the row's end while one has the keyboard. */
-.tabs .keys { display: none; align-self: center; margin: 0 0 0 auto; padding: 0 0.25rem 0 0.75rem; color: var(--muted); font-size: 0.8125rem; white-space: nowrap; }
+.tabs .keys { display: none; align-self: center; margin: 0 0 0 auto; padding: 0 0.25rem 0 0.75rem; color: var(--muted); font-size: var(--label); white-space: nowrap; }
 /* Only where the tab row has room for it: a phone has neither the room nor an Escape key. */
 @container workspace (min-width: 36rem) { .workspace:has(.pane:not(.browser):focus-within) .keys.terminal, .workspace:has(.pane.browser:focus-within) .keys.browser { display: block; } }
 .panes:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -286,8 +301,9 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .tabs #tab-browser { padding-right: 0.9rem; } /* no close button */
 .pane.browser { padding: 0; }
 /* The terminal takes the style's colours (:root outranks wterm's own .wterm rules, which load later); its font
-   stays the same in every style, as wterm measures its cells by it. */
+   stays the same in every style, as wterm measures its cells by it, and grows with the browser's own text size. */
 :root .wterm {
+  --term-font-family: var(--font-mono); --term-font-size: var(--small); --term-row-height: round(1.0625rem, 1px);
   --term-bg: var(--t-bg); --term-fg: var(--t-fg); --term-cursor: var(--t-cursor); --term-selection-bg: var(--t-sel);
   --term-color-0: var(--t0); --term-color-1: var(--t1); --term-color-2: var(--t2); --term-color-3: var(--t3);
   --term-color-4: var(--t4); --term-color-5: var(--t5); --term-color-6: var(--t6); --term-color-7: var(--t7);
@@ -320,14 +336,14 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .boot progress:indeterminate::-moz-progress-bar { background: none; }
 @keyframes sweep { to { background-position: 160% 0, 0 0; } }
 .boot progress[hidden] { display: none; }
-.boot .boot-note { max-width: 26rem; font-size: 0.875rem; }
+.boot .boot-note { max-width: 26rem; font-size: var(--small); }
 
 /* The instructions (guided instructions spec 4): a step bar, one step at a time, a calm reading column.
    min-width: 0, so a wide figure or pre scrolls in its own frame instead of widening the column.
    The column's own width, not the screen's, sets its margins: the divider can make it narrow on a wide screen.
    position: relative: the pane, which scrolls, holds what is placed absolutely in it (the task lists' screen-reader
    texts), which would otherwise stretch the page itself and let it scroll past a blank space. */
-.instructions { position: relative; container: instructions / inline-size; min-width: 0; min-height: 0; overflow: hidden auto; padding-bottom: 2rem; line-height: 1.6; scrollbar-color: var(--line) transparent; }
+.instructions { position: relative; container: instructions / inline-size; min-width: 0; min-height: 0; overflow: hidden auto; padding-bottom: 2rem; line-height: var(--lh-read); scrollbar-color: var(--line) transparent; }
 .instructions ::selection { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 .instructions a { text-underline-offset: 0.15em; }
 .instructions [id] { scroll-margin-top: 5rem; } /* clear of the sticky step bar */
@@ -338,7 +354,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 /* One row at every width: a long bar scrolls sideways inside its capsule, and site/client/steps.ts keeps the current step in view. */
 .steps ol { display: flex; gap: 0.25rem; margin: 0; padding: 0.3rem; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; list-style: none; pointer-events: auto; }
 .steps li { position: relative; flex: none; } /* places a task's number and Check mark, outside the link's clip */
-.steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--fg); font-family: var(--font-ui); font-size: 0.875rem; line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
+.steps a { display: inline-block; vertical-align: top; min-width: 2rem; height: 2rem; padding: 0 0.75rem; border: 1px solid transparent; border-radius: var(--pill); color: var(--fg); font-family: var(--font-ui); font-size: var(--small); line-height: calc(2rem - 2px); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
 /* A task link's name ("Task 1: …", then ", passed") is read, not seen. Its .sr texts stay inline and full size, so
    every screen reader finds them and Chrome joins them with no space; clip-path hides them and the link clips their overflow. */
 .steps a.task { width: 2rem; padding: 0; overflow: hidden; white-space: nowrap; }
@@ -347,6 +363,7 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .steps .sr { clip-path: inset(50%); }
 /* Where the column has room for it, the current task says its name: its first .sr text shows in place of the number, cut short if long. */
 @container instructions (width >= 44rem) {
+  .step { line-height: max(1.7, var(--lh-read)); } /* longer lines: more room between them, to find the next one */
   .steps a.task[aria-current] { width: auto; max-width: 16rem; padding: 0 0.85rem; text-overflow: ellipsis; }
   .steps a.task[aria-current] > span[aria-hidden] { display: none; }
   .steps a.task[aria-current] > [aria-hidden] + .sr { clip-path: none; }
@@ -365,52 +382,52 @@ body.lab > .bar, body.lab > .banner, body.lab > .notice { flex: none; }
 .steps a[data-result]::after { position: absolute; top: -0.3rem; right: -0.3rem; width: 0.95rem; height: 0.95rem; }
 .steps a[data-result="notyet"]::after { top: -0.15rem; right: -0.15rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--bg); border-radius: 50%; background: var(--muted); mask: none; }
 
-.step { margin-inline: 1.75rem; padding-top: 1.5rem; } /* as wide as the divider makes the pane: the student picks the line length (the default split keeps it near 75 characters) */
+.step { margin-inline: 1.75rem; padding-top: 1.5rem; } /* as wide as the divider makes the pane: the student picks the line length (the default split keeps it between 65 and 90 characters) */
 .step p, .step li, .step dd, .fig figcaption { text-wrap: pretty; }
 .step h3[tabindex]:focus { outline: none; }
 .step h3[tabindex]:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .step[hidden] { padding: 0; } /* hidden="until-found" keeps the box, so it must take no room */
-.step h2 { margin: 2.25rem 0 0.6rem; font-size: 1.3rem; line-height: 1.3; text-wrap: balance; } /* a ## section, in a task of an unguided lab (only the test fixtures) */
-.step > h2:first-child { margin: 0 0 0.75rem; color: var(--accent); font-size: 1.5rem; line-height: 1.25; } /* the step's own heading */
+.step :is(h2, h3) { margin: 2.25rem 0 0.6rem; font-size: var(--h3); line-height: var(--lh-head); text-wrap: balance; } /* an h2 after the first: a ## section, in a task of an unguided lab (only the test fixtures) */
+.step > h2:first-child { margin: 0 0 0.75rem; color: var(--accent); font-size: var(--h2); } /* the step's own heading */
 .step > h2:first-child:focus { outline: none; }
 .step > h2:first-child:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
-.step h3 { margin: 2.25rem 0 0.6rem; font-size: 1.2rem; line-height: 1.3; text-wrap: balance; }
 .step h2 + h3 { margin-top: 1.25rem; } /* a step that opens with a section */
 .step h4 { margin: 1.75rem 0 0.5rem; font-size: 1rem; }
 .step p, .step ul, .step ol, .step table, .step pre { margin: 0 0 1rem; }
 .step li + li { margin-top: 0.3rem; }
 /* A task's goal, first: what the task is for, in a sentence. */
 .step .goal { margin: 0 0 1.75rem; padding: 0.8rem 1rem 0.9rem; border-radius: var(--radius-lg); background: var(--accent-soft); }
-.step .goal p { margin: 0; font-size: 1.0625rem; line-height: 1.5; }
-.step .goal .goal-label { margin-bottom: 0.15rem; color: var(--accent); font-family: var(--font-ui); font-size: 0.8125rem; font-weight: 600; }
+.step .goal p { margin: 0; font-size: var(--lead); line-height: 1.5; }
+/* A block's label: one voice for the goal, a callout, an outline, a hint and an answer. */
+.step .goal .goal-label, .callout .callout-label, .outline p, .help-label { margin: 0 0 0.35rem; font-family: var(--font-ui); font-size: var(--label); font-weight: 600; }
+.step .goal .goal-label { margin-bottom: 0.15rem; color: var(--accent); }
 /* A list of steps to follow: numbered on a rail, so it reads as an order (not as choices). */
 .step > ol { counter-reset: step; padding-left: 0; list-style: none; }
 .step > ol > li { position: relative; padding-left: 2.5rem; counter-increment: step; }
 .step > ol > li + li { margin-top: 1.1rem; }
-.step > ol > li::before { content: counter(step); position: absolute; top: -0.05rem; left: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 0.875rem/1.75rem var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
+.step > ol > li::before { content: counter(step); position: absolute; top: -0.05rem; left: 0; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font: 600 var(--small)/1.75rem var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
 .step > ol > li:not(:last-child)::after { content: ""; position: absolute; top: 2rem; bottom: -0.9rem; left: 0.875rem; width: 1px; background: var(--line); }
-.step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); font-size: 0.875rem; line-height: 1.5; }
-.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: var(--radius); background: var(--panel); font-size: 0.875em; overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
+.step pre { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-lg); line-height: 1.5; }
+.step :not(pre) > code { padding: 0.1em 0.3em; border-radius: var(--radius); background: var(--panel); overflow-wrap: break-word; } /* a long path breaks rather than widen the step */
 .callout :not(pre) > code, details.differs :not(pre) > code, .check :not(pre) > code { background: var(--bg); } /* on a panel, the page colour tints it */
 .step .table { margin: 0 0 1rem; overflow-x: auto; } /* a wide table scrolls in its own box */
-.step table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.step table { width: 100%; border-collapse: collapse; }
 .step .table table { margin: 0; }
 .step th, .step td { padding: 0.45rem 0.75rem 0.45rem 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .step th { font-weight: 600; border-bottom-color: var(--muted); }
 
 .callout { margin: 0 0 1.25rem; padding: 0.85rem 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .callout.questions { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
-.callout .callout-label { margin: 0 0 0.35rem; font-family: var(--font-ui); font-size: 0.875rem; font-weight: 600; }
 .callout.differs .callout-label { color: var(--muted); }
 .callout pre, details.differs pre { background: var(--bg); }
 .callout > :last-child, details.differs > :last-child, .selfcheck .answer > :last-child, .check-note > :last-child { margin-bottom: 0; }
 details.differs { margin: 0 0 1.25rem; padding: 0 1rem; border: var(--frame); border-radius: var(--radius-lg); }
-details.differs > summary { padding: 0.6rem 0; color: var(--muted); font-size: 0.875rem; cursor: pointer; }
+details.differs > summary { padding: 0.6rem 0; color: var(--muted); font-size: var(--small); cursor: pointer; }
 details.differs[open] { padding-bottom: 0.85rem; }
 
 /* A long step's outline: its sections, as links. */
 .outline { margin: 0 0 1.75rem; padding: 0.75rem 1rem 0.85rem; border: var(--frame); border-radius: var(--radius-lg); }
-.outline p { margin: 0 0 0.35rem; color: var(--muted); font-family: var(--font-ui); font-size: 0.8125rem; font-weight: 600; }
+.outline p { color: var(--muted); }
 .outline ol { margin: 0; padding-left: 1.25rem; columns: 2 13rem; column-gap: 2rem; }
 .outline li { break-inside: avoid; }
 .outline li + li { margin-top: 0.15rem; }
@@ -421,11 +438,11 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .terms > div { break-inside: avoid; margin: 0 0 0.65rem; padding: 0.7rem 0.85rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
 .terms dt { font-family: var(--font-ui); font-weight: 600; }
 .terms dt strong { font-weight: inherit; }
-.terms dd { margin: 0.15rem 0 0; font-size: 0.9375rem; line-height: 1.5; }
+.terms dd { margin: 0; }
 /* The lab environment's facts: a card each, to come back to during a task. */
 .facts { display: grid; gap: 0.75rem; margin: 0 0 1.75rem; }
 .fact { padding: 0.85rem 1rem 0.1rem; border: var(--frame); border-radius: var(--radius-lg); }
-.fact > h3 { margin: 0 0 0.45rem; font-size: 1.05rem; }
+.fact > h3 { margin: 0 0 0.45rem; font-size: var(--lead); }
 .fact > :last-child { margin-bottom: 0.85rem; }
 /* The lab's tasks, after the environment: each a link to its step, with whether it has a Check. */
 .tasklist { margin: 0 0 1.5rem; }
@@ -434,10 +451,10 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .tasklist li + li { margin-top: 0; }
 .tasklist a { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); color: var(--fg); text-decoration: none; }
 .tasklist a:hover { border-color: var(--accent); }
-.tasklist .num { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.35rem; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font: 600 0.875rem/1.75rem var(--font-ui); text-align: center; }
+.tasklist .num { flex: none; min-width: 1.75rem; height: 1.75rem; padding: 0 0.35rem; border-radius: var(--pill); background: var(--accent-soft); color: var(--accent); font: 600 var(--small)/1.75rem var(--font-ui); text-align: center; }
 .tasklist .name { flex: 1; min-width: 0; }
 .tasklist .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.tasklist .has-check { flex: none; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--muted); font-family: var(--font-ui); font-size: 0.75rem; line-height: 1.5rem; }
+.tasklist .has-check { flex: none; padding: 0 0.5rem; border: 1px solid var(--line); border-radius: var(--pill); color: var(--muted); font-family: var(--font-ui); font-size: var(--label); line-height: 1.5rem; }
 /* The lab's end, on its last step: how the tasks went, what to keep and Export, and the next lab. */
 .finish { margin: 2.5rem 0 0; padding-top: 0.25rem; border-top: 1px solid var(--line); }
 .finish .tasklist h3 { margin-top: 1.25rem; }
@@ -454,7 +471,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .cmd .n, .cmd .o { color: var(--t-dim); }
 .cmd-bar { display: flex; justify-content: flex-end; gap: 0.35rem; padding: 0.4rem 0.45rem 0; }
 .cmd-bar + pre { padding-top: 0.2rem; }
-.cmd-bar button { padding: 0.15rem 0.65rem; border-color: color-mix(in srgb, var(--t-fg) 35%, transparent); background: transparent; color: var(--t-fg); font-size: 0.8125rem; }
+.cmd-bar button { padding: 0.15rem 0.65rem; border-color: color-mix(in srgb, var(--t-fg) 35%, transparent); background: transparent; color: var(--t-fg); font-size: var(--label); }
 .cmd-bar button:hover:not(:disabled) { background: color-mix(in srgb, var(--t-fg) 14%, transparent); }
 .cmd-bar button:focus-visible { outline-color: var(--t-fg); outline-offset: 1px; }
 .cmd-bar .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -463,13 +480,13 @@ details.differs[open] { padding-bottom: 0.85rem; }
    colour, the answer framed. An answer's code blocks (files, Firefox payloads, plain code) sit on a
    panel, with the command block's bar in the page's own colours, not the terminal's. */
 .help { margin: 1.75rem 0 0; }
-.help-status { margin: 0 0 0.6rem; color: var(--muted); font-size: 0.9rem; }
+.help-status { margin: 0 0 0.6rem; color: var(--muted); font-size: var(--small); }
 .help-status:empty { display: none; }
 .help-part { margin: 0 0 1rem; padding: 0.75rem 1rem; border-radius: var(--radius-lg); }
 .help-part.hint { border: 1px solid var(--line); background: var(--note); color: var(--note-fg); }
 .help-part.answer { border: var(--frame); }
 .help-part > :last-child { margin-bottom: 0; }
-.help-label { margin: 0 0 0.4rem; font-family: var(--font-ui); font-weight: 600; font-size: 0.8125rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.help-label { color: var(--muted); }
 .help-label:focus { outline: none; }
 .help-label:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .help-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.8rem 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
@@ -490,7 +507,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .selfcheck > summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; list-style: none; cursor: pointer; }
 .selfcheck > summary::-webkit-details-marker { display: none; }
 .selfcheck .q { flex: 1 1 18rem; font-weight: 600; }
-.selfcheck .reveal { color: var(--accent); font-size: 0.875rem; white-space: nowrap; }
+.selfcheck .reveal { color: var(--accent); font-size: var(--small); white-space: nowrap; }
 .selfcheck summary:hover .reveal { text-decoration: underline; }
 .reveal .hide, .selfcheck[open] .reveal .show { display: none; }
 .selfcheck[open] .reveal .hide { display: inline; }
@@ -498,7 +515,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 
 .fig { margin: 1.75rem 0; padding: 1rem 0.75rem; border: var(--frame); border-radius: var(--radius-lg); overflow-x: auto; }
 .fig svg { display: block; width: 100%; min-width: 24rem; height: auto; }
-.fig figcaption { margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem; text-align: center; }
+.fig figcaption { margin-top: 0.75rem; color: var(--muted); font-size: var(--small); text-align: center; }
 /* A lab's film (site/instructions.ts): the frame's edge to edge, its caption below. The board is white in every style. */
 .fig.film { margin-top: 0; padding: 0; overflow: hidden; }
 .fig.film video { display: block; width: 100%; height: auto; background: #fefefc; }
@@ -521,7 +538,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .fig .head.attack { fill: var(--bad); }
 
 .check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 2rem 0 0; padding: 1rem; border: var(--frame); border-radius: var(--radius-lg); background: var(--panel); }
-.check-note { flex-basis: 100%; color: var(--muted); font-size: 0.9rem; }
+.check-note { flex-basis: 100%; color: var(--muted); font-size: var(--small); }
 .check:not(.mark) button, .finish button, .primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 /* Mark done: a toggle, ticked when on. */
 .mark button { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -535,11 +552,11 @@ details.differs[open] { padding-bottom: 0.85rem; }
 .pager { display: flex; gap: 1rem; margin: 2.5rem 0 0; padding-top: 1rem; border-top: 1px solid var(--line); }
 .pager a { display: flex; flex-direction: column; gap: 0.1rem; max-width: 48%; text-decoration: none; }
 .pager .next { margin-left: auto; text-align: right; }
-.pager small { color: var(--muted); font-size: 0.8125rem; }
+.pager small { color: var(--muted); font-size: var(--label); }
 .pager span { font-family: var(--font-ui); font-weight: 600; }
 .pager a:hover span { text-decoration: underline; }
 
-.instructions > .credit { margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: 0.85rem; }
+.instructions > .credit { margin: 2.5rem 1.75rem 0; color: var(--muted); font-size: var(--small); }
 .credit p { margin: 0 0 0.5rem; }
 
 @media print {
@@ -556,7 +573,7 @@ details.differs[open] { padding-bottom: 0.85rem; }
 
 .result .passed { color: var(--ok); font-weight: 600; }
 .result .notyet { color: var(--fg); font-weight: 600; } /* a try, not an error: red is for errors */
-.result time { color: var(--muted); margin-left: 0.5rem; font-size: 0.9em; }
+.result time { color: var(--muted); margin-left: 0.5rem; font-size: var(--small); }
 .result .hint { margin: 0.4rem 0 0; white-space: pre-line; } /* tasks.ts joins the guest's wrapped lines; paragraphs and lists keep theirs */
 .result .passed { position: relative; display: inline-block; }
 .result .passed::before { display: inline-block; width: 1em; height: 1em; margin-right: 0.35em; vertical-align: -0.15em; }
@@ -618,7 +635,7 @@ details[open]::details-content { block-size: auto; }
   & .boot progress { box-shadow: 0 0 14px -2px var(--accent); }
   & .step > h2:first-child { text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent); }
   & .result .passed { font-family: var(--font-ui); text-transform: uppercase; letter-spacing: 0.08em; text-shadow: 0 0 0.7em color-mix(in srgb, var(--ok) 60%, transparent); }
-  & button:where(:not(.tabs button, .dismiss, .cmd-bar button)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.875rem; }
+  & button:where(:not(.tabs button, .dismiss, .cmd-bar button)), & .button { clip-path: polygon(0.55rem 0, 100% 0, 100% calc(100% - 0.55rem), calc(100% - 0.55rem) 100%, 0 100%, 0 0.55rem); text-transform: uppercase; letter-spacing: 0.06em; font-size: var(--small); }
   & :focus-visible { outline-color: var(--accent-2); }
   & button:focus-visible, & .button:focus-visible { outline-offset: -5px; }
   & .steps ol::before { box-shadow: 0 0 0 1px var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }

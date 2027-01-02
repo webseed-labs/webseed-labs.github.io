@@ -234,3 +234,38 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi! + 0.05) / (lo! + 0.05);
 }
+
+test("a stored style's fonts are asked for once each, by the page's head and not only once the stylesheet needs them", async () => {
+  const first = await open("/");
+  await first.page.evaluate(() => localStorage.setItem("webseed:style", "steampunk"));
+  await first.page.close();
+  const page = await chrome.context.newPage();
+  await withoutDisk(page);
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(new URL(r.url()).pathname));
+  await page.goto(`${server.url}/`);
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(asked.filter((p) => p.startsWith("/fonts/")), ["/fonts/cinzel/latin-500-800.woff2"]);
+  assert.deepEqual(await page.evaluate(() => (performance.getEntriesByType("resource") as PerformanceResourceTiming[]).filter((e) => e.name.includes("/fonts/")).map((e) => e.initiatorType)), ["link"]);
+  await page.evaluate(() => localStorage.removeItem("webseed:style"));
+  await page.close();
+});
+
+test("type: a code block is not shrunk twice, and Chinese is never slanted", async () => {
+  const { page } = await open("/labs/guided/");
+  const block = await page.evaluate(() => {
+    const code = document.querySelector(".step pre code")!;
+    const size = (e: Element) => getComputedStyle(e).fontSize;
+    return { code: size(code), pre: size(code.parentElement!) };
+  });
+  assert.deepEqual(block, { code: "13px", pre: "13px" });
+  await page.close();
+  const zh = await open("/zh/");
+  await zh.page.evaluate(() => (document.documentElement.dataset.style = "steampunk"));
+  const slanted = () => zh.page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => getComputedStyle(e).fontStyle === "italic" && /\p{Script=Han}/u.test(e.textContent!)).map((e) => e.className || e.tagName));
+  assert.deepEqual(await slanted(), []);
+  await zh.page.goto(`${server.url}/zh/labs/guided/`);
+  await zh.page.evaluate(() => (document.documentElement.dataset.style = "steampunk"));
+  assert.deepEqual(await slanted(), []);
+  await zh.page.close();
+});
